@@ -153,10 +153,10 @@ var L = { money: ['/learn/#money', 'Lesson 1: Your money'], invest: ['/learn/#in
   inv: ['/tools/investors/', 'Investor pressure drill'], pricing: ['/pricing/', 'Pricing'], mkt2: ['/tools/marketing/', 'Marketing calculators'],
   road: ['/tools/million/', 'Road to $1 million'], practice: ['/tools/practice/', 'Sales practice with Rome'], ladder: ['/tools/ladder/', 'Money ladder'], wealth: ['/tools/tracker/', 'Wealth tracker'],
   worth: ['/tools/worth/', 'Is it worth it?'], scamc: ['/tools/scam/', 'Scam check'], match: ['/tools/match/', 'Side hustle match'],
-  guides: ['/start/', 'Start a business: 9 guides'], parents: ['/parents/', 'For parents and teachers'] };
+  guides: ['/start/', 'Start a business: 9 guides'], parents: ['/parents/', 'For parents'] };
 var TOPICS = [
-  T('parents', /\b(is (sharp|this app) (safe|ok|okay)|safe for (my )?(kids?|teens?|children|students|son|daughter)|(for|my) (students|class(room)?)|teachers?|lesson plan|poster)\b/i, [L.parents], ['How do I make money as a teen?'], {
-    any: [["It's built for it: no sign-up, no card, no ads, and numbers typed into the money tools stay on the device.", "Teens are told to ask a parent before starting a business. The parents and teachers page has the details, a 45-minute class plan and a poster."],
+  T('parents', /\b(is (sharp|this app) (safe|ok|okay)|safe for (my )?(kids?|teens?|children|students|son|daughter)|poster)\b/i, [L.parents], ['How do I make money as a teen?'], {
+    any: [["It's built for it: no sign-up, no card, no ads, and numbers typed into the money tools stay on the device.", "Teens are told to ask a parent before starting a business. The parents page has the details and a poster to print."],
           ["Typed questions to Rome go to an AI provider to be answered, with only the word teen or adult added: no name, no account. Card numbers, emails and passwords are stopped before they're sent."]] }),
   T('drop', /\bdropship\w*\b/i, [L.first], ['How do I make money as a teen?'], {
     any: [["Not as your first business. Most beginners lose money on ads before they make a sale, and you don't control the product or delivery.", "Start with a service near you instead: you get paid on day one with almost no costs."],
