@@ -10,6 +10,9 @@ function pos(id){ return Math.max(0, n(id)); }
 function money(v, d){ var neg = v < 0; v = Math.abs(v); return (neg ? '−$' : '$') + v.toLocaleString(undefined, { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
 function pct(v, d){ return (isFinite(v) ? v.toFixed(d == null ? 1 : d) : '—') + '%'; }
 function txt(id){ var el = $(id); return el ? el.value.trim() : ''; }
+// Forms that only hold inputs (no send): pressing Enter or Go must do nothing. Done here, not with an inline
+// onsubmit="return false", because the pages' security rules (CSP) block inline handlers.
+[].forEach.call(document.querySelectorAll('form[data-nosubmit]'), function(f){ f.addEventListener('submit', function(e){ e.preventDefault(); }); });
 function result(k, big, lines, verdict){
   // Numbers and fixed wording only; safe to build as HTML.
   return '<div class="k">' + k + '</div><div class="big">' + big + '</div>' +

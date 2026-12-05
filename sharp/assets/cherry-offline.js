@@ -152,8 +152,12 @@ var L = { money: ['/learn/#money', 'Lesson 1: Your money'], invest: ['/learn/#in
   bplan: ['/tools/business-plan/', 'Business plan & pricing'], idea: ['/tools/idea-check/', 'Idea check'], negt: ['/tools/negotiation/', 'Negotiation prep'],
   inv: ['/tools/investors/', 'Investor pressure drill'], pricing: ['/pricing/', 'Pricing'], mkt2: ['/tools/marketing/', 'Marketing calculators'],
   road: ['/tools/million/', 'Road to $1 million'], practice: ['/tools/practice/', 'Sales practice with Rome'], ladder: ['/tools/ladder/', 'Money ladder'], wealth: ['/tools/tracker/', 'Wealth tracker'],
-  worth: ['/tools/worth/', 'Is it worth it?'], scamc: ['/tools/scam/', 'Scam check'] };
+  worth: ['/tools/worth/', 'Is it worth it?'], scamc: ['/tools/scam/', 'Scam check'], match: ['/tools/match/', 'Side hustle match'],
+  guides: ['/start/', 'Start a business: 9 guides'], parents: ['/parents/', 'For parents and teachers'] };
 var TOPICS = [
+  T('parents', /\b(is (sharp|this app) (safe|ok|okay)|safe for (my )?(kids?|teens?|children|students|son|daughter)|(for|my) (students|class(room)?)|teachers?|lesson plan|poster)\b/i, [L.parents], ['How do I make money as a teen?'], {
+    any: [["It's built for it: no sign-up, no card, no ads, and numbers typed into the money tools stay on the device.", "Teens are told to ask a parent before starting a business. The parents and teachers page has the details, a 45-minute class plan and a poster."],
+          ["Typed questions to Rome go to an AI provider to be answered, with only the word teen or adult added: no name, no account. Card numbers, emails and passwords are stopped before they're sent."]] }),
   T('drop', /\bdropship\w*\b/i, [L.first], ['How do I make money as a teen?'], {
     any: [["Not as your first business. Most beginners lose money on ads before they make a sale, and you don't control the product or delivery.", "Start with a service near you instead: you get paid on day one with almost no costs."],
           ["If you try it later, test with a tiny ad budget you can afford to lose, and work out your profit per order after ads and refunds first."]] }),
@@ -213,8 +217,8 @@ var TOPICS = [
           ["Put a simple flyer where your customers already are: the neighbourhood board, the local shop, the school newsletter (with a parent's okay)."]],
     any: [["Don't start with ads or strangers. People who already know you say yes fastest.", "When you talk to them, ask about their problem first, then connect your offer to their words. Say the price, ask, and stop talking."],
           ["Make it easy to say yes: one clear offer, one price, one time slot. \"Saturday at 10, $25\" beats \"let me know if you ever need anything.\""]] }),
-  T('ideas', /\b(make|earn|get)\b.*\b(money|cash|\$)|business for|year old|good business|side hustle|\bjob\b.*\bteen|teen.*\b(job|money)|business ideas?|(what|which) business|business (is )?best|first \$?100|start (a|my) (business|company)|where (do|should) i start|get started|first step/i, [L.first, L.idea], ['How should I price my work?', 'How do I get my first customer?'], {
-    what: [["The best first businesses are services people near you already pay for: dog walking, lawn care, babysitting, tutoring, car washing, baking, or tech help for older people."]],
+  T('ideas', /\b(make|earn|get)\b.*\b(money|cash|\$)|business for|year old|good business|side hustle|\bjob\b.*\bteen|teen.*\b(job|money)|business ideas?|(what|which) business|business (is )?best|first \$?100|start (a|my) (business|company)|where (do|should) i start|get started|first step/i, [L.match, L.first, L.guides], ['How should I price my work?', 'How do I get my first customer?'], {
+    what: [["The best first businesses are services people near you already pay for: dog walking, lawn care, babysitting, tutoring, car washing, baking, or tech help for older people.", "Not sure which? The Side hustle match picks one for you in 30 seconds."]],
     how: [["Pick one service, set a price, and message 5 people you know today. That's the whole first step.", "The First $100 Plan works out your price, how many jobs you need and how many weeks it takes."],
           ["Start this week: pick something you're already good at, do the first job for someone you know, and ask them for a referral."]],
     should: [["Yes. Start small this month. A tiny business teaches you more than any class, and it costs almost nothing."]],
@@ -290,7 +294,7 @@ var TOPICS = [
     any: [["School comes first. Pick a business that fits 3–4 hours a week, like weekend lawn jobs or one babysitting night."],
           ["Block one fixed time each week for your business, like Saturday 10–12. Small and steady beats big and random."]] }),
   T('sharp', /\b(sharp|this app|sharp'?s plans?|paid plans?|pay(ing)? for (the )?plans?|worth (it|paying)|free trial|learner|builder|founder|upgrade|subscription)\b/i, [L.pricing], [], {
-    any: [["All of Sharp's lessons and tools are free. Paid plans add more Rome and the full courses: Learner $19.99, Builder $29.99, Founder $74.99, paid once. There's a 3-day free trial with no card."]] })
+    any: [["Sharp's 22 lessons and the money tools are free, with no sign-up and no card. Rome answers up to 8 typed questions a day for free.", "Paid plans are optional and aren't open yet: Learner $19.99, Builder $29.99 and Founder $74.99, paid once. They add the Launch course, kits and more help from Rome."]] })
 ];
 function qtype(q){
   if(/^why\b|\bwhy (is|do|does|should|would)\b/i.test(q)) return 'why';
@@ -329,6 +333,8 @@ var BIZ_ADULT = { 'lawn care': [40, 2, 30, 60, 'neighbours, busy families and ol
   'baking': [20, 4, 15, 35, 'friends, coworkers and people planning parties or events'], 'tech help': [40, 0, 30, 75, 'older neighbours, small shops and busy parents'],
   'reselling': [40, 15, 20, 80, 'buyers on local selling apps and marketplaces'], 'babysitting': [60, 0, 50, 90, 'families you know, and parents your friends can vouch for you to'],
   'social posts for local shops': [150, 0, 100, 300, 'small local shops, cafés and salons with quiet social pages'] };
+// Each starter business's guide page (sharp/start/<slug>/, made by dev/build_guides.py).
+var GUIDE = { 'lawn care': 'lawn-care', 'dog walking': 'dog-walking', 'car washing': 'car-washing', 'tutoring': 'tutoring', 'baking': 'baking', 'tech help': 'tech-help', 'reselling': 'reselling', 'babysitting': 'babysitting', 'social posts for local shops': 'social-media' };
 function bizOf(q){
   for(var i = 0; i < BIZ.length; i++) if(BIZ[i][0].test(q)){ var b = BIZ[i].slice(), a = ADULT && BIZ_ADULT[b[1]]; if(a){ b[3] = a[0]; b[4] = a[1]; b[5] = a[2]; b[6] = a[3]; b[7] = a[4]; } return b; }
   return null;
@@ -343,7 +349,7 @@ function bizReply(q, b){
             ["Once you have 3 happy customers, go up to " + usd(Math.min(hi, price + 5)) + ". Repeat customers rarely mind a small rise when you're reliable."]],
     cust: [["Your best first customers for " + name + ": " + who + ".", tip],
            ["Open with a question, not a pitch. Try: \"" + ask + "\" Then listen, and offer the job in their own words."]],
-    start: [["Yes. " + cap + " is a strong first business: about " + usd(price) + " a job, " + n + " jobs to $100, and " + (cost ? "very little" : "nothing") + " to start.", tip],
+    start: [[(/^\s*(how|what|where|when)\b/i.test(q) ? '' : 'Yes. ') + cap + " is a strong first business: about " + usd(price) + " a job, " + n + " jobs to $100, and " + (cost ? "very little" : "nothing") + " to start.", tip],
             ["Do it this week: tell 5 people you know, book one job, and do it brilliantly. Then ask that customer for one referral."]],
     plan: [["My plan for " + name + ": charge " + usd(price) + " for " + job + ", start with " + who + ", and aim for " + n + " jobs to hit $100.", tip],
            ["Next step: open the First $100 Plan and pick " + name + ". It gives you the message to send and a 30-day checklist."]]
@@ -351,7 +357,7 @@ function bizReply(q, b){
   var order = [intent, 'plan', 'start', 'price', 'cust'];
   for(var i = 0; i < order.length; i++) for(var j = 0; j < opts[order[i]].length; j++){
     var k = 'biz:' + name + ':' + order[i] + j;
-    if(!USED[k]){ USED[k] = 1; return { say: opts[order[i]][j], links: [L.first], next: ['How do I get my first customer for ' + name + '?'] }; }
+    if(!USED[k]){ USED[k] = 1; return { say: opts[order[i]][j], links: [['/start/' + GUIDE[name] + '/', 'How to start ' + name], L.first], next: [order[i] === 'cust' ? 'How much should I charge for ' + name + '?' : 'How do I get my first customer for ' + name + '?'] }; }
   }
   return null;
 }
@@ -367,7 +373,7 @@ function freshLesson(q, intro, urls){
   return null;
 }
 // Specific topics win over broad ones ("should I get investors" is about investors, not shopping).
-var FIRST = /^(scam|drop|crypto|investors|debt|comp|objection|partner|tax|neg|web|name|cash|compound|inflation|sharp)$/;
+var FIRST = /^(parents|scam|drop|crypto|investors|debt|comp|objection|partner|tax|neg|web|name|cash|compound|inflation|sharp)$/;
 function topicOf(q){
   var i;
   for(i = 0; i < TOPICS.length; i++) if(FIRST.test(TOPICS[i].id) && TOPICS[i].re.test(q)) return TOPICS[i];

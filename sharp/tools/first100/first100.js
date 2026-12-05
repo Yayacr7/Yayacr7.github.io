@@ -33,6 +33,18 @@ var STEPS = [
 ];
 var s = load() || { skill: 'lawn', price: SKILLS.lawn.price, cost: SKILLS.lawn.cost, hours: 4, goal: WHO === 'adult' ? 500 : 100, name: '', area: '', done: [], logs: [] };
 function $(id){ return document.getElementById(id); }
+// A link from the Side hustle match or a start guide (?biz=pets&hours=4) sets up the plan for that business. It never
+// replaces a plan the visitor has started (money logged or steps ticked): then it only says how to switch.
+var KEPT = '';
+(function(){
+  var q; try{ q = new URLSearchParams(location.search); }catch(e){ return; }
+  var b = q.get('biz'), h = parseFloat(q.get('hours'));
+  if(!b || !Object.prototype.hasOwnProperty.call(SKILLS, b)) return;
+  var started = (s.logs && s.logs.length) || (s.done && s.done.length);
+  if(started){ if(s.skill !== b) KEPT = SKILLS[b].name; }
+  else { s.skill = b; s.price = SKILLS[b].price; s.cost = SKILLS[b].cost; if(isFinite(h) && h > 0 && h <= 80) s.hours = h; save(); }
+  try{ history.replaceState(null, '', location.pathname + location.hash); }catch(e){}
+})();
 function el(tag, cls, text, parent){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; if(parent) parent.appendChild(e); return e; }
 function money(v){ return '$' + (Math.round(v * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
 function load(){ try{ return JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){ return null; } }
@@ -187,5 +199,6 @@ $('f1-undo').addEventListener('click', function(){ s.logs.pop(); save(); render(
 $('f1-next').addEventListener('click', function(){ s.goal = Math.round(Math.max(s.goal, earned()) * 2.5 / 50) * 50; s.done = []; fill(); save(); render(); $('f1-head').focus(); });
 $('f1-reset').addEventListener('click', function(){ if(confirm('Start over? Your plan and money log will be cleared from this device.')){ try{ localStorage.removeItem(KEY); }catch(e){} s = { skill: 'lawn', price: SKILLS.lawn.price, cost: SKILLS.lawn.cost, hours: 4, goal: WHO === 'adult' ? 500 : 100, name: '', area: '', done: [], logs: [] }; fill(); render(); } });
 addEventListener('resize', draw);
+if(KEPT && $('f1-kept')){ $('f1-kept').textContent = 'You already started a plan for ' + SKILLS[s.skill].name + ', so Rome kept it. To switch to ' + KEPT + ', pick it in "What will you do?" (your money log stays).'; $('f1-kept').hidden = false; }
 fill(); render();
 })();
