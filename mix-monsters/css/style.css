@@ -444,3 +444,20 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
   animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important;
 }
 body.reduce-motion .tut-hand.on { animation: none !important; left: var(--hx2); top: var(--hy2); }
+
+/* ---- game feel: Goo pop, gentle flash, anticipation squash ---- */
+.goo-box { position: relative; }
+.goo-pop { position: absolute; right: 6px; top: 100%; font-size: 1rem; font-weight: 700; color: #2f9e1f; pointer-events: none; animation: gooPop 1s ease-out forwards; white-space: nowrap; }
+@keyframes gooPop { 0% { transform: translateY(6px) scale(0.6); opacity: 0; } 20% { transform: translateY(0) scale(1.25); opacity: 1; } 100% { transform: translateY(-14px) scale(1); opacity: 0; } }
+#flash.calm { background: radial-gradient(circle, rgba(255, 246, 194, 0.55), rgba(123, 77, 255, 0.25)); }
+#flash.calm.go { animation: flashCalm 0.8s ease-out; }
+@keyframes flashCalm { 0% { opacity: 0.6; } 100% { opacity: 0; } }
+.cauldron.windup { animation: windup 0.14s ease-in forwards; }
+@keyframes windup { to { transform: scale(1.12, 0.82); } }
+.cauldron.release { animation: release 0.35s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes release { from { transform: scale(0.88, 1.18); } to { transform: scale(1, 1); } }
+body.reduce-motion .goo-pop { display: none; }
+/* paused mini-game */
+.pause-big { font-size: 3rem; }
+.code-box { width: 100%; height: 96px; font: 0.8rem/1.3 ui-monospace, Menlo, Consolas, monospace; border-radius: 12px; padding: 8px; border: 2px solid var(--ink); word-break: break-all; resize: none; }
+.err { color: #c0262d; min-height: 1em; }

@@ -109,6 +109,7 @@ MM.Lab = (function () {
       var c = MM.UI.centerOf($('cauldron'));
       MM.UI.sparkles(c.x, c.y - 30, 14, MM.ELEMENTS[MM.MONSTERS[result].element].color);
       MM.Audio.play('known');
+      MM.UI.shake(0.12);
       setMsg(nameA + ' + ' + nameB + ' = ' + MM.MONSTERS[result].name + ' (already in your book)');
       popResult(result);
       slots = [null, null]; renderSlots();
@@ -134,7 +135,16 @@ MM.Lab = (function () {
       cauldron.classList.remove('mixing'); cauldron.style.removeProperty('--liquid');
       inPot.innerHTML = '';
       s.seenMixAnim = true;
-      discover(result, a, b);
+      // Anticipation: a tiny frozen wind-up (squash) before the pop,
+      // only for rare finds and kept under 0.15s so it never feels like lag.
+      var r = MM.MONSTERS[result].rarity;
+      var windup = !s.settings.reducedMotion && (r === 'epic' || r === 'legendary' || r === 'secret');
+      // The monster is saved right away; only the picture waits.
+      if (windup) cauldron.classList.add('windup');
+      discover(result, a, b, windup ? 140 : 0, function () {
+        cauldron.classList.remove('windup');
+        if (!s.settings.reducedMotion) { cauldron.classList.remove('release'); void cauldron.offsetWidth; cauldron.classList.add('release'); setTimeout(function () { cauldron.classList.remove('release'); }, 400); }
+      });
       busy = false;
     };
     var timer = setTimeout(finish, dur);
@@ -158,6 +168,7 @@ MM.Lab = (function () {
     setTimeout(function () { c.classList.remove('fizzle'); }, 650);
     var p = MM.UI.centerOf(c);
     MM.UI.puff(p.x, p.y - 30, 16);
+    MM.UI.shake(0.25);
     MM.Audio.play('fizzle');
     slots = [null, null]; renderSlots();
     setMsg(FIZZLE_LINES[Math.floor(Math.random() * FIZZLE_LINES.length)] + ' ' + hintFor(a, b), true);
@@ -184,7 +195,8 @@ MM.Lab = (function () {
   }
 
   /* ---------------- discovery + reveal ---------------- */
-  function discover(id, a, b) {
+  function discover(id, a, b, delay, beforeReveal) {
+    if (delay) MM.UI.holdToasts(delay + 200);
     var s = MM.state, m = MM.MONSTERS[id], R = MM.RARITIES[m.rarity];
     s.discovered[id] = Date.now();
     s.unseen[id] = 1;
@@ -197,7 +209,9 @@ MM.Lab = (function () {
     renderShelf();
     renderMystery();
     setMsg('NEW: ' + m.name + '! Keep mixing!');
-    reveal(id, { xp: R.xp, goo: goo, mystery: mystery });
+    var rw = { xp: R.xp, goo: goo, mystery: mystery };
+    if (delay) setTimeout(function () { if (beforeReveal) beforeReveal(); reveal(id, rw); }, delay);
+    else { if (beforeReveal) beforeReveal(); reveal(id, rw); }
   }
 
   function reveal(id, reward) {
@@ -205,6 +219,8 @@ MM.Lab = (function () {
     var big = m.rarity === 'legendary' || m.rarity === 'secret' || m.rarity === 'epic';
     var rc = MM.RARITIES[m.rarity].color;
     MM.UI.flash(m.rarity === 'legendary' || m.rarity === 'secret');
+    var pc = MM.UI.centerOf($('cauldron'));
+    MM.UI.feedback(m.rarity === 'legendary' || m.rarity === 'secret' ? 'large' : big ? 'medium' : 'small', pc.x, pc.y - 30, rc);
     MM.Audio.play(big ? 'epic' : 'discover');
     var banner = m.rarity === 'secret' ? 'SECRET MONSTER!' : m.rarity === 'legendary' ? 'LEGENDARY!' : 'NEW DISCOVERY!';
     var node = el('div', 'reveal-body');

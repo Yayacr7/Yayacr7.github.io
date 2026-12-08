@@ -33,6 +33,8 @@ window.MM = window.MM || {};
     MM.Progress.checkAchievements();
     MM.Storage.save(s);
     MM.UI.show('title');
+    if (MM.Storage.status() === 'restored') MM.UI.toast('Your last save was damaged, so we loaded the backup copy.', '💾', true);
+    if (MM.Storage.status() === 'newer') MM.UI.toast('A newer version saved here. Reload the page to keep your progress safe.', '💾', true);
     setInterval(breakTimer, 10000);
     window.addEventListener('pagehide', function () { MM.Habitat.tick(); MM.Storage.save(MM.state); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) { MM.Habitat.tick(); MM.Storage.save(MM.state); } });
@@ -200,10 +202,53 @@ window.MM = window.MM || {};
     var st = MM.state.settings;
     $('setMusic').checked = st.music; $('setSound').checked = st.sound; $('setVolume').value = st.volume;
     $('setRead').checked = st.readAloud; $('setMotion').checked = st.reducedMotion; $('setSkip').checked = st.skipMix;
-    $('saveNote').textContent = MM.Storage.isAvailable()
-      ? 'Your progress saves automatically on this device only.'
-      : 'Saving is blocked in this browser, so progress will be lost when you close the page.';
+    $('setShake').value = st.shake; $('shakeVal').textContent = st.shake + '%'; $('setShake').disabled = st.reducedMotion;
+    $('setCalm').checked = st.calmFlash;
+    $('saveNote').textContent = MM.Storage.status() === 'newer'
+      ? 'This browser has a save from a newer version of MIX MONSTERS, so this page will not save over it. Reload the page to get the newest game.'
+      : MM.Storage.isAvailable()
+      ? 'Your progress saves automatically on this device only, with a backup copy. Use "Back up my lab" to move it to another device.'
+      : 'Saving is blocked in this browser, so progress will be lost when you close the page. Use "Back up my lab" to keep a code.';
   }
+  /* ---------------- backup codes ---------------- */
+  function backupModal() {
+    MM.Storage.save(MM.state);
+    var code = MM.Storage.exportCode(MM.state);
+    var n = MM.countDiscovered(MM.state);
+    var m = MM.UI.modal({ label: 'Back up my lab', html:
+      '<div class="pot-mini" aria-hidden="true">💾</div><h2>Back up my lab</h2>' +
+      '<p>This code holds your whole lab: ' + n + ' monsters, ' + MM.state.goo + ' Goo, items and trophies. It has no name or personal info.</p>' +
+      '<textarea class="code-box" readonly aria-label="Backup code"></textarea>' +
+      '<p class="tiny">Keep it somewhere safe (like a note). On another device, open Settings → Restore a backup and paste it.</p>' +
+      '<div class="row"><button class="btn ghost" data-ok>Close</button><button class="btn" data-copy data-autofocus>📋 Copy code</button></div>' });
+    var ta = m.box.querySelector('textarea'); ta.value = code;
+    m.box.querySelector('[data-ok]').onclick = m.close;
+    m.box.querySelector('[data-copy]').onclick = function () { MM.UI.copyText(code, 'Backup code copied! Keep it safe.'); };
+  }
+  function restoreModal() {
+    var m = MM.UI.modal({ label: 'Restore a backup', html:
+      '<div class="pot-mini" aria-hidden="true">📥</div><h2>Restore a backup</h2>' +
+      '<p>Paste a backup code. It will <b>replace</b> the lab on this device.</p>' +
+      '<textarea class="code-box" aria-label="Paste your backup code" placeholder="MIXMON2:..." data-autofocus></textarea>' +
+      '<p class="tiny err" data-err role="alert"></p>' +
+      '<div class="row"><button class="btn ghost" data-ok>Cancel</button><button class="btn" data-go>Restore</button></div>' });
+    var ta = m.box.querySelector('textarea');
+    m.box.querySelector('[data-ok]').onclick = m.close;
+    m.box.querySelector('[data-go]').onclick = function () {
+      var r = MM.Storage.importCode(ta.value);
+      if (!r.ok) { m.box.querySelector('[data-err]').textContent = r.error; MM.Audio.play('wrong'); return; }
+      var n = MM.countDiscovered(r.state);
+      m.close();
+      MM.UI.confirmBox('Replace this lab?', 'The backup has ' + n + ' monsters and ' + r.state.goo + ' Goo. The lab on this device will be replaced.', 'Yes, restore', function () {
+        MM.Storage.clear();
+        MM.Storage.save(r.state);
+        MM.Storage.lock();
+        MM.Render.clearCache();
+        location.reload();
+      });
+    };
+  }
+
   function wireSettings() {
     var st = function () { return MM.state.settings; };
     var save = function () { MM.Storage.save(MM.state); applySettings(); MM.Audio.refresh(); };
@@ -212,13 +257,19 @@ window.MM = window.MM || {};
     $('setVolume').oninput = function (e) { st().volume = parseFloat(e.target.value); save(); };
     $('setVolume').onchange = function () { MM.Audio.play('bloop'); };
     $('setRead').onchange = function (e) { st().readAloud = e.target.checked; save(); };
-    $('setMotion').onchange = function (e) { st().reducedMotion = e.target.checked; save(); };
+    $('setMotion').onchange = function (e) { st().reducedMotion = e.target.checked; save(); renderSettings(); };
     $('setSkip').onchange = function (e) { st().skipMix = e.target.checked; save(); };
+    $('setShake').oninput = function (e) { st().shake = parseInt(e.target.value, 10); $('shakeVal').textContent = st().shake + '%'; save(); };
+    $('setShake').onchange = function () { MM.UI.shake(0.6); };
+    $('setCalm').onchange = function (e) { st().calmFlash = e.target.checked; save(); MM.UI.flash(true); };
+    $('backupBtn').onclick = backupModal;
+    $('restoreBtn').onclick = restoreModal;
     $('replayTut').onclick = function () { MM.UI.show('lab'); tutorial(); };
     $('resetBtn').onclick = function () {
       MM.UI.confirmBox('Reset everything?', 'All monsters, Goo, trophies and items will be gone. This cannot be undone.', 'Yes, reset', function () {
         MM.UI.confirmBox('Are you really sure?', 'Last chance! Your whole Monster Book will be empty again.', 'Reset now', function () {
           MM.Storage.clear();
+          MM.Storage.lock();
           MM.Render.clearCache();
           location.reload();
         });

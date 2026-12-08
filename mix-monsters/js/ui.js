@@ -33,13 +33,22 @@ MM.UI = (function () {
     });
     if (screenHooks[name] && screenHooks[name].show) screenHooks[name].show(prev);
     $('screen-' + name).scrollTop = 0;
+    // Keyboard and switch users: land on the new screen instead of being
+    // left on a button that just disappeared.
+    if (usingKeys && !modalStack.length) {
+      var first = $('screen-' + name).querySelector('button:not([disabled]), [href], input, select, textarea');
+      if (first) try { first.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    }
     if (name !== 'title' && name !== 'lab') MM.Audio.play('tap');
   }
   function currentScreen() { return current; }
+  var usingKeys = false;
+  document.addEventListener('keydown', function (e) { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ' || e.key.indexOf('Arrow') === 0) usingKeys = true; }, true);
+  document.addEventListener('pointerdown', function () { usingKeys = false; }, true);
 
   function updateHeader() {
     var s = MM.state;
-    $('gooCount').textContent = s.goo;
+    setGooDisplay(s.goo);
     $('lvlBadge').textContent = 'Lv ' + s.level;
     var lo = MM.xpForLevel(s.level), hi = MM.xpForLevel(s.level + 1);
     var pct = s.level >= MM.MAX_LEVEL ? 100 : Math.max(0, Math.min(100, (s.xp - lo) / (hi - lo) * 100));
@@ -59,7 +68,9 @@ MM.UI = (function () {
   /* ---------- toasts ----------
      Shown one at a time. Normal toasts wait until no popup is open, so a
      reveal is never covered. `now` = show at once (e.g. "Copied!"). */
-  var toastQueue = [], toastBusy = false;
+  var toastQueue = [], toastBusy = false, holdUntil = 0;
+  /* Keep normal toasts back for a moment (e.g. while a reveal is about to open). */
+  function holdToasts(ms) { holdUntil = Math.max(holdUntil, Date.now() + ms); }
   function toast(text, icon, now) {
     toastQueue[now ? 'unshift' : 'push']({ text: (icon ? icon + ' ' : '') + text, now: !!now });
     if (toastQueue.length > 6) toastQueue.splice(1, toastQueue.length - 6);
@@ -68,7 +79,7 @@ MM.UI = (function () {
   function pumpToasts() {
     if (toastBusy || !toastQueue.length) return;
     var next = toastQueue[0];
-    if (!next.now && modalStack.length) { setTimeout(pumpToasts, 400); return; }
+    if (!next.now && (modalStack.length || Date.now() < holdUntil)) { setTimeout(pumpToasts, 400); return; }
     toastQueue.shift(); toastBusy = true;
     var box = $('toasts');
     box.classList.toggle('top', modalStack.length > 0);
@@ -122,7 +133,7 @@ MM.UI = (function () {
     if (e.key === 'Escape') { closeTopModal(); return; }
     if (e.key === 'Tab') {
       var box = modalStack[modalStack.length - 1].box;
-      var f = Array.prototype.filter.call(box.querySelectorAll('button, [href], input, select'), function (n) { return !n.disabled && n.offsetParent !== null; });
+      var f = Array.prototype.filter.call(box.querySelectorAll('button, [href], input, select, textarea'), function (n) { return !n.disabled && n.offsetParent !== null; });
       if (!f.length) return;
       if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
       else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
@@ -209,9 +220,73 @@ MM.UI = (function () {
     fctx.globalAlpha = 1;
     if (parts.length) requestAnimationFrame(tick); else { running = false; fctx.clearRect(0, 0, window.innerWidth, window.innerHeight); }
   }
+  /* Flashes: never more than 3 a second (WCAG 2.3.1). "Gentle flashes"
+     swaps the bright white flash for a soft colored tint. */
+  var flashTimes = [];
   function flash(gold) {
     if (reduced()) return;
-    var f = $('flash'); f.className = gold ? 'gold' : ''; void f.offsetWidth; f.className = 'go' + (gold ? ' gold' : '');
+    var now = Date.now();
+    flashTimes = flashTimes.filter(function (t) { return now - t < 1000; });
+    if (flashTimes.length >= 3) return;
+    flashTimes.push(now);
+    var calm = MM.state && MM.state.settings.calmFlash;
+    var f = $('flash'); f.className = ''; void f.offsetWidth;
+    f.className = 'go' + (gold ? ' gold' : '') + (calm ? ' calm' : '');
+  }
+
+  /* ---------- screen shake from decaying "trauma" ----------
+     Hits add trauma (0..1); shake = trauma squared, so small events barely
+     move and big ones punch. Smooth summed sines, never random buzz. It
+     moves only the picture of the screen (#main), never game logic, and
+     always returns exactly to rest. Strength comes from Settings. */
+  var trauma = 0, shakeT = 0, shaking = false, lastShake = 0;
+  function shake(amount) {
+    var st = MM.state && MM.state.settings;
+    if (!st || st.reducedMotion || !st.shake) return;
+    if ($('app').classList.contains('in-game')) return; // the game stage is fixed inside #main: never move it
+    trauma = Math.min(1, trauma + amount);
+    if (!shaking) { shaking = true; lastShake = performance.now(); requestAnimationFrame(shakeFrame); }
+  }
+  function shakeFrame(now) {
+    var dt = Math.min(0.05, (now - lastShake) / 1000); lastShake = now;
+    trauma = Math.max(0, trauma - 1.6 * dt);
+    var st = MM.state.settings, k = trauma * trauma * (st.shake / 100);
+    shakeT += dt * 30;
+    var main = $('main');
+    if (trauma <= 0 || k <= 0) { main.style.transform = ''; shaking = false; trauma = 0; return; }
+    main.style.transform = 'translate(' + (12 * k * Math.sin(shakeT * 1.7)).toFixed(2) + 'px,' + (8 * k * Math.sin(shakeT * 2.3)).toFixed(2) + 'px) rotate(' + (1.5 * k * Math.sin(shakeT * 1.1)).toFixed(3) + 'deg)';
+    requestAnimationFrame(shakeFrame);
+  }
+
+  /* One call fires a whole feedback bundle so every event stays in
+     proportion: small (tap, coin), medium (discovery), large (legendary). */
+  var TIERS = { small: { trauma: 0.2, parts: 4 }, medium: { trauma: 0.45, parts: 12 }, large: { trauma: 0.9, parts: 30 } };
+  function feedback(tier, x, y, color) {
+    var T = TIERS[tier] || TIERS.small;
+    shake(T.trauma);
+    if (x != null) sparkles(x, y, T.parts, color);
+  }
+
+  /* ---------- Goo counter that counts up, with a +N pop ---------- */
+  var shownGoo = null, gooAnim = null;
+  function setGooDisplay(target) {
+    var box = $('gooCount');
+    if (shownGoo === null || target < shownGoo || reduced()) { shownGoo = target; box.textContent = target; return; }
+    var diff = target - shownGoo;
+    if (diff === 0) return;
+    var pop = el('span', 'goo-pop', '+' + diff);
+    pop.setAttribute('aria-hidden', 'true');
+    document.querySelector('.goo-box').appendChild(pop);
+    setTimeout(function () { pop.remove(); }, 1000);
+    var from = shownGoo, t0 = performance.now(), dur = Math.min(900, 300 + diff * 15);
+    shownGoo = target;
+    if (gooAnim) cancelAnimationFrame(gooAnim);
+    var step = function (now) {
+      var p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3); // ease-out
+      box.textContent = Math.round(from + (target - from) * e);
+      if (p < 1) gooAnim = requestAnimationFrame(step); else { box.textContent = target; gooAnim = null; }
+    };
+    gooAnim = requestAnimationFrame(step);
   }
   function centerOf(node) { var r = node.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
 
@@ -240,10 +315,10 @@ MM.UI = (function () {
 
   return {
     $: $, el: el, esc: esc, register: register, show: show, currentScreen: currentScreen,
-    updateHeader: updateHeader, bumpGoo: bumpGoo, updateBadges: updateBadges, toast: toast,
+    updateHeader: updateHeader, bumpGoo: bumpGoo, holdToasts: holdToasts, updateBadges: updateBadges, toast: toast,
     modal: modal, confirmBox: confirmBox, anyModal: anyModal, closeTopModal: closeTopModal,
     queueLevelUp: queueLevelUp, flushLevelUps: flushLevelUps,
-    fxInit: fxInit, confetti: confetti, hearts: hearts, sparkles: sparkles, puff: puff, flash: flash, centerOf: centerOf,
+    fxInit: fxInit, confetti: confetti, hearts: hearts, sparkles: sparkles, puff: puff, flash: flash, centerOf: centerOf, shake: shake, feedback: feedback,
     rarityPill: rarityPill, elementPill: elementPill, copyText: copyText
   };
 })();

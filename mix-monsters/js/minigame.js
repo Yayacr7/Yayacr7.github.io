@@ -128,6 +128,24 @@ MM.Games = (function () {
   }
   function quit() { teardown(); closeStage(); }
 
+  /* Pause menu. The game clock and Goo Catch already stop while any popup
+     is open, so the pause popup freezes everything. Opens by itself when
+     you switch tabs or apps, and with Esc or P. */
+  var pauseOpen = false, pauseClosedAt = 0;
+  function pause() {
+    if (!game || game.over || pauseOpen || MM.UI.anyModal()) return;
+    pauseOpen = true;
+    MM.Audio.play('tap');
+    var info = INFO[game.id];
+    var m = MM.UI.modal({ label: 'Paused', html:
+      '<div class="pot-mini pause-big" aria-hidden="true">⏸</div><h2>Paused</h2>' +
+      '<p>' + info.icon + ' ' + info.name + ' · ★ ' + game.score + ' · ⏱ ' + Math.ceil(game.time) + 's left</p>' +
+      '<div class="row"><button class="btn ghost" data-quit>Quit game</button><button class="btn" data-go data-autofocus>▶ Keep playing</button></div>',
+      onClose: function () { pauseOpen = false; pauseClosedAt = Date.now(); } });
+    m.box.querySelector('[data-go]').onclick = function () { m.close(); };
+    m.box.querySelector('[data-quit]').onclick = function () { m.close(); quit(); };
+  }
+
   function end() {
     var g = game;
     teardown();
@@ -369,8 +387,14 @@ MM.Games = (function () {
 
   function init() {
     $('gameQuit').onclick = quit;
+    $('gamePause').onclick = pause;
+    document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); });
+    document.addEventListener('keydown', function (e) {
+      if (!game || game.over || MM.UI.anyModal() || Date.now() - pauseClosedAt < 100) return;
+      if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { e.preventDefault(); pause(); }
+    });
     MM.UI.register('games', { show: renderCards, hide: function () { if (game) quit(); } });
   }
 
-  return { init: init, start: start, quit: quit, powerFor: powerFor, _game: function () { return game; }, _end: function () { if (game) { game.time = 0; end(); } } };
+  return { init: init, start: start, quit: quit, pause: pause, powerFor: powerFor, _game: function () { return game; }, _end: function () { if (game) { game.time = 0; end(); } } };
 })();

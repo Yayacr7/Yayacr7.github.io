@@ -6,7 +6,13 @@
 <title>MIX MONSTERS</title>
 <meta name="description" content="Mix monsters in a colorful lab, discover 147 of them, and learn a true fact with each one. Free, no ads, no accounts.">
 <meta name="theme-color" content="#7b4dff">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='55' r='40' fill='%23ff6fb8' stroke='%232b1d3a' stroke-width='6'/%3E%3Ccircle cx='36' cy='50' r='9' fill='white'/%3E%3Ccircle cx='64' cy='50' r='9' fill='white'/%3E%3Ccircle cx='37' cy='52' r='4'/%3E%3Ccircle cx='65' cy='52' r='4'/%3E%3Cpath d='M38 68 Q50 78 62 68' stroke='%232b1d3a' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:title" content="MIX MONSTERS">
+<meta property="og:description" content="Mix monsters, discover 147 of them, and learn a real fact with each. Free, no ads, no accounts.">
+<meta property="og:image" content="https://yayacr7.github.io/mix-monsters/icons/cover-1200x630.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -137,6 +143,7 @@
       <div class="game-stage" id="gameStage" hidden>
         <div class="game-hud">
           <button class="btn small ghost" id="gameQuit">✕ Quit</button>
+          <button class="btn small ghost" id="gamePause" aria-label="Pause">⏸ Pause</button>
           <span id="gameScore">0</span>
           <span id="gameTime">60</span>
         </div>
@@ -186,6 +193,12 @@
           <label class="set"><span>Read-aloud button (🔊)</span><input type="checkbox" id="setRead"></label>
           <label class="set"><span>Reduced motion</span><input type="checkbox" id="setMotion"></label>
           <label class="set"><span>Skip the mix animation</span><input type="checkbox" id="setSkip"></label>
+          <label class="set"><span>Screen shake <small id="shakeVal">100%</small></span><input type="range" id="setShake" min="0" max="100" step="25"></label>
+          <label class="set"><span>Gentle flashes (no bright white flash)</span><input type="checkbox" id="setCalm"></label>
+        </div>
+        <div class="set-actions">
+          <button class="btn ghost" id="backupBtn">💾 Back up my lab</button>
+          <button class="btn ghost" id="restoreBtn">📥 Restore a backup</button>
         </div>
         <div class="set-actions">
           <button class="btn ghost" id="replayTut">Show the tutorial again</button>

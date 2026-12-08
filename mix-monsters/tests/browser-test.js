@@ -98,7 +98,8 @@ async function closeModals(page) { await page.evaluate(() => { let n = 0; while 
       for (const r of MM.RECIPE_DATA) {
         MM.state.discovered[r[0]] = 1; MM.state.discovered[r[1]] = 1; delete MM.state.discovered[r[2]];
         MM.Lab.mix(r[0], r[1]);
-        await new Promise(res => setTimeout(res, 5));
+        // Rare finds wait 0.14s (wind-up) before the reveal: wait for it.
+        for (let t = 0; t < 80 && !document.querySelector('.reveal h2'); t++) await new Promise(res => setTimeout(res, 5));
         const title = document.querySelector('.reveal h2');
         if (!MM.state.discovered[r[2]] || !title || title.textContent !== MM.MONSTERS[r[2]].name) bad.push(r.join('+'));
         while (document.querySelector('.modal-back')) document.querySelector('.modal-back').remove();
@@ -398,7 +399,7 @@ async function closeModals(page) { await page.evaluate(() => { let n = 0; while 
     const { ctx, page } = await fresh(browser);
     await start(page);
     await page.evaluate(() => { MM.state.discovered.steam_puff = 1; MM.state.settings.skipMix = true; MM.state.seenMixAnim = true; MM.Lab.mix('steam_puff', 'steam_puff'); });
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(300); // reveal comes after the 0.14s wind-up
     ok(await page.locator('.modal-back.reveal.secret').count() === 1 && (await page.textContent('.new-banner')) === 'SECRET MONSTER!', 'secret self-mix gets the special reveal');
     await page.waitForTimeout(700);
     ok(await page.locator('.toast').count() === 0, 'trophy toasts wait until the reveal is closed');
