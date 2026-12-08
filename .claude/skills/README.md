@@ -1,4 +1,4 @@
-# Game skills for Skyforge Champions
+# Game skills from awesome-gamedev-agent-skills
 
 Seven Agent Skills that Claude Code loads when it works on the game at the site root
 (a browser game in one `index.html`, drawn in 3D with three.js r187).
@@ -17,8 +17,21 @@ Source: [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev
 commit `38c4a02` (Dec 8, 2026), copied unmodified. Apache License 2.0: see
 `LICENSE-awesome-gamedev-agent-skills` and `NOTICE-awesome-gamedev-agent-skills` in this folder.
 
-The rest of that collection (Godot, Unity, Unreal, Roblox, Defold, Ebitengine and genre skills) was
-left out on purpose: the game uses none of those engines.
+Added Dec 8, 2026 (same commit `38c4a02`, copied unmodified), 25 more for browser games and the replica:
 
-To update: clone the source repository, read what changed, and copy the same seven folders over
-these ones.
+| Group | Skills |
+| --- | --- |
+| Web engines | `threejs-gltf-loading`, `phaser-core`, `phaser-arcade-physics`, `pixijs-rendering` |
+| Any engine | `game-ai`, `ai-behavior-trees-utility-ai`, `procedural-gen`, `dialogue-systems`, `audio-design`, `shader-programming`, `physics-tuning`, `level-design`, `input-systems`, `game-ui-ux`, `create-game-assets` |
+| Genres | `platformer`, `roguelike`, `rpg`, `fps-shooter`, `tower-defense`, `card-game`, `visual-novel`, `survival-crafting`, `puzzle` |
+| Workflow | `game-jam` |
+
+Left out on purpose: the 44 Godot, Unity, Unreal, Roblox, Bevy, pygame, LÖVE, Defold and Ebitengine
+skills (no game here uses those engines), `steam-publish` (not selling on Steam), and the router,
+`prototype-fast` and `game-docs` (the game studio's `/prototype` and `design/game-brief.md` already do
+those jobs; two competing flows would confuse which one runs).
+
+The other skills in this folder (`prototype`, `start`, `cut`...) come from Claude Code Game Studios
+(MIT, see `../LICENSE-claude-code-game-studios`).
+
+To update: clone the source repository, read what changed, and copy the same 32 folders over these ones.
