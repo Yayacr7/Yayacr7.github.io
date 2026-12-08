@@ -23,6 +23,7 @@ MM.Book = (function () {
     });
     renderFilters();
     var grid = $('bookGrid'); grid.innerHTML = '';
+    stopLazy();
     var list = MM.MONSTER_LIST.filter(function (m) {
       return (elFilter === 'all' || m.element === elFilter) && (rarFilter === 'all' || m.rarity === rarFilter);
     });
@@ -32,7 +33,7 @@ MM.Book = (function () {
       var c = el('button', 'bcard ' + m.rarity + (known ? ' known' : ' unknown'));
       c.appendChild(el('span', 'num', '#' + m.num));
       c.appendChild(el('span', 'rar r-' + m.rarity, '<span aria-hidden="true">' + MM.RARITIES[m.rarity].icon + '</span>'));
-      c.appendChild(MM.Render.img(m.id, 80, { silhouette: !known }));
+      c.appendChild(lazyImg(m.id, 80, { silhouette: !known }));
       c.appendChild(el('span', '', known ? esc(m.name) : '???'));
       if (known && s.unseen[m.id]) c.appendChild(el('span', 'hinted', 'NEW!'));
       if (!known && s.hints[m.id]) c.appendChild(el('span', 'hinted', '🔍 hint'));
@@ -40,6 +41,62 @@ MM.Book = (function () {
       c.onclick = function () { if (known) openCard(m.id); else openUnknown(m.id); };
       grid.appendChild(c);
     });
+    startLazy(grid);
+  }
+
+  /* Pictures are drawn the first time they are needed (about 2x the work of
+     the old flat style), so a full Book would freeze a slow phone for
+     seconds. Draw the first screen now, cards near the view as you scroll,
+     and the rest a few at a time in the background. */
+  var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  var lazyObs = null, lazyTimer = null, lazyList = [];
+  function lazyImg(id, size, opts) {
+    var im = document.createElement('img');
+    im.src = BLANK; im.width = size; im.height = size; im.draggable = false;
+    im.alt = opts.silhouette ? 'Unknown monster' : MM.MONSTERS[id].name;
+    im.className = 'mon-img';
+    im._mm = [id, size, opts];
+    return im;
+  }
+  function fillImg(im) {
+    if (!im._mm) return;
+    var a = im._mm; im._mm = null;
+    im.src = MM.Render.url(a[0], a[1], a[2]);
+    if (lazyObs) lazyObs.unobserve(im);
+  }
+  function scroller(node) {
+    for (var n = node.parentElement; n && n !== document.body; n = n.parentElement) {
+      var oy = getComputedStyle(n).overflowY;
+      if (oy === 'auto' || oy === 'scroll') return n;
+    }
+    return null;
+  }
+  function stopLazy() {
+    if (lazyObs) lazyObs.disconnect();
+    lazyObs = null; clearTimeout(lazyTimer); lazyList = [];
+  }
+  function startLazy(grid) {
+    lazyList = Array.prototype.slice.call(grid.querySelectorAll('img.mon-img'));
+    var root = scroller(grid);
+    // Fill what is on screen right now (one layout read), so nothing flashes blank.
+    var bottom = (root ? root.getBoundingClientRect().bottom : window.innerHeight) + 40;
+    lazyList.forEach(function (im) { if (im.getBoundingClientRect().top < bottom) fillImg(im); });
+    if ('IntersectionObserver' in window) {
+      lazyObs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { if (e.isIntersecting) fillImg(e.target); });
+      }, { root: root, rootMargin: '600px 0px' });
+      lazyList.forEach(function (im) { if (im._mm) lazyObs.observe(im); });
+    }
+    // Background fill only in idle time, so scrolling never stutters.
+    var idle = window.requestIdleCallback;
+    var trickle = function (deadline) {
+      var left = lazyList.filter(function (im) { return im._mm; });
+      if (!left.length) { stopLazy(); return; }
+      var i = 0;
+      do { fillImg(left[i++]); } while (i < left.length && deadline && deadline.timeRemaining() > 10);
+      lazyTimer = setTimeout(function () { if (idle) idle(trickle, { timeout: 1500 }); else trickle(null); }, idle ? 0 : 120);
+    };
+    lazyTimer = setTimeout(function () { if (idle) idle(trickle, { timeout: 1500 }); else trickle(null); }, 300);
   }
 
   function renderFilters() {
@@ -178,7 +235,7 @@ MM.Book = (function () {
   }
 
   function init() {
-    MM.UI.register('book', { show: render });
+    MM.UI.register('book', { show: render, hide: stopLazy });
   }
 
   return { init: init, render: render, openCard: openCard };
