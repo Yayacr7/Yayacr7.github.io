@@ -136,12 +136,15 @@ did not change: every rule, timer, hitbox and AI decision still runs on the
 same fighting line, so moves, reach, combos and online play work exactly as
 before. Only the drawing is new.
 
-- **Simple shapes for now.** Each champion is built from cylinders, spheres
-  and boxes in their own costume colours (suit, skin, gloves, boots, hair,
-  cape, trunks, chest emblem), with a head piece for their head type: hair,
-  helmets, cowls with ears, hoods, hats, masks, horns. Body sizes carry over.
-  The shapes are driven by the same pose rig as the 2D drawings, so every
-  punch, kick, throw, flying attack, super and knockdown animates as before.
+- **One body with a skeleton per champion.** Each champion is a single
+  skinned mesh with 23 bones in their own costume colours (suit, skin,
+  gloves, boots, cuffs, trunks, belt, chest emblem). Arms and legs are one
+  smooth tube each that bends at the elbow and knee, with a rounded chest,
+  shoulders and boots; the head piece for their head type (hair, helmets,
+  cowls with ears, hoods, hats, masks, horns) and the cape sit on top. Body
+  sizes carry over. The bones are driven by the same pose rig as the 2D
+  drawings, so every punch, kick, throw, flying attack, super and knockdown
+  animates as before. See "Skinned champions" below.
 - **Third-person camera.** It sits behind your fighter and off to one side,
   far enough round that the gap between you stays readable. A line on the
   floor shows how far your punch reaches and turns gold when the opponent is
@@ -162,8 +165,89 @@ before. Only the drawing is new.
   stays in 2D by itself and Settings says why. In 2D the 3D file is never
   downloaded.
 - three.js r187 (MIT) is in `vendor/three/`, cut down to the parts the game
-  uses and minified (560 KB, about 140 KB over the network). Rebuild it with
-  `vendor/three/build.mjs`. No CDN.
+  uses and minified, with the champion body and the glow passes baked in
+  (688 KB, about 183 KB over the network). Rebuild it with `vendor/three/build.mjs`. No CDN.
+
+### Skinned champions (December 2026)
+
+The 3D champions used to be about 25 separate shapes each (and an ink
+outline for most of them), which cost about 50 draw calls per champion.
+Each one is now a single body with a skeleton:
+
+- **The body** (`vendor/three/body.mjs`) is one mesh of 2,883 vertices and
+  4,068 triangles with 23 bones. Arms and legs are single tubes whose skin is
+  shared between the two bones around the elbow and knee, so they bend
+  smoothly instead of meeting at a ball joint. The chest, shoulders, hips
+  and boots are rounded. Costume colours are a colour slot on every vertex,
+  painted per champion; parts a champion does not wear (trunks, emblem) are
+  folded away inside the chest.
+- **Skeletal animation without clips.** The game moves the 23 bones every
+  frame from its own pose rig, so nothing was re-animated and every move,
+  super and knockdown works as before. three.js does the skinning on the
+  GPU (its built-in SkinnedMesh), and the ink outline is a skinned shell too.
+- **meshoptimizer 1.3.0** (MIT) prepares the body when the 3D file is built,
+  not in the browser: `simplifyWithAttributes` makes the low-detail body
+  (1,829 triangles, keeping colour edges and the bend weights), and
+  `reorderMesh` orders the triangles and vertices for the GPU's caches. The
+  low-detail body is used for after-images, with Detail off, and when Auto
+  has lowered the resolution below 80%.
+- **Measured in Chromium (software GPU):** the two champions went from
+  about 105 draw calls a frame to about 26. Whole scenes: 116 to 35 on the
+  plain arena, 164 to 68 on Hulk's, 242 to 192 in Gotham, where the city is
+  most of the cost. The whole 3D frame went from about 2.4-2.8 ms to
+  2.2-2.4 ms. Not measured on a real phone or GPU.
+- **Not used:** ozz-animation (a C++ library for playing animation clips;
+  the game has no clips, and three.js already skins meshes in the browser),
+  and meshoptimizer's compression (for a mesh this small its decoder would
+  cost about as much download as it saves).
+
+### Ultra 3D (December 2026)
+
+Settings has a **3D effects** choice: Auto, Ultra, High or Low. Auto starts
+at Ultra on a computer and High on a touch screen. If the frame rate drops,
+it lowers the 3D effects first, before resolution and the 2D effects, and
+raises them again last when the game keeps up.
+
+| Level | What you get |
+|---|---|
+| **Ultra** | sun shadows (2048 map), rim light, glow (bloom), 3D sparks, dust and debris |
+| **High** | sun shadows (1024 map), rim light, 3D sparks, dust and debris |
+| **Low** | the plain 3D view, low-detail bodies, flat sparks |
+
+- **Real shadows.** The sun casts the champions' shadows (body, head,
+  hats, cape) onto the platform. The shadow camera is fitted to the
+  platform, and the sun is raised so shadows land on the deck instead of
+  stretching off it. The old soft blob stays under the feet as a contact
+  shadow.
+- **Rim light.** A thin bright edge in the arena's sky colour runs round
+  every champion's silhouette, added to the toon shader after lighting, so a
+  black suit still reads against a night sky.
+- **Glow (Ultra).** three.js's own EffectComposer, UnrealBloomPass and
+  OutputPass, drawn into a multisampled float buffer so edges stay smooth.
+  The sun, neon rings, energy beams, auras and sparks glow.
+- **3D sparks, dust and debris.** Every spark the game makes also flies in
+  3D: bright streaks fly out in depth and bounce on the platform, and hard
+  landings throw up dust and chunks of the platform. They freeze in the
+  game's hit stop and slow in its slow motion. The flat sparks they replace
+  are not drawn. All of them together are three instanced draw calls.
+- **Smoother shake** (from the game-feel skill). The camera moves by the
+  square of the shake along smooth waves at unrelated speeds, with a little
+  roll, instead of a random jump every frame.
+- **Cheaper city** (from the performance-optimization skill). The skyline,
+  its lit windows and the cloud puffs are instanced meshes, so Gotham's
+  city went from about 150 draw calls to 3. The clouds now drift slowly
+  round the platform.
+- **Measured in Chromium with a software GPU** (three arenas, same fight):
+
+  | Arena | Before | Low | High | Ultra |
+  |---|---|---|---|---|
+  | Plain arena | 35 | 35 | 47 | 61 |
+  | Gotham | 172 | 43 | 58 | 72 |
+  | Hulk's arena | 84 | 36 | 47 | 62 |
+
+  These are draw calls per frame. With software rendering, Ultra roughly
+  halves the frame rate (glow and shadows are drawn by the CPU there). Not
+  measured on a real GPU or phone.
 
 ### Credits are worth ten times more
 
