@@ -1,0 +1,9 @@
+<!doctype html><html><body style="background:#fff6e0;margin:0;font:11px sans-serif">
+<div id="g" style="display:grid;grid-template-columns:repeat(15,96px);gap:2px"></div>
+<script src="../js/monsters.js"></script><script src="../js/recipes.js"></script><script src="../js/renderer.js"></script>
+<script>
+var g=document.getElementById('g');
+MM.MONSTER_LIST.forEach(function(m){var d=document.createElement('div');d.style.textAlign='center';d.appendChild(MM.Render.img(m.id,90,{scale:1}));d.appendChild(document.createElement('br'));d.appendChild(document.createTextNode(m.name));g.appendChild(d);});
+var d=document.createElement('div');d.appendChild(MM.Render.img('fire',90,{scale:1,outfit:{hat:'hat_wizard',acc:'acc_bowtie'}}));g.appendChild(d);
+d=document.createElement('div');d.appendChild(MM.Render.img('cloud_whale',90,{scale:1,silhouette:true}));g.appendChild(d);
+</script></body></html>
