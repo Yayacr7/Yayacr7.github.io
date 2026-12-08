@@ -165,8 +165,8 @@ before. Only the drawing is new.
   stays in 2D by itself and Settings says why. In 2D the 3D file is never
   downloaded.
 - three.js r187 (MIT) is in `vendor/three/`, cut down to the parts the game
-  uses and minified, with the champion body baked in (665 KB, about 178 KB
-  over the network). Rebuild it with `vendor/three/build.mjs`. No CDN.
+  uses and minified, with the champion body and the glow passes baked in
+  (688 KB, about 183 KB over the network). Rebuild it with `vendor/three/build.mjs`. No CDN.
 
 ### Skinned champions (December 2026)
 
@@ -200,6 +200,54 @@ Each one is now a single body with a skeleton:
   the game has no clips, and three.js already skins meshes in the browser),
   and meshoptimizer's compression (for a mesh this small its decoder would
   cost about as much download as it saves).
+
+### Ultra 3D (December 2026)
+
+Settings has a **3D effects** choice: Auto, Ultra, High or Low. Auto starts
+at Ultra on a computer and High on a touch screen. If the frame rate drops,
+it lowers the 3D effects first, before resolution and the 2D effects, and
+raises them again last when the game keeps up.
+
+| Level | What you get |
+|---|---|
+| **Ultra** | sun shadows (2048 map), rim light, glow (bloom), 3D sparks, dust and debris |
+| **High** | sun shadows (1024 map), rim light, 3D sparks, dust and debris |
+| **Low** | the plain 3D view, low-detail bodies, flat sparks |
+
+- **Real shadows.** The sun casts the champions' shadows (body, head,
+  hats, cape) onto the platform. The shadow camera is fitted to the
+  platform, and the sun is raised so shadows land on the deck instead of
+  stretching off it. The old soft blob stays under the feet as a contact
+  shadow.
+- **Rim light.** A thin bright edge in the arena's sky colour runs round
+  every champion's silhouette, added to the toon shader after lighting, so a
+  black suit still reads against a night sky.
+- **Glow (Ultra).** three.js's own EffectComposer, UnrealBloomPass and
+  OutputPass, drawn into a multisampled float buffer so edges stay smooth.
+  The sun, neon rings, energy beams, auras and sparks glow.
+- **3D sparks, dust and debris.** Every spark the game makes also flies in
+  3D: bright streaks fly out in depth and bounce on the platform, and hard
+  landings throw up dust and chunks of the platform. They freeze in the
+  game's hit stop and slow in its slow motion. The flat sparks they replace
+  are not drawn. All of them together are three instanced draw calls.
+- **Smoother shake** (from the game-feel skill). The camera moves by the
+  square of the shake along smooth waves at unrelated speeds, with a little
+  roll, instead of a random jump every frame.
+- **Cheaper city** (from the performance-optimization skill). The skyline,
+  its lit windows and the cloud puffs are instanced meshes, so Gotham's
+  city went from about 150 draw calls to 3. The clouds now drift slowly
+  round the platform.
+- **Measured in Chromium with a software GPU** (three arenas, same fight):
+
+  | Arena | Before | Low | High | Ultra |
+  |---|---|---|---|---|
+  | Plain arena | 35 | 35 | 47 | 61 |
+  | Gotham | 172 | 43 | 58 | 72 |
+  | Hulk's arena | 84 | 36 | 47 | 62 |
+
+  These are draw calls per frame. With software rendering, Ultra roughly
+  halves the frame rate (glow and shadows are drawn by the CPU there). Not
+  measured on a real GPU or phone.
 
 ### Credits are worth ten times more
 
