@@ -14,7 +14,7 @@ window.CONFIG = {
   ground_drag: { value: 18, min: 2, max: 60, step: 1 },        // m/s² that bleeds extra speed after landing
   jump_speed: { value: 13, min: 5, max: 25, step: 0.5 },       // m/s upward on jump
   air_accel: { value: 9, min: 0, max: 30, step: 0.5 },         // m/s² of steering while in the air
-  air_turn: { value: 1.3, min: 0, max: 4, step: 0.1 },         // rad/s the air velocity bends toward your heading
+  air_turn: { value: 2.2, min: 0, max: 4, step: 0.1 },         // rad/s the air velocity bends toward your heading
   max_speed: { value: 62, min: 20, max: 120, step: 1 },        // m/s hard cap
   turn_rate: { value: 2.4, min: 0.5, max: 5, step: 0.1 },      // rad/s heading turn on A/D or arrows
 
@@ -25,6 +25,9 @@ window.CONFIG = {
   swing_pump: { value: 11, min: 0, max: 40, step: 0.5 },       // m/s² added by holding forward on a swing
   zip_speed: { value: 26, min: 0, max: 60, step: 1 },          // m/s the cable reels in while Space is held
   release_boost: { value: 7, min: 0, max: 25, step: 0.5 },     // m/s added along your motion when you let go
+  wall_climb: { value: 14, min: 0, max: 30, step: 0.5 },       // m/s up while pressed against a wall in the air
+  auto_forward: { value: 0.7, min: 0, max: 1, step: 0.05 },   // 0-1: how much you push forward by yourself in the air and on a swing
+  aim_assist: { value: 0.45, min: 0, max: 1, step: 0.05 },     // 0-1: how much the cable leans toward the next drop
   release_lift: { value: 4, min: 0, max: 15, step: 0.5 },      // m/s up added when you let go while rising
 
   // Route and clock
@@ -32,8 +35,11 @@ window.CONFIG = {
   drop_gap_min: { value: 85, min: 40, max: 200, step: 5 },     // m, shortest gap between drops
   drop_gap_max: { value: 150, min: 60, max: 300, step: 5 },    // m, longest gap between drops
   par_speed: { value: 17, min: 8, max: 40, step: 0.5 },        // m/s you must average for the time given per drop
-  par_spare: { value: 5, min: 0, max: 20, step: 0.5 },         // s extra per drop on top of distance / par_speed
-  drop_radius: { value: 5, min: 2, max: 10, step: 0.5 },       // m, how close counts as delivered
+  par_spare: { value: 8, min: 0, max: 20, step: 0.5 },         // s extra per drop on top of distance / par_speed
+  gold_frac: { value: 0.27, min: 0.1, max: 1, step: 0.01 },    // finish within this share of the full clock for Gold (a guess, not tuned with players)
+  silver_frac: { value: 0.36, min: 0.1, max: 1, step: 0.01 },  // ... for Silver; slower is Bronze
+  drop_radius: { value: 7, min: 2, max: 15, step: 0.5 },       // m, how close (sideways) counts as delivered
+  drop_height: { value: 120, min: 3, max: 250, step: 1 },     // m above the ring: fly through the light beam at any height up to this
 
   // Camera
   cam_dist: { value: 7.5, min: 3, max: 20, step: 0.5 },        // m behind the courier at rest

@@ -34,9 +34,9 @@ const STEP = 1 / 60;            // simulation step in seconds; motion is per sec
 let W = 1280, H = 720;          // logical size of the HUD; follows the window's shape
 const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 const TITLE = 'Skyline Courier';
-const CONTROLS = ['W / Up: run   ·   A D / Left Right: turn',
-  'Hold Shift or left mouse: cable swing   ·   let go: fling',
-  'Space: jump (on a swing: reel in)   ·   click: mouse look   ·   P: pause'];
+const CONTROLS = ['Hold left mouse (or Shift): swing, even from a roof   ·   let go: fling',
+  'Mouse or A D: steer   ·   W: run on a roof   ·   Space: jump / reel in',
+  'Fly through the light beam to drop the parcel   ·   the cable aims for you   ·   P: pause'];
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
 const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
 let seed;
@@ -56,7 +56,8 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const worldCanvas = document.getElementById('world');
 let S = 1; // HUD scale: logical px to CSS px
-let renderer = null;
+let renderer = null, composer = null, gradePass = null; // composer: the computer-only camera look (see makePost)
+const reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 try {
   renderer = new THREE.WebGLRenderer({ canvas: worldCanvas, antialias: !CHEAP, powerPreference: 'high-performance' });
 } catch (e) { renderer = null; }
@@ -74,6 +75,7 @@ function fit() {
   if (renderer) {
     renderer.setPixelRatio(CHEAP ? 0.5 : Math.min(r, touchMode ? 1.5 : 2)); // tablets and phones: fewer pixels, steadier frames
     renderer.setSize(w, h, false);
+    sizePost();
   }
   if (cam) { cam.aspect = w / h; cam.updateProjectionMatrix(); }
 }
@@ -1230,7 +1232,7 @@ function reset() {
     p: new V3(s.x, s.y, s.z), v: new V3(), yaw: route.startYaw, pitch: 0.16,
     grounded: true, attached: false, anchor: new V3(), L: 0, swingHeldPrev: false, retry: 0,
     next: 0, timeLeft: route.pars[0] || 30, elapsed: 0, clockOn: false, chain: 0, bestChain: 0,
-    hintStep: 0, flash: '', flashT: 0, swings: 0, releases: 0, speed: 0, anim: 0, done: false, medal: '',
+    hintStep: 0, wallT: 0, aim: null, aimT: 0, flash: '', flashT: 0, swings: 0, releases: 0, speed: 0, anim: 0, done: false, medal: '',
   };
   mouseLook.yaw = 0; mouseLook.pitch = 0;
   pads.forEach((pd, i) => { pd.g.visible = false; pd.g.position.copy(route.pts[i] || new V3(0, -999, 0)); });
@@ -1249,14 +1251,19 @@ function showPads() {
 // ---- Physics ------------------------------------------------------------------------------
 const _d = new V3(), _f = new V3(), _o = new V3(), _hit = new V3();
 function heading(st) { return _f.set(Math.sin(st.yaw), 0, Math.cos(st.yaw)); }
-function tryAttach(st) {
+function tryAttach(st, dry) { // dry: only say where the cable would go (the aim ring)
   const range = tune.cable_range;
   _o.set(st.p.x, st.p.y + 1.5, st.p.z);
   let bestScore = Infinity, found = false;
   // aim where you are heading, leaning toward where you are moving when fast
   const hv = Math.hypot(st.v.x, st.v.z);
-  const baseYaw = hv > 10 ? Math.atan2(lerp(Math.sin(st.yaw), st.v.x / hv, 0.4), lerp(Math.cos(st.yaw), st.v.z / hv, 0.4)) : st.yaw;
-  for (const off of [0, 0.3, -0.3, 0.6, -0.6, 1.0, -1.0]) for (const pitchDeg of [50, 40, 60, 32, 70, 80, 86]) {
+  let baseYaw = hv > 10 ? Math.atan2(lerp(Math.sin(st.yaw), st.v.x / hv, 0.4), lerp(Math.cos(st.yaw), st.v.z / hv, 0.4)) : st.yaw;
+  const tp = route.pts[st.next];
+  if (tp && tune.aim_assist > 0) { // lean the cable toward the next drop (only if it is roughly ahead)
+    let da = Math.atan2(tp.x - st.p.x, tp.z - st.p.z) - baseYaw; da = Math.atan2(Math.sin(da), Math.cos(da));
+    if (Math.abs(da) < 1.6) baseYaw += da * tune.aim_assist;
+  }
+  for (const off of [0, 0.3, -0.3, 0.6, -0.6, 1.0, -1.0, 1.4, -1.4]) for (const pitchDeg of [50, 40, 60, 32, 70, 80, 86]) {
     const pr = pitchDeg * Math.PI / 180, a = baseYaw + off;
     _d.set(Math.sin(a) * Math.cos(pr), Math.sin(pr), Math.cos(a) * Math.cos(pr));
     const t = castRay(_o, _d, range);
@@ -1266,6 +1273,7 @@ function tryAttach(st) {
     const score = Math.abs(off) * 40 + Math.abs(pitchDeg - 48) * 0.6 + Math.abs(t - 32) * 0.3 + (t < 8 ? 25 : 0);
     if (score < bestScore) { bestScore = score; found = true; _hit.copy(_o).addScaledVector(_d, t); }
   }
+  if (dry) return found ? _hit.clone() : null;
   if (!found) return false;
   st.anchor.copy(_hit); st.attached = true;
   st.L = Math.max(4, st.anchor.distanceTo(_o.set(st.p.x, st.p.y + 1, st.p.z)) * tune.cable_take_up);
@@ -1294,9 +1302,9 @@ function collide(st) {
     if (oy <= ox && oy <= oz && top - p.y < 1.2 + Math.max(0, -st.v.y) * STEP * 2) { // on the roof
       p.y = top; if (st.v.y < 0) st.v.y = 0; landed = true;
     } else if (ox < oz) {
-      p.x += (p.x < b.cx ? -ox : ox); st.v.x *= -0.05;
+      p.x += (p.x < b.cx ? -ox : ox); st.v.x *= -0.05; st.wallT = 0.2; // touching a wall: you can run up it
     } else {
-      p.z += (p.z < b.cz ? -oz : oz); st.v.z *= -0.05;
+      p.z += (p.z < b.cz ? -oz : oz); st.v.z *= -0.05; st.wallT = 0.2;
     }
   }
   if (p.y <= 0) { p.y = 0; if (st.v.y < 0) st.v.y = 0; landed = true; }
@@ -1320,8 +1328,12 @@ function physics(st, dt) {
   // cable: fire on press, keep trying while held, let go to fling
   if (swingHeld && !st.attached) {
     if (!st.swingHeldPrev || --st.retry <= 0) {
-      st.retry = 8;
-      if (!tryAttach(st) && !st.swingHeldPrev) { st.flash = 'No wall in reach: face a tower'; st.flashT = 1.2; }
+      st.retry = 6;
+      if (st.grounded && !st.swingHeldPrev) { // one button: on a roof or the street, swing first hops you up
+        st.v.y = tune.jump_speed; st.grounded = false;
+        if (Math.hypot(st.v.x, st.v.z) < tune.run_speed * 0.6) { st.v.x += Math.sin(st.yaw) * tune.run_speed * 0.6; st.v.z += Math.cos(st.yaw) * tune.run_speed * 0.6; }
+      }
+      if (!tryAttach(st) && !st.swingHeldPrev && !st.grounded) { st.flash = 'Nothing to hang on here: steer toward taller buildings'; st.flashT = 1.2; }
     }
   }
   if (!swingHeld && st.attached) release(st);
@@ -1330,6 +1342,8 @@ function physics(st, dt) {
   if (pressed('Space') && st.grounded && !st.attached) { st.v.y = tune.jump_speed; st.grounded = false; tone(330, 0.07, 'triangle', 0.1, 520); }
 
   if (!st.grounded || st.attached) st.v.y -= tune.gravity * dt;
+  // run up a wall you are pressed against (no more getting stuck at the foot of a taller building)
+  if (st.wallT > 0) { st.wallT -= dt; if (fwd >= 0 && !st.grounded) { st.v.y = Math.max(st.v.y, tune.wall_climb); if (st.attached) st.L = Math.max(4, st.L - tune.wall_climb * dt); } }
   const hs = Math.hypot(st.v.x, st.v.z);
   if (st.grounded && !st.attached) {
     // run along the heading; extra speed from a landing bleeds away
@@ -1338,7 +1352,8 @@ function physics(st, dt) {
     const dx = tx - st.v.x, dz = tz - st.v.z, dl = Math.hypot(dx, dz);
     if (dl > 0) { const k = Math.min(1, rate / dl); st.v.x += dx * k; st.v.z += dz * k; }
   } else {
-    st.v.x += f.x * Math.max(0, fwd) * tune.air_accel * dt; st.v.z += f.z * Math.max(0, fwd) * tune.air_accel * dt;
+    const fa = fwd < 0 ? 0 : Math.max(fwd, tune.auto_forward); // in the air you keep going forward by yourself
+    st.v.x += f.x * fa * tune.air_accel * dt; st.v.z += f.z * fa * tune.air_accel * dt;
     if (hs > 2 && fwd >= 0) { // the path bends toward where you face
       const va = Math.atan2(st.v.x, st.v.z);
       let da = st.yaw - va; da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -1346,8 +1361,20 @@ function physics(st, dt) {
       const nx = st.v.x * c + st.v.z * s, nz = -st.v.x * s + st.v.z * c; st.v.x = nx; st.v.z = nz;
     }
   }
+  if (!st.attached && !st.grounded && hs > 4 && tune.aim_assist > 0) { // near the light beam, your flight bends into it
+    const tp = route.pts[st.next];
+    if (tp) {
+      const dx = tp.x - st.p.x, dz = tp.z - st.p.z, dd = Math.hypot(dx, dz);
+      let da = Math.atan2(dx, dz) - Math.atan2(st.v.x, st.v.z); da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (dd < 80 && Math.abs(da) < 1.3) {
+        const rr = clamp(da, -tune.aim_assist * 3 * dt, tune.aim_assist * 3 * dt), c = Math.cos(rr), sn = Math.sin(rr);
+        const nx = st.v.x * c + st.v.z * sn, nz = -st.v.x * sn + st.v.z * c; st.v.x = nx; st.v.z = nz;
+      }
+    }
+  }
   if (st.attached) {
-    st.v.x += f.x * Math.max(0, fwd) * tune.swing_pump * dt; st.v.z += f.z * Math.max(0, fwd) * tune.swing_pump * dt;
+    const fp = fwd < 0 ? 0 : Math.max(fwd, tune.auto_forward);
+    st.v.x += f.x * fp * tune.swing_pump * dt; st.v.z += f.z * fp * tune.swing_pump * dt;
     if (spaceHeld) st.L = Math.max(4, st.L - tune.zip_speed * dt);
   }
   const sp = st.v.length(); if (sp > tune.max_speed) st.v.multiplyScalar(tune.max_speed / sp);
@@ -1456,13 +1483,51 @@ function buildFigures() {
 }
 function labelAt(x, y, z) { const v = new V3(x, y, z).project(cam); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, ok: v.z < 1 }; }
 
+// ---- Camera look on computers: soft glow on bright things, a film grade, vignette and a speed blur.
+// Phones, tablets and headless checks skip it (LITE / CHEAP) and draw straight to the screen.
+const GRADE = {
+  uniforms: { tDiffuse: { value: null }, speed: { value: 0 }, aspect: { value: 16 / 9 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float speed; uniform float aspect; varying vec2 vUv;
+    void main() {
+      vec2 d = vUv - 0.5; vec3 c = texture2D(tDiffuse, vUv).rgb;
+      if (speed > 0.001) { vec3 acc = c; for (int i = 1; i < 6; i++) acc += texture2D(tDiffuse, vUv - d * speed * float(i) * 0.012).rgb; c = acc / 6.0; }
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, 1.12);                 // a little richer colour
+      c = (c - 0.5) * 1.06 + 0.5;                // a little more contrast
+      c += vec3(0.02, 0.006, -0.014) * smoothstep(0.45, 1.0, l) + vec3(-0.008, 0.0, 0.014) * (1.0 - smoothstep(0.0, 0.4, l));
+      float v = smoothstep(0.95, 0.3, length(d * vec2(aspect, 1.0)));
+      c *= mix(0.8, 1.0, v);
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    }`,
+};
+function sizePost() {
+  if (!composer) return;
+  composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
+  gradePass.uniforms.aspect.value = innerWidth / innerHeight;
+}
+function makePost() {
+  if (!THREE.EffectComposer || params.get('post') === '0') return;
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+  composer = new THREE.EffectComposer(renderer, rt);
+  composer.addPass(new THREE.RenderPass(scene3, cam));
+  composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.45, 0.9));
+  composer.addPass(new THREE.OutputPass());
+  gradePass = new THREE.ShaderPass(GRADE); composer.addPass(gradePass);
+  sizePost();
+}
 function drawWorld() {
   if (!renderer) return;
+  if (!composer && !CHEAP && !LITE && !drawWorld.tried) { drawWorld.tried = true; makePost(); }
   skyMesh.position.set(cam.position.x, 0, cam.position.z); // horizon at street level, not at the camera's height
   aimSun(scene === 'title' ? 380 : 150);
   if (waterMat) waterMat.normalMap.offset.set(visT * 0.004, visT * 0.003);
   if (tickerMat) tickerMat.map.offset.x = visT * 0.08;
-  renderer.render(scene3, cam);
+  if (composer) {
+    const sp = scene === 'play' && state ? state.speed : 0;
+    gradePass.uniforms.speed.value = reduceMotion ? 0 : clamp((sp - 30) / 35, 0, 1);
+    composer.render();
+  } else renderer.render(scene3, cam);
 }
 function hudClear() { ctx.clearRect(0, 0, W, H); }
 const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`; };
@@ -1501,10 +1566,15 @@ function drawHUD(st) {
   text(`${Math.round(st.speed * 3.6)} km/h`, 32, 38, 24, '#ffffff', 'left', '700');
   text(st.chain > 0 ? `Chain x${st.chain}` : (st.attached ? 'Swinging' : st.grounded ? 'On foot' : 'Flying'), 32, 64, 18, st.chain > 1 ? '#4ff0ff' : '#cfc6e0', 'left');
   // first-minute hints, taught by doing
-  const hints = ['W or Up to run off the roof edge', 'In the air: hold Shift or left mouse to swing',
-    'Let go near the bottom to fling forward  ·  Space reels in', 'Follow the arrow to the glowing ring'];
-  if (st.hintStep < hints.length && !touchMode) { panel(W / 2 - 290, H - 82, 580, 48, 0.6); text(hints[st.hintStep], W / 2, H - 58, 20, '#ffffff'); }
-  if (st.hintStep < hints.length && touchMode) { const th = ['Push the stick up to run', 'Hold SWING in the air', 'Let go to fling  ·  JUMP reels in', 'Follow the arrow'][st.hintStep]; panel(W / 2 - 200, H - 80, 400, 44, 0.6); text(th, W / 2, H - 58, 19, '#ffffff'); }
+  const hints = touchMode ? ['Hold SWING to swing', 'Let go to fling forward', 'Steer with the stick: fly through the light beam']
+    : ['Hold the left mouse button (or Shift) to swing', 'Let go to fling forward, then hold again', 'Steer with the mouse or A D: fly through the light beam'];
+  if (st.hintStep < hints.length) { const hw = touchMode ? 400 : 580; panel(W / 2 - hw / 2, H - 82, hw, 48, 0.6); text(hints[st.hintStep], W / 2, H - 58, 20, '#ffffff'); }
+  // the aim ring: where the cable will hit if you swing now
+  if (!st.attached && st.aim) {
+    const a = labelAt(st.aim.x, st.aim.y, st.aim.z);
+    if (a.ok) { ctx.strokeStyle = 'rgba(79,240,255,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(a.x, a.y, 11, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(79,240,255,0.9)'; ctx.beginPath(); ctx.arc(a.x, a.y, 3, 0, Math.PI * 2); ctx.fill(); }
+  }
   if (st.flashT > 0) { panel(W / 2 - 220, H / 2 + 70, 440, 46, 0.6); text(st.flash, W / 2, H / 2 + 93, 22, '#ffd27a', 'center', '700'); }
   // pause button (all devices) and touch controls
   const pb = btn.pause();
@@ -1535,7 +1605,7 @@ function deliver(st) {
   if (st.next >= route.pts.length) {
     st.done = true;
     const par = route.pars.slice(1).reduce((a, b) => a + b, 0);
-    st.medal = st.elapsed <= par * 0.7 ? 'Gold' : st.elapsed <= par * 0.85 ? 'Silver' : 'Bronze';
+    st.medal = st.elapsed <= par * tune.gold_frac ? 'Gold' : st.elapsed <= par * tune.silver_frac ? 'Silver' : 'Bronze';
     const b = best(); st.isBest = !b || st.elapsed < b; if (st.isBest) saveBest(st.elapsed);
     st.gained = `All ${route.pts.length} parcels delivered`;
     scene = 'results'; return;
@@ -1587,12 +1657,12 @@ const scenes = {
       if (st.clockOn) { st.timeLeft -= dt; st.elapsed += dt; }
       if (st.flashT > 0) st.flashT -= dt;
       // hints move on as you do the thing
-      if (st.hintStep === 0 && !st.grounded) st.hintStep = 1;
-      if (st.hintStep <= 1 && st.attached) st.hintStep = 2;
-      if (st.hintStep === 2 && st.releases > 0) st.hintStep = 3;
+      if (st.hintStep === 0 && st.attached) st.hintStep = 1;
+      if (st.hintStep === 1 && st.releases > 0) st.hintStep = 2;
+      if (!st.attached && (st.aimT = (st.aimT || 0) - 1) <= 0) { st.aimT = 5; st.aim = tryAttach(st, true); }
       // delivery
       const tp = route.pts[st.next];
-      if (tp && Math.hypot(st.p.x - tp.x, st.p.z - tp.z) < tune.drop_radius && st.p.y > tp.y - 1.5 && st.p.y < tp.y + 5) deliver(st);
+      if (tp && Math.hypot(st.p.x - tp.x, st.p.z - tp.z) < tune.drop_radius && st.p.y > tp.y - 1.5 && st.p.y < tp.y + tune.drop_height) deliver(st); // fly over the ring: the parcel drops in
       if (scene !== 'play') return;
       if (st.clockOn && st.timeLeft <= 0) {
         st.timeLeft = 0; st.gained = `Out of time at drop ${st.next + 1} of ${route.pts.length}`;
@@ -1639,7 +1709,7 @@ const scenes = {
       text(`${state.medal} medal`, W / 2, H / 2 - 48, 30, mc, 'center', '800');
       text(`Time ${fmt(state.elapsed)}   ·   Best chain ${state.bestChain}`, W / 2, H / 2 + 2, 22, '#ffffff');
       text(state.isBest ? 'New best time on this device' : `Your best: ${fmt(best())}`, W / 2, H / 2 + 40, 19, '#cfc6e0');
-      text('Medals compare your time with the route\'s clock: Gold under 70%, Silver under 85%', W / 2, H / 2 + 74, 15, '#cfc6e0', 'center', '500');
+      text(`Medals compare your time with the route's clock: Gold under ${Math.round(tune.gold_frac * 100)}%, Silver under ${Math.round(tune.silver_frac * 100)}%`, W / 2, H / 2 + 74, 15, '#cfc6e0', 'center', '500');
       text(touchMode ? 'Tap to run it again' : 'Enter: run it again', W / 2, H / 2 + 116, 22, '#4ff0ff', 'center', '700');
     },
   },
