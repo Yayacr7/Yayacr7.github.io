@@ -565,6 +565,7 @@
       <p class="gfxnow">Everything that's been added to Skyforge Champions. Tap a button to try it!</p>
       <div class="wngrid">
         <div class="wn"><span class="wi">🎮</span><div><b class="wt">Easier controls</b><p>Just four big buttons now: <b>Punch, Kick, Jump</b> and <b>Power</b>. Your champion even blocks on their own sometimes.</p></div></div>
+        <div class="wn"><span class="wi">🎬</span><div><b class="wt">Cinematic 3D</b><p>Every blow now <b>really lands</b>: gloves and boots meet the face, body, legs or guard, the attacker lunges in when needed, and the hit champion snaps back. <b>Flying</b> is shot like a film: the body leans into it, the cape streams, glowing contrails and wind streaks, a dust blast on take-off, <b>Superman breaks the sound barrier</b>, shockwaves on landing and a chase camera that banks with the flight. Fights open with a crane shot from the sky and a knockout gets a slow orbit with film bars. Ultra adds a film look and lens flares.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
         <div class="wn"><span class="wi">🌟</span><div><b class="wt">Ultra 3D</b><p>3D fights now have <b>real shadows</b> from the sun, a <b>rim light</b> round every champion, <b>glow</b> on the sun, neon, beams and sparks, and <b>3D sparks</b> that fly out, bounce and kick up <b>dust and chunks of the platform</b>. The camera shake is smoother too. Pick <b>Ultra, High or Low</b> under 3D effects in Settings; Auto steps down by itself if the game slows.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
         <div class="wn"><span class="wi">🦾</span><div><b class="wt">Smoother 3D champions</b><p>In 3D every champion is now <b>one body with a skeleton</b>: arms and legs <b>bend at the elbows and knees</b> instead of being separate tubes, with rounded shoulders, chest and boots. Each champion also takes far fewer draw calls, so 3D should run lighter on phones.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
         <div class="wn"><span class="wi">🧊</span><div><b class="wt">Skyforge goes 3D</b><p>Fights are now in <b>3D</b> with a <b>camera behind your fighter</b>. Same moves, same rules, same champions, built from simple shapes for now. A line on the floor shows how far your punch reaches: it turns <b>gold</b> when they are in range. Press <b>C</b> or tap <b>🎥</b> for the side view, or pick <b>Classic 2D</b> in Settings.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
@@ -9929,6 +9930,7 @@
         return;
       }
     }
+    att.hitT=tick; att.lastZone=zone;
     /* a moment of cover right after getting back up, so a champion who
        just refused to go down is not deleted by the very next punch */
     if(def.inv>0){
@@ -11448,7 +11450,10 @@
     TV={a:new T3.Vector3(),b:new T3.Vector3(),c:new T3.Vector3(),d:new T3.Vector3(),e:new T3.Vector3(),
       X:new T3.Vector3(),Y:new T3.Vector3(),Z:new T3.Vector3(),up:new T3.Vector3(0,1,0),
       q:new T3.Quaternion(),s:new T3.Vector3(),m:new T3.Matrix4(),p:new T3.Vector3(),
-      lx:new T3.Vector3(),ly:new T3.Vector3(),lz:new T3.Vector3(),ly2:new T3.Vector3(),mid:new T3.Vector3()};
+      lx:new T3.Vector3(),ly:new T3.Vector3(),lz:new T3.Vector3(),ly2:new T3.Vector3(),mid:new T3.Vector3(),
+      gd:new T3.Vector3(),gp:new T3.Vector3(),ct:new T3.Vector3(),cu:new T3.Vector3(),cg:new T3.Vector3(),
+      cpL:new T3.Vector3(),cpA:new T3.Vector3(),cn:new T3.Vector3(),fv:new T3.Vector3(),fw:new T3.Vector3()};
+    R3.cpt=new T3.Vector3(); R3.cptT=0; R3.trauma=0;
     G3.limb=new T3.CylinderGeometry(0.78,1,1,12,1);
     G3.cyl=new T3.CylinderGeometry(1,1,1,14,1);
     G3.torso=new T3.CylinderGeometry(1,0.72,1,16,1);
@@ -11507,6 +11512,9 @@
     var shc=R3.sun.shadow.camera; shc.left=-560; shc.right=560; shc.top=560; shc.bottom=-560; shc.near=100; shc.far=2400;
     R3.sun.shadow.bias=-0.0006; R3.sun.shadow.normalBias=1.2;
     r3PartsInit(sc);
+    r3RingsInit(sc);
+    WIND_C=new T3.Color(0xdff0ff); WHITE3=new T3.Color(0xffffff);
+    TV.zAx=new T3.Vector3(0,0,1); TV.fw2=new T3.Vector3();
     R3.rigs=[r3MakeRig(false),r3MakeRig(false)];
     R3.rigs.forEach(function(r){ sc.add(r.g); });
     for(var i=0;i<5;i++){ var gr=r3MakeRig(true); R3.ghosts.push(gr); sc.add(gr.g); }
@@ -11702,8 +11710,10 @@
 
   /* where every joint is in the world, from the same numbers the 2D rig uses */
   var J3=null;
-  function r3Joints(f,scale){
-    if(!J3){ J3={}; for(var i=0;i<JOINTS.length;i++) J3[JOINTS[i]]=new T3.Vector3(); }
+  function r3NewJ(){ var o={rs:1}; for(var i=0;i<JOINTS.length;i++) o[JOINTS[i]]=new T3.Vector3(); return o; }
+  function r3Joints(f,scale,out){
+    if(!J3) J3=r3NewJ();
+    var JJ=out||J3;
     var face=f.facing||1, BLD=buildOf(f.base||null), s=scale*(f.big||1);
     if(f===foe&&ab('tiny')) s*=0.62;
     if(f===me&&ab('giant')) s*=1.42;
@@ -11720,9 +11730,10 @@
         var zz=-(root[0]-cx)/TAN0, dx=x-cx;
         x=cx+dx*cs-zz*sn; z=dx*sn+zz*cs;
       }
-      J3[j].set(bx+sx*x, by-sy*y, -sz*z);
+      JJ[j].set(bx+sx*x, by-sy*y, -sz*z);
     }
-    return s*BLD.w;
+    JJ.rs=s*BLD.w;
+    return JJ.rs;
   }
   /* place a unit shape: centre, three axes and their lengths */
   function r3BasisE(e,c,X,Y,Z,ax,ay,az){
@@ -11761,10 +11772,11 @@
     r3BasisE(ML.elements,E,X,Y2,Z,r2,L2,r2);
   }
   /* pose one champion (or one after-image) this frame */
-  function r3PoseRig(R,f,scale,t){
+  function r3PoseRig(R,f,scale,t,JJ){
     if(R.hObj!==f.h) r3Dress(R,f.h,f.base,f.tier||0);
     R.g.visible=true;
-    var rs=r3Joints(f,scale), J=J3, p=R.p, face=f.facing||1;
+    if(!JJ){ r3Joints(f,scale,J3); JJ=J3; }
+    var rs=JJ.rs, J=JJ, p=R.p, face=f.facing||1;
     /* torso frame: up the spine, across the shoulders, and the chest facing out */
     var Y=TV.Y.subVectors(J.neck,J.pelvis), Lt=Y.length(); Y.divideScalar(Lt||1);
     var X=TV.X.subVectors(J.shF,J.shB), sw=X.length();
@@ -11835,9 +11847,16 @@
     if(R.hasCape){
       var swing=Math.sin(t*0.05+(f.ph||0))*0.08+(f.lunge||0)*0.005;
       TV.b.copy(Y).multiplyScalar(-1).addScaledVector(Z,-chest*(0.16+swing)).normalize();
-      var cl=50*rs;
+      var cl=50*rs, fw=R.flyW||0;
+      if(fw>0.01&&R.vel){
+        /* in flight it streams out behind, against the direction of travel, and flutters */
+        TV.fv.copy(R.vel).multiplyScalar(-1); if(TV.fv.lengthSq()<1e-4) TV.fv.copy(Y).multiplyScalar(-1);
+        TV.fv.normalize().addScaledVector(Y,-0.25).addScaledVector(Z,-chest*Math.sin(t*0.55)*0.18).normalize();
+        TV.b.lerp(TV.fv,fw).normalize();
+        cl*=1+0.4*fw;
+      }
       /* from behind, your own cape would hide the whole fight: see through it */
-      var seeThru=(f===r3Player()&&C3.mode==='third');
+      var seeThru=(f===r3Player()&&C3.mode==='third'&&(R.flyW||0)<0.3);
       if(R.mat.cape.transparent!==seeThru){ R.mat.cape.transparent=seeThru; R.mat.cape.depthWrite=!seeThru; R.mat.cape.needsUpdate=true; }
       R.mat.cape.opacity=seeThru?0.14:1;
       if(R.p.cape.userData.o) R.p.cape.userData.o.visible=!seeThru;
@@ -11853,6 +11872,7 @@
     /* the status markers */
     var bxp=(f.x||0)+(f.lunge||0)*face+(f.dx||0)+(f.kb||0)+(f.sway||0), air=(f.air||0)+(f.bob||0);
     var bh=bodyH(f)*(scale/2.45);
+    bxp+=R.shift||0;
     R.shadow.position.set(bxp-face*6,0.6,0);
     var sk=Math.max(0.35,1-air/420);
     R.shadow.scale.set(150*sk*bh,70*sk*bh,1); R.shadow.material.opacity=(R3.tier>=1?0.4:0.85)*sk;
@@ -11875,6 +11895,280 @@
   }
   function r3HideRig(R){ R.g.visible=false; if(R.st) R.st.visible=false; }
 
+  /* ================= cinematic fighting =================
+     Contact. The fight decides hits along one line, and a punch can land
+     from further away than a 3D arm reaches, so a glove used to stop short
+     of the body. Now, during every blow that will land (punches, kicks,
+     throws, supers, flying attacks), the hand or foot that reaches out
+     furthest is carried onto the other champion: their face, body or legs,
+     or their gloves if they are blocking. If the arm is too short, the
+     whole attacker slides in, like a lunge; if they are too close, the arm
+     bends so the glove rests on the body instead of passing through it.
+     The landing hand is placed with two-bone IK (shoulder, elbow, hand or
+     hip, knee, foot), keeping the elbow or knee bending the way it did.
+     Only the drawing changes: every rule and reach is exactly as before. */
+  var JS2=null;
+  var LIMBS=[['haF','elF','shF',0],['haB','elB','shB',0],['ftF','knF','hiF',1],['ftB','knB','hiB',1]];
+  function r3StrikePhase(f){
+    if(f.dead) return 0;
+    if(f.leap&&f.airMove) return Math.max(0,Math.min(1,1-((f.air||0)-30)/140));
+    var a=f.anim;
+    if(a&&a.frames){
+      var fr=a.frames[a.i], pv=a.i>0?a.frames[a.i-1]:null;
+      if(fr&&fr.hit) return Math.min(1,a.t/Math.max(1,fr.d*0.7));
+      if(pv&&pv.hit&&fr&&fr.p===pv.p) return 1;
+      return 0;
+    }
+    /* online, the friend's copy has no animation list: the synced lunge says the same thing */
+    return Math.max(0,Math.min(1,((f.lunge||0)-8)/14));
+  }
+  function r3IK(A,B,C,goal,pole0){
+    var L1=A.distanceTo(B), L2=B.distanceTo(C);
+    var d=TV.gd.subVectors(goal,A), D=d.length(); if(D<1e-3) return;
+    d.divideScalar(D);
+    D=Math.max(Math.abs(L1-L2)+0.01,Math.min(L1+L2-0.01,D));
+    var pole=TV.gp.subVectors(B,A); pole.addScaledVector(d,-pole.dot(d));
+    if(pole.lengthSq()<1e-4){ pole.copy(pole0); pole.addScaledVector(d,-pole.dot(d)); }
+    if(pole.lengthSq()<1e-6) return;
+    pole.normalize();
+    var a=(L1*L1-L2*L2+D*D)/(2*D), h=Math.sqrt(Math.max(0,L1*L1-a*a));
+    B.copy(A).addScaledVector(d,a).addScaledVector(pole,h);
+    C.copy(A).addScaledVector(d,D);
+  }
+  function r3Contact(R,A,JA,D,JD,dt){
+    var face=A.facing||1, dir=(posX(D)>=posX(A))?1:-1;
+    var ph=r3StrikePhase(A), best=null, bestExt=0;
+    for(var i=0;i<4;i++){
+      var L=LIMBS[i], e=JA[L[0]], m=JA[L[1]], o=JA[L[2]];
+      var len=o.distanceTo(m)+m.distanceTo(e);
+      var ext=dir*(e.x-o.x)/Math.max(1,len);
+      if(ext>bestExt){ bestExt=ext; best=L; }
+    }
+    var want=0;
+    if(ph>0&&best&&bestExt>0.4&&!D.dead&&dir===face){
+      var mv=A.mv||(best[3]?'kick':'punch');
+      var at=A.x+(A.kb||0)+(A.dx||0)+(A.lunge||0)*face;
+      if(Math.abs(posOf(D)-at)<=reachOf(A,mv)+12||(A.hitT&&tick-A.hitT<24)||(A.leap&&A.airMove)) want=ph;
+    }
+    R.cw=(R.cw||0)+(want-(R.cw||0))*(1-Math.exp(-dt*(want>(R.cw||0)?28:10)));
+    R.shift=0;
+    if(R.cw<0.01||!best) return;
+    /* where it lands */
+    var zone=A.zone||A.lastZone||(best[3]?'body':'head'), rsA=JA.rs, rsD=JD.rs, T=TV.ct;
+    if(D.guard&&zone!=='legs'){
+      var hF=JD.haF, hB=JD.haB, gh=(dir*(hF.x-hB.x)<0)?hF:hB;   /* their glove nearest the attacker */
+      T.copy(gh); T.x-=dir*6.5*rsD;
+    }else if(zone==='head'){
+      T.copy(JD.head); T.y+=1.2*rsD; T.x-=dir*7.2*rsD;
+    }else if(zone==='legs'){
+      T.copy(JD.hiF).lerp(JD.knF,0.5); T.x-=dir*7.5*rsD;
+    }else{
+      var swD=JD.shF.distanceTo(JD.shB), hdD=(swD*0.5+4.2*rsD)*0.6;
+      T.copy(JD.pelvis).lerp(JD.neck,0.6); T.x-=dir*hdD*0.95;
+    }
+    var root=JA[best[2]], mid=JA[best[1]], end=JA[best[0]];
+    T.z=T.z*0.5+root.z*0.5;
+    /* the hand (or foot) sits behind the glove (or boot) that touches */
+    var u=TV.cu.subVectors(T,root).normalize();
+    var goal=TV.cg.copy(T).addScaledVector(u,-(best[3]?8.5:9)*rsA);
+    /* too far for the arm: the whole champion slides in, like a lunge */
+    var reach=(root.distanceTo(mid)+mid.distanceTo(end))*0.97;
+    var need=root.distanceTo(goal)-reach;
+    if(need>0){
+      var sh=Math.min(need,62*rsA)*R.cw*dir;
+      for(var k=0;k<JOINTS.length;k++) JA[JOINTS[k]].x+=sh;
+      R.shift=sh;
+    }
+    goal.lerpVectors(end,goal,R.cw);
+    r3IK(root,mid,end,goal,best[3]?TV.cpL.set(dir,0,0):TV.cpA.set(0,-1,0));
+    if(R.cw>0.55){ R3.cpt.copy(T); R3.cptT=tick; }
+  }
+  /* the hit champion's head and shoulders snap back, then spring home.
+     It moves on the game's clock, so the freeze of a hit stop holds the
+     moment of impact and the recoil follows it. */
+  function r3Recoil(R,f,J,dt){
+    var fl=f.flash||0;
+    if(fl>=10&&(R.lastFl||0)<10){
+      var other=(f===me)?foe:me;
+      var dir=other?((posX(f)>=posX(other))?1:-1):-(f.facing||1);
+      var heavy=shake>12;
+      R.rcv=(R.rcv||0)+dir*(heavy?640:400);
+      R.rcZone=(other&&other.lastZone)||'head';
+      if(R3.tier>=1&&R3.cptT&&tick-R3.cptT<12){
+        TV.cn.set(dir,0,0);
+        r3Ring(R3.cpt,TV.cn,heavy?'#FFE9A8':'#FFFFFF',heavy?100:62,heavy?0.3:0.2);
+      }
+      R3.trauma=Math.min(1,(R3.trauma||0)+(heavy?0.3:0.12));
+    }
+    R.lastFl=fl;
+    var st=(hitStop>0)?0:Math.min(dt,0.05);
+    R.rc=R.rc||0; R.rcv=R.rcv||0;
+    R.rcv+=(-230*R.rc-21*R.rcv)*st; R.rc+=R.rcv*st;
+    if(Math.abs(R.rc)<0.05&&Math.abs(R.rcv)<1) return;
+    var c=R.rc, body=(R.rcZone==='body');
+    var W2=body?{head:0.55,neck:0.75,shF:0.7,shB:0.7,elF:0.55,elB:0.55,haF:0.45,haB:0.45,pelvis:0.45}
+              :{head:1,neck:0.8,shF:0.6,shB:0.6,elF:0.5,elB:0.5,haF:0.4,haB:0.4,pelvis:0.12};
+    for(var j in W2) J[j].x+=c*W2[j];
+    J.head.y-=Math.abs(c)*(body?0.35:0.1);
+  }
+
+  /* ================= flight =================
+     Every jump, and Superman's real flight, is shot like a film: the body
+     leans into the flight (Superman goes flat out, fist first, when he
+     dives), the cape streams out behind and flutters, glowing contrails
+     trail from the body and feet, wind streaks rush past, the take-off
+     blasts a ring of dust off the platform (Superman breaks the sound
+     barrier a moment later), and the landing hits with a shockwave. The
+     camera chases the flight (see the cameras). The flight path itself is
+     the game's, unchanged. */
+  function r3Flight(R,f,J,dt){
+    var fl=!!(f.leap&&(f.air||0)>0), flier=!!(f.h&&f.h.id==='superman'), face=f.facing||1, air=f.air||0;
+    var kE=1-Math.exp(-dt*7);
+    R.flyW=(R.flyW||0)+((fl?Math.min(1,air/45):0)-(R.flyW||0))*kE;
+    R.flier=flier;
+    R.vel=R.vel||new T3.Vector3();
+    if(fl) R.vel.set(f.leapVX||0,f.vAir||0,0);
+    var tgt=0;
+    if(fl){
+      if(f.airMove==='punch') tgt=flier?1.2:0.75;
+      else if(f.airMove) tgt=flier?0.25:0.12;
+      else tgt=(f.vAir>0)?(flier?0.75:0.22):(flier?0.55:0.1);
+    }
+    R.pitch=(R.pitch||0)+(tgt*Math.min(1,air/45)-(R.pitch||0))*kE;
+    var a=-face*R.pitch;
+    if(Math.abs(a)>0.002){
+      var cx=(J.pelvis.x+J.neck.x)/2, cy=(J.pelvis.y+J.neck.y)/2, ca=Math.cos(a), sa=Math.sin(a);
+      for(var i=0;i<JOINTS.length;i++){ var q=J[JOINTS[i]], dx=q.x-cx, dy=q.y-cy; q.x=cx+dx*ca-dy*sa; q.y=cy+dx*sa+dy*ca; }
+    }
+    if(R3.tier>=1){
+      var gx=posX(f);
+      /* take-off: a ring of dust blasts off the platform */
+      if(fl&&!R.wasFly){
+        TV.fv.set(gx,2,0); TV.fw.set(0,1,0);
+        r3Ring(TV.fv,TV.fw,'#FFFFFF',flier?230:150,flier?0.55:0.4);
+        r3Spark(gx,GY-4,'#CFC4AE',flier?18:10);
+        R.boomT=flier?0.16:-1;
+        R3.trauma=Math.min(1,(R3.trauma||0)+(flier?0.25:0.1));
+      }
+      /* Superman breaks the sound barrier */
+      if(fl&&R.boomT>0){
+        R.boomT-=dt;
+        if(R.boomT<=0){
+          TV.fv.set(posX(f),(J.pelvis.y+J.neck.y)/2,0);
+          TV.fw.copy(R.vel).normalize(); if(TV.fw.lengthSq()<0.5) TV.fw.set(face,0,0);
+          r3Ring(TV.fv,TV.fw,'#E6F4FF',150,0.5); r3Ring(TV.fv,TV.fw,'#FFFFFF',90,0.35);
+          R3.trauma=Math.min(1,(R3.trauma||0)+0.25);
+        }
+      }
+      /* landing: a shockwave and dust */
+      if(!fl&&R.wasFly){
+        TV.fv.set(gx,2,0); TV.fw.set(0,1,0);
+        r3Ring(TV.fv,TV.fw,flier?'#FFE9A8':'#FFFFFF',flier?260:170,0.5);
+        r3Spark(gx,GY-4,'#CFC4AE',flier?20:12);
+        R3.trauma=Math.min(1,(R3.trauma||0)+(flier?0.4:0.2));
+      }
+      /* wind rushing past */
+      if(fl&&hitStop<=0&&P3.sm){
+        R.windAcc=(R.windAcc||0)+dt*60*(flier?2.2:1);
+        var vx=R.vel.x, vy=R.vel.y, ox=(J.pelvis.x+J.neck.x)/2, oy=(J.pelvis.y+J.neck.y)/2, rs=J.rs;
+        while(R.windAcc>=1){
+          R.windAcc-=1;
+          if(P3.list.length>=P3.max) P3.list.shift();
+          P3.list.push({k:3,x:ox+(Math.random()-0.5)*90*rs/2.45,y:oy+(Math.random()-0.5)*120*rs/2.45,z:(Math.random()-0.5)*90,
+            vx:-vx*1.7+(Math.random()-0.5)*0.6,vy:-vy*1.4+(Math.random()-0.5)*0.6,vz:0,life:9+Math.random()*7,max:16,
+            r:0.9+Math.random()*0.9,c:WIND_C,rx:0,w:0});
+        }
+      }
+    }
+    R.wasFly=fl;
+  }
+  var WIND_C=null;
+
+  /* contrails: camera-facing ribbons through the last few dozen points,
+     brightest and widest at the champion, fading to nothing behind */
+  var TRAIL_N=32;
+  function r3TrailMake(){
+    var g=new T3.BufferGeometry(), N=TRAIL_N;
+    g.setAttribute('position',new T3.BufferAttribute(new Float32Array(N*2*3),3).setUsage(T3.DynamicDrawUsage));
+    g.setAttribute('color',new T3.BufferAttribute(new Float32Array(N*2*4),4).setUsage(T3.DynamicDrawUsage));
+    var ix=[]; for(var i=0;i<N-1;i++){ var a=i*2; ix.push(a,a+1,a+2,a+1,a+3,a+2); }
+    g.setIndex(ix); g.setDrawRange(0,0);
+    var m=new T3.Mesh(g,new T3.MeshBasicMaterial({vertexColors:true,transparent:true,
+      depthWrite:false,side:T3.DoubleSide,fog:false}));
+    m.frustumCulled=false; m.renderOrder=40; R3.scene.add(m);
+    return {m:m,g:g,pts:[],col:new T3.Color(),w:1,a:0.6};
+  }
+  function r3TrailStep(T,on,p,w,col,dt,al){
+    var P=T.pts;
+    if(on){
+      var last=P.length?P[P.length-1]:null;
+      if(!last||last.distanceToSquared(p)>2.25){ P.push(p.clone()); if(P.length>TRAIL_N) P.shift(); }
+      else last.copy(p);
+      T.w=w; T.col.copy(col); T.a=al||0.6;
+    }else if(P.length){ T.drop=(T.drop||0)+dt*90; while(T.drop>=1&&P.length){ P.shift(); T.drop-=1; } }
+    var n=P.length;
+    if(n<2){ T.g.setDrawRange(0,0); T.m.visible=false; return; }
+    T.m.visible=true;
+    var pos=T.g.attributes.position.array, cl=T.g.attributes.color.array, cam=R3.cam.position;
+    for(var i=0;i<n;i++){
+      var a=P[Math.max(0,i-1)], b=P[Math.min(n-1,i+1)];
+      TV.fv.subVectors(b,a); TV.fw.subVectors(cam,P[i]);
+      TV.fv.cross(TV.fw); var l=TV.fv.length(); if(l>1e-5) TV.fv.multiplyScalar(1/l);
+      var k=i/(n-1), wd=T.w*(0.15+0.85*k), br=k*k*T.a;
+      pos[i*6]=P[i].x+TV.fv.x*wd; pos[i*6+1]=P[i].y+TV.fv.y*wd; pos[i*6+2]=P[i].z+TV.fv.z*wd;
+      pos[i*6+3]=P[i].x-TV.fv.x*wd; pos[i*6+4]=P[i].y-TV.fv.y*wd; pos[i*6+5]=P[i].z-TV.fv.z*wd;
+      for(var c=0;c<2;c++){ var o=i*8+c*4; cl[o]=T.col.r; cl[o+1]=T.col.g; cl[o+2]=T.col.b; cl[o+3]=br; }
+    }
+    T.g.attributes.position.needsUpdate=true; T.g.attributes.color.needsUpdate=true;
+    T.g.setDrawRange(0,(n-1)*6);
+  }
+  function r3Trails(R,f,J,dt){
+    if(R.ghost) return;
+    if(!R.trails){ if(!f) return; R.trails=[r3TrailMake(),r3TrailMake(),r3TrailMake()]; R.tc=new T3.Color(); R.tp=new T3.Vector3(); }
+    var on=!!(f&&R3.tier>=1&&(R.flyW||0)>0.25), rs=J?J.rs:1;
+    if(on){
+      /* the body trail is Superman's; everyone's feet leave thin streaks */
+      R.tc.copy(r3Col(f.h.cape||f.h.suit)).lerp(WHITE3,0.2);
+      R.tp.copy(J.pelvis).lerp(J.neck,0.45);
+      r3TrailStep(R.trails[0],R.flier,R.tp,6.5*rs,R.tc,dt,0.5);
+      R.tc.set(0xffffff);
+      r3TrailStep(R.trails[1],true,J.ftF,(R.flier?2.2:1.6)*rs,R.tc,dt,R.flier?0.85:0.6);
+      r3TrailStep(R.trails[2],true,J.ftB,(R.flier?2.2:1.6)*rs,R.tc,dt,R.flier?0.85:0.6);
+    }else for(var i=0;i<3;i++) r3TrailStep(R.trails[i],false,null,0,null,dt);
+  }
+  var WHITE3=null;
+
+  /* shockwave rings: take-offs, landings, sonic booms, big impacts */
+  var RINGS=[];
+  function r3RingsInit(sc){
+    G3.ringFlat=new T3.RingGeometry(0.8,1,56);
+    for(var i=0;i<8;i++){
+      var m=new T3.Mesh(G3.ringFlat,new T3.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,blending:T3.AdditiveBlending,
+        depthWrite:false,side:T3.DoubleSide,toneMapped:false,fog:false}));
+      m.visible=false; m.renderOrder=45; sc.add(m); RINGS.push({m:m,t:0,life:0,r:0});
+    }
+  }
+  function r3Ring(pos,nrm,col,maxR,life){
+    if(!RINGS.length) return;
+    var best=RINGS[0];
+    for(var i=0;i<RINGS.length;i++){ if(!RINGS[i].m.visible){ best=RINGS[i]; break; } if(RINGS[i].t/RINGS[i].life>best.t/best.life) best=RINGS[i]; }
+    best.t=0; best.life=life; best.r=maxR; best.m.visible=true;
+    best.m.position.copy(pos);
+    TV.q.setFromUnitVectors(TV.zAx,TV.fw2.copy(nrm).normalize()); best.m.quaternion.copy(TV.q);
+    best.m.material.color.set(col);
+  }
+  function r3RingsStep(dt){
+    var st=(hitStop>0)?dt*0.15:dt;
+    for(var i=0;i<RINGS.length;i++){
+      var R=RINGS[i]; if(!R.m.visible) continue;
+      R.t+=st; var k=R.t/R.life;
+      if(k>=1){ R.m.visible=false; continue; }
+      var e=1-Math.pow(1-k,3), sc=R.r*(0.15+0.85*e);
+      R.m.scale.set(sc,sc,sc);
+      R.m.material.opacity=Math.pow(1-k,1.6)*0.9;
+    }
+  }
+
   /* ---------- the arena and the sky around it ---------- */
   function r3World(A){
     var key=A.id+'|'+(RETRO()?1:0);
@@ -11885,6 +12179,7 @@
     var w=new T3.Group(); R3.world=w; sc.add(w);
     function keep(o){ R3.junk.push(o); return o; }
     function mesh(geo,mat){ var m=new T3.Mesh(geo,mat); w.add(m); return m; }
+    R3.sunW=null;
     var sky=A.sky, night=(A.clouds==='night'||A.clouds==='none'||A.id==='apokolips');
     /* the sky dome: the arena's own four sky colours, top to horizon */
     var dome=keep(new T3.SphereGeometry(9000,32,20));
@@ -11907,6 +12202,7 @@
       sunDir.set((A.sun.x-W/2)/(W/2)*0.9,Math.max(0.08,1-A.sun.y/GY*1.4),-1).normalize();
       var sp=new T3.Sprite(keep(new T3.SpriteMaterial({map:TEX.glow,color:r3Col('rgb('+A.sun.c+')'),transparent:true,depthWrite:false,fog:false,blending:T3.AdditiveBlending})));
       sp.position.copy(sunDir).multiplyScalar(8000); sp.scale.set(A.sun.r*9,A.sun.r*9,1); w.add(sp);
+      R3.sunW=sp.position.clone();
       var core=new T3.Sprite(keep(new T3.SpriteMaterial({map:TEX.glow,color:r3Col('rgb('+A.sun.core+')'),transparent:true,depthWrite:false,fog:false})));
       core.position.copy(sunDir).multiplyScalar(7900); core.scale.set(A.sun.r*2.2,A.sun.r*2.2,1); w.add(core);
     }
@@ -11915,6 +12211,7 @@
     var ld=new T3.Vector3(sunDir.x*0.7,Math.max(0.9,sunDir.y*1.6),sunDir.z*0.6).normalize();
     R3.sun.position.copy(ld).multiplyScalar(1000).add(new T3.Vector3(W/2,0,0));
     R3.night=night;
+    R3.bloomT=night?0.78:1.0; R3.bloomS=night?0.7:0.45;
     RIM.c.value.copy(r3Col(night?sky[2]:sky[1])).lerp(new T3.Color(0xffffff),night?0.3:0.5);
     R3.sun.target.position.set(W/2,0,0);
     R3.sun.color.copy(A.sun?r3Col('rgb('+A.sun.core+')'):new T3.Color(0xbfd0ff));
@@ -11950,9 +12247,9 @@
     var lip=mesh(keep(new T3.TorusGeometry(430,4,8,96)),keep(new T3.MeshLambertMaterial({color:r3Col(A.deck.lo)})));
     lip.rotation.x=Math.PI/2; lip.position.set(W/2,0,0);
     if(RETRO()||A.neon){
-      var n1=mesh(keep(new T3.TorusGeometry(432,2.6,6,120)),keep(new T3.MeshBasicMaterial({color:0x3cf0ff,fog:false})));
+      var n1=mesh(keep(new T3.TorusGeometry(432,2.6,6,120)),keep(new T3.MeshBasicMaterial({color:new T3.Color(0x3cf0ff).multiplyScalar(1.8),toneMapped:false,fog:false})));
       n1.rotation.x=Math.PI/2; n1.position.set(W/2,1.5,0);
-      R3.neonRing=mesh(keep(new T3.TorusGeometry(338,2,6,120)),keep(new T3.MeshBasicMaterial({color:0xff3cc8,transparent:true,fog:false})));
+      R3.neonRing=mesh(keep(new T3.TorusGeometry(338,2,6,120)),keep(new T3.MeshBasicMaterial({color:new T3.Color(0xff3cc8).multiplyScalar(1.8),toneMapped:false,transparent:true,fog:false})));
       R3.neonRing.rotation.x=Math.PI/2; R3.neonRing.position.set(W/2,1.2,0);
     }else R3.neonRing=null;
     var glow=new T3.Sprite(keep(new T3.SpriteMaterial({map:TEX.glow,color:r3Col('rgb('+A.haze+')'),transparent:true,opacity:0.5,depthWrite:false,fog:false})));
@@ -12065,6 +12362,19 @@
     c.addPass(new T3.RenderPass(R3.scene,R3.cam));
     R3.bloom=new T3.UnrealBloomPass(new T3.Vector2(W,H),reduce?0.35:0.6,0.4,0.82);   /* softer for reduced motion */
     c.addPass(R3.bloom);
+    R3.grade=new T3.ShaderPass({uniforms:{tDiffuse:{value:null},time:{value:0},ca:{value:0},vig:{value:0.32},grain:{value:reduce?0:0.022}},
+      vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+      fragmentShader:['uniform sampler2D tDiffuse;uniform float time,ca,vig,grain;varying vec2 vUv;',
+        'float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}',
+        'void main(){vec2 c=vUv-0.5;vec2 o=c*ca;vec3 col;',
+        'col.r=texture2D(tDiffuse,vUv+o).r;col.g=texture2D(tDiffuse,vUv).g;col.b=texture2D(tDiffuse,vUv-o).b;',
+        'float l=dot(col,vec3(0.2126,0.7152,0.0722));',
+        'col*=mix(vec3(0.95,1.0,1.07),vec3(1.0),smoothstep(0.0,0.3,l));',
+        'col*=mix(vec3(1.0),vec3(1.05,1.0,0.94),smoothstep(0.4,1.0,l));',
+        'float v=smoothstep(0.95,0.3,length(c*vec2(1.0,0.82)));col*=mix(1.0-vig,1.0,v);',
+        'col+=(rnd(vUv*vec2(1024.0,576.0)+fract(time))-0.5)*grain*(0.35+l);',
+        'gl_FragColor=vec4(col,1.0);}'].join('\n')});
+    c.addPass(R3.grade);
     c.addPass(new T3.OutputPass());
     R3.comp=c; return c;
   }
@@ -12093,9 +12403,11 @@
     if(!R3.ok||!r3Active()||R3.tier<1||!P3.sm) return false;
     var ground=(y>=GY-8), c=r3Col(col), m=Math.max(1,Math.round(n*(R3.tier>=2?1:0.7)));
     function add(p){ if(P3.list.length>=P3.max) P3.list.shift(); P3.list.push(p); }
+    var cx=null;
+    if(!ground&&R3.cptT&&tick-R3.cptT<10&&Math.abs(R3.cpt.x-x)<170) cx=R3.cpt;
     for(var i=0;i<m;i++){
       var a=Math.random()*6.283, b=(Math.random()-0.5)*2.4, sp=(ground?1:1.5)+Math.random()*(ground?2.5:4.5);
-      add({k:ground?2:0,x:x,y:GY-y,z:(Math.random()-0.5)*14,
+      add({k:ground?2:0,x:cx?cx.x:x,y:cx?cx.y:GY-y,z:(cx?cx.z:0)+(Math.random()-0.5)*14,
         vx:Math.cos(a)*sp*Math.cos(b*0.5), vy:ground?Math.abs(Math.sin(a))*sp*0.5+0.5:-Math.sin(a)*sp+1.4, vz:Math.sin(b)*sp*1.2,
         life:(ground?26:20)+Math.random()*16, max:36, r:(ground?4:1.4)+Math.random()*(ground?4:2.4), c:c, rx:0, ry:0, w:0});
     }
@@ -12119,19 +12431,19 @@
     for(var i=L.length-1;i>=0;i--){
       var p=L[i];
       p.x+=p.vx*st; p.y+=p.vy*st; p.z+=p.vz*st;
-      p.vy-=0.24*st*(p.k===2?0.2:1); p.vx*=drag; p.vz*=drag;
+      if(p.k!==3){ p.vy-=0.24*st*(p.k===2?0.2:1); p.vx*=drag; p.vz*=drag; }
       var dx=p.x-W/2, onDeck=(dx*dx+p.z*p.z<R2);
-      if(onDeck&&p.y<1&&p.vy<0){ p.y=1; p.vy*=-0.35; p.vx*=0.6; p.vz*=0.6; p.w*=0.6; }
+      if(p.k!==3&&onDeck&&p.y<1&&p.vy<0){ p.y=1; p.vy*=-0.35; p.vx*=0.6; p.vz*=0.6; p.w*=0.6; }
       p.rx+=p.w*st;
       p.life-=st;
       if(p.life<=0||p.y<-900){ L.splice(i,1); continue; }
       var f=Math.min(1,p.life/12);
-      if(p.k===0){
+      if(p.k===0||p.k===3){
         v.set(p.vx,p.vy,p.vz); var spd=v.length(); if(spd>1e-4) v.divideScalar(spd); else v.set(0,1,0);
         q.setFromUnitVectors(TV.up,v);
         sv.set(p.r*0.55*f,p.r*(1.4+spd*0.9)*f,p.r*0.55*f);
         P3.v.set(p.x,p.y,p.z); mm.compose(P3.v,q,sv);
-        P3.sm.setMatrixAt(ns,mm); P3.c.copy(p.c).multiplyScalar(1.7); P3.sm.setColorAt(ns,P3.c); ns++;
+        P3.sm.setMatrixAt(ns,mm); P3.c.copy(p.c).multiplyScalar(p.k===3?0.55:1.7); P3.sm.setColorAt(ns,P3.c); ns++;
       }else if(p.k===1){
         P3.ax.set(p.ax,p.ay,p.az).normalize(); q.setFromAxisAngle(P3.ax,p.rx); sv.set(p.r*f,p.r*0.8*f,p.r*1.1*f);
         P3.v.set(p.x,p.y,p.z); mm.compose(P3.v,q,sv);
@@ -12182,10 +12494,56 @@
       var mid=(me&&foe)?(posX(me)+posX(foe))/2:W/2, cx=W/2+(mid-W/2)*0.35;
       wt.set(cx,175,0); wp.set(cx,250,1050); fov=38;
     }
+    var P0=r3Player(), fight=(mode==='third'||mode==='side')&&me&&foe&&!movie;
+    /* flight: the camera chases whoever is in the air */
+    C3.bank=0;
+    if(fight){
+      var flyer=null, fwt=0;
+      if((R3.rigs[0].flyW||0)>fwt){ fwt=R3.rigs[0].flyW; flyer=me; }
+      if((R3.rigs[1].flyW||0)>fwt){ fwt=R3.rigs[1].flyW; flyer=foe; }
+      C3.fly=(C3.fly||0)+(fwt-(C3.fly||0))*(1-Math.exp(-dt*3.2));
+      var fk=C3.fly;
+      if(fk>0.01&&flyer){
+        var Rf=R3.rigs[flyer===me?0:1], fxp=posX(flyer)+(Rf.shift||0), fy=(flyer.air||0)+150*bodyH(flyer);
+        var O2=(flyer===me)?foe:me, d2=(posX(O2)>=fxp)?1:-1, big=Rf.flier?1.3:1;
+        if(mode==='third'&&flyer===P0){
+          /* low and behind the flier, looking up past them into the sky they cross */
+          TV.fv.set(fxp-d2*(300*big),Math.max(95,fy*0.42+45),330*big);
+          TV.fw.set(fxp+d2*160,fy+35,0);
+        }else{
+          /* someone else flying: pull back and tilt up to keep them in the shot */
+          TV.fv.copy(wp); TV.fv.y+=fy*0.35; TV.fv.z+=110;
+          TV.fw.copy(wt); TV.fw.y+=fy*0.45; TV.fw.x+=(fxp-TV.fw.x)*0.35;
+        }
+        wp.lerp(TV.fv,fk); wt.lerp(TV.fw,fk);
+        fov+=(flyer.airMove?2:11)*fk*big;
+        C3.bank=-d2*0.075*fk*big*(flyer===P0?1:0.5);
+      }
+    }
+    /* the opening shot: the camera cranes down out of the sky onto the platform */
+    if(fight&&screen==='fight'&&introT>0){
+      if(!C3.intro){ C3.intro=true; C3.snap=true; }
+      var ik=introT/84, ie=ik*ik*(3-2*ik), ca=Math.cos(ie*1.5), sa=Math.sin(ie*1.5);
+      TV.fv.subVectors(wp,wt);
+      var ox2=TV.fv.x*ca-TV.fv.z*sa, oz2=TV.fv.x*sa+TV.fv.z*ca;
+      TV.fv.set(ox2,TV.fv.y,oz2).multiplyScalar(1+ie*1.1); TV.fv.y+=ie*900;
+      wp.copy(wt).add(TV.fv); fov+=ie*8;
+    }else C3.intro=false;
+    /* the knockout: slow motion is already the game's; the camera drops low
+       and slowly circles the fallen champion, with film bars */
+    var koOn=fight&&(screen==='fight'||screen==='over')&&koFor&&(koFor===me||koFor===foe);
+    if(koOn){
+      var kx=posX(koFor)+(R3.rigs[koFor===me?0:1].shift||0);
+      if(!C3.ko){ C3.ko=true; C3.koT=0; C3.koA=Math.atan2(C3.pos.x-kx,C3.pos.z); }
+      C3.koT+=dt;
+      var ka=C3.koA+C3.koT*0.3;
+      wt.set(kx,72,0); wp.set(kx+Math.sin(ka)*440,140,Math.cos(ka)*440); fov=40;
+      C3.koW=Math.min(1,(C3.koW||0)+dt*1.4);
+    }else{ C3.ko=false; C3.koW=Math.max(0,(C3.koW||0)-dt*2); }
     /* the 2D game's cinematic push-ins (knockouts, finishers) become a dolly
        toward the same spot */
     var zoom=Math.max(1,cam.z);
-    if(zoom>1.01){
+    if(zoom>1.01&&!koOn){
       var k=Math.min(1,(zoom-1)/0.35);
       TV.p.set(W/2-cam.x,GY-(H/2-cam.y),0);
       /* from behind your fighter a full push-in would put your own back in
@@ -12205,7 +12563,12 @@
        its square along smooth waves at unrelated speeds, so light hits barely
        move it, heavy hits punch, and it never buzzes like static */
     C3.t=(C3.t||0)+dt*30;
-    var tr=Math.min(1,shake/18), sk=gfx.shake?tr*tr:0;
+    R3.trauma=Math.max(0,(R3.trauma||0)-dt*1.6);
+    var tr=Math.min(1,shake/18+R3.trauma), sk=gfx.shake?tr*tr:0;
+    /* a camera operator's hands: a slow, small drift, never still */
+    if(mode!=='home'&&!reduce){
+      c3.position.x+=Math.sin(C3.t*0.045)*2.6; c3.position.y+=Math.sin(C3.t*0.061+1.3)*1.9;
+    }
     if(sk>0.0005){
       c3.position.x+=Math.sin(C3.t*1.7)*sk*14;
       c3.position.y+=Math.sin(C3.t*2.3+0.7)*sk*10;
@@ -12214,6 +12577,9 @@
     c3.fov=C3.fov-camKick*30; c3.updateProjectionMatrix();
     c3.lookAt(C3.tgt);
     if(sk>0.0005) c3.rotateZ(Math.sin(C3.t*1.1)*sk*0.035);
+    /* bank into a flight, like a chase plane */
+    C3.bankS=(C3.bankS||0)+(C3.bank-(C3.bankS||0))*(1-Math.exp(-dt*4));
+    if(Math.abs(C3.bankS)>0.0005) c3.rotateZ(C3.bankS);
     R3.fill.position.copy(C3.pos); R3.fill.target.position.copy(C3.tgt);
     if(camKick>0.0005) c3.rotateZ(camKick*0.30*camTiltDir);
     OUTLINE.uniforms.w.value=Math.max(1.1,c3.position.distanceTo(C3.tgt)*0.0042);
@@ -12233,11 +12599,24 @@
       for(var i=0;i<ep.count;i++){ var y=ep.getY(i)+1.6; if(y>1000) y=-600; ep.setY(i,y); } ep.needsUpdate=true; }
     /* the two champions */
     var list=(screen==='home')?[me]:[me,foe], sc=(screen==='home')?2.7:2.45;
+    if(!JS2) JS2=[r3NewJ(),r3NewJ()];
+    var live=[false,false];
     for(var r=0;r<2;r++){
-      var R=R3.rigs[r], f=list[r];
-      if(f&&f.pose&&f.h){ r3PoseRig(R,f,sc,tick); R.st.visible=true; if(!R.st.parent) R3.scene.add(R.st); }
-      else r3HideRig(R);
+      var f=list[r];
+      live[r]=!!(f&&f.pose&&f.h);
+      if(live[r]){ r3Joints(f,sc,JS2[r]); r3Flight(R3.rigs[r],f,JS2[r],dt); r3Recoil(R3.rigs[r],f,JS2[r],dt); }
     }
+    /* each champion's blows reach the other's body (or guard) */
+    if(screen!=='home'&&live[0]&&live[1]){
+      r3Contact(R3.rigs[0],list[0],JS2[0],list[1],JS2[1],dt);
+      r3Contact(R3.rigs[1],list[1],JS2[1],list[0],JS2[0],dt);
+    }else{ R3.rigs[0].cw=R3.rigs[1].cw=0; R3.rigs[0].shift=R3.rigs[1].shift=0; }
+    for(r=0;r<2;r++){
+      var R=R3.rigs[r]; f=list[r];
+      if(live[r]){ r3PoseRig(R,f,sc,tick,JS2[r]); R.st.visible=true; if(!R.st.parent) R3.scene.add(R.st); r3Trails(R,f,JS2[r],dt); }
+      else { r3HideRig(R); r3Trails(R,null,null,dt); }
+    }
+    r3RingsStep(dt);
     /* after-images */
     var gi=0;
     for(var e=0;e<fx.length&&gi<R3.ghosts.length;e++){
@@ -12253,6 +12632,9 @@
     if(R3.tier>=2){
       var cp=r3Comp();
       if(cp._w!==bw||cp._h!==bh){ cp.setSize(bw,bh); cp._w=bw; cp._h=bh; }
+      R3.bloom.threshold=R3.bloomT||0.9; R3.bloom.strength=(R3.bloomS||0.5)*(reduce?0.6:1);
+      R3.grade.uniforms.time.value=(R3.grade.uniforms.time.value+dt*7.3)%1000;
+      R3.grade.uniforms.ca.value=reduce?0:Math.min(0.012,camKick*0.18+(R3.trauma||0)*0.008);
       cp.render(dt);
     }else rd.render(R3.scene,R3.cam);
     R3.drew++;
@@ -12300,9 +12682,36 @@
   }
   var PJ={x:0,y:0,ok:false};
   /* the 2D canvas, on top: HUD, words, cinematics */
+  /* an anamorphic lens flare when the camera looks toward the sun */
+  function r3Flare(){
+    if(R3.tier<1||!R3.sunW||R3.night) return;
+    TV.p.copy(R3.sunW).project(R3.cam);
+    if(TV.p.z>1||Math.abs(TV.p.x)>1.2||Math.abs(TV.p.y)>1.2) return;
+    var sx=(TV.p.x+1)/2*W, sy=(1-TV.p.y)/2*H, edge=Math.max(Math.abs(TV.p.x),Math.abs(TV.p.y));
+    var vis=Math.max(0,Math.min(1,(1.2-edge)/0.45))*(R3.tier>=2?1:0.7);
+    if(vis<=0.01) return;
+    ctx.save(); ctx.globalCompositeOperation='lighter';
+    var g=ctx.createLinearGradient(sx-460,0,sx+460,0);
+    g.addColorStop(0,'rgba(120,170,255,0)'); g.addColorStop(0.5,'rgba(170,210,255,'+(0.3*vis).toFixed(3)+')'); g.addColorStop(1,'rgba(120,170,255,0)');
+    ctx.fillStyle=g; ctx.fillRect(sx-460,sy-1.6,920,3.2);
+    var G=[[0.3,22,'255,225,170',0.11],[0.55,10,'190,225,255',0.14],[0.95,34,'255,190,130',0.06],[1.3,15,'170,255,210',0.08],[1.75,56,'150,185,255',0.05]];
+    for(var i=0;i<G.length;i++){
+      var q=G[i], px=sx+(W/2-sx)*q[0]*1.6, py=sy+(H/2-sy)*q[0]*1.6;
+      var rg=ctx.createRadialGradient(px,py,0,px,py,q[1]);
+      rg.addColorStop(0,'rgba('+q[2]+','+(q[3]*vis).toFixed(3)+')'); rg.addColorStop(1,'rgba('+q[2]+',0)');
+      ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(px,py,q[1],0,6.283); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function r3Bars(){
+    var w=C3.koW||0; if(w<=0.01) return;
+    var bh=Math.round(H*0.085*w*w*(3-2*w));
+    ctx.fillStyle='#000'; ctx.fillRect(0,0,W,bh); ctx.fillRect(0,H-bh,W,bh);
+  }
   function renderScene3d(){
     r3Frame();
     ctx.save();
+    r3Flare();
     drawWeather();
     if(screen==='home'){
       if(me){
@@ -12329,6 +12738,7 @@
     }
     ctx.globalAlpha=1;
     ctx.restore();
+    r3Bars();
     drawCine();
     drawHype();
     drawMovie();
@@ -12414,7 +12824,7 @@
   /* ---------- What's New ----------
      Opens by itself the first time someone loads this version, and any
      time from the top bar. Remembered per browser. */
-  var NEW_VER='2026-12-c';
+  var NEW_VER='2026-12-d';
   function newSeen(){ try{ return localStorage.getItem('skyforge.seenNew')===NEW_VER; }catch(e){ return true; } }
   function markNewSeen(){ try{ localStorage.setItem('skyforge.seenNew',NEW_VER); }catch(e){} $('newBtn').classList.remove('unseen'); }
   function openNew(){
