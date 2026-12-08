@@ -1,6 +1,6 @@
 # MIX MONSTERS
 
-A free, kid-safe browser game. You run a colorful Monster Lab: drag two monsters into the cauldron and they mix into a new one. Discover all **147 monsters** (12 starters + 135 mixes, including 8 Legendary and 10 Secret) and fill your Monster Book. Every monster comes with a funny personality and a short **Real Fact**.
+A free, kid-safe browser game. You run a colorful Monster Lab: drag two monsters into the cauldron and they mix into a new one. Discover all **200 monsters** (12 starters + 188 mixes, including 10 Legendary and 12 Secret) and fill your Monster Book. Every monster comes with a funny personality and a short **Real Fact**.
 
 Plain HTML, CSS and JavaScript. No frameworks, no build step, no server, no ads, no accounts, no outside requests (the Fredoka font is stored in `fonts/`).
 
@@ -106,7 +106,7 @@ node mix-monsters/tests/polish-test.js      # 52 checks for the v1.1 polish deta
 
 The polish test covers: shake moves and settles exactly, 0% and reduced motion turn it off, the wind-up timing, Goo count-up ending on the exact number, the 3-flashes-a-second limit, gentle flashes, the backup copy, loading a damaged save, upgrading a version-1 save, protecting a newer save, backup codes (copy on a desktop, restore on a simulated iPhone, wrong and cut-off codes refused), the pause menu (button, Esc, tab switch, clock stops), keyboard focus, every icon at its exact size, and the itch.io build passing its checks and running.
 
-The browser test covers: the first-time journey, every one of the 135 recipes through the real mixing code, mouse drag & drop, real touch drag on a phone, keyboard play, fizzles and hints, saving after refresh, the Book, hints, dress-up, shop, habitat (tapping, capped Goo), missions, trophies, sharing, settings, the break reminder, reset, all three mini-games, the daily reward pausing (not resetting), the daily mystery, blocked storage, opening from `file://`, no requests to other websites, and 10 screens on 8 device sizes (no sideways scrolling, the lab fits on one screen, buttons at least 48px).
+The browser test covers: the first-time journey, every one of the 188 recipes through the real mixing code, mouse drag & drop, real touch drag on a phone, keyboard play, fizzles and hints, saving after refresh, the Book, hints, dress-up, shop, habitat (tapping, capped Goo), missions, trophies, sharing, settings, the break reminder, reset, all three mini-games, the daily reward pausing (not resetting), the daily mystery, blocked storage, opening from `file://`, no requests to other websites, and 10 screens on 8 device sizes (no sideways scrolling, the lab fits on one screen, buttons at least 48px).
 
 **Not tested:** real Safari, Firefox and Edge browsers (only Chromium is available in the test setup, so iPhones and iPads were simulated in Chromium), real touch hardware, a screen reader, and real kids. The facts were written from well-known general knowledge and were not checked one by one against official sources.
 

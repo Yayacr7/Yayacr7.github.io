@@ -51,10 +51,10 @@ const OUT = path.join(__dirname, '..', 'icons');
     x.strokeText('MIX', w / 2, h * 0.32); x.fillStyle = '#ff4fa3'; x.fillText('MIX', w / 2, h * 0.32);
     x.strokeText('MONSTERS', w / 2, h * 0.5); x.fillStyle = '#7b4dff'; x.fillText('MONSTERS', w / 2, h * 0.5);
     x.fillStyle = '#2b1d3a';
-    const line = 'Mix monsters. Discover 147. Learn a real fact with each.';
+    const line = 'Mix monsters. Discover 200. Learn a real fact with each.';
     if (w / h < 1.5) { // narrow cover: two lines
       x.font = '600 ' + Math.round(w * 0.045) + 'px Fredoka, sans-serif';
-      x.fillText('Mix monsters. Discover 147.', w / 2, h * 0.63); x.fillText('Learn a real fact with each.', w / 2, h * 0.7);
+      x.fillText('Mix monsters. Discover 200.', w / 2, h * 0.63); x.fillText('Learn a real fact with each.', w / 2, h * 0.7);
     } else { x.font = '600 ' + Math.round(h * 0.055) + 'px Fredoka, sans-serif'; x.fillText(line, w / 2, h * 0.66); }
     return c.toDataURL('image/png');
   }, [w, h]);

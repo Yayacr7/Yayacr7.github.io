@@ -1,7 +1,7 @@
 {
   "name": "MIX MONSTERS",
   "short_name": "Mix Monsters",
-  "description": "Mix monsters in a colorful lab, discover 147 of them, and learn a true fact with each one.",
+  "description": "Mix monsters in a colorful lab, discover 200 of them, and learn a true fact with each one.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

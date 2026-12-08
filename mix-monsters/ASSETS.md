@@ -2,7 +2,7 @@
 
 | Asset | Where it comes from | License / terms |
 |---|---|---|
-| All 147 monsters, hats, accessories, habitat scenes, cauldron | Drawn at runtime by `js/renderer.js` / `js/habitat.js` (Canvas 2D) | Part of this project |
+| All 200 monsters, hats, accessories, habitat scenes, cauldron | Drawn at runtime by `js/renderer.js` / `js/habitat.js` (Canvas 2D) | Part of this project |
 | `icons/*.png` (app icons, favicon, share picture, itch cover) | Rendered from the game's own monster drawings by `tools/make-icons.js` | Part of this project |
 | Sound effects and music | Made at runtime with the Web Audio API (`js/audio.js`) | Part of this project |
 | Font `fonts/fredoka-latin.woff2` | Fredoka by Milena Brandão, Latin subset | SIL Open Font License 1.1 (`fonts/OFL.txt`) |

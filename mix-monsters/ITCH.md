@@ -36,10 +36,10 @@ butler push mix-monsters/dist/itch <your-itch-name>/mix-monsters:html --uservers
 ```
 
 ## Page text you can paste
-**MIX MONSTERS: mix monsters, discover 147, learn something true.**
+**MIX MONSTERS: mix monsters, discover 200, learn something true.**
 
 Drag two monsters into the cauldron and see what bubbles out. Fire + Water? Steam Puff! There are
-147 monsters to find, including 8 Legendary and 10 Secret ones with sneaky recipes. Every monster
+200 monsters to find, including 10 Legendary and 12 Secret ones with sneaky recipes. Every monster
 comes with a funny personality and a real fact about science or nature, with a read-aloud button.
 
 - Fill your Monster Book (hints if you get stuck)
