@@ -42,13 +42,16 @@ window.CONFIG = {
   fov_base: { value: 62, min: 40, max: 90, step: 1 },          // degrees at rest
   fov_speed: { value: 0.35, min: 0, max: 1, step: 0.05 },      // degrees wider per m/s
 
-  // City
-  blocks: { value: 9, min: 5, max: 14, step: 1 },              // blocks per side
-  block_size: { value: 40, min: 24, max: 70, step: 2 },        // m per block
-  street_width: { value: 18, min: 8, max: 30, step: 1 },       // m per street
-  tower_max: { value: 95, min: 30, max: 200, step: 5 },        // m tallest tower downtown
-  tower_min: { value: 14, min: 6, max: 40, step: 1 },          // m lowest building
-  outskirts: { value: 3, min: 0, max: 6, step: 1 },           // rings of low blocks around the city (scenery you can also swing on)
-  cars: { value: 140, min: 0, max: 400, step: 10 },            // vehicles on the streets
+  // City: a Manhattan-style island (avenues run north-south, streets east-west)
+  avenue_blocks: { value: 6, min: 3, max: 10, step: 1 },       // blocks between avenues, west to east
+  street_blocks: { value: 20, min: 6, max: 24, step: 1 },      // blocks between streets, south to north
+  block_x: { value: 70, min: 40, max: 120, step: 2 },          // m, long side of a block (avenue to avenue)
+  block_z: { value: 34, min: 24, max: 60, step: 2 },           // m, short side of a block (street to street)
+  avenue_width: { value: 22, min: 12, max: 32, step: 1 },      // m per avenue
+  street_width: { value: 14, min: 8, max: 24, step: 1 },       // m per street
+  tower_max: { value: 150, min: 40, max: 260, step: 5 },       // m, tallest usual tower in midtown and downtown
+  tower_min: { value: 12, min: 6, max: 40, step: 1 },          // m, lowest building
+  cars: { value: 220, min: 0, max: 500, step: 10 },            // vehicles on the streets
   car_speed: { value: 9, min: 0, max: 25, step: 0.5 },         // m/s traffic speed
+  people: { value: 900, min: 0, max: 2000, step: 50 },         // people on the sidewalks
 };
