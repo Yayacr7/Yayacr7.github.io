@@ -72,7 +72,7 @@ function fit() {
   canvas.width = Math.round(w * r); canvas.height = Math.round(h * r);
   ctx.setTransform(S * r, 0, 0, S * r, 0, 0);
   if (renderer) {
-    renderer.setPixelRatio(CHEAP ? 0.5 : Math.min(r, 2));
+    renderer.setPixelRatio(CHEAP ? 0.5 : Math.min(r, touchMode ? 1.5 : 2)); // tablets and phones: fewer pixels, steadier frames
     renderer.setSize(w, h, false);
   }
   if (cam) { cam.aspect = w / h; cam.updateProjectionMatrix(); }
@@ -201,6 +201,7 @@ const scene3 = new THREE.Scene();
 let cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.5, 3400);
 const SUN = new V3(-0.42, 0.8, -0.43).normalize();
 const SHADOWS = !CHEAP && !!renderer;
+const LITE = touchMode; // phones and tablets: small things cast no shadow, simpler trees, half the crowd
 const TILE = 21; // metres covered by one facade texture: 6 bays by 6 floors of 3.5 m
 let visT = 0;    // time for looks only (water, ticker); never gameplay
 
@@ -742,7 +743,7 @@ function buildCity() {
     add(im);
   }
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.2, 3.2, 6), new THREE.MeshStandardMaterial({ color: '#4a3b2f', roughness: 1 }), trees.length);
-  const crownGeo = new THREE.IcosahedronGeometry(1, 1);
+  const crownGeo = new THREE.IcosahedronGeometry(1, LITE ? 0 : 1);
   const leaf = new THREE.InstancedMesh(crownGeo, new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.95 }), trees.length * 2);
   const greens = ['#4f7a35', '#5d8a3a', '#3f6b2f', '#6b9440', '#557d3a'];
   trees.forEach(([x, z, s], i) => {
@@ -753,7 +754,7 @@ function buildCity() {
       leaf.setColorAt(i * 2 + k2, new THREE.Color(greens[Math.floor(rng() * greens.length)]));
     }
   });
-  add(trunk); add(leaf);
+  add(trunk, !LITE); add(leaf, !LITE);
   const lampGeo = joinParts([[new THREE.CylinderGeometry(0.09, 0.13, 7, 6), '#3b4046', TR(0, 3.5, 0)],
     [new THREE.BoxGeometry(1.8, 0.12, 0.12), '#3b4046', TR(0.85, 7, 0)], [new THREE.BoxGeometry(0.6, 0.15, 0.35), '#e9e4d0', TR(1.6, 6.9, 0)]]);
   const lampIM = new THREE.InstancedMesh(lampGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.4 }), lamps.length);
@@ -822,7 +823,7 @@ function buildTraffic() {
   const paint = ['#f2f0ec', '#1f2328', '#8c949a', '#b5222c', '#27407a', '#d9d5cc', '#4a5560'];
   for (const kind of ['cab', 'car', 'bus']) {
     const im = new THREE.InstancedMesh(vehicleGeo(kind), vehicleMat(), Math.max(1, counts[kind]));
-    im.count = counts[kind]; im.castShadow = im.receiveShadow = SHADOWS; carMeshes[kind] = im; scene3.add(im);
+    im.count = counts[kind]; im.castShadow = SHADOWS && !LITE; im.receiveShadow = SHADOWS; carMeshes[kind] = im; scene3.add(im);
     for (let i = 0; i < counts[kind]; i++) {
       const alongX = rng() < 0.35;
       const lines = alongX ? city.streets : city.avenues;
@@ -853,23 +854,25 @@ function personGeo() { // clothes (tinted per person) and legs; the head is its 
 const SKIN = ['#8d5524', '#c68642', '#e0ac69', '#f1c27d', '#5a3a22'];
 let headMesh = null;
 function buildPeople() {
-  const n = tune.people, B = [];
+  const n = LITE ? Math.round(tune.people / 2) : tune.people;
   const nx = tune.avenue_blocks, nz = tune.street_blocks, aw = tune.avenue_width, sw = tune.street_width;
   peopleMesh = new THREE.InstancedMesh(personGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), n);
-  peopleMesh.castShadow = peopleMesh.receiveShadow = SHADOWS;
+  peopleMesh.castShadow = SHADOWS && !LITE; peopleMesh.receiveShadow = SHADOWS;
   headMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshStandardMaterial({ roughness: 0.8 }), n);
   const clothes = ['#3d5a80', '#ee6c4d', '#293241', '#98c1d9', '#e0aaff', '#2a9d8f', '#e9c46a', '#6d6875', '#d62828', '#f1f1f1', '#1d1d1d'];
   const sq = city.square;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < tune.people; i++) { // always draw every person's numbers, so the route is the same on every device
     let bi = Math.floor(rng() * nx), bj = Math.floor(rng() * nz);
-    if (i < n * 0.3) { bi = Math.round(nx / 2) - (rng() < 0.5 ? 1 : 0); bj = Math.floor((sq.z0 + city.hz) / city.pz) + Math.floor(rng() * 4); } // crowds in the square
+    if (i % 10 < 3) { bi = Math.round(nx / 2) - (rng() < 0.5 ? 1 : 0); bj = Math.floor((sq.z0 + city.hz) / city.pz) + Math.floor(rng() * 4); } // crowds in the square
     const bx0 = -city.hx + bi * city.px + aw / 2, bz0 = -city.hz + bj * city.pz + sw / 2;
     const side = Math.floor(rng() * 4), edge = 0.7 + rng() * 2.1;
     const alongX = side < 2, len = alongX ? tune.block_x : tune.block_z;
     const fixed = side === 0 ? bz0 + edge : side === 1 ? bz0 + tune.block_z - edge : side === 2 ? bx0 + edge : bx0 + tune.block_x - edge;
-    people.push({ alongX, fixed, a: alongX ? bx0 : bz0, len, t: rng() * len, dir: rng() < 0.5 ? 1 : -1, speed: 1 + rng() * 0.6 });
-    peopleMesh.setColorAt(i, new THREE.Color(clothes[Math.floor(rng() * clothes.length)]));
-    headMesh.setColorAt(i, new THREE.Color(SKIN[Math.floor(rng() * SKIN.length)]));
+    const who = { alongX, fixed, a: alongX ? bx0 : bz0, len, t: rng() * len, dir: rng() < 0.5 ? 1 : -1, speed: 1 + rng() * 0.6 };
+    const cloth = clothes[Math.floor(rng() * clothes.length)], skin = SKIN[Math.floor(rng() * SKIN.length)];
+    if (i >= n) continue;
+    people.push(who);
+    peopleMesh.setColorAt(i, new THREE.Color(cloth)); headMesh.setColorAt(i, new THREE.Color(skin));
   }
   scene3.add(peopleMesh, headMesh);
 }
