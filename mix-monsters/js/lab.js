@@ -46,7 +46,7 @@ MM.Lab = (function () {
     var shelf = $('shelf');
     shelf.innerHTML = '';
     ownedList().forEach(function (m) {
-      var t = el('button', 'tile');
+      var t = el('button', 'tile el-' + m.element);
       t.dataset.id = m.id;
       t.setAttribute('role', 'listitem');
       t.setAttribute('aria-label', m.name + ', ' + MM.RARITIES[m.rarity].name + ' ' + MM.ELEMENTS[m.element].name + ' monster. Press to add to the cauldron.');
@@ -65,11 +65,11 @@ MM.Lab = (function () {
       var s = $(i ? 'slotB' : 'slotA');
       s.innerHTML = '';
       if (slots[i]) {
-        s.classList.add('filled');
+        s.className = 'slot filled el-' + MM.MONSTERS[slots[i]].element;
         s.appendChild(MM.Render.img(slots[i], 80));
         s.setAttribute('aria-label', (i ? 'Second' : 'First') + ' ingredient: ' + MM.MONSTERS[slots[i]].name + '. Press to take it out.');
       } else {
-        s.classList.remove('filled');
+        s.className = 'slot';
         s.appendChild(el('span', 'slot-plus', '?'));
         s.setAttribute('aria-label', (i ? 'Second' : 'First') + ' ingredient: empty');
       }
@@ -97,6 +97,19 @@ MM.Lab = (function () {
   }
 
   /* ---------------- mixing ---------------- */
+  /* Where the two ingredients sit right now, so the cinema can fly them into the pot. */
+  function slotRects() {
+    return [0, 1].map(function (i) {
+      var s = $(i ? 'slotB' : 'slotA');
+      if (!s) return null;
+      var r = (s.querySelector('img') || s).getBoundingClientRect();
+      return r.width ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+    });
+  }
+  function glowOf(id) {
+    var e = MM.MONSTERS[id].element;
+    return MM.Cinema && MM.Cinema.elGlow ? MM.Cinema.elGlow(e) : MM.ELEMENTS[e].color;
+  }
   function mix(a, b) {
     if (busy) return;
     var s = MM.state;
@@ -104,14 +117,19 @@ MM.Lab = (function () {
     MM.Progress.event('mix');
     var result = MM.mixResult(a, b);
     var nameA = MM.MONSTERS[a].name, nameB = MM.MONSTERS[b].name;
+    var cine = MM.Cinema || {};
+    var from = slotRects();
     if (result && s.discovered[result]) {
       // Already found: instant, so speed-mixing stays fun.
-      var c = MM.UI.centerOf($('cauldron'));
-      MM.UI.sparkles(c.x, c.y - 30, 14, MM.ELEMENTS[MM.MONSTERS[result].element].color);
       MM.Audio.play('known');
-      MM.UI.shake(0.12);
       setMsg(nameA + ' + ' + nameB + ' = ' + MM.MONSTERS[result].name + ' (already in your book)');
-      popResult(result);
+      if (cine.known) cine.known({ a: a, b: b, result: result, from: from }, function () { popResult(result); });
+      else {
+        var c = MM.UI.centerOf($('cauldron'));
+        MM.UI.sparkles(c.x, c.y - 30, 14, MM.ELEMENTS[MM.MONSTERS[result].element].color);
+        MM.UI.shake(0.12);
+        popResult(result);
+      }
       slots = [null, null]; renderSlots();
       MM.Storage.saveSoon(s);
       return;
@@ -121,18 +139,24 @@ MM.Lab = (function () {
     busy = true;
     var cauldron = $('cauldron'), inPot = $('inPot');
     inPot.innerHTML = '';
-    inPot.appendChild(MM.Render.img(a, 70)); inPot.appendChild(MM.Render.img(b, 70));
+    if (!cine.mix) { inPot.appendChild(MM.Render.img(a, 70)); inPot.appendChild(MM.Render.img(b, 70)); }
     slots = [null, null]; renderSlots();
     var instant = s.settings.skipMix && s.seenMixAnim;
     var dur = instant ? 0 : (s.settings.reducedMotion ? 600 : 1500);
-    cauldron.style.setProperty('--liquid', MM.ELEMENTS[MM.MONSTERS[result].element].color);
+    var glow = glowOf(result);
+    cauldron.style.setProperty('--liquid', glow);
+    if (cine.rgba) cauldron.style.setProperty('--liquid-glow', cine.rgba(glow, 0.55));
+    if (MM.Render.shade) cauldron.style.setProperty('--bub', MM.Render.shade(glow, 45));
     cauldron.classList.add('mixing');
+    // The mixing sequence (arcs, splash, vortex, light column, anticipation).
+    var seq = dur && cine.mix ? cine.mix({ a: a, b: b, result: result, dur: dur, from: from }) : null;
     setMsg(s.seenMixAnim ? 'Something is happening... (tap to skip)' : 'Something is happening...');
     MM.Audio.play('rumble'); MM.Audio.play('bubble');
     var finished = false;
     var finish = function () {
       if (finished) return; finished = true; skipFn = null;
-      cauldron.classList.remove('mixing'); cauldron.style.removeProperty('--liquid');
+      if (seq) seq.end();
+      cauldron.classList.remove('mixing'); cauldron.style.removeProperty('--liquid'); cauldron.style.removeProperty('--liquid-glow'); cauldron.style.removeProperty('--bub');
       inPot.innerHTML = '';
       s.seenMixAnim = true;
       // Anticipation: a tiny frozen wind-up (squash) before the pop,
@@ -164,8 +188,11 @@ MM.Lab = (function () {
     var s = MM.state;
     s.stats.fizzles++;
     var c = $('cauldron');
-    c.classList.remove('fizzle'); void c.offsetWidth; c.classList.add('fizzle');
+    // Cartoon squash (600ms) and a grey, desaturated liquid for 400ms. Funny, never alarming.
+    c.classList.remove('fizzle', 'fizz-grey'); void c.offsetWidth; c.classList.add('fizzle', 'fizz-grey');
+    setTimeout(function () { c.classList.remove('fizz-grey'); }, 400);
     setTimeout(function () { c.classList.remove('fizzle'); }, 650);
+    if (MM.Cinema && MM.Cinema.fizzle) MM.Cinema.fizzle();
     var p = MM.UI.centerOf(c);
     MM.UI.puff(p.x, p.y - 30, 16);
     MM.UI.shake(0.25);
@@ -218,9 +245,12 @@ MM.Lab = (function () {
     var m = MM.MONSTERS[id], s = MM.state;
     var big = m.rarity === 'legendary' || m.rarity === 'secret' || m.rarity === 'epic';
     var rc = MM.RARITIES[m.rarity].color;
-    MM.UI.flash(m.rarity === 'legendary' || m.rarity === 'secret');
-    var pc = MM.UI.centerOf($('cauldron'));
-    MM.UI.feedback(m.rarity === 'legendary' || m.rarity === 'secret' ? 'large' : big ? 'medium' : 'small', pc.x, pc.y - 30, rc);
+    var cine = !!(MM.Cinema && MM.Cinema.reveal);
+    if (!cine) {
+      MM.UI.flash(m.rarity === 'legendary' || m.rarity === 'secret');
+      var pc = MM.UI.centerOf($('cauldron'));
+      MM.UI.feedback(m.rarity === 'legendary' || m.rarity === 'secret' ? 'large' : big ? 'medium' : 'small', pc.x, pc.y - 30, rc);
+    }
     MM.Audio.play(big ? 'epic' : 'discover');
     var banner = m.rarity === 'secret' ? 'SECRET MONSTER!' : m.rarity === 'legendary' ? 'LEGENDARY!' : 'NEW DISCOVERY!';
     var node = el('div', 'reveal-body');
@@ -237,11 +267,18 @@ MM.Lab = (function () {
       '<button class="btn ghost" data-card>Recipe Card</button><button class="btn" data-ok data-autofocus>Awesome!</button></div>';
     var img = MM.Render.img(id, 200, { className: 'big-mon' });
     node.querySelector('.mon-wrap').appendChild(img);
-    var md = MM.UI.modal({ node: node, cls: 'reveal ' + m.rarity, label: banner + ' ' + m.name, onClose: function () { MM.UI.flushLevelUps(); } });
+    var show = null; // the cinematic around this card (cinema.js)
+    var md = MM.UI.modal({ node: node, cls: 'reveal ' + m.rarity, label: banner + ' ' + m.name, onClose: function () { if (show) show.close(); MM.UI.flushLevelUps(); } });
     node.querySelector('[data-ok]').onclick = md.close;
     node.querySelector('[data-card]').onclick = function () { shareRecipe(id); };
     var say = node.querySelector('[data-say]');
     if (say) say.onclick = function () { MM.speak(m.name + '. ' + m.personality + ' ' + m.fact); };
+    if (cine) {
+      // The modal exists at once (saved, readable by screen readers, testable);
+      // the cinema brings its parts in on the storyboard's beats.
+      show = MM.Cinema.reveal({ id: id, rarity: m.rarity, element: m.element, name: m.name, banner: banner, back: md.root, box: md.box, body: node, img: img });
+      return;
+    }
     setTimeout(function () {
       var c = MM.UI.centerOf(img);
       MM.UI.confetti(c.x, c.y, big ? 120 : 60, big ? [rc, '#ffd23f', '#ffffff', '#ff8ad8'] : null);

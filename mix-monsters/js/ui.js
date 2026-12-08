@@ -155,8 +155,16 @@ MM.UI = (function () {
     if (!levelQueue.length) { if (done) done(); return; }
     var L = levelQueue.shift();
     MM.Audio.play('levelup');
-    confetti(window.innerWidth / 2, window.innerHeight / 3, 70);
-    var html = '<div class="pot-mini" aria-hidden="true">⭐</div><h2>Level ' + L.level + '!</h2><p>Your lab grew. +20 Goo</p>';
+    var cine = !!(MM.Cinema && MM.Cinema.levelUp);
+    if (!cine) confetti(window.innerWidth / 2, window.innerHeight / 3, 70);
+    var glow = function (c) { return MM.Render && MM.Render.shade ? MM.Render.shade(c, 25) : c; };
+    var word = 'LEVEL UP!';
+    var html = '<div class="pot-mini cine-gem-slot" aria-hidden="true"><span class="cine-lvrays"><i></i></span><span class="cine-gem">' + L.level + '</span></div>' +
+      '<div class="cine-lvl-wrap" aria-hidden="true"><span class="cine-tt banner levelup"><span class="g">' + word + '</span><span class="d">' + word + '</span><span class="f">' + word + '</span></span></div>' +
+      '<h2>Level ' + L.level + '!</h2><p>Your lab grew. +20 Goo</p>';
+    var icons = L.elements.map(function (eid) { var g = glow(MM.ELEMENTS[eid].color); return '<span class="cine-unlock" style="--eg:' + g + '" data-eg="' + g + '">' + MM.ELEMENTS[eid].icon + '</span>'; })
+      .concat(L.themes.map(function (t) { return '<span class="cine-unlock" style="--eg:#FFD25A" data-eg="#FFD25A">' + (MM.THEMES[t].icon || '🏞️') + '</span>'; }));
+    if (icons.length) html += '<div class="cine-unlocks" aria-hidden="true">' + icons.join('') + '</div>';
     L.elements.forEach(function (eid) {
       var E = MM.ELEMENTS[eid];
       html += '<p><b>New element: ' + E.icon + ' ' + E.name + '!</b><br>' + esc(MM.MONSTERS[eid].name) + ' joined your lab. Try mixing it with everything!</p>' +
@@ -164,11 +172,16 @@ MM.UI = (function () {
     });
     L.themes.forEach(function (t) { html += '<p>New habitat theme: <b>' + MM.THEMES[t].name + '</b></p>'; });
     html += '<div class="row"><button class="btn" data-ok data-autofocus>Yay!</button></div>';
-    var m = modal({ html: html, onClose: function () { if (MM.Lab) MM.Lab.renderShelf(); flushLevelUps(done); } });
+    var show = null; // the level-up cinematic (cinema.js)
+    var m = modal({ html: html, cls: 'levelup', onClose: function () { if (show) show.close(); if (MM.Lab) MM.Lab.renderShelf(); flushLevelUps(done); } });
     m.box.querySelector('[data-ok]').onclick = m.close;
+    if (cine) show = MM.Cinema.levelUp({ back: m.root, box: m.box, level: L.level });
   }
 
-  /* ---------- particles (one canvas, runs only while needed) ---------- */
+  /* ---------- particles (one canvas, runs only while needed) ----------
+     Kinds: c confetti, h heart, s sparkle, p puff, d droplet,
+     o orbiting sparkle (cx, cy, ang, rad, va, vr, sy), r expanding ring
+     (r0 -> r1 eased out, w0 -> w1 line width, c outer color, c2 core). */
   var fx = null, fctx = null, parts = [], running = false;
   function fxInit() {
     fx = $('fx'); fctx = fx.getContext('2d');
@@ -178,6 +191,7 @@ MM.UI = (function () {
   function reduced() { return MM.state && MM.state.settings.reducedMotion; }
   function addParts(list) {
     if (reduced()) list = list.slice(0, Math.ceil(list.length / 6));
+    else if (MM.state && MM.state.settings.fancy === false) list = list.slice(0, Math.ceil(list.length / 3)); // Fancy off: particles / 3
     parts = parts.concat(list);
     if (parts.length > 400) parts = parts.slice(parts.length - 400);
     if (!running) { running = true; requestAnimationFrame(tick); }
@@ -206,16 +220,32 @@ MM.UI = (function () {
     for (var i = 0; i < (n || 14); i++) { var a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.5; list.push({ k: 'p', x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, g: -0.02, life: 40 + Math.random() * 20, s: 10 + Math.random() * 14, c: 'rgba(140,140,150,0.6)' }); }
     addParts(list);
   }
+  function star(p) {
+    fctx.beginPath(); fctx.moveTo(p.x, p.y - p.s); fctx.lineTo(p.x + p.s * 0.3, p.y); fctx.lineTo(p.x, p.y + p.s); fctx.lineTo(p.x - p.s * 0.3, p.y); fctx.closePath(); fctx.fill();
+    fctx.beginPath(); fctx.moveTo(p.x - p.s, p.y); fctx.lineTo(p.x, p.y + p.s * 0.3); fctx.lineTo(p.x + p.s, p.y); fctx.lineTo(p.x, p.y - p.s * 0.3); fctx.closePath(); fctx.fill();
+  }
   function tick() {
     fctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
     parts = parts.filter(function (p) { return p.life > 0; });
     parts.forEach(function (p) {
-      p.life--; p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= 0.99;
+      p.life--;
+      if (p.k === 'r') {
+        var q = 1 - p.life / p.max, e = 1 - Math.pow(1 - q, 3), r = p.r0 + (p.r1 - p.r0) * e;
+        fctx.globalAlpha = Math.max(0, 1 - q);
+        fctx.lineWidth = Math.max(0.5, p.w0 + (p.w1 - p.w0) * q);
+        fctx.strokeStyle = p.c;
+        fctx.beginPath(); fctx.ellipse(p.x, p.y, r, r * (p.sy || 1), 0, 0, Math.PI * 2); fctx.stroke();
+        if (p.c2) { fctx.lineWidth *= 0.4; fctx.strokeStyle = p.c2; fctx.stroke(); }
+        return;
+      }
+      if (p.k === 'o') { p.ang += p.va; p.rad = Math.max(0, p.rad + p.vr); p.x = p.cx + Math.cos(p.ang) * p.rad; p.y = p.cy + Math.sin(p.ang) * p.rad * (p.sy || 1); }
+      else { p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= 0.99; }
       var a = Math.min(1, p.life / 20);
       fctx.globalAlpha = a; fctx.fillStyle = p.c;
       if (p.k === 'c') { p.rot += p.vr; fctx.save(); fctx.translate(p.x, p.y); fctx.rotate(p.rot); fctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); fctx.restore(); }
       else if (p.k === 'h') { fctx.font = p.s + 'px sans-serif'; fctx.fillText('♥', p.x, p.y); }
-      else if (p.k === 's') { fctx.beginPath(); fctx.moveTo(p.x, p.y - p.s); fctx.lineTo(p.x + p.s * 0.3, p.y); fctx.lineTo(p.x, p.y + p.s); fctx.lineTo(p.x - p.s * 0.3, p.y); fctx.closePath(); fctx.fill(); fctx.beginPath(); fctx.moveTo(p.x - p.s, p.y); fctx.lineTo(p.x, p.y + p.s * 0.3); fctx.lineTo(p.x + p.s, p.y); fctx.lineTo(p.x, p.y - p.s * 0.3); fctx.closePath(); fctx.fill(); }
+      else if (p.k === 's' || p.k === 'o') star(p);
+      else if (p.k === 'd') { fctx.beginPath(); fctx.arc(p.x, p.y, p.s, 0, Math.PI * 2); fctx.fill(); }
       else { p.s += 0.4; fctx.beginPath(); fctx.arc(p.x, p.y, p.s, 0, Math.PI * 2); fctx.fill(); }
     });
     fctx.globalAlpha = 1;
@@ -319,7 +349,7 @@ MM.UI = (function () {
     updateHeader: updateHeader, bumpGoo: bumpGoo, holdToasts: holdToasts, updateBadges: updateBadges, toast: toast,
     modal: modal, confirmBox: confirmBox, anyModal: anyModal, closeTopModal: closeTopModal,
     queueLevelUp: queueLevelUp, flushLevelUps: flushLevelUps,
-    fxInit: fxInit, confetti: confetti, hearts: hearts, sparkles: sparkles, puff: puff, flash: flash, centerOf: centerOf, shake: shake, feedback: feedback,
+    fxInit: fxInit, particles: addParts, confetti: confetti, hearts: hearts, sparkles: sparkles, puff: puff, flash: flash, centerOf: centerOf, shake: shake, feedback: feedback,
     rarityPill: rarityPill, elementPill: elementPill, copyText: copyText
   };
 })();

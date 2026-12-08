@@ -61,7 +61,9 @@ body.no-fancy .cine-rays, body.reduce-motion .cine-rays { animation: none !impor
 
 /* ---------- display type: glow + depth + gradient face (never text-shadow on the face) ---------- */
 .cine-tt { display: inline-grid; font-weight: 700; line-height: 1.05; text-align: center; max-width: 92vw; }
-.cine-tt > span { grid-area: 1 / 1; }
+.cine-tt > span { grid-area: 1 / 1; position: relative; }
+/* explicit order: the transformed depth layer would otherwise paint over the face */
+.cine-tt .g { z-index: 0; } .cine-tt .d { z-index: 1; } .cine-tt .f { z-index: 2; }
 .cine-tt .g { color: transparent; text-shadow: 0 0 24px var(--tg, rgba(185, 139, 255, .7)); }
 .cine-tt .d { color: #2A0F5C; -webkit-text-stroke: .14em #2A0F5C; transform: translateY(.07em); }
 .cine-tt .f {
@@ -147,7 +149,6 @@ body.no-fancy .cine-lvrays i, body.reduce-motion .cine-lvrays i { animation: non
 #screen-title.ti-play .lw-mix { animation: tiDrop 380ms cubic-bezier(.34, 1.56, .64, 1) 500ms backwards; }
 #screen-title.ti-play .lw-mix .ll { animation: tiSweep 280ms linear var(--ts, 1250ms); }
 #screen-title.ti-play .lw-mon .ll { animation: tiPop 260ms cubic-bezier(.34, 1.56, .64, 1) var(--tp, 700ms) backwards, tiSweep 280ms linear var(--ts, 1250ms); }
-#screen-title.ti-play .big-logo .ll::before, #screen-title.ti-play .big-logo .ll::after { animation: tiSweep 280ms linear var(--ts, 1250ms); }
 #screen-title.ti-play .lw-mix .ll:nth-child(2) { --ts: 1272ms; }
 #screen-title.ti-play .lw-mix .ll:nth-child(3) { --ts: 1294ms; }
 #screen-title.ti-play .lw-mon .ll:nth-child(1) { --tp: 700ms; --ts: 1316ms; }
@@ -176,8 +177,10 @@ body.reduce-motion #screen-title.ti-again .title-inner, body.reduce-motion #scre
 @keyframes tiCover { 0% { opacity: 1; } 57% { opacity: .3; } 100% { opacity: 0; } }
 @keyframes tiGlow { 0%, 100% { opacity: 0; } 50% { opacity: .55; } }
 @keyframes tiDrop { from { opacity: 0; transform: translateY(-40px) scale(1.3); } to { opacity: 1; transform: none; } }
-@keyframes tiPop { 0% { opacity: 0; transform: scale(0); } 60% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
-@keyframes tiSweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* .ll: transform only (opacity on .ll breaks the 3-layer logo's preserve-3d stacking) */
+@keyframes tiPop { 0% { transform: scale(0); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+/* layer 1 = sweep (250% wide), layer 2 = face (stays at 0 0) */
+@keyframes tiSweep { from { background-position: 100% 0, 0 0; } to { background-position: 0% 0, 0 0; } }
 @keyframes tiRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes tiPlay { 0% { opacity: 0; transform: scale(.6); } 65% { opacity: 1; transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes tiFade { from { opacity: 0; } to { opacity: 1; } }
