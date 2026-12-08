@@ -1,7 +1,7 @@
-# Studio roster: a role for each of the 49 agents
+# Studio roster: a role for each of the 50 agents
 
 The agents are instruction files for Claude helpers (`.claude/agents/`), not people.
-Each one is started only when a task needs it; running all 49 at once would cost a lot
+Each one is started only when a task needs it; running all 50 at once would cost a lot
 and make nothing better. Yaya's rules in `CLAUDE.md` come first for every agent:
 rate before building, no fake reviews or results, check the work before saying done.
 
@@ -9,11 +9,12 @@ Games on this site are browser games (`engine.name: Web`), so there is no web
 specialist agent: `lead-programmer` covers engine checks against
 `docs/engine-reference/web/`.
 
-## Core team: works on the replica from the first build (17)
+## Core team: works on the replica from the first build (18)
 
 | Agent | Role on this site |
 |---|---|
 | creative-director | Keeps the game's feel and look on target; checks every change against what Yaya said to keep and to avoid. |
+| cinematic-director | Leads how the 3D games are shot: the camera Director (shot choice, cuts, slow motion, replays), flight and impact moments, and the film look; owns `design/cinematics.md`. Added Dec 8, 2026 at Yaya's request so cinematics have one owner. |
 | game-designer | Core loop, controls, difficulty, the goal; writes `design/game-brief.md` with Yaya's words kept. |
 | prototyper | Makes the first build in `prototypes/<name>/` that opens with a double-click. |
 | gameplay-programmer | Turns the brief's mechanics into working code. |
@@ -76,4 +77,4 @@ ever rebuilt in one of these engines.
 | ue-replication-specialist | Online play in an Unreal version. |
 | ue-umg-specialist | Menus in an Unreal version. |
 
-17 + 17 + 15 = 49.
+18 + 17 + 15 = 50.
