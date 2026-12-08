@@ -19,7 +19,8 @@ const names = ['WebGLRenderer','Scene','PerspectiveCamera','Group','Mesh','Point
   'WebGLRenderTarget','HalfFloatType'];
 /* the Ultra 3D glow: post-processing passes from three.js's own addons */
 const addons = { EffectComposer: 'postprocessing/EffectComposer.js', RenderPass: 'postprocessing/RenderPass.js',
-  UnrealBloomPass: 'postprocessing/UnrealBloomPass.js', OutputPass: 'postprocessing/OutputPass.js' };
+  UnrealBloomPass: 'postprocessing/UnrealBloomPass.js', OutputPass: 'postprocessing/OutputPass.js',
+  ShaderPass: 'postprocessing/ShaderPass.js' };
 const entry = 'export { ' + names.join(', ') + " } from 'three';\n" +
   Object.entries(addons).map(([n, f]) => `export { ${n} } from 'three/examples/jsm/${f}';\n`).join('');
 writeFileSync('vendor/three/.entry.mjs', entry);
