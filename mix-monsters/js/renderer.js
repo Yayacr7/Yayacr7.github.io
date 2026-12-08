@@ -4,12 +4,24 @@
    body, colors, eyes, mouth, top, side, pattern, aura (+ hat/accessory).
    Drawing happens in a 100 x 100 space, then is scaled. Results are
    cached as image URLs so cheap Chromebooks stay smooth.
+
+   v3 "Glow Lab" look (design/ART-DIRECTION.md section 5): monsters read
+   as glossy vinyl toys. Key light from the upper left, violet-tinted
+   shadows (never black or grey), contact shadow, rim light, specular
+   shine, tinted outlines and catchlight eyes. All of it is baked into
+   the cached image, so it costs nothing per frame.
    ===================================================================== */
 window.MM = window.MM || {};
 
 MM.Render = (function () {
-  var OL = '#2b1d3a';      // outline color
+  var INK = '#1A0F3D';     // --edge-ink: eyes, pupils, mouths
+  var OL = INK;            // part outline; tinted per monster while painting
+  var CACHE_V = 'v3|';     // cache key prefix: old cached pictures never show
   var cache = {};
+  var scratch = {};        // reusable layer canvases (never shown)
+  // Per-picture settings, set by paint(). k = device pixels per unit:
+  // shadowBlur and shadowOffset ignore ctx.scale, so they are multiplied by k.
+  var R = { k: 1, size: 100, small: false, big: false, wMul: 1 };
 
   /* ---------- color helpers ---------- */
   function hexToRgb(h) { var n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -20,6 +32,72 @@ MM.Render = (function () {
   }
   function rgba(h, a) { var c = hexToRgb(h); return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
   function lum(h) { var c = hexToRgb(h); return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255; }
+  function mix(a, b, t) { var x = hexToRgb(a), y = hexToRgb(b); return rgbToHex(x.map(function (v, i) { return v + (y[i] - v) * t; })); }
+  function vio(a) { return 'rgba(26,10,60,' + a + ')'; }        // violet shadow tint
+  function wht(a) { return 'rgba(255,255,255,' + a + ')'; }
+  function pw(w) { return R.small ? Math.max(w, 1.6) : w; }     // pattern line width
+  function noShadow(ctx) { ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0; }
+
+  /* ---------- noise-free gradient sprites ----------
+     Canvas gradients are dithered (random +-1 noise per pixel), which makes the
+     cached PNGs bigger and much slower to encode. The large soft gradients are
+     computed here pixel by pixel once, then drawn scaled with drawImage
+     (smooth, no noise). Small ones (eyes, thin sheen/rim strokes) stay gradients. */
+  var SPR = {}, COL = null;
+  var WH = [255, 255, 255], VI = [26, 10, 60];
+  function sprite(key, w, hgt, fn) {
+    if (SPR[key]) return SPR[key];
+    var c = document.createElement('canvas'); c.width = w; c.height = hgt;
+    var x = c.getContext('2d'), im = x.createImageData(w, hgt), d = im.data;
+    for (var j = 0; j < hgt; j++) for (var i = 0; i < w; i++) {
+      var v = fn((i + 0.5) / w, (j + 0.5) / hgt), o = (j * w + i) * 4;
+      d[o] = v[0]; d[o + 1] = v[1]; d[o + 2] = v[2]; d[o + 3] = Math.round(v[3] * 255);
+    }
+    x.putImageData(im, 0, 0);
+    return (SPR[key] = c);
+  }
+  function ramp(stops, t) { // stops: [t, rgb, alpha], two stops may share a t
+    if (t <= stops[0][0]) return stops[0][1].concat(stops[0][2]);
+    for (var i = 1; i < stops.length; i++) {
+      var b = stops[i];
+      if (t <= b[0]) {
+        var a = stops[i - 1], f = (t - a[0]) / ((b[0] - a[0]) || 1);
+        return [a[1][0] + (b[1][0] - a[1][0]) * f, a[1][1] + (b[1][1] - a[1][1]) * f, a[1][2] + (b[1][2] - a[1][2]) * f, a[2] + (b[2] - a[2]) * f];
+      }
+    }
+    var z = stops[stops.length - 1]; return z[1].concat(z[2]);
+  }
+  // t = 0 at the centre, 1 at the edge of the inscribed circle
+  function radial(key, n, stops) { return sprite(key, n, n, function (u, v) { return ramp(stops, Math.sqrt((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5)) * 2); }); }
+  // a linear gradient in 100-unit space, drawn over (0, 0, 100, 100)
+  function linear100(key, x0, y0, x1, y1, stops) {
+    var dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
+    return sprite(key, 64, 64, function (u, v) { return ramp(stops, ((u * 100 - x0) * dx + (v * 100 - y0) * dy) / l2); });
+  }
+  /* A noise-free gradient as a fill/stroke style over 0..100 (pattern of a
+     linear100 sprite); falls back to a plain canvas gradient on old browsers. */
+  function smoothStyle(ctx, key, x0, y0, x1, y1, stops) {
+    var p = ctx.createPattern(linear100(key, x0, y0, x1, y1, stops), 'no-repeat');
+    if (p && p.setTransform && window.DOMMatrix) { p.setTransform(new DOMMatrix([100 / 64, 0, 0, 100 / 64, 0, 0])); return p; }
+    var g = ctx.createLinearGradient(x0, y0, x1, y1);
+    stops.forEach(function (st) { g.addColorStop(st[0], 'rgba(' + st[1].map(Math.round).join(',') + ',' + st[2] + ')'); });
+    return g;
+  }
+  function glowSprite(col) { // same soft glow as before: alpha .6 inside r10, 0 at r50
+    var c = hexToRgb(col);
+    return sprite('g' + col, 64, 64, function (u, v) { var r = Math.sqrt((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5)) * 100; return c.concat(r <= 10 ? 0.6 : r >= 50 ? 0 : 0.6 * (1 - (r - 10) / 40)); });
+  }
+  /* 4. base fill: c1, then c1 -> c2 from 55% down (call inside the body clip). */
+  function bodyFill(ctx, c1, c2, top, h) {
+    if (!COL) { COL = document.createElement('canvas'); COL.width = 1; COL.height = 100; }
+    var x = COL.getContext('2d'), im = x.createImageData(1, 100), d = im.data, a = hexToRgb(c1), b = hexToRgb(c2);
+    for (var j = 0; j < 100; j++) {
+      var t = Math.max(0, Math.min(1, (j + 0.5 - top) / h)), f = t < 0.55 ? 0 : (t - 0.55) / 0.45;
+      d[j * 4] = a[0] + (b[0] - a[0]) * f; d[j * 4 + 1] = a[1] + (b[1] - a[1]) * f; d[j * 4 + 2] = a[2] + (b[2] - a[2]) * f; d[j * 4 + 3] = 255;
+    }
+    x.putImageData(im, 0, 0);
+    ctx.drawImage(COL, 0, 0, 1, 100, 0, 0, 100, 100);
+  }
 
   /* ---------- body shapes ---------- */
   var SHAPES = {
@@ -116,8 +194,9 @@ MM.Render = (function () {
     ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
     ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
   }
-  function stroke(ctx, w) { ctx.lineWidth = w || 2.4; ctx.strokeStyle = OL; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(); }
-  function fillStroke(ctx, fill, w) { ctx.fillStyle = fill; ctx.fill(); stroke(ctx, w); }
+  /* Outlines use the monster's tinted edge (OL) and the width for this size (R.wMul). */
+  function stroke(ctx, w, col) { ctx.lineWidth = (w || 2.4) * R.wMul; ctx.strokeStyle = col || OL; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(); }
+  function fillStroke(ctx, fill, w, col) { ctx.fillStyle = fill; ctx.fill(); stroke(ctx, w, col); }
   function circle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
   function star(ctx, x, y, r, points, inner) {
     ctx.beginPath(); points = points || 5; inner = inner || 0.45;
@@ -170,10 +249,8 @@ MM.Render = (function () {
   function drawAuraBack(ctx, L, sh) {
     var a = L.aura;
     if (a === 'glow' || a === 'cosmic') {
-      var g = ctx.createRadialGradient(50, 62, 10, 50, 62, 50);
       var col = a === 'cosmic' ? '#9a6bff' : L.c2;
-      g.addColorStop(0, rgba(col, 0.6)); g.addColorStop(1, rgba(col, 0));
-      ctx.fillStyle = g; ctx.fillRect(0, 0, 100, 100);
+      ctx.drawImage(glowSprite(col), 0, 12, 100, 100);
     } else if (a === 'rainbow') {
       var cols = ['#ff5a5a', '#ffa53a', '#ffe14a', '#5fd36a', '#4aa8ff', '#a070ff'];
       cols.forEach(function (c, i) { ctx.beginPath(); ctx.arc(50, 74, 48 - i * 4, Math.PI * 1.05, Math.PI * 1.95); ctx.strokeStyle = rgba(c, 0.75); ctx.lineWidth = 4; ctx.stroke(); });
@@ -240,7 +317,7 @@ MM.Render = (function () {
     } else if (s === 'feet') {
       [-1, 1].forEach(function (d) {
         ctx.beginPath(); ctx.ellipse(50 + d * Math.min(15, rx * 0.55), sh.bottom + 1, 8.5, 5, 0, 0, Math.PI * 2);
-        fillStroke(ctx, shade(c2, -18), 2.2);
+        fillStroke(ctx, shade(c2, -6), 2.2);
       });
     }
   }
@@ -346,83 +423,114 @@ MM.Render = (function () {
     var p = L.pattern, i, dark = shade(c1, -25), light = shade(c1, 45);
     var onDark = lum(c1) < 0.35;
     var mark = onDark ? rgba(light, 0.55) : rgba(dark, 0.35);
-    ctx.save(); bodyPath(ctx, L.body); ctx.clip();
+    // called inside the body clip (see paint); lines stay bold at small sizes
     if (p === 'spots') { [[36, sh.top + 12, 5], [64, sh.top + 18, 4], [32, sh.bottom - 16, 4], [66, sh.bottom - 12, 5.5], [56, sh.bottom - 4, 3]].forEach(function (s) { circle(ctx, s[0], s[1], s[2]); ctx.fillStyle = mark; ctx.fill(); }); }
     else if (p === 'stripes') { ctx.strokeStyle = mark; ctx.lineWidth = 3.4; for (i = sh.top + 8; i < 100; i += 9) { ctx.beginPath(); ctx.moveTo(10, i); ctx.quadraticCurveTo(50, i + 4, 90, i); ctx.stroke(); } }
     else if (p === 'stars') { [[34, sh.top + 12], [66, sh.top + 20], [30, sh.bottom - 14], [70, sh.bottom - 18], [50, sh.bottom - 6]].forEach(function (s) { star(ctx, s[0], s[1], 3.2); ctx.fillStyle = 'rgba(255,240,170,0.9)'; ctx.fill(); }); }
-    else if (p === 'bricks') { ctx.strokeStyle = onDark ? rgba(light, 0.5) : rgba(dark, 0.5); ctx.lineWidth = 1.4; for (var row = 0, y = sh.top; y < 100; y += 8, row++) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(100, y); ctx.stroke(); for (var x = (row % 2) * 8; x < 100; x += 16) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 8); ctx.stroke(); } } }
+    else if (p === 'bricks') { ctx.strokeStyle = onDark ? rgba(light, 0.5) : rgba(dark, 0.5); ctx.lineWidth = pw(1.4); for (var row = 0, y = sh.top; y < 100; y += 8, row++) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(100, y); ctx.stroke(); for (var x = (row % 2) * 8; x < 100; x += 16) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 8); ctx.stroke(); } } }
     else if (p === 'swirl') { ctx.strokeStyle = mark; ctx.lineWidth = 2.4; ctx.beginPath(); for (i = 0; i < 60; i++) { var a = i * 0.32, r = i * 0.35; var px = 50 + Math.cos(a) * r, py = sh.faceY + 20 + Math.sin(a) * r * 0.8; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); } ctx.stroke(); }
     else if (p === 'dots') { ctx.fillStyle = onDark ? rgba(light, 0.6) : 'rgba(255,255,255,0.55)'; for (i = 0; i < 18; i++) { circle(ctx, 22 + (i * 37) % 58, sh.top + 6 + (i * 23) % (sh.bottom - sh.top), 1.8); ctx.fill(); } }
     else if (p === 'zigzag') { ctx.strokeStyle = mark; ctx.lineWidth = 3; ctx.beginPath(); var zy = sh.faceY + 22; ctx.moveTo(10, zy); for (i = 0; i < 12; i++) ctx.lineTo(14 + i * 7, zy + (i % 2 ? -5 : 5)); ctx.stroke(); }
     else if (p === 'hearts') { [[34, sh.top + 14], [66, sh.top + 18], [36, sh.bottom - 10], [64, sh.bottom - 12]].forEach(function (s) { heart(ctx, s[0], s[1], 4); ctx.fillStyle = '#ff8ad8'; ctx.fill(); }); }
-    else if (p === 'cracks') { ctx.lineWidth = 2.4; ctx.strokeStyle = '#ffd23f'; ctx.shadowColor = '#ff7a1a'; ctx.shadowBlur = 4; [[30, sh.top + 10, 1], [62, sh.bottom - 22, -1]].forEach(function (c) { ctx.beginPath(); ctx.moveTo(c[0], c[1]); ctx.lineTo(c[0] + 6, c[1] + 6); ctx.lineTo(c[0] + 2, c[1] + 12); ctx.lineTo(c[0] + 9, c[1] + 18); ctx.stroke(); }); ctx.shadowBlur = 0; }
-    else if (p === 'scales') { ctx.strokeStyle = mark; ctx.lineWidth = 1.6; for (var sy = sh.faceY + 14, r2 = 0; sy < 100; sy += 7, r2++) for (var sx = (r2 % 2) * 5; sx < 100; sx += 10) { ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI); ctx.stroke(); } }
+    else if (p === 'cracks') { ctx.lineWidth = 2.4; ctx.strokeStyle = '#ffd23f'; ctx.shadowColor = '#ff7a1a'; ctx.shadowBlur = 4 * R.k; [[30, sh.top + 10, 1], [62, sh.bottom - 22, -1]].forEach(function (c) { ctx.beginPath(); ctx.moveTo(c[0], c[1]); ctx.lineTo(c[0] + 6, c[1] + 6); ctx.lineTo(c[0] + 2, c[1] + 12); ctx.lineTo(c[0] + 9, c[1] + 18); ctx.stroke(); }); ctx.shadowBlur = 0; }
+    else if (p === 'scales') { ctx.strokeStyle = mark; ctx.lineWidth = pw(1.6); for (var sy = sh.faceY + 14, r2 = 0; sy < 100; sy += 7, r2++) for (var sx = (r2 % 2) * 5; sx < 100; sx += 10) { ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI); ctx.stroke(); } }
     else if (p === 'notes') { note(ctx, 36, sh.bottom - 12, 3.4, onDark ? '#ffffff' : rgba(dark, 0.55)); note(ctx, 62, sh.bottom - 16, 3, onDark ? '#ffffff' : rgba(dark, 0.55)); }
-    // soft belly + shine
+    // soft belly (the old flat shine is replaced by the vinyl specular in paint)
     ctx.beginPath(); ctx.ellipse(50, sh.bottom - 6, sh.rx * 0.7, 12, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
-    ctx.beginPath(); ctx.ellipse(50 - sh.rx * 0.45, sh.top + 12, 6, 9, -0.5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill();
-    ctx.restore();
   }
 
-  function eye(ctx, x, y, r, pr, pupil) {
-    circle(ctx, x, y, r); fillStroke(ctx, '#ffffff', 2);
-    circle(ctx, x, y + r * 0.12, pr); ctx.fillStyle = pupil || OL; ctx.fill();
-    circle(ctx, x - pr * 0.35, y - pr * 0.3, pr * 0.38); ctx.fillStyle = '#ffffff'; ctx.fill();
+  /* ---------- eyes: lid shade, iris, catchlights from the key light ---------- */
+  function sclera(ctx, x, y, r) {
+    circle(ctx, x, y, r);
+    var g = ctx.createLinearGradient(0, y - r, 0, y + r);
+    g.addColorStop(0, '#E6E0F5'); g.addColorStop(0.3, '#E6E0F5'); g.addColorStop(0.44, '#FFFFFF'); g.addColorStop(1, '#FFFFFF');
+    ctx.fillStyle = g; ctx.fill(); stroke(ctx, 2, INK);
   }
-  function drawFace(ctx, L, sh, c1) {
+  function glints(ctx, x, y, pr, ox, oy, r2) {
+    // main catchlight upper-left (always), second lower-right (not at small sizes)
+    circle(ctx, x - pr * (ox || 0.34), y - pr * (oy || 0.36), pr * 0.42); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+    if (R.small) return;
+    circle(ctx, x + pr * 0.4, y + pr * 0.38, r2 || pr * 0.18); ctx.fillStyle = wht(0.8); ctx.fill();
+    if (R.big && pr >= 4.5) { // faint window reflection in big eyes
+      ctx.beginPath(); ctx.arc(x, y, pr * 0.72, Math.PI * 0.62, Math.PI * 0.88);
+      ctx.lineWidth = pr * 0.12; ctx.lineCap = 'round'; ctx.strokeStyle = wht(0.45); ctx.stroke();
+    }
+  }
+  function pupil(ctx, x, y, pr, c2, iris) {
+    circle(ctx, x, y, pr);
+    if (iris && c2) {
+      var g = ctx.createRadialGradient(x, y, 0, x, y, pr);
+      g.addColorStop(0, INK); g.addColorStop(0.48, INK); g.addColorStop(1, shade(c2, -20));
+      ctx.fillStyle = g; ctx.fill();
+      if (!R.small) { ctx.lineWidth = 0.6; ctx.strokeStyle = INK; ctx.stroke(); }
+    } else { ctx.fillStyle = INK; ctx.fill(); }
+    glints(ctx, x, y, pr);
+  }
+  function eye(ctx, x, y, r, pr, c2, iris) { sclera(ctx, x, y, r); pupil(ctx, x, y + r * 0.12, pr, c2, iris); }
+  function blush(ctx, x, y) {
+    ctx.drawImage(radial('blush', 32, [[0, [255, 110, 150], 0.5], [1, [255, 110, 150], 0]]), x - 6.2, y - 3.72, 12.4, 7.44);
+  }
+  function drawFace(ctx, L, sh, c1, c2) {
     var fy = sh.faceY, fw = sh.faceW, e = L.eyes;
-    // blush
-    [-1, 1].forEach(function (d) { ctx.beginPath(); ctx.ellipse(50 + d * (fw + 7), fy + 8, 4.5, 2.6, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,110,150,0.45)'; ctx.fill(); });
-    if (e === 'round') { eye(ctx, 50 - fw, fy, 6.5, 3.6); eye(ctx, 50 + fw, fy, 6.5, 3.6); }
-    else if (e === 'big') { eye(ctx, 50 - fw, fy, 8.5, 5); eye(ctx, 50 + fw, fy, 8.5, 5); }
+    [-1, 1].forEach(function (d) { blush(ctx, 50 + d * (fw + 7), fy + 8); });
+    if (e === 'round') { eye(ctx, 50 - fw, fy, 6.5, 3.6, c2, true); eye(ctx, 50 + fw, fy, 6.5, 3.6, c2, true); }
+    else if (e === 'big') { eye(ctx, 50 - fw, fy, 8.5, 5, c2, true); eye(ctx, 50 + fw, fy, 8.5, 5, c2, true); }
     else if (e === 'sparkle') {
       [-1, 1].forEach(function (d) {
-        circle(ctx, 50 + d * fw, fy, 8); fillStroke(ctx, '#ffffff', 2);
-        circle(ctx, 50 + d * fw, fy + 0.8, 5.8); ctx.fillStyle = '#3a2470'; ctx.fill();
-        circle(ctx, 50 + d * fw - 2, fy - 1.8, 2.2); ctx.fillStyle = '#fff'; ctx.fill();
-        circle(ctx, 50 + d * fw + 2, fy + 2.6, 1.1); ctx.fill();
+        var x = 50 + d * fw, y = fy + 0.8;
+        sclera(ctx, x, fy, 8);
+        circle(ctx, x, y, 5.8);
+        var g = ctx.createRadialGradient(x, y, 0, x, y, 5.8);
+        g.addColorStop(0, INK); g.addColorStop(0.4, '#3a2470'); g.addColorStop(1, shade(c2, -20));
+        ctx.fillStyle = g; ctx.fill();
+        circle(ctx, x - 2, fy - 1.8, 2.2); ctx.fillStyle = '#fff'; ctx.fill();
+        circle(ctx, x + 2, fy + 2.6, 1.1); ctx.fill();
+        if (R.big) { ctx.beginPath(); ctx.arc(x, y, 4.2, Math.PI * 0.62, Math.PI * 0.88); ctx.lineWidth = 0.7; ctx.lineCap = 'round'; ctx.strokeStyle = wht(0.45); ctx.stroke(); }
       });
     } else if (e === 'sleepy') {
       [-1, 1].forEach(function (d) {
-        circle(ctx, 50 + d * fw, fy, 6); fillStroke(ctx, '#ffffff', 2);
-        circle(ctx, 50 + d * fw, fy + 2, 3.4); ctx.fillStyle = OL; ctx.fill();
-        ctx.beginPath(); ctx.arc(50 + d * fw, fy, 6, Math.PI, 0); ctx.closePath(); ctx.fillStyle = shade(c1, -12); ctx.fill(); stroke(ctx, 2);
+        sclera(ctx, 50 + d * fw, fy, 6);
+        circle(ctx, 50 + d * fw, fy + 2, 3.4); ctx.fillStyle = INK; ctx.fill();
+        circle(ctx, 50 + d * fw - 1.2, fy + 1.4, 1.2); ctx.fillStyle = '#fff'; ctx.fill();
+        ctx.beginPath(); ctx.arc(50 + d * fw, fy, 6, Math.PI, 0); ctx.closePath(); ctx.fillStyle = shade(c1, -12); ctx.fill(); stroke(ctx, 2, INK);
       });
     } else if (e === 'wink') {
-      eye(ctx, 50 - fw, fy, 6.8, 3.8);
-      ctx.beginPath(); ctx.moveTo(50 + fw - 5, fy + 1); ctx.quadraticCurveTo(50 + fw, fy - 5, 50 + fw + 5, fy + 1); stroke(ctx, 2.6);
+      eye(ctx, 50 - fw, fy, 6.8, 3.8, c2, true);
+      ctx.beginPath(); ctx.moveTo(50 + fw - 5, fy + 1); ctx.quadraticCurveTo(50 + fw, fy - 5, 50 + fw + 5, fy + 1); stroke(ctx, 2.6, INK);
     } else if (e === 'three') { eye(ctx, 50 - fw - 3, fy + 1, 5, 2.8); eye(ctx, 50, fy - 6, 5.5, 3); eye(ctx, 50 + fw + 3, fy + 1, 5, 2.8); }
-    else if (e === 'one') { eye(ctx, 50, fy - 1, 10.5, 6); }
+    else if (e === 'one') { eye(ctx, 50, fy - 1, 10.5, 6, c2, true); }
     else if (e === 'shades') {
-      ctx.beginPath(); roundRect(ctx, 50 - fw - 8, fy - 5, 15, 10, 4); roundRect(ctx, 50 + fw - 7, fy - 5, 15, 10, 4); ctx.fillStyle = '#1a1424'; ctx.fill(); stroke(ctx, 1.6);
-      ctx.beginPath(); ctx.moveTo(50 - fw + 7, fy - 2); ctx.lineTo(50 + fw - 7, fy - 2); stroke(ctx, 2);
+      ctx.beginPath(); roundRect(ctx, 50 - fw - 8, fy - 5, 15, 10, 4); roundRect(ctx, 50 + fw - 7, fy - 5, 15, 10, 4);
+      var lg = ctx.createLinearGradient(0, fy - 5, 0, fy + 5); lg.addColorStop(0, '#3B2C6E'); lg.addColorStop(1, '#120C26');
+      ctx.fillStyle = lg; ctx.fill(); stroke(ctx, 1.6, INK);
+      ctx.beginPath(); ctx.moveTo(50 - fw + 7, fy - 2); ctx.lineTo(50 + fw - 7, fy - 2); stroke(ctx, 2, INK);
       ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.4; [-1, 1].forEach(function (d) { ctx.beginPath(); ctx.moveTo(50 + d * fw - 4, fy - 2); ctx.lineTo(50 + d * fw - 1, fy - 3.5); ctx.stroke(); });
     } else if (e === 'happy') {
-      [-1, 1].forEach(function (d) { ctx.beginPath(); ctx.moveTo(50 + d * fw - 5, fy + 2); ctx.quadraticCurveTo(50 + d * fw, fy - 6, 50 + d * fw + 5, fy + 2); stroke(ctx, 2.8); });
+      [-1, 1].forEach(function (d) { ctx.beginPath(); ctx.moveTo(50 + d * fw - 5, fy + 2); ctx.quadraticCurveTo(50 + d * fw, fy - 6, 50 + d * fw + 5, fy + 2); stroke(ctx, 2.8, INK); });
     } else if (e === 'dot') {
-      [-1, 1].forEach(function (d) { ctx.beginPath(); ctx.ellipse(50 + d * fw, fy, 3, 4, 0, 0, Math.PI * 2); ctx.fillStyle = OL; ctx.fill(); circle(ctx, 50 + d * fw - 1, fy - 1.5, 1); ctx.fillStyle = '#fff'; ctx.fill(); });
+      [-1, 1].forEach(function (d) { ctx.beginPath(); ctx.ellipse(50 + d * fw, fy, 3, 4, 0, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill(); circle(ctx, 50 + d * fw - 1, fy - 1.5, 1); ctx.fillStyle = '#fff'; ctx.fill(); });
     }
     var my = fy + 12, m = L.mouth;
-    if (m === 'smile') { ctx.beginPath(); ctx.arc(50, my - 4, 6, 0.2 * Math.PI, 0.8 * Math.PI); stroke(ctx, 2.4); }
+    if (m === 'smile') { ctx.beginPath(); ctx.arc(50, my - 4, 6, 0.2 * Math.PI, 0.8 * Math.PI); stroke(ctx, 2.4, INK); }
     else if (m === 'grin' || m === 'teeth') {
       ctx.beginPath(); ctx.moveTo(41, my - 2); ctx.quadraticCurveTo(50, my - 0.5, 59, my - 2); ctx.quadraticCurveTo(57, my + 9, 50, my + 9); ctx.quadraticCurveTo(43, my + 9, 41, my - 2);
-      fillStroke(ctx, '#5a1f3a', 2);
+      fillStroke(ctx, '#5a1f3a', 2, INK);
       if (m === 'grin') { ctx.beginPath(); ctx.ellipse(50, my + 6, 4.5, 2.4, 0, 0, Math.PI * 2); ctx.fillStyle = '#ff7a9a'; ctx.fill(); }
       else { ctx.fillStyle = '#fff'; for (var t = 0; t < 4; t++) ctx.fillRect(43 + t * 3.6, my - 1.2, 2.8, 3.2); }
     } else if (m === 'open') {
-      ctx.beginPath(); ctx.ellipse(50, my + 2, 5, 6, 0, 0, Math.PI * 2); fillStroke(ctx, '#5a1f3a', 2);
+      ctx.beginPath(); ctx.ellipse(50, my + 2, 5, 6, 0, 0, Math.PI * 2); fillStroke(ctx, '#5a1f3a', 2, INK);
       ctx.beginPath(); ctx.ellipse(50, my + 5, 3, 2, 0, 0, Math.PI * 2); ctx.fillStyle = '#ff7a9a'; ctx.fill();
     } else if (m === 'tongue') {
-      ctx.beginPath(); ctx.ellipse(52, my + 3, 3.4, 4.4, 0, 0, Math.PI * 2); fillStroke(ctx, '#ff7a9a', 1.8);
-      ctx.beginPath(); ctx.arc(50, my - 4, 6, 0.15 * Math.PI, 0.85 * Math.PI); stroke(ctx, 2.4);
+      ctx.beginPath(); ctx.ellipse(52, my + 3, 3.4, 4.4, 0, 0, Math.PI * 2); fillStroke(ctx, '#ff7a9a', 1.8, INK);
+      ctx.beginPath(); ctx.arc(50, my - 4, 6, 0.15 * Math.PI, 0.85 * Math.PI); stroke(ctx, 2.4, INK);
     } else if (m === 'fang') {
-      ctx.beginPath(); ctx.arc(50, my - 4, 6, 0.2 * Math.PI, 0.8 * Math.PI); stroke(ctx, 2.4);
-      ctx.beginPath(); ctx.moveTo(51, my + 1.2); ctx.lineTo(53, my + 5); ctx.lineTo(55, my + 0.4); ctx.closePath(); fillStroke(ctx, '#fff', 1.2);
+      ctx.beginPath(); ctx.arc(50, my - 4, 6, 0.2 * Math.PI, 0.8 * Math.PI); stroke(ctx, 2.4, INK);
+      ctx.beginPath(); ctx.moveTo(51, my + 1.2); ctx.lineTo(53, my + 5); ctx.lineTo(55, my + 0.4); ctx.closePath(); fillStroke(ctx, '#fff', 1.2, INK);
     } else if (m === 'cat') {
-      ctx.beginPath(); ctx.arc(46.5, my - 1, 3.5, 0, Math.PI); ctx.arc(53.5, my - 1, 3.5, Math.PI, 0, true); stroke(ctx, 2.2);
-    } else if (m === 'flat') { ctx.beginPath(); ctx.moveTo(45, my); ctx.quadraticCurveTo(50, my + 1.5, 55, my); stroke(ctx, 2.4); }
-    else if (m === 'beak') { ctx.beginPath(); ctx.moveTo(44, my - 4); ctx.lineTo(56, my - 4); ctx.lineTo(50, my + 5); ctx.closePath(); fillStroke(ctx, '#ffa53a', 2); }
-    else if (m === 'o') { circle(ctx, 50, my + 1, 3.4); fillStroke(ctx, '#5a1f3a', 2); }
+      ctx.beginPath(); ctx.arc(46.5, my - 1, 3.5, 0, Math.PI); ctx.arc(53.5, my - 1, 3.5, Math.PI, 0, true); stroke(ctx, 2.2, INK);
+    } else if (m === 'flat') { ctx.beginPath(); ctx.moveTo(45, my); ctx.quadraticCurveTo(50, my + 1.5, 55, my); stroke(ctx, 2.4, INK); }
+    else if (m === 'beak') { ctx.beginPath(); ctx.moveTo(44, my - 4); ctx.lineTo(56, my - 4); ctx.lineTo(50, my + 5); ctx.closePath(); fillStroke(ctx, '#ffa53a', 2, INK); }
+    else if (m === 'o') { circle(ctx, 50, my + 1, 3.4); fillStroke(ctx, '#5a1f3a', 2, INK); }
   }
 
   /* ---------- hats & accessories (shop items) ---------- */
@@ -487,29 +595,141 @@ MM.Render = (function () {
     }
   }
 
-  /* ---------- main draw ---------- */
+  /* ---------- vinyl-toy paint (design/ART-DIRECTION.md section 5) ---------- */
+  var BACK_SIDES = { wings: 1, bird: 1, fins: 1, tail: 1, tentacles: 1, feet: 1 };
+  var BACK_TOPS = { ears: 1, catears: 1, bunny: 1, antenna: 1, leaf: 1, sprout: 1, flower: 1, cherry: 1, flame: 1, spikes: 1, fin: 1, bolt: 1, clock: 1, petals: 1, ring: 1 };
+  var FRONT_TOPS = { horns: 1, crown: 1, cap: 1, tuft: 1, halo: 1, unihorn: 1, ring: 1 };
+
+  /* A reusable offscreen canvas, cleared, at least px x px. */
+  function scratchCtx(name, px) {
+    var c = scratch[name] || (scratch[name] = document.createElement('canvas'));
+    if (c.width < px || c.height < px) { c.width = px; c.height = px; }
+    var x = c.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; noShadow(x);
+    x.clearRect(0, 0, px, px);
+    return x;
+  }
+
+  /* 1. Soft violet contact shadow under the feet. */
+  function contactShadow(ctx, L, sh, alpha) {
+    var rx = sh.rx * 0.85, y = sh.bottom + (L.side === 'feet' ? 5 : L.side === 'tentacles' ? 7 : 3);
+    y = Math.min(y, 96);
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.drawImage(radial('contact', 64, [[0, [10, 4, 30], 0.45], [1, [10, 4, 30], 0]]), 50 - rx, y - 4, rx * 2, 8);
+    ctx.restore();
+  }
+
+  /* Front parts and outfits: drawn on a layer, lit by the same key light
+     (amt = shading strength; hats and accessories use .6), then placed with
+     a soft ambient-occlusion shadow underneath (not at small sizes). */
+  function layer(ctx, px, amt, fn) {
+    if (R.flat) { fn(ctx); return; }   // silhouettes: shape only
+    var x = scratchCtx('part', px), k = px / 100;
+    x.setTransform(k, 0, 0, k, 0, 0);
+    fn(x);
+    x.globalCompositeOperation = 'source-atop';
+    x.drawImage(linear100('lay' + amt, 25, 15, 75, 95, [[0, WH, 0.22 * amt], [0.4, WH, 0], [0.4, VI, 0], [1, VI, 0.38 * amt]]), 0, 0, 100, 100);
+    x.globalCompositeOperation = 'source-over';
+    ctx.save();
+    if (!R.small) { ctx.shadowColor = vio(0.35); ctx.shadowBlur = 3 * k; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 1.5 * k; }
+    ctx.drawImage(x.canvas, 0, 0, px, px, 0, 0, 100, 100);
+    ctx.restore();
+  }
+
+  /* Paints one monster onto an EMPTY ctx that is already scaled to 100 units.
+     px = device pixels of the picture, size = CSS pixels (for the size rules). */
+  function paint(ctx, m, opts, px, size) {
+    var L = m.look, sh = SHAPES[L.body] || SHAPES.round, c1 = L.c1, c2 = L.c2;
+    var k = px / 100, prevR = R, prevOL = OL;
+    R = { k: k, size: size, flat: !!opts.flat, small: size <= 64, big: size >= 160, wMul: (size <= 64 ? 3.0 : size >= 160 ? 2.2 : 2.6) / 2.6 };
+    OL = mix(shade(c1, -60), INK, 0.5);   // 10. tinted outline, reads on dark backgrounds
+    ctx.save();
+    try {
+      var top = sh.top, bot = sh.bottom, h = bot - top, rx = sh.rx;
+      var hx = 50 - 0.42 * rx, hy = top + 0.24 * h;   // highlight point (key light upper-left)
+      var behind = L.top === 'petals' || L.top === 'ring';
+      var glowTop = L.top === 'flame' || L.top === 'bolt';   // emissive: not darkened
+      var backSide = !!BACK_SIDES[L.side], backTop = !!BACK_TOPS[L.top];
+
+      // 2. back parts, sitting in the body's shade
+      if (behind) drawTopBack(ctx, L, sh, c1, c2);
+      if (backSide) drawSideBack(ctx, L, sh, c1, c2);
+      if (backTop && !behind && !glowTop) drawTopBack(ctx, L, sh, c1, c2);
+      if (backSide || (backTop && !glowTop)) {
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.drawImage(linear100('back', 25, 20, 75, 95, [[0, VI, 0.06], [1, VI, 0.22]]), 0, 0, 100, 100);
+        // 3. the body casts a soft shadow onto them (only where they are)
+        bodyPath(ctx, L.body); ctx.fillStyle = c1;
+        ctx.shadowColor = vio(0.35); ctx.shadowOffsetX = 1.5 * k; ctx.shadowOffsetY = 2.5 * k; ctx.shadowBlur = 4 * k;
+        ctx.fill(); noShadow(ctx);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      if (glowTop) drawTopBack(ctx, L, sh, c1, c2);
+      // aura back and the contact shadow go behind everything drawn so far
+      ctx.globalCompositeOperation = 'destination-over';
+      if (!opts.noAuraBack) drawAuraBack(ctx, L, sh);
+      if (!opts.noShadow) contactShadow(ctx, L, sh, 1);
+      ctx.globalCompositeOperation = 'source-over';
+
+      // 4. base fill
+      bodyPath(ctx, L.body);
+      ctx.save(); ctx.clip();
+      bodyFill(ctx, c1, c2, top, h);
+      // 5. pattern (below the light so it gets shaded too)
+      drawPattern(ctx, L, sh, c1, c2);
+      if (!opts.flat) {
+        // 6. shading pass: soft light upper-left, violet shade lower-right
+        // (sprite covers 2 x r1, so its stops are halved; outside r1 it stays at the edge shade)
+        var r1 = 1.15 * Math.max(rx, 0.55 * h);
+        ctx.drawImage(radial('shade', 160, [[0, WH, 0.20], [0.175, WH, 0], [0.175, VI, 0], [0.375, VI, 0.10], [0.5, VI, 0.34]]), hx - 2 * r1, hy - 2 * r1, 4 * r1, 4 * r1);
+        if (L.body === 'gem') { // two flat facets
+          ctx.beginPath(); ctx.moveTo(24, 46); ctx.lineTo(36, 52); ctx.lineTo(36, 70); ctx.lineTo(24, 74); ctx.closePath(); ctx.fillStyle = wht(0.12); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(76, 46); ctx.lineTo(64, 52); ctx.lineTo(64, 70); ctx.lineTo(76, 74); ctx.closePath(); ctx.fillStyle = vio(0.12); ctx.fill();
+        }
+        // 7. edge sheen (top-left Fresnel)
+        bodyPath(ctx, L.body); ctx.lineWidth = 6; ctx.lineJoin = 'round';
+        ctx.strokeStyle = smoothStyle(ctx, 'sheen', 20, 30, 60, 70, [[0, WH, 0.35], [0.5, WH, 0]]); ctx.stroke();
+        // 8. rim light (bottom-right) in the element's glow color
+        var el = MM.ELEMENTS && m.element && MM.ELEMENTS[m.element];
+        var rim = el ? shade(shade(el.color, 25), 45) : '#CFF4FF';
+        var rc = hexToRgb(rim);
+        bodyPath(ctx, L.body); ctx.lineWidth = 4;
+        ctx.strokeStyle = smoothStyle(ctx, 'rim' + rim, 30, 30, 75, 90, [[0, rc, 0], [0.55, rc, 0], [1, rc, 0.75]]); ctx.stroke();
+        // 9. vinyl specular: soft oval + one sharp dot
+        ctx.save(); ctx.translate(hx, hy); ctx.rotate(-0.6); ctx.scale(0.22 * rx, 0.13 * h);
+        ctx.drawImage(radial('spec', 48, [[0, WH, 0.9], [0.45, WH, 0.45], [1, WH, 0]]), -1, -1, 2, 2); ctx.restore();
+        circle(ctx, hx + 3, hy + 3, 1.6); ctx.fillStyle = wht(0.95); ctx.fill();
+      }
+      ctx.restore();
+      bodyPath(ctx, L.body); stroke(ctx, 2.6);
+
+      // 11. front parts with soft AO
+      if (L.side === 'arms' || FRONT_TOPS[L.top]) layer(ctx, px, 1, function (x) { drawArms(x, L, sh, c1, c2); drawTopFront(x, L, sh, c1, c2); });
+      // 12. face
+      if (!opts.flat) drawFace(ctx, L, sh, c1, c2);
+      var outfit = opts.outfit || {};
+      if (outfit.acc || outfit.hat) layer(ctx, px, 0.6, function (x) { if (outfit.acc) drawAcc(x, outfit.acc, sh); if (outfit.hat) drawHat(x, outfit.hat, sh); });
+      // 13. aura front
+      drawAuraFront(ctx, L, sh);
+    } finally {
+      ctx.restore(); R = prevR; OL = prevOL;
+    }
+  }
+
+  /* ---------- public API ---------- */
+  /* Draw a monster into any ctx in its current 100 x 100 unit space.
+     Painted on a private layer first, so the caller's picture is never touched.
+     opts: outfit, noShadow (floating/drag/flyers), size (CSS px, for the size rules). */
   function draw(ctx, m, opts) {
     opts = opts || {};
-    var L = m.look, sh = SHAPES[L.body] || SHAPES.round, c1 = L.c1, c2 = L.c2;
-    ctx.save();
-    drawAuraBack(ctx, L, sh);
-    if (L.top === 'petals' || L.top === 'ring') drawTopBack(ctx, L, sh, c1, c2);
-    drawSideBack(ctx, L, sh, c1, c2);
-    if (L.top !== 'petals' && L.top !== 'ring') drawTopBack(ctx, L, sh, c1, c2);
-    // body
-    var g = ctx.createLinearGradient(0, sh.top, 0, sh.bottom);
-    g.addColorStop(0, c1); g.addColorStop(0.55, c1); g.addColorStop(1, c2);
-    bodyPath(ctx, L.body); ctx.fillStyle = g; ctx.fill();
-    drawPattern(ctx, L, sh, c1, c2);
-    bodyPath(ctx, L.body); stroke(ctx, 2.6);
-    drawArms(ctx, L, sh, c1, c2);
-    drawTopFront(ctx, L, sh, c1, c2);
-    drawFace(ctx, L, sh, c1);
-    var outfit = opts.outfit || {};
-    if (outfit.acc) drawAcc(ctx, outfit.acc, sh);
-    if (outfit.hat) drawHat(ctx, outfit.hat, sh);
-    drawAuraFront(ctx, L, sh);
-    ctx.restore();
+    var t = ctx.getTransform ? ctx.getTransform() : null;
+    var k = t ? Math.max(Math.sqrt(t.a * t.a + t.b * t.b), Math.sqrt(t.c * t.c + t.d * t.d)) : 1;
+    var px = Math.max(1, Math.min(2048, Math.ceil(100 * k)));
+    var size = opts.size || px / Math.min(2, window.devicePixelRatio || 1);
+    var lc = scratchCtx('draw', px);
+    lc.setTransform(px / 100, 0, 0, px / 100, 0, 0);
+    paint(lc, m, opts, px, size);
+    ctx.drawImage(lc.canvas, 0, 0, px, px, 0, 0, 100, 100);
   }
 
   /* Make a canvas with the monster drawn at `size` CSS pixels. */
@@ -521,12 +741,26 @@ MM.Render = (function () {
     c.width = px; c.height = px;
     var ctx = c.getContext('2d');
     ctx.scale(px / 100, px / 100);
-    draw(ctx, m, opts);
-    if (opts.silhouette) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalCompositeOperation = 'source-in';
-      ctx.fillStyle = opts.silhouetteColor || '#3b2d5c';
-      ctx.fillRect(0, 0, px, px);
+    if (!opts.silhouette) { paint(ctx, m, opts, px, size); return c; }
+    // Lit silhouette: violet shape, top-left rim like a mystery object lit from behind.
+    paint(ctx, m, { outfit: opts.outfit, noShadow: true, noAuraBack: true, flat: true }, px, size);
+    var k = px / 100;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'source-in';
+    var fill = opts.silhouetteColor;
+    if (fill) { ctx.fillStyle = fill; ctx.fillRect(0, 0, px, px); }
+    else ctx.drawImage(sprite('silfill', 1, 100, function (u, v) { var t = Math.max(0, Math.min(1, (v * 100 - 15) / 80)); return [58 + (35 - 58) * t, 46 + (26 - 46) * t, 120 + (82 - 120) * t, 1]; }), 0, 0, 1, 100, 0, 0, px, px);
+    ctx.globalCompositeOperation = 'source-over';
+    var rimc = scratchCtx('rim', px);
+    rimc.drawImage(c, 0, 0);
+    rimc.globalCompositeOperation = 'destination-out'; rimc.drawImage(c, 2 * k, 2 * k);
+    rimc.globalCompositeOperation = 'source-in'; rimc.fillStyle = 'rgba(169,139,255,0.7)'; rimc.fillRect(0, 0, px, px);
+    rimc.globalCompositeOperation = 'source-over';
+    ctx.drawImage(rimc.canvas, 0, 0, px, px, 0, 0, px, px);
+    if (!opts.noShadow) {
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      ctx.globalCompositeOperation = 'destination-over';
+      contactShadow(ctx, m.look, SHAPES[m.look.body] || SHAPES.round, 0.5);
       ctx.globalCompositeOperation = 'source-over';
     }
     return c;
@@ -537,15 +771,15 @@ MM.Render = (function () {
     return o || {};
   }
 
-  /* Cached image URL for a monster id. */
+  /* Cached image URL for a monster id. opts: silhouette, outfit, plain, noShadow. */
   function url(id, size, opts) {
     opts = opts || {};
     var m = MM.MONSTERS[id];
     if (!m) return '';
     var outfit = opts.silhouette || opts.plain ? {} : (opts.outfit || outfitFor(id));
-    var key = id + '|' + size + '|' + (opts.silhouette ? 'S' : '') + '|' + (outfit.hat || '') + '|' + (outfit.acc || '');
+    var key = CACHE_V + id + '|' + size + '|' + (opts.silhouette ? 'S' : '') + '|' + (outfit.hat || '') + '|' + (outfit.acc || '') + '|' + (opts.noShadow ? 'N' : '');
     if (!cache[key]) {
-      try { cache[key] = canvas(m, size, { silhouette: opts.silhouette, outfit: outfit }).toDataURL('image/png'); }
+      try { cache[key] = canvas(m, size, { silhouette: opts.silhouette, outfit: outfit, noShadow: opts.noShadow }).toDataURL('image/png'); }
       catch (e) { cache[key] = ''; }
     }
     return cache[key];
@@ -564,7 +798,8 @@ MM.Render = (function () {
   }
 
   function clearCache(id) {
-    Object.keys(cache).forEach(function (k) { if (!id || k.indexOf(id + '|') === 0) delete cache[k]; });
+    var pre = CACHE_V + id + '|';
+    Object.keys(cache).forEach(function (k) { if (!id || k.indexOf(pre) === 0) delete cache[k]; });
   }
 
   return { draw: draw, canvas: canvas, url: url, img: img, clearCache: clearCache, shade: shade, SHAPES: SHAPES };
