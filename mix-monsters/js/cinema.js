@@ -62,7 +62,7 @@ MM.Cinema = (function () {
     if (parent) parent.appendChild(d);
     return d;
   }
-  function layer(cls) { var d = mk(cls, document.body); d.setAttribute('aria-hidden', 'true'); return d; }
+  function layer(cls) { var d = mk(cls, document.getElementById('app') || document.body); /* inside #app: its z-indexes (modal 40) are in #app's stacking context */ d.setAttribute('aria-hidden', 'true'); return d; }
   function rm(n) { if (n && n.parentNode) n.parentNode.removeChild(n); }
   function rectOf(n) {
     if (!n || !n.getBoundingClientRect) return null;

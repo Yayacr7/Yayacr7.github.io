@@ -77,7 +77,10 @@ body.no-fancy .cine-rays, body.reduce-motion .cine-rays { animation: none !impor
 .cine-tt.epic { --face: linear-gradient(180deg, #E0C2FF, #B66CFF); --tg: rgba(182, 108, 255, .7); }
 .cine-tt.levelup { --face: linear-gradient(180deg, #59F0FF, #A98BFF); --tg: rgba(89, 240, 255, .6); }
 
-.cine-title { left: 3%; right: 3%; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; opacity: 0; }
+.cine-title { left: 3%; right: 3%; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; opacity: 0; isolation: isolate; }
+/* A soft dark backing so the name reads clearly over whatever is behind it (the shelf, the rays). */
+.cine-title::before { content: ""; position: absolute; left: 50%; top: 50%; width: min(120vw, 980px); height: 190%; transform: translate(-50%, -50%); z-index: -1;
+  background: radial-gradient(closest-side, rgba(14, 10, 36, .86), rgba(14, 10, 36, .6) 60%, rgba(14, 10, 36, 0)); }
 .cine-tb .cine-tt { transform: rotate(-3deg); }
 
 /* ---------- reveal modal: the cinema owns the backdrop and the entrance ---------- */

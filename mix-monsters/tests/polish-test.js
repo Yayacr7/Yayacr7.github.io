@@ -82,7 +82,12 @@ async function closeModals(page) { await page.evaluate(() => { let n = 0; while 
     // 4. Flashes: at most 3 per second, gentle mode uses a soft tint.
     const fl = await page.evaluate(async () => {
       const f = document.getElementById('flash'); let n = 0;
-      const mo = new MutationObserver(recs => recs.forEach(r => { if (/\bgo\b/.test(r.target.getAttribute('class') || '') && !/\bgo\b/.test(r.oldValue || '')) n++; }));
+      // Each record's new value is the next record's old value (the last one's is the
+      // current class). Count only real starts: a class without "go" becoming "go".
+      const mo = new MutationObserver(recs => recs.forEach((r, i) => {
+        const now = i + 1 < recs.length ? recs[i + 1].oldValue : r.target.getAttribute('class');
+        if (/\bgo\b/.test(now || '') && !/\bgo\b/.test(r.oldValue || '')) n++;
+      }));
       mo.observe(f, { attributes: true, attributeOldValue: true, attributeFilter: ['class'] });
       await new Promise(r => setTimeout(r, 1100));
       for (let i = 0; i < 10; i++) MM.UI.flash(true);
