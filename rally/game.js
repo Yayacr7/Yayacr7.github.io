@@ -1383,10 +1383,20 @@ addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { if (document.hidden && SND.ctx) SND.ctx.suspend(); else if (SND.ctx && !G.paused) SND.ctx.resume(); });
 let lastT = performance.now(), fpsAcc = 0, fpsN = 0;
 G.perf = { fps: 0, jsMs: 0 };
+// slow device? draw fewer pixels first; if High is still slow, suggest Low once
+const maxPR = renderer.getPixelRatio(); let slowCount = 0;
+function adaptQuality(fps) {
+  if (document.hidden || G.paused) return;
+  let pr = renderer.getPixelRatio();
+  if (fps < 40 && pr > 0.75) { pr = Math.max(0.75, pr - 0.25); renderer.setPixelRatio(pr); resize(); }
+  else if (fps > 57 && pr < maxPR) { pr = Math.min(maxPR, pr + 0.25); renderer.setPixelRatio(pr); resize(); }
+  G.perf.pixelRatio = pr;
+  if (HIGH && fps < 25 && pr <= 0.75 && !G.demo && G.mode === 'race') { if (++slowCount === 3 && !store.get('slowTip', false)) { store.set('slowTip', true); showMsg('Running slow? Pick Graphics: Low in the menu', 4, true); } }
+}
 function frame(now) {
   requestAnimationFrame(frame);
-  let dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-  fpsAcc += dt; fpsN++; if (fpsAcc > 1) { G.perf.fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
+  const realDt = (now - lastT) / 1000; let dt = Math.min(0.05, realDt); lastT = now;
+  fpsAcc += realDt; fpsN++; if (fpsAcc > 2) { G.perf.fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; adaptQuality(G.perf.fps); }
   if (G.paused || document.hidden) { return; }
   const t0 = performance.now();
   dt *= G.timeScale;
