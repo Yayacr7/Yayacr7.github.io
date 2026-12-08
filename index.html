@@ -565,6 +565,7 @@
       <p class="gfxnow">Everything that's been added to Skyforge Champions. Tap a button to try it!</p>
       <div class="wngrid">
         <div class="wn"><span class="wi">🎮</span><div><b class="wt">Easier controls</b><p>Just four big buttons now: <b>Punch, Kick, Jump</b> and <b>Power</b>. Your champion even blocks on their own sometimes.</p></div></div>
+        <div class="wn"><span class="wi">🌟</span><div><b class="wt">Ultra 3D</b><p>3D fights now have <b>real shadows</b> from the sun, a <b>rim light</b> round every champion, <b>glow</b> on the sun, neon, beams and sparks, and <b>3D sparks</b> that fly out, bounce and kick up <b>dust and chunks of the platform</b>. The camera shake is smoother too. Pick <b>Ultra, High or Low</b> under 3D effects in Settings; Auto steps down by itself if the game slows.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
         <div class="wn"><span class="wi">🦾</span><div><b class="wt">Smoother 3D champions</b><p>In 3D every champion is now <b>one body with a skeleton</b>: arms and legs <b>bend at the elbows and knees</b> instead of being separate tubes, with rounded shoulders, chest and boots. Each champion also takes far fewer draw calls, so 3D should run lighter on phones.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
         <div class="wn"><span class="wi">🧊</span><div><b class="wt">Skyforge goes 3D</b><p>Fights are now in <b>3D</b> with a <b>camera behind your fighter</b>. Same moves, same rules, same champions, built from simple shapes for now. A line on the floor shows how far your punch reaches: it turns <b>gold</b> when they are in range. Press <b>C</b> or tap <b>🎥</b> for the side view, or pick <b>Classic 2D</b> in Settings.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
         <div class="wn"><span class="wi">🪙</span><div><b class="wt">Credits are worth ten times more</b><p>Fights were paying out so fast that nothing in the game cost anything real: four fights bought a Legendary. Every payout is now <b>a tenth</b> of what it was, every price stays the same, and <b>your balance was converted</b> to match (never below a fresh start). Levelling up is unchanged. A costume is a choice now, and a Legendary is an afternoon's work.</p></div></div>
@@ -639,6 +640,11 @@
         <label>3D camera<select id="gCam">
           <option value="third">Behind your fighter</option>
           <option value="side">Side view</option></select></label>
+        <label>3D effects<select id="gFx3d">
+          <option value="auto">Auto (Ultra on computers, High on phones)</option>
+          <option value="ultra">Ultra: shadows, glow, 3D sparks</option>
+          <option value="high">High: shadows, 3D sparks</option>
+          <option value="low">Low (fastest)</option></select></label>
         <label>Visual style<select id="gStyle">
           <option value="retro">Retro-Future (neon + pixel)</option>
           <option value="classic">Classic</option></select></label>
@@ -1205,7 +1211,7 @@
     balanced:   {res:'1x',    post:'grade',part:1,  weather:1,detail:1,smooth:'auto'},
     high:       {res:'native',post:'full', part:1,  weather:1,detail:1,smooth:'auto'},
     ultra:      {res:'max',   post:'full', part:1.5,weather:1,detail:1,smooth:'on'}};
-  var gfx={preset:'auto',cap:0,shake:1,style:'retro',music:1,diff:'normal',move:'buttons',view:'3d',cam:'third'};
+  var gfx={preset:'auto',cap:0,shake:1,style:'retro',music:1,diff:'normal',move:'buttons',view:'3d',cam:'third',fx3d:'auto'};
   (function(){
     var A=GFX_PRESETS.auto; for(var k in A) gfx[k]=A[k];
     try{
@@ -9899,8 +9905,9 @@
     if(NETREC()) netEv.push(['p',Math.round(x),Math.round(y),col,n]);
     if(reduce) n=Math.min(n,4);
     n=Math.max(1,Math.round(n*gfx.part));
+    var d3=(typeof r3Spark==='function')&&r3Spark(x,y,col,n);
     for(var i=0;i<n;i++){ var a=Math.random()*6.283,s=1.5+Math.random()*4.5;
-      sparks.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1.4,life:20+Math.random()*16,c:col,r:1.4+Math.random()*2.4}); }
+      sparks.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1.4,life:20+Math.random()*16,c:col,r:1.4+Math.random()*2.4,d3:d3}); }
   }
 
   function hitLand(att,def,mul,kind){
@@ -11316,14 +11323,16 @@
   function qualityWatch(fps){
     if(!fps) return;
     var autoPost=(gfx.post==='auto'&&postOn), autoRes=(gfx.preset==='auto');
-    if(!autoPost&&!autoRes) return;
+    var auto3=(typeof r3Active==='function'&&r3Active()&&(gfx.fx3d||'auto')==='auto'&&gfx.preset!=='ultra');
+    if(!autoPost&&!autoRes&&!auto3) return;
     /* with a frame cap the target is the cap, not the screen */
     var target=gfx.cap?Math.min(gfx.cap,60):60;
     if(fps<target*0.77){
       qLow++; qHigh=0;
       if(qLow>3){
         qLow=0; qNeed=Math.min(80,qNeed*2);       /* back off before climbing again */
-        if(autoPost&&quality>0) quality--;
+        if(auto3&&R3.autoTier>0) R3.autoTier--;
+        else if(autoPost&&quality>0) quality--;
         else if(autoRes&&dynScale>0.6){ dynScale=Math.max(0.6,dynScale-0.15); fit(); }
       }
     }else if(fps>=target*0.95){
@@ -11332,6 +11341,7 @@
         qHigh=0;
         if(autoRes&&dynScale<1){ dynScale=Math.min(1,dynScale+0.15); fit(); }
         else if(autoPost&&quality<2) quality++;
+        else if(auto3&&R3.autoTier<R3.maxTier) R3.autoTier++;
       }
     }else { qLow=0; qHigh=0; }
   }
@@ -11361,7 +11371,25 @@
      quietly stays in the classic 2D view. */
   var R3={ok:false,loading:false,failed:'',fxPass:false,rd:null,scene:null,cam:null,cv:null,
     rigs:[],ghosts:[],fxC:null,fxG:null,fxTex:null,fxPlane:null,world:null,worldKey:'',
-    junk:[],marker:null,lastT:0,camMode:'',drew:0};
+    junk:[],marker:null,lastT:0,camMode:'',drew:0,tier:-1,comp:null,clouds:null,night:false};
+  /* ---------- Ultra 3D: three levels of 3D effects ----------
+     2 Ultra: sun shadows (2048), rim light, glow (bloom), 3D sparks and debris
+     1 High:  sun shadows (1024), rim light, 3D sparks and debris
+     0 Low:   the plain 3D view, low-detail bodies, flat sparks
+     Auto starts at Ultra on a computer and High on a touch screen, and steps
+     itself down (and back up) with the frame rate, before resolution drops. */
+  R3.autoTier=R3.maxTier=(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)?1:2;
+  var TIER_NAMES=['Low','High','Ultra'];
+  function r3Tier(){
+    var f=gfx.fx3d||'auto';
+    if(f==='ultra') return 2;
+    if(f==='high') return 1;
+    if(f==='low') return 0;
+    if(gfx.preset==='performance'||!gfx.detail) return 0;
+    if(gfx.preset==='ultra') return 2;
+    if(gfx.preset==='balanced') return Math.min(1,R3.autoTier);
+    return R3.autoTier;
+  }
   var T3=null;
   function r3Wanted(){ return gfx.view!=='2d'; }
   function r3Active(){ return R3.ok&&r3Wanted(); }
@@ -11425,6 +11453,9 @@
     G3.cyl=new T3.CylinderGeometry(1,1,1,14,1);
     G3.torso=new T3.CylinderGeometry(1,0.72,1,16,1);
     G3.sph=new T3.SphereGeometry(1,18,12);
+    G3.puff=new T3.SphereGeometry(1,12,8);
+    G3.dust=new T3.SphereGeometry(1,8,6);
+    RIM.c.value=new T3.Color(0xffffff);
     G3.hemi=new T3.SphereGeometry(1,18,8,0,Math.PI*2,0,Math.PI/2);
     G3.box=new T3.BoxGeometry(1,1,1);
     G3.cone=new T3.ConeGeometry(1,1,10);
@@ -11471,6 +11502,11 @@
     /* a soft light from wherever the camera is, so a champion in a black
        suit in a night arena still reads as a shape */
     R3.fill=new T3.DirectionalLight(0xffffff,0.55); sc.add(R3.fill); sc.add(R3.fill.target);
+    /* the sun's shadow covers the platform and anyone standing or flying over it */
+    R3.rd.shadowMap.type=T3.PCFShadowMap;
+    var shc=R3.sun.shadow.camera; shc.left=-560; shc.right=560; shc.top=560; shc.bottom=-560; shc.near=100; shc.far=2400;
+    R3.sun.shadow.bias=-0.0006; R3.sun.shadow.normalBias=1.2;
+    r3PartsInit(sc);
     R3.rigs=[r3MakeRig(false),r3MakeRig(false)];
     R3.rigs.forEach(function(r){ sc.add(r.g); });
     for(var i=0;i<5;i++){ var gr=r3MakeRig(true); R3.ghosts.push(gr); sc.add(gr.g); }
@@ -11516,7 +11552,18 @@
     var t=new T3.CanvasTexture(c); t.colorSpace=T3.SRGBColorSpace; return t;
   }
   function r3Col(c,fb){ try{ return new T3.Color(c||fb||'#888888'); }catch(e){ return new T3.Color(fb||'#888888'); } }
-  function r3Toon(c){ return new T3.MeshToonMaterial({color:r3Col(c),gradientMap:GRAD}); }
+  /* the rim light: a thin bright edge round each champion's silhouette, in
+     the arena's sky colour, so they stand out from any background. Added to
+     the toon shader after lighting; RIM.k is 0 on the Low level. */
+  var RIM={c:{value:null},k:{value:0}};
+  function r3RimPatch(sh){
+    sh.uniforms.rimC=RIM.c; sh.uniforms.rimK=RIM.k;
+    sh.fragmentShader='uniform vec3 rimC;\nuniform float rimK;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',
+      'float rimF=1.0-abs(dot(normalize(normal),normalize(vViewPosition)));\n'+
+      'outgoingLight+=rimC*rimK*smoothstep(0.6,0.76,rimF);\n#include <opaque_fragment>');
+  }
+  function r3Rim(m){ m.onBeforeCompile=r3RimPatch; m.customProgramCacheKey=function(){ return 'skyRim'; }; return m; }
+  function r3Toon(c){ return r3Rim(new T3.MeshToonMaterial({color:r3Col(c),gradientMap:GRAD})); }
 
   /* ---------- a champion: one skinned body, plus head, cape and markers ---------- */
   var IDENT4=null;
@@ -11541,19 +11588,20 @@
     if(!ghost){ R.col=new T3.BufferAttribute(new Float32Array(BODY.count*3),3); geo.setAttribute('color',R.col); }
     geo.setIndex(ghost?BODY.low:BODY.idx); R.lod=!!ghost;
     R.geo=geo;
-    var bm=ghost?gm:new T3.MeshToonMaterial({color:0xffffff,vertexColors:true,gradientMap:GRAD});
+    var bm=ghost?gm:r3Rim(new T3.MeshToonMaterial({color:0xffffff,vertexColors:true,gradientMap:GRAD}));
     if(!ghost){ R.mat.body=bm; R.lit.push(bm); }
     R.body=new T3.SkinnedMesh(geo,bm); R.body.bind(R.skel,IDENT4);
     R.body.frustumCulled=false; R.body.matrixAutoUpdate=false; R.g.add(R.body);
+    R.body.castShadow=!ghost;
     if(!ghost){
       R.line=new T3.SkinnedMesh(geo,OUTLINE_SK); R.line.bind(R.skel,IDENT4);
       R.line.frustumCulled=false; R.line.matrixAutoUpdate=false; R.g.add(R.line);
-      part('cape',G3.box,'cape',1);
+      part('cape',G3.box,'cape',1).castShadow=true;
     }
     /* the head lives in its own frame (radius 1, +X toward the opponent),
        so hats, hair and helmets are placed once and simply follow it */
     R.head=new T3.Group(); R.head.matrixAutoUpdate=false; R.g.add(R.head);
-    var hm=new T3.Mesh(G3.sph,M('skin')); R.head.add(hm); R.headMesh=hm;
+    var hm=new T3.Mesh(G3.sph,M('skin')); R.head.add(hm); R.headMesh=hm; hm.castShadow=!ghost;
     if(!ghost){
       var ho=new T3.Mesh(G3.sph,OUTLINE); hm.add(ho);
       R.acc=new T3.Group(); R.head.add(R.acc);
@@ -11601,7 +11649,7 @@
       var mat;
       if(opac){ mat=new T3.MeshBasicMaterial({color:r3Col(col),transparent:true,opacity:opac,depthWrite:false}); }
       else mat=r3Toon(col);
-      var m=new T3.Mesh(geo,mat); m.position.set(px,py,pz); m.scale.set(sx,sy,sz);
+      var m=new T3.Mesh(geo,mat); m.position.set(px,py,pz); m.scale.set(sx,sy,sz); m.castShadow=!opac;
       if(rz) m.rotation.z=rz; if(ry) m.rotation.y=ry;
       if(line!==0&&!opac){ var o=new T3.Mesh(geo,OUTLINE); m.add(o); }
       A.add(m); return m;
@@ -11724,9 +11772,9 @@
     var Z=TV.Z.crossVectors(X,Y);
     var chest=(Z.x*face>=0)?1:-1;
     var halfW=sw*0.5+4.2*rs, halfD=halfW*0.6;
-    /* the low-detail body on weaker settings (the after-images always use it) */
+    /* the low-detail body on the Low level and weaker settings (the after-images always use it) */
     if(!R.ghost){
-      var low=!gfx.detail||(gfx.preset==='auto'&&dynScale<0.8);
+      var low=R3.tier===0||!gfx.detail||(gfx.preset==='auto'&&dynScale<0.8);
       if(R.lod!==low){ R.geo.setIndex(low?BODY.low:BODY.idx); R.lod=low; }
     }
     var b=R.bones, BI=BODY.bi, gh=R.ghost;
@@ -11807,7 +11855,7 @@
     var bh=bodyH(f)*(scale/2.45);
     R.shadow.position.set(bxp-face*6,0.6,0);
     var sk=Math.max(0.35,1-air/420);
-    R.shadow.scale.set(150*sk*bh,70*sk*bh,1); R.shadow.material.opacity=0.85*sk;
+    R.shadow.scale.set(150*sk*bh,70*sk*bh,1); R.shadow.material.opacity=(R3.tier>=1?0.4:0.85)*sk;
     var T=TIERS[f.tier||0];
     R.aura.visible=T.aura>0.02&&!f.dead;
     if(R.aura.visible){ R.aura.position.set(bxp,air+128*bh,-6); R.aura.scale.set(420*bh,420*bh,1);
@@ -11862,7 +11910,12 @@
       var core=new T3.Sprite(keep(new T3.SpriteMaterial({map:TEX.glow,color:r3Col('rgb('+A.sun.core+')'),transparent:true,depthWrite:false,fog:false})));
       core.position.copy(sunDir).multiplyScalar(7900); core.scale.set(A.sun.r*2.2,A.sun.r*2.2,1); w.add(core);
     }
-    R3.sun.position.copy(sunDir).multiplyScalar(1000).add(new T3.Vector3(W/2,0,0));
+    /* the key light (and its shadows) comes from the sun's side, raised so
+       shadows land on the platform instead of stretching off it */
+    var ld=new T3.Vector3(sunDir.x*0.7,Math.max(0.9,sunDir.y*1.6),sunDir.z*0.6).normalize();
+    R3.sun.position.copy(ld).multiplyScalar(1000).add(new T3.Vector3(W/2,0,0));
+    R3.night=night;
+    RIM.c.value.copy(r3Col(night?sky[2]:sky[1])).lerp(new T3.Color(0xffffff),night?0.3:0.5);
     R3.sun.target.position.set(W/2,0,0);
     R3.sun.color.copy(A.sun?r3Col('rgb('+A.sun.core+')'):new T3.Color(0xbfd0ff));
     R3.sun.intensity=night?1.0:1.7;
@@ -11893,7 +11946,7 @@
     var deckG=keep(new T3.CylinderGeometry(430,402,42,72,1));
     var deck=mesh(deckG,[keep(new T3.MeshLambertMaterial({color:r3Col(A.deck.mid)})),
       keep(new T3.MeshLambertMaterial({map:top})),keep(new T3.MeshLambertMaterial({color:r3Col(A.deck.lo)}))]);
-    deck.position.set(W/2,-21,0);
+    deck.position.set(W/2,-21,0); deck.receiveShadow=true;
     var lip=mesh(keep(new T3.TorusGeometry(430,4,8,96)),keep(new T3.MeshLambertMaterial({color:r3Col(A.deck.lo)})));
     lip.rotation.x=Math.PI/2; lip.position.set(W/2,0,0);
     if(RETRO()||A.neon){
@@ -11904,29 +11957,48 @@
     }else R3.neonRing=null;
     var glow=new T3.Sprite(keep(new T3.SpriteMaterial({map:TEX.glow,color:r3Col('rgb('+A.haze+')'),transparent:true,opacity:0.5,depthWrite:false,fog:false})));
     glow.position.set(W/2,-120,0); glow.scale.set(1500,700,1); w.add(glow);
-    /* city rooftops all round */
+    /* city rooftops all round: three instanced meshes (two building colours
+       and the lit windows) instead of a few hundred separate ones */
+    function inst(geo,mat,list){
+      if(!list.length) return null;
+      var im=keep(new T3.InstancedMesh(geo,mat,list.length));
+      for(var i=0;i<list.length;i++) im.setMatrixAt(i,list[i]);
+      im.instanceMatrix.needsUpdate=true; im.computeBoundingSphere(); w.add(im); return im;
+    }
+    function place(x,y,z,sx,sy,sz,ry){
+      return new T3.Matrix4().compose(new T3.Vector3(x,y,z),new T3.Quaternion().setFromAxisAngle(TV.up,ry||0),new T3.Vector3(sx,sy,sz));
+    }
     if(A.skyline){
       var bm1=keep(new T3.MeshLambertMaterial({color:r3Col(A.skyline.c)})), bm2=keep(new T3.MeshLambertMaterial({color:r3Col(A.skyline.c2)}));
       var lit=A.skyline.lit?keep(new T3.MeshBasicMaterial({color:r3Col('rgb('+A.skyline.lit+')')})):null;
+      var L1=[],L2=[],LW=[];
       for(var b=0;b<70;b++){
         var an=b/70*6.283+Math.random()*0.05, rr=2300+Math.random()*2400, hgt=100+Math.random()*700, bw=200+Math.random()*320;
-        var bl=mesh(G3.box,b%2?bm1:bm2); bl.scale.set(bw,hgt+1800,bw*(0.7+Math.random()*0.6));
-        bl.position.set(W/2+Math.cos(an)*rr,(hgt-1800)/2-260,Math.sin(an)*rr); bl.rotation.y=-an;
-        if(lit&&Math.random()<0.6){ for(var wi=0;wi<4;wi++){ var wn=mesh(G3.box,lit);
-          wn.scale.set(14,18,14); wn.position.set(bl.position.x+(Math.random()-0.5)*bw*0.6,hgt-260-60-Math.random()*hgt*0.7,bl.position.z+(Math.random()-0.5)*bw*0.4); } }
+        var bx2=W/2+Math.cos(an)*rr, bz2=Math.sin(an)*rr;
+        (b%2?L1:L2).push(place(bx2,(hgt-1800)/2-260,bz2,bw,hgt+1800,bw*(0.7+Math.random()*0.6),-an));
+        if(lit&&Math.random()<0.6){ for(var wi=0;wi<4;wi++) LW.push(place(bx2+(Math.random()-0.5)*bw*0.6,hgt-260-60-Math.random()*hgt*0.7,bz2+(Math.random()-0.5)*bw*0.4,14,18,14)); }
       }
+      inst(G3.box,bm1,L1); inst(G3.box,bm2,L2); if(lit) inst(G3.box,lit,LW);
     }
-    /* clouds: puffs of spheres, mostly below the platform */
+    /* clouds: puffs of spheres, mostly below the platform, drifting slowly
+       round it (one instanced mesh) */
+    R3.clouds=null;
     if(A.clouds&&A.clouds!=='none'){
       var tint=A.clouds==='night'?'#3E4A66':(A.clouds==='ash'?'#5A2A1C':(A.clouds==='dusk'?'#FFD6B4':'#FFFFFF'));
       var cm=keep(new T3.MeshLambertMaterial({color:r3Col(tint),emissive:r3Col(tint),emissiveIntensity:A.clouds==='day'?0.45:0.25}));
+      var LC=[];
       for(var c=0;c<34;c++){
         var a2=Math.random()*6.283, r2=(c<20?700+Math.random()*1800:2600+Math.random()*2400);
-        var cx=W/2+Math.cos(a2)*r2, cz=Math.sin(a2)*r2, cy=(c<20?-260-Math.random()*700:-120+Math.random()*900);
+        var cx=Math.cos(a2)*r2, cz=Math.sin(a2)*r2, cy=(c<20?-260-Math.random()*700:-120+Math.random()*900);
         var n=4+Math.floor(Math.random()*3), sz=(c<20?110:220)*(0.7+Math.random()*0.7);
-        for(var k=0;k<n;k++){ var pf=mesh(G3.sph,cm); var r3=sz*(0.6+Math.random()*0.6);
-          pf.scale.set(r3,r3*0.7,r3); pf.position.set(cx+(k-n/2)*sz*0.7,cy+Math.random()*sz*0.3,cz+(Math.random()-0.5)*sz*0.6); }
+        for(var k=0;k<n;k++){ var r3s=sz*(0.6+Math.random()*0.6);
+          LC.push(place(cx+(k-n/2)*sz*0.7,cy+Math.random()*sz*0.3,cz+(Math.random()-0.5)*sz*0.6,r3s,r3s*0.7,r3s)); }
       }
+      var cg=new T3.Group(); cg.position.set(W/2,0,0); w.add(cg);
+      var ci=keep(new T3.InstancedMesh(G3.puff,cm,LC.length));
+      for(var q2=0;q2<LC.length;q2++) ci.setMatrixAt(q2,LC[q2]);
+      ci.instanceMatrix.needsUpdate=true; ci.computeBoundingSphere(); cg.add(ci);
+      R3.clouds=cg;
     }
     if(A.sea){
       var sea=mesh(keep(new T3.CircleGeometry(9000,48)),keep(new T3.MeshLambertMaterial({color:0x2e5e9e,emissive:0x1a3a66,emissiveIntensity:0.4})));
@@ -11963,6 +12035,115 @@
     q.globalCompositeOperation='destination-out';
     for(var i=0;i<8;i++) q.fillRect(0,128+i*12,256,2+i*1.2);
     q.globalCompositeOperation='source-over';
+  }
+
+  /* ---------- Ultra 3D: switching levels, and the glow ---------- */
+  function r3ApplyTier(){
+    var t=r3Tier();
+    if(t===R3.tier) return;
+    R3.tier=t;
+    var sh=t>=1, ms=t>=2?2048:1024;
+    R3.rd.shadowMap.enabled=sh; R3.sun.castShadow=sh;
+    if(sh&&R3.sun.shadow.mapSize.x!==ms){
+      R3.sun.shadow.mapSize.set(ms,ms);
+      if(R3.sun.shadow.map){ R3.sun.shadow.map.dispose(); R3.sun.shadow.map=null; }
+    }
+    RIM.k.value=t>=1?0.55:0;
+    if(t<1) r3PartsClear();
+    /* materials pick the shadow change up when they next compile */
+    R3.scene.traverse(function(o){ var m=o.material; if(!m) return;
+      (Array.isArray(m)?m:[m]).forEach(function(x){ x.needsUpdate=true; }); });
+    if(typeof syncGfx==='function') try{ syncGfx(); }catch(e){}
+  }
+  /* bloom: the scene is drawn into a multisampled float buffer, bright parts
+     (sun, neon, sparks, beams, auras) are blurred and added back, then the
+     usual colour conversion. Only on the Ultra level. */
+  function r3Comp(){
+    if(R3.comp) return R3.comp;
+    var rt=new T3.WebGLRenderTarget(W,H,{type:T3.HalfFloatType,samples:4});
+    var c=new T3.EffectComposer(R3.rd,rt); c.setPixelRatio(1);
+    c.addPass(new T3.RenderPass(R3.scene,R3.cam));
+    R3.bloom=new T3.UnrealBloomPass(new T3.Vector2(W,H),reduce?0.35:0.6,0.4,0.82);   /* softer for reduced motion */
+    c.addPass(R3.bloom);
+    c.addPass(new T3.OutputPass());
+    R3.comp=c; return c;
+  }
+
+  /* ---------- Ultra 3D: sparks, dust and debris in 3D ----------
+     Every spark the game makes (hits, blocks, landings, supers) also flies
+     in 3D: bright streaks that fly out in depth, bounce on the platform and
+     glow on Ultra; landings throw up dust and chunks of the platform. They
+     freeze with the game's hit stop and slow with its slow motion. Three
+     instanced meshes, so 240 sparks are three draw calls. */
+  var P3={list:[],max:240,sm:null,cm:null,dm:null,m:null,q:null,v:null,s:null,c:null};
+  function r3PartsInit(sc){
+    function im(geo,mat,n){
+      var m=new T3.InstancedMesh(geo,mat,n); m.instanceMatrix.setUsage(T3.DynamicDrawUsage);
+      var white=new T3.Color(0xffffff); for(var i=0;i<n;i++) m.setColorAt(i,white);
+      m.count=0; m.frustumCulled=false; sc.add(m); return m;
+    }
+    P3.sm=im(G3.box,new T3.MeshBasicMaterial({color:0xffffff,toneMapped:false}),P3.max);
+    P3.cm=im(G3.box,new T3.MeshLambertMaterial({color:0xffffff}),P3.max);
+    P3.dm=im(G3.dust,new T3.MeshLambertMaterial({color:0xffffff}),P3.max);
+    P3.m=new T3.Matrix4(); P3.q=new T3.Quaternion(); P3.v=new T3.Vector3(); P3.s=new T3.Vector3(); P3.c=new T3.Color(); P3.ax=new T3.Vector3();
+  }
+  function r3PartsClear(){ P3.list.length=0; if(P3.sm){ P3.sm.count=P3.cm.count=P3.dm.count=0; } }
+  /* called from spark(): true when the 3D view took the sparks */
+  function r3Spark(x,y,col,n){
+    if(!R3.ok||!r3Active()||R3.tier<1||!P3.sm) return false;
+    var ground=(y>=GY-8), c=r3Col(col), m=Math.max(1,Math.round(n*(R3.tier>=2?1:0.7)));
+    function add(p){ if(P3.list.length>=P3.max) P3.list.shift(); P3.list.push(p); }
+    for(var i=0;i<m;i++){
+      var a=Math.random()*6.283, b=(Math.random()-0.5)*2.4, sp=(ground?1:1.5)+Math.random()*(ground?2.5:4.5);
+      add({k:ground?2:0,x:x,y:GY-y,z:(Math.random()-0.5)*14,
+        vx:Math.cos(a)*sp*Math.cos(b*0.5), vy:ground?Math.abs(Math.sin(a))*sp*0.5+0.5:-Math.sin(a)*sp+1.4, vz:Math.sin(b)*sp*1.2,
+        life:(ground?26:20)+Math.random()*16, max:36, r:(ground?4:1.4)+Math.random()*(ground?4:2.4), c:c, rx:0, ry:0, w:0});
+    }
+    /* a hard landing breaks off bits of the platform */
+    if(ground&&n>=10){
+      var deckC=r3Col(arena().deck.mid);
+      for(var j=0;j<Math.round(m*0.5);j++){
+        var a2=Math.random()*6.283, s2=1.5+Math.random()*3;
+        add({k:1,x:x+(Math.random()-0.5)*20,y:2,z:(Math.random()-0.5)*20,vx:Math.cos(a2)*s2,vy:3+Math.random()*4,vz:Math.sin(a2)*s2,
+          life:50+Math.random()*30,max:80,r:2.5+Math.random()*3.5,c:deckC,rx:Math.random()*6,ry:0,w:(Math.random()-0.5)*0.4,
+          ax:Math.random()-0.5,ay:Math.random()-0.5,az:Math.random()-0.5});
+      }
+    }
+    return true;
+  }
+  function r3PartsStep(dt){
+    var L=P3.list; if(!P3.sm) return;
+    /* the game's clock: stopped during hit stop, slowed in slow motion */
+    var st=(hitStop>0)?0:dt*60*(slow>0?0.4:1), drag=Math.pow(0.97,st), R2=430*430;
+    var ns=0,nc=0,nd=0, mm=P3.m, q=P3.q, v=P3.v, sv=P3.s;
+    for(var i=L.length-1;i>=0;i--){
+      var p=L[i];
+      p.x+=p.vx*st; p.y+=p.vy*st; p.z+=p.vz*st;
+      p.vy-=0.24*st*(p.k===2?0.2:1); p.vx*=drag; p.vz*=drag;
+      var dx=p.x-W/2, onDeck=(dx*dx+p.z*p.z<R2);
+      if(onDeck&&p.y<1&&p.vy<0){ p.y=1; p.vy*=-0.35; p.vx*=0.6; p.vz*=0.6; p.w*=0.6; }
+      p.rx+=p.w*st;
+      p.life-=st;
+      if(p.life<=0||p.y<-900){ L.splice(i,1); continue; }
+      var f=Math.min(1,p.life/12);
+      if(p.k===0){
+        v.set(p.vx,p.vy,p.vz); var spd=v.length(); if(spd>1e-4) v.divideScalar(spd); else v.set(0,1,0);
+        q.setFromUnitVectors(TV.up,v);
+        sv.set(p.r*0.55*f,p.r*(1.4+spd*0.9)*f,p.r*0.55*f);
+        P3.v.set(p.x,p.y,p.z); mm.compose(P3.v,q,sv);
+        P3.sm.setMatrixAt(ns,mm); P3.c.copy(p.c).multiplyScalar(1.7); P3.sm.setColorAt(ns,P3.c); ns++;
+      }else if(p.k===1){
+        P3.ax.set(p.ax,p.ay,p.az).normalize(); q.setFromAxisAngle(P3.ax,p.rx); sv.set(p.r*f,p.r*0.8*f,p.r*1.1*f);
+        P3.v.set(p.x,p.y,p.z); mm.compose(P3.v,q,sv);
+        P3.cm.setMatrixAt(nc,mm); P3.cm.setColorAt(nc,p.c); nc++;
+      }else{
+        var age=1-p.life/p.max, g=p.r*(0.6+age*1.6)*Math.min(1,p.life/16);
+        q.identity(); sv.set(g,g*0.75,g); P3.v.set(p.x,p.y,p.z); mm.compose(P3.v,q,sv);
+        P3.dm.setMatrixAt(nd,mm); P3.dm.setColorAt(nd,p.c); nd++;
+      }
+    }
+    [[P3.sm,ns],[P3.cm,nc],[P3.dm,nd]].forEach(function(e){
+      e[0].count=e[1]; if(e[1]){ e[0].instanceMatrix.needsUpdate=true; e[0].instanceColor.needsUpdate=true; } });
   }
 
   /* ---------- the cameras ---------- */
@@ -12020,9 +12201,19 @@
       C3.pos.lerp(wp,k1); C3.tgt.lerp(wt,k2); C3.fov+=(fov-C3.fov)*k1;
     }
     c3.position.copy(C3.pos);
-    if(shake>0.4&&gfx.shake){ c3.position.x+=(Math.random()-0.5)*shake*0.8; c3.position.y+=(Math.random()-0.5)*shake*0.8; }
+    /* screen shake: the game's shake value is the trauma; the camera moves by
+       its square along smooth waves at unrelated speeds, so light hits barely
+       move it, heavy hits punch, and it never buzzes like static */
+    C3.t=(C3.t||0)+dt*30;
+    var tr=Math.min(1,shake/18), sk=gfx.shake?tr*tr:0;
+    if(sk>0.0005){
+      c3.position.x+=Math.sin(C3.t*1.7)*sk*14;
+      c3.position.y+=Math.sin(C3.t*2.3+0.7)*sk*10;
+      c3.position.z+=Math.sin(C3.t*1.3+1.9)*sk*8;
+    }
     c3.fov=C3.fov-camKick*30; c3.updateProjectionMatrix();
     c3.lookAt(C3.tgt);
+    if(sk>0.0005) c3.rotateZ(Math.sin(C3.t*1.1)*sk*0.035);
     R3.fill.position.copy(C3.pos); R3.fill.target.position.copy(C3.tgt);
     if(camKick>0.0005) c3.rotateZ(camKick*0.30*camTiltDir);
     OUTLINE.uniforms.w.value=Math.max(1.1,c3.position.distanceTo(C3.tgt)*0.0042);
@@ -12035,6 +12226,8 @@
     var bw=cvs.width, bh=cvs.height, sz=rd.getSize(TV.s);
     if(sz.x!==bw||sz.y!==bh) rd.setSize(bw,bh,false);
     r3World(arena());
+    r3ApplyTier();
+    if(R3.clouds) R3.clouds.rotation.y+=dt*0.012;
     if(R3.neonRing) R3.neonRing.material.opacity=0.45+(0.5+Math.sin(tick*0.06)*0.5)*0.4;
     if(R3.embers){ var ep=R3.embers.geometry.attributes.position;
       for(var i=0;i<ep.count;i++){ var y=ep.getY(i)+1.6; if(y>1000) y=-600; ep.setY(i,y); } ep.needsUpdate=true; }
@@ -12055,8 +12248,13 @@
     for(;gi<R3.ghosts.length;gi++) R3.ghosts[gi].g.visible=false;
     r3Marker();
     r3Camera(dt);
+    r3PartsStep(dt);
     r3FxPass();
-    rd.render(R3.scene,R3.cam);
+    if(R3.tier>=2){
+      var cp=r3Comp();
+      if(cp._w!==bw||cp._h!==bh){ cp.setSize(bw,bh); cp._w=bw; cp._h=bh; }
+      cp.render(dt);
+    }else rd.render(R3.scene,R3.cam);
     R3.drew++;
   }
   /* the range line: how far your punch reaches, lit when they are inside it */
@@ -12086,7 +12284,7 @@
       if(screen!=='home'&&me&&foe) drawWorldFx();
       drawFX();
       for(var s=0;s<sparks.length;s++){
-        var sp=sparks[s];
+        var sp=sparks[s]; if(sp.d3) continue;
         g.globalAlpha=Math.min(1,Math.max(0,sp.life/34)); g.fillStyle=sp.c;
         g.beginPath(); g.arc(sp.x,sp.y,sp.r,0,6.283); g.fill();
       }
@@ -12166,7 +12364,7 @@
   /* ---------- the Graphics panel ---------- */
   var GFX_FIELDS={gPreset:'preset',gCap:'cap',gRes:'res',gPost:'post',gPart:'part',
     gDetail:'detail',gWeather:'weather',gSmooth:'smooth',gShake:'shake',gStyle:'style',gMusic:'music',gDiff:'diff',gMove:'move',
-    gView:'view',gCam:'cam'};
+    gView:'view',gCam:'cam',gFx3d:'fx3d'};
   function saveGfx(){ try{ localStorage.setItem('skyforge.gfx',JSON.stringify(gfx)); }catch(e){} }
   function applyGfx(){
     postOn=POST_OK&&!reduce&&gfx.post!=='off';
@@ -12185,7 +12383,7 @@
   }
   function gfxNow(){
     var el=$('gfxNow'); if(!el||$('gfxPanel').hidden) return;
-    var fx2=r3Active()?'3D view':(!postOn?'effects off':(quality>1?'full lighting':(quality>0?'colour grade':'lighting off (auto)')));
+    var fx2=r3Active()?'3D view, '+TIER_NAMES[Math.max(0,R3.tier)]+' effects'+((gfx.fx3d||'auto')==='auto'?' (auto)':''):(!postOn?'effects off':(quality>1?'full lighting':(quality>0?'colour grade':'lighting off (auto)')));
     el.textContent=(fpsShown||'—')+' FPS  ·  drawing '+cvs.width+' × '+cvs.height+' pixels  ·  '+fx2
       +(gfx.preset==='auto'&&dynScale<1?'  ·  auto lowered resolution to '+Math.round(dynScale*100)+'%':'')
       +(gfx.cap?'  ·  capped at '+gfx.cap:'');
@@ -12200,7 +12398,7 @@
         var P=GFX_PRESETS[v]; if(P) for(var pk in P) gfx[pk]=P[pk];
       }else{
         gfx[k]=(k==='cap'||k==='part'||k==='detail'||k==='weather'||k==='shake'||k==='music')?Number(v):v;
-        if(k!=='cap'&&k!=='shake'&&k!=='style'&&k!=='music'&&k!=='diff'&&k!=='move'&&k!=='view'&&k!=='cam') gfx.preset='custom';
+        if(k!=='cap'&&k!=='shake'&&k!=='style'&&k!=='music'&&k!=='diff'&&k!=='move'&&k!=='view'&&k!=='cam'&&k!=='fx3d') gfx.preset='custom';
         if(k==='move') moveUI();
       }
       applyGfx(); saveGfx();
@@ -12216,7 +12414,7 @@
   /* ---------- What's New ----------
      Opens by itself the first time someone loads this version, and any
      time from the top bar. Remembered per browser. */
-  var NEW_VER='2026-12-b';
+  var NEW_VER='2026-12-c';
   function newSeen(){ try{ return localStorage.getItem('skyforge.seenNew')===NEW_VER; }catch(e){ return true; } }
   function markNewSeen(){ try{ localStorage.setItem('skyforge.seenNew',NEW_VER); }catch(e){} $('newBtn').classList.remove('unseen'); }
   function openNew(){
@@ -12314,7 +12512,7 @@
     {q:'What are chests and trophies?',k:'chest chests trophy trophies rewards prizes diamond gold silver',
      a:'Every win drops a chest: Wooden, Silver, Gold or Diamond, full of credits. Twenty trophies pay credits the moment you earn them.',go:'trophies',gl:'Trophies'},
     {q:'How do I change the camera or the 3D view?',k:'3d 2d camera view behind side classic angle see switch',
-     a:'Press C in a fight (or tap the \uD83C\uDFA5 button) to swap between behind your fighter and the side view. Want the old flat look? Pick Classic 2D under View in \u2699\ufe0f Settings.',go:'gfx',gl:'Open Settings'},
+     a:'Press C in a fight (or tap the \uD83C\uDFA5 button) to swap between behind your fighter and the side view. 3D effects in \u2699\ufe0f Settings picks Ultra (shadows, glow, 3D sparks), High or Low; Auto lowers it by itself if the game slows down. Want the old flat look? Pick Classic 2D under View.',go:'gfx',gl:'Open Settings'},
     {q:'The game is slow. What do I do?',k:'slow lag laggy fps frame rate choppy stutter performance speed up',
      a:'Open ⚙️ Settings and pick Performance, or let Auto choose. Turning off weather and particles helps older phones.',go:'gfx',gl:'Open Settings'},
     {q:'How do I turn the sound off?',k:'sound mute quiet volume announcer music noise',
