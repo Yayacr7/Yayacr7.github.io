@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MIX MONSTERS</title>
+<meta name="description" content="Mix monsters in a colorful lab, discover 147 of them, and learn a true fact with each one. Free, no ads, no accounts.">
+<meta name="theme-color" content="#7b4dff">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:title" content="MIX MONSTERS">
+<meta property="og:description" content="Mix monsters, discover 147 of them, and learn a real fact with each. Free, no ads, no accounts.">
+<meta property="og:image" content="https://yayacr7.github.io/mix-monsters/icons/cover-1200x630.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the game</a>
+<div id="app" class="on-title">
+
+  <header id="topbar">
+    <button class="logo-btn" id="logoBtn" aria-label="Back to the title screen"><span class="logo-mini">MIX<b>MONSTERS</b></span><span class="logo-home" aria-hidden="true">🏠</span></button>
+    <div class="level-box" title="Lab Level">
+      <span class="lvl-badge" id="lvlBadge">Lv 1</span>
+      <div class="xp-bar" role="progressbar" aria-label="Experience toward next level" aria-valuemin="0" aria-valuemax="100" id="xpBar"><div id="xpFill"></div></div>
+    </div>
+    <div class="goo-box" title="Goo (earn it by playing)"><span class="goo-drop" aria-hidden="true"></span><span id="gooCount">0</span><span class="sr">Goo</span></div>
+    <button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙️</button>
+  </header>
+
+  <nav id="nav" aria-label="Game screens">
+    <button data-screen="lab"><span class="ni" aria-hidden="true">🧪</span><span>Lab</span></button>
+    <button data-screen="book"><span class="ni" aria-hidden="true">📖</span><span>Book</span><i class="dot" id="bookDot" hidden></i></button>
+    <button data-screen="habitat"><span class="ni" aria-hidden="true">🏡</span><span>Habitat</span><i class="dot" id="habDot" hidden></i></button>
+    <button data-screen="games"><span class="ni" aria-hidden="true">🎮</span><span>Games</span></button>
+    <button data-screen="shop"><span class="ni" aria-hidden="true">🛍️</span><span>Shop</span></button>
+    <button data-screen="missions"><span class="ni" aria-hidden="true">🎯</span><span>Missions</span><i class="dot" id="missionDot" hidden></i></button>
+    <button data-screen="trophies"><span class="ni" aria-hidden="true">🏆</span><span>Trophies</span></button>
+  </nav>
+
+  <main id="main" tabindex="-1">
+
+    <!-- TITLE -->
+    <section class="screen" id="screen-title" aria-label="Title screen">
+      <div class="title-bg" id="titleBg" aria-hidden="true"></div>
+      <div class="title-inner">
+        <h1 class="big-logo" aria-label="Mix Monsters"><span>M</span><span>I</span><span>X</span> <span>M</span><span>O</span><span>N</span><span>S</span><span>T</span><span>E</span><span>R</span><span>S</span></h1>
+        <p class="tagline">What happens if you mix <b>these</b> two?</p>
+        <button class="play-btn" id="playBtn">PLAY</button>
+        <div class="title-links">
+          <button class="link-btn" data-screen="parents">For Parents &amp; Teachers</button>
+          <button class="link-btn" id="titleSettings">Settings</button>
+        </div>
+        <p class="tiny">Free · No ads · No accounts · Saves on this device only</p>
+      </div>
+    </section>
+
+    <!-- LAB -->
+    <section class="screen" id="screen-lab" aria-label="Monster Lab">
+      <div class="lab">
+        <div class="lab-top">
+          <button class="mystery" id="mysteryBtn" aria-label="Daily Mystery Mix">
+            <span class="mys-img" id="mysImg"></span>
+            <span class="mys-txt"><b>Daily Mystery Mix</b><span id="mysRiddle"></span></span>
+          </button>
+          <p class="lab-msg" id="labMsg" aria-live="polite">Drag two monsters into the cauldron!</p>
+        </div>
+        <div class="lab-stage" id="labStage">
+          <div class="slots">
+            <button class="slot" id="slotA" aria-label="First ingredient: empty"><span class="slot-plus">?</span></button>
+            <span class="plus" aria-hidden="true">+</span>
+            <button class="slot" id="slotB" aria-label="Second ingredient: empty"><span class="slot-plus">?</span></button>
+          </div>
+          <div class="cauldron" id="cauldron" aria-label="Cauldron. Drop monsters here.">
+            <svg viewBox="0 0 200 170" aria-hidden="true">
+              <g class="fire">
+                <path d="M60 158 q8 -26 18 -6 q6 -22 16 -4 q8 -26 16 2 q8 -22 16 0 q8 -18 14 8 z" fill="#ff8a2a"/>
+                <path d="M74 160 q6 -16 12 -2 q6 -14 12 0 q6 -14 12 0 q6 -12 10 4 z" fill="#ffd23f"/>
+              </g>
+              <ellipse cx="100" cy="64" rx="84" ry="20" class="pot-rim-back"/>
+              <path class="pot" d="M24 66 Q18 150 100 152 Q182 150 176 66 Z"/>
+              <path class="pot-shine" d="M42 80 Q40 120 62 136" fill="none" stroke-width="7" stroke-linecap="round"/>
+              <ellipse cx="100" cy="66" rx="74" ry="15" class="liquid"/>
+              <g class="bubbles">
+                <circle cx="70" cy="64" r="7"/><circle cx="104" cy="60" r="9"/><circle cx="134" cy="66" r="6"/><circle cx="88" cy="70" r="5"/><circle cx="120" cy="58" r="4"/>
+              </g>
+              <ellipse cx="100" cy="64" rx="84" ry="20" class="pot-rim"/>
+            </svg>
+            <div class="in-pot" id="inPot"></div>
+          </div>
+          <div class="tut-hand" id="tutHand" aria-hidden="true">👆</div>
+        </div>
+        <div class="shelf-wrap">
+          <div class="shelf-tabs" id="shelfTabs" role="toolbar" aria-label="Show monsters by element"></div>
+          <div class="shelf" id="shelf" role="list" aria-label="Your monsters. Tap one to add it, or drag it to the cauldron."></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOOK -->
+    <section class="screen" id="screen-book" aria-label="Monster Book">
+      <div class="page">
+        <div class="page-head">
+          <h2>Monster Book</h2>
+          <div class="complete"><div class="bar"><div id="bookFill"></div></div><span id="bookPct">0%</span></div>
+        </div>
+        <div class="badges" id="bookBadges"></div>
+        <div class="filters">
+          <div class="chips" id="elFilter" role="toolbar" aria-label="Filter by element"></div>
+          <div class="chips" id="rarFilter" role="toolbar" aria-label="Filter by rarity"></div>
+        </div>
+        <div class="book-grid" id="bookGrid"></div>
+      </div>
+    </section>
+
+    <!-- HABITAT -->
+    <section class="screen" id="screen-habitat" aria-label="Monster Habitat">
+      <div class="page habitat-page">
+        <div class="page-head">
+          <h2>Habitat</h2>
+          <div class="tank"><span class="goo-drop" aria-hidden="true"></span><span id="tankTxt">0 / 0</span>
+            <button class="btn small" id="collectBtn">Collect</button></div>
+        </div>
+        <div class="habitat-view"><canvas id="habCanvas" aria-label="Your habitat. Tap a monster to say hi."></canvas></div>
+        <div class="hab-controls">
+          <div class="chips" id="themeChips" role="toolbar" aria-label="Habitat theme"></div>
+          <div class="hab-row">
+            <button class="btn" id="habAddBtn">+ Add monsters</button>
+            <button class="btn ghost" id="habDecorBtn">Decorations</button>
+          </div>
+          <p class="tiny" id="habInfo"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAMES -->
+    <section class="screen" id="screen-games" aria-label="Mini-games">
+      <div class="page">
+        <div class="page-head"><h2>Mini-Games</h2><span class="tiny">60 seconds each. Earn Goo!</span></div>
+        <div class="game-cards" id="gameCards"></div>
+      </div>
+      <div class="game-stage" id="gameStage" hidden>
+        <div class="game-hud">
+          <button class="btn small ghost" id="gameQuit">✕ Quit</button>
+          <button class="btn small ghost" id="gamePause" aria-label="Pause">⏸ Pause</button>
+          <span id="gameScore">0</span>
+          <span id="gameTime">60</span>
+        </div>
+        <div class="game-area" id="gameArea"></div>
+      </div>
+    </section>
+
+    <!-- SHOP -->
+    <section class="screen" id="screen-shop" aria-label="Shop">
+      <div class="page">
+        <div class="page-head"><h2>Shop</h2><span class="tiny">Goo only. Never real money.</span></div>
+        <div class="chips" id="shopTabs" role="tablist"></div>
+        <div class="shop-grid" id="shopGrid"></div>
+      </div>
+    </section>
+
+    <!-- MISSIONS -->
+    <section class="screen" id="screen-missions" aria-label="Missions">
+      <div class="page">
+        <div class="page-head"><h2>Missions</h2></div>
+        <div class="mission-list" id="missionList"></div>
+        <h3>Daily visit</h3>
+        <div class="streak" id="streakRow"></div>
+        <p class="tiny">Come back any day for the next reward. Missing a day just pauses it. It never resets.</p>
+      </div>
+    </section>
+
+    <!-- TROPHIES -->
+    <section class="screen" id="screen-trophies" aria-label="Trophy Shelf">
+      <div class="page">
+        <div class="page-head"><h2>Trophy Shelf</h2><span id="trophyCount" class="tiny"></span></div>
+        <div class="share-row">
+          <button class="btn" id="shareLabBtn">📣 Share My Lab</button>
+        </div>
+        <div class="trophy-grid" id="trophyGrid"></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="screen" id="screen-settings" aria-label="Settings">
+      <div class="page narrow">
+        <div class="page-head"><h2>Settings</h2></div>
+        <div class="settings">
+          <label class="set"><span>Music</span><input type="checkbox" id="setMusic"></label>
+          <label class="set"><span>Sound effects</span><input type="checkbox" id="setSound"></label>
+          <label class="set"><span>Volume</span><input type="range" id="setVolume" min="0" max="1" step="0.05"></label>
+          <label class="set"><span>Read-aloud button (🔊)</span><input type="checkbox" id="setRead"></label>
+          <label class="set"><span>Reduced motion</span><input type="checkbox" id="setMotion"></label>
+          <label class="set"><span>Skip the mix animation</span><input type="checkbox" id="setSkip"></label>
+          <label class="set"><span>Screen shake <small id="shakeVal">100%</small></span><input type="range" id="setShake" min="0" max="100" step="25"></label>
+          <label class="set"><span>Gentle flashes (no bright white flash)</span><input type="checkbox" id="setCalm"></label>
+        </div>
+        <div class="set-actions">
+          <button class="btn ghost" id="backupBtn">💾 Back up my lab</button>
+          <button class="btn ghost" id="restoreBtn">📥 Restore a backup</button>
+        </div>
+        <div class="set-actions">
+          <button class="btn ghost" id="replayTut">Show the tutorial again</button>
+          <button class="btn ghost" data-screen="parents">For Parents &amp; Teachers</button>
+          <button class="btn danger" id="resetBtn">Reset all progress</button>
+        </div>
+        <p class="tiny" id="saveNote"></p>
+      </div>
+    </section>
+
+    <!-- PARENTS -->
+    <section class="screen" id="screen-parents" aria-label="For Parents and Teachers">
+      <div class="page narrow prose">
+        <h2>For Parents &amp; Teachers</h2>
+        <p><b>MIX MONSTERS</b> is a free collecting game. Players mix monsters to discover new ones and fill a Monster Book. Each monster comes with a short true fact about science or nature.</p>
+        <h3>Safe by design</h3>
+        <ul>
+          <li><b>No ads, no chat, no accounts</b> and no way to talk to strangers.</li>
+          <li><b>No data collected.</b> Progress is saved only in this browser (localStorage). Nothing is sent to a server. The game makes no requests to other websites, and its font is stored with the game.</li>
+          <li><b>No real money.</b> The shop uses Goo, earned by playing. There is nothing to buy.</li>
+          <li><b>No outside links</b> inside the game.</li>
+          <li><b>Healthy play:</b> after 25 minutes a sleepy monster suggests a stretch or a drink of water. The daily streak only pauses if you miss a day. It never resets, so there is no guilt for taking time off.</li>
+        </ul>
+        <h3>The learning angle</h3>
+        <ul>
+          <li>Every monster has a <b>Real Fact</b> linked to it, such as how rainbows form, why ice floats, or what makes Mars red. A read-aloud button (🔊) helps younger readers.</li>
+          <li>The recipes are fixed, so kids can <b>reason, guess and share</b>. Classmates can work out the same Daily Mystery Mix together.</li>
+          <li><b>Mix Rush</b> practices recall of the recipes. <b>Monster Match</b> practices memory.</li>
+        </ul>
+        <h3>About the facts</h3>
+        <p>The facts were written to be simple, well-known and true. Numbers are rounded for kids (for example "about 71%" of Earth is covered by water). They were checked against general knowledge, not one by one against official sources, so treat them as a starting point for curiosity. Ask your kids to look one up together!</p>
+        <h3>Discussion ideas for class</h3>
+        <ul>
+          <li>Pick a monster: is its recipe a good match for its fact? Why?</li>
+          <li>Invent a new monster: two ingredients, a name, and one true fact you can check in a book.</li>
+        </ul>
+        <button class="btn" id="parentsBack">Back</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="modalRoot"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div id="dragLayer" aria-hidden="true"></div>
+  <div id="flash" aria-hidden="true"></div>
+</div>
+
+<script src="js/monsters.js"></script>
+<script src="js/recipes.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/progress.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/lab.js"></script>
+<script src="js/book.js"></script>
+<script src="js/habitat.js"></script>
+<script src="js/minigame.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

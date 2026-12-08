@@ -6,3 +6,4 @@ production/session-state/
 .claude/agent-memory/
 .claude/worktrees/
 .scratch/
+mix-monsters/dist/
