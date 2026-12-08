@@ -249,6 +249,68 @@ raises them again last when the game keeps up.
   halves the frame rate (glow and shadows are drawn by the CPU there). Not
   measured on a real GPU or phone.
 
+### Cinematic 3D (December 2026)
+
+**Every blow lands.** The fight decides hits along one line, and a punch
+can land from 255 units away while a 3D arm reaches about 110, so gloves
+used to stop short of the body. Now, during every blow that will land
+(punches, kicks, throws, supers, flying attacks):
+
+- The hand or foot that reaches out furthest is carried onto the other
+  champion, using two-bone IK through the shoulder, elbow and hand (or the
+  hip, knee and foot). It lands on the face, body or legs, matching where
+  the blow was aimed, or on their gloves if they are blocking.
+- If the arm is too short, the attacker slides in like a lunge, up to about
+  150 units. If they are too close, the arm bends so the glove rests on the
+  body instead of passing through it.
+- The hit champion's head and shoulders snap back and spring home. The
+  game's hit stop holds the moment of contact first.
+- Sparks fly from the point of contact, with a small shockwave ring there.
+
+Every rule, reach and timer is exactly as before; only the drawing changed.
+The game records which blows connected (`hitT`, `lastZone`) so the 3D view
+can match them.
+
+**Flying, shot like a film.** Who can fly is unchanged: Superman flies,
+everyone else jumps, and the flight path is the game's own.
+
+- The body leans into the flight. Superman goes flat out, and dives fist
+  first on a flying punch.
+- The cape streams out behind and flutters, and stays solid in flight even
+  from the camera behind you.
+- See-through contrails trail from Superman's body and from everyone's
+  feet, and wind streaks rush past.
+- Take-off blasts a ring of dust and chunks off the platform. Superman then
+  breaks the sound barrier: a double ring around him along his path.
+- Landings hit with a shockwave and dust.
+- The camera chases the flight from low and behind, looking up past the
+  flier into the sky. It widens and banks into the flight, and pulls back
+  and tilts up when the other champion flies.
+
+**The camera and the film look.**
+
+- Each fight opens with a crane shot: the camera swings down out of the sky
+  onto the platform during "Ready?".
+- A knockout gets black film bars and a slow, low orbit around the fallen
+  champion.
+- The camera drifts very slightly, like a camera operator's hands (off with
+  reduced motion).
+- Hits, take-offs, landings and sonic booms add to the camera's trauma, and
+  it settles in real time.
+- Ultra adds a film grade: cool shadows, warm highlights, a vignette, fine
+  grain, and a flicker of colour fringing on big impacts. Grain and fringing
+  are off with reduced motion.
+- An anamorphic lens flare appears when the camera looks toward the sun,
+  on High and Ultra.
+- Glow is tuned per arena, so day arenas only glow where something is truly
+  bright (the sun, neon, sparks).
+
+Follows the repo's game-feel skill: trauma-based shake, and hit stop that
+holds the impact. Checked in Chromium with
+software rendering by freezing the game on the hit frame (far and close
+punches, a kick, a blocked punch) and at each stage of a flight. Not
+checked on a real GPU, a phone or Safari.
+
 ### Credits are worth ten times more
 
 Measured before the change: a level-one champion mashing buttons earned
