@@ -14,6 +14,7 @@
 <meta property="og:image" content="https://yayacr7.github.io/mix-monsters/icons/cover-1200x630.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/cinema.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the game</a>
@@ -195,6 +196,7 @@
           <label class="set"><span>Skip the mix animation</span><input type="checkbox" id="setSkip"></label>
           <label class="set"><span>Screen shake <small id="shakeVal">100%</small></span><input type="range" id="setShake" min="0" max="100" step="25"></label>
           <label class="set"><span>Gentle flashes (no bright white flash)</span><input type="checkbox" id="setCalm"></label>
+          <label class="set"><span>Fancy graphics (turn off if the game feels slow)</span><input type="checkbox" id="setFancy"></label>
         </div>
         <div class="set-actions">
           <button class="btn ghost" id="backupBtn">💾 Back up my lab</button>
@@ -254,6 +256,8 @@
 <script src="js/audio.js"></script>
 <script src="js/renderer.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/cinema.js"></script>
 <script src="js/lab.js"></script>
 <script src="js/book.js"></script>
 <script src="js/habitat.js"></script>

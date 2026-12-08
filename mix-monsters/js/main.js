@@ -21,6 +21,8 @@ window.MM = window.MM || {};
     MM.Habitat.tick();
     applySettings();
     MM.UI.fxInit();
+    if (MM.Scene && MM.Scene.init) MM.Scene.init();
+    if (MM.Cinema && MM.Cinema.init) MM.Cinema.init();
     MM.Lab.init(); MM.Book.init(); MM.Habitat.init(); MM.Games.init(); MM.Shop.init();
     MM.UI.register('missions', { show: renderMissions });
     MM.UI.register('trophies', { show: renderTrophies });
@@ -204,6 +206,7 @@ window.MM = window.MM || {};
     $('setRead').checked = st.readAloud; $('setMotion').checked = st.reducedMotion; $('setSkip').checked = st.skipMix;
     $('setShake').value = st.shake; $('shakeVal').textContent = st.shake + '%'; $('setShake').disabled = st.reducedMotion;
     $('setCalm').checked = st.calmFlash;
+    $('setFancy').checked = st.fancy !== false;
     $('saveNote').textContent = MM.Storage.status() === 'newer'
       ? 'This browser has a save from a newer version of MIX MONSTERS, so this page will not save over it. Reload the page to get the newest game.'
       : MM.Storage.isAvailable()
@@ -262,6 +265,7 @@ window.MM = window.MM || {};
     $('setShake').oninput = function (e) { st().shake = parseInt(e.target.value, 10); $('shakeVal').textContent = st().shake + '%'; save(); };
     $('setShake').onchange = function () { MM.UI.shake(0.6); };
     $('setCalm').onchange = function (e) { st().calmFlash = e.target.checked; save(); MM.UI.flash(true); };
+    $('setFancy').onchange = function (e) { st().fancy = e.target.checked; save(); if (MM.Scene && MM.Scene.refresh) MM.Scene.refresh(); };
     $('backupBtn').onclick = backupModal;
     $('restoreBtn').onclick = restoreModal;
     $('replayTut').onclick = function () { MM.UI.show('lab'); tutorial(); };

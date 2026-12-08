@@ -45,7 +45,8 @@ MM.Storage = (function () {
       settings: {
         music: true, sound: true, volume: 0.7, readAloud: true,
         reducedMotion: prefersReducedMotion(), skipMix: false,
-        shake: 100, calmFlash: false
+        shake: 100, calmFlash: false,
+        fancy: true            // animated backgrounds + cinematic effects
       },
       tutorialDone: false,
       seenMixAnim: false

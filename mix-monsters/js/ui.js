@@ -32,6 +32,7 @@ MM.UI = (function () {
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     if (screenHooks[name] && screenHooks[name].show) screenHooks[name].show(prev);
+    if (MM.Scene && MM.Scene.setScreen) MM.Scene.setScreen(name, prev);
     $('screen-' + name).scrollTop = 0;
     // Keyboard and switch users: land on the new screen instead of being
     // left on a button that just disappeared.
