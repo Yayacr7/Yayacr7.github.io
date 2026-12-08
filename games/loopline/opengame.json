@@ -1,0 +1,22 @@
+{
+  "title": "Loopline",
+  "tagline": "A time-loop heist where your whole crew is you.",
+  "description": "Loopline is a 3D time-loop heist puzzle. Each loop lasts a few seconds. When it ends, that run becomes an echo that replays beside you, exactly as you played it. Stack up to 8 of yourself: one holds the door, one kills the lasers, one grabs the loot. Block a past loop and it goes off-script, which can ruin the whole plan. Three vaults, a par for each, replay codes to share and a leaderboard.",
+  "genre": "auto",
+  "kind": "game",
+  "controls": ["keyboard", "mouse", "gamepad"],
+  "players": "single",
+  "build": {
+    "command": "npm run build",
+    "output": "dist"
+  },
+  "leaderboards": [
+    { "key": "heist_score", "order": "desc", "label": "Heist score (all 3 rooms)", "min": 0, "max": 30000 }
+  ],
+  "achievements": [
+    { "id": "first_heist", "title": "First heist", "description": "Crack any room." },
+    { "id": "all_rooms", "title": "Full crew", "description": "Crack all three rooms." },
+    { "id": "all_gold", "title": "Clockwork", "description": "Crack every room at par." },
+    { "id": "paradox", "title": "Paradox", "description": "Block one of your own past loops so it goes off-script." }
+  ]
+}

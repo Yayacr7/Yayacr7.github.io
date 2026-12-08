@@ -1,0 +1,17 @@
+{
+  "name": "loopline",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node tests/sim-test.mjs"
+  },
+  "dependencies": {
+    "@opengamehq/sdk": "latest",
+    "three": "0.181.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
