@@ -97,6 +97,13 @@
     .go { padding:12px; font-size:20px; margin-top:12px; }
   }
   @media (max-height: 480px) { .help { display:none; } #topbtns { top:70px; } body.touch #speed, body.touch #map { top:84px; } body.touch #map { width:96px; height:96px; } #tLeft,#tRight { bottom:30px; } #tDrift { bottom:40px; } #tItem { bottom:92px; } #tBrake { bottom:14px; } }
+  .opts { display:flex; gap:22px; flex-wrap:wrap; }
+  @media (min-width: 1100px) and (min-aspect-ratio: 1/1) {
+    #menu { justify-items:start; padding-left:4vw; background: linear-gradient(90deg, rgba(8,12,28,.78), rgba(8,12,28,.25) 55%, rgba(8,12,28,0) 75%); }
+    #menu .panel { width:min(620px, 46vw); }
+  }
+  #loading { position:fixed; inset:0; display:grid; place-items:center; background:#0d1630; font-style:italic; font-size:28px; letter-spacing:.04em; }
+  #loading span { color:var(--lime); }
   @media (max-height: 560px), (max-width: 360px) {
     .overlay { padding:8px; } .panel { padding:12px 16px; }
     h1 { font-size:30px; } .sub { display:none; } h2 { margin:8px 0 5px; font-size:11px; }
@@ -150,6 +157,10 @@
     <h2>Laps</h2>
     <div class="row" id="lapsSel">
       <button class="seg" data-l="1">1</button><button class="seg" data-l="3">3</button><button class="seg" data-l="5">5</button>
+    </div></div><div>
+    <h2>Graphics</h2>
+    <div class="row" id="gfxSel">
+      <button class="seg" data-g="high">High<small>Shadows + glow</small></button><button class="seg" data-g="low">Low<small>Faster</small></button>
     </div></div></div>
     <button class="go" id="startBtn">RACE!</button>
     <div id="best"></div>
@@ -187,8 +198,9 @@
 </div>
 
 <div id="err" class="hide"></div>
+<div id="loading">SKYFORGE <span>&nbsp;RALLY</span>&nbsp;· loading…</div>
 
-<script src="../vendor/three/three-skyforge.min.js"></script>
+<script src="../vendor/three/three-rally.min.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
