@@ -1,1 +1,9 @@
+# Claude Code Game Studios runtime files
+.claude/settings.local.json
+project.local.yaml
+production/session-logs/
+production/session-state/
+.claude/agent-memory/
+.claude/worktrees/
+.scratch/
 mix-monsters/dist/

@@ -129,6 +129,42 @@ five-hit sequence ends the fight. The computer opponents use it too.
   at the Watchtower, fire geysers on Apokolips, and birds over the daytime
   arenas.
 
+### 3D view (December 2026)
+
+Fights are drawn in 3D, with a camera behind your own fighter. The game itself
+did not change: every rule, timer, hitbox and AI decision still runs on the
+same fighting line, so moves, reach, combos and online play work exactly as
+before. Only the drawing is new.
+
+- **Simple shapes for now.** Each champion is built from cylinders, spheres
+  and boxes in their own costume colours (suit, skin, gloves, boots, hair,
+  cape, trunks, chest emblem), with a head piece for their head type: hair,
+  helmets, cowls with ears, hoods, hats, masks, horns. Body sizes carry over.
+  The shapes are driven by the same pose rig as the 2D drawings, so every
+  punch, kick, throw, flying attack, super and knockdown animates as before.
+- **Third-person camera.** It sits behind your fighter and off to one side,
+  far enough round that the gap between you stays readable. A line on the
+  floor shows how far your punch reaches and turns gold when the opponent is
+  in range. Press **C** in a fight, or tap the 🎥 button, for the side view.
+  Online, each player's camera follows their own fighter. Two players on one
+  screen, and the owner's movie, always use the side view.
+- **Each arena in 3D:** its own sky colours and sun, clouds below the
+  platform, city rooftops, the sea, the Earth from orbit, rising embers, the
+  synthwave grid and sun. The platform keeps its rings, and the neon edge in
+  the Retro-Future style.
+- **Effects:** after-images, the rage glow, shields, power-up rings, dizzy
+  stars and the tier aura are 3D. The flat effects (swooshes, impact bursts,
+  beams, balls, sparks) are drawn by the same code as before onto a clear
+  sheet hung on the fighting line. Health bars, floating words, cinematics
+  and the What's New, Forge and menu screens are unchanged.
+- **Classic 2D is one setting away:** Settings > View > Classic 2D. If a
+  device cannot show 3D (no WebGL, or the 3D file cannot load), the game
+  stays in 2D by itself and Settings says why. In 2D the 3D file is never
+  downloaded.
+- three.js r187 (MIT) is in `vendor/three/`, cut down to the parts the game
+  uses and minified (560 KB, about 140 KB over the network). Rebuild it with
+  `vendor/three/build.mjs`. No CDN.
+
 ### Credits are worth ten times more
 
 Measured before the change: a level-one champion mashing buttons earned
