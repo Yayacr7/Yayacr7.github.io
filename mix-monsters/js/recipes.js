@@ -168,7 +168,90 @@ MM.RECIPE_DATA = [
   ['snowball_sam', 'bonfire_bear', 'puddle_pete'],
   ['dino_doodle', 'time', 'cluckasaurus'],
   ['tock_tock', 'tock_tock', 'loop_loop'],
-  ['phoenix', 'cosmic_whale', 'prime_goo']
+  ['phoenix', 'cosmic_whale', 'prime_goo'],
+
+  /* ===== MORE MONSTERS (53 new). Some only need Fire/Water/Earth/Air and
+     their first mixes, so new players meet new monsters early. ===== */
+  /* More Fire */
+  ['brick_golem', 'fire', 'crispy_toast'],        // a brick oven makes toast
+  ['dust_bunny', 'fire', 'humpty_camel'],         // dust + heat = desert
+  ['worm_wiggle', 'fire', 'fire_ant'],
+  ['lava_pup', 'smudge', 'dotty'],                // a fire-house dog
+  ['bonfire_bear', 'boulder_bro', 'anvil_andy'],  // fire + rock = forge
+  ['dune_fox', 'bonfire_bear', 'ember_panda'],    // the "fire fox"
+  ['rocket_roo', 'spark_bat', 'fizzbang'],
+  ['glass_gecko', 'volcano_vic', 'komodo_blaze'], // lizard + volcano island
+
+  /* More Electric */
+  ['electric', 'brick_golem', 'bolt_catcher'],    // lightning rod on a building
+  ['electric', 'dust_bunny', 'wheelie'],
+  ['electric', 'wave_wiggler', 'zappy_ray'],
+  ['bulbo', 'swamp_squish', 'neon_newt'],
+  ['jolt_eel', 'mud_buddy', 'platy_zap'],         // senses zaps in the mud
+  ['battery_bean', 'mars_mutt', 'rover_bot'],
+  ['bolt_catcher', 'storm_puff', 'coil_crackle'],
+
+  /* More Ice */
+  ['ice', 'dune_fox', 'frost_fox'],
+  ['ice', 'brick_golem', 'igloo_lou'],            // snow bricks
+  ['ice', 'steam_puff', 'frost_fern'],            // vapor straight to ice
+  ['ice', 'obsidian_owl', 'snowy_hoot'],
+  ['flurry', 'cliff_hopper', 'antler_annie'],
+  ['beluga_belle', 'antler_annie', 'narwhal'],    // white whale + antlers
+
+  /* More Air */
+  ['dandelion', 'air', 'hummy_bird'],
+  ['dust_bunny', 'air', 'sky_squirrel'],
+  ['bonfire_bear', 'air', 'balloon_bob'],         // hot air!
+  ['worm_wiggle', 'air', 'flutterby'],
+  ['pengo', 'air', 'tern_tripper'],               // a polar bird that flies
+  ['maple_spinner', 'fire', 'biplane_bea'],       // propeller + engine
+
+  /* More Music */
+  ['music', 'steam_puff', 'buzzy_kazoo'],
+  ['music', 'firefly', 'chirpy_cricket'],
+  ['music', 'bergy', 'beluga_belle'],
+  ['echo_bat', 'hummy_bird', 'mocky_bird'],       // a bird that echoes
+
+  /* More Light */
+  ['light', 'bamboozle', 'glow_stix'],
+  ['bulbo', 'wave_wiggler', 'angler_glo'],        // a lamp in the deep sea
+  ['prism_pixie', 'sky_skip', 'peacock_prism'],
+
+  /* More Water */
+  ['wave_wiggler', 'cliff_hopper', 'seahorse_sal'],
+  ['water', 'hedge_hog', 'puffy_puffer'],
+  ['surf_seal', 'echo_bat', 'dolphin_dash'],
+
+  /* More Earth */
+  ['boulder_bro', 'hedge_hog', 'armadillo_al'],   // rolls into a ball
+  ['gemmy', 'boulder_bro', 'geode_jo'],           // plain rock, gems inside
+  ['hippo_splat', 'cliff_hopper', 'rhino_rumble'],
+
+  /* More Plant */
+  ['oakley', 'dust_bunny', 'koala_kip'],
+  ['bamboozle', 'polar_pal', 'panda_munch'],      // bamboo + white bear
+  ['oakley', 'cloud_whale', 'redwood_rex'],       // a tree up to the clouds
+
+  /* More Candy */
+  ['candy', 'maple_spinner', 'maple_drizzle'],
+  ['candy', 'sunflower', 'vanilla_bloom'],
+
+  /* More Space */
+  ['asteroid', 'fire', 'meteor_mite'],            // space rock burning up
+  ['planet_pip', 'twister', 'side_spinner'],
+
+  /* More Time */
+  ['time', 'snowball_sam', 'groundhog_gus'],
+  ['hourglass', 'brick_golem', 'pyramido'],
+
+  /* More Legendary (two rarer ingredients) */
+  ['twister', 'tern_tripper', 'gale_griffin'],
+  ['humpback', 'glow_jelly', 'octo_orchestra'],
+
+  /* More SECRET: a self-mix and a 4-step chain */
+  ['sour_zing', 'sour_zing', 'lemon_lemur'],
+  ['moth_glow', 'rover_bot', 'glitch_bug']
 ];
 
 /* Lookup tables: MM.RECIPES['a+b'] (ids sorted) -> result id,

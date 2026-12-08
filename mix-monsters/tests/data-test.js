@@ -43,7 +43,10 @@ list.forEach(function (m) {
   if (m.rarity === 'legendary' || m.rarity === 'secret') ok(!!m.riddle, 'riddle for ' + m.id);
 });
 var secrets = list.filter(function (m) { return m.rarity === 'secret'; });
-ok(secrets.length === 10, '10 secrets (have ' + secrets.length + ')');
+ok(secrets.length === 12, '12 secrets (have ' + secrets.length + ')');
+var legends = list.filter(function (m) { return m.rarity === 'legendary'; });
+ok(legends.length === 10, '10 legendaries (have ' + legends.length + ')');
+ok(list.length === 200, 'exactly 200 monsters (have ' + list.length + ')');
 ok(list.filter(function (m) { return !m.starter; }).length >= 100, '100+ mixable monsters');
 
 var seenKeys = {};

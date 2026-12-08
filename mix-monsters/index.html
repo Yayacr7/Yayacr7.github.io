@@ -18,6 +18,7 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to the game</a>
+<canvas id="sceneBg" aria-hidden="true"></canvas>
 <div id="app" class="on-title">
 
   <header id="topbar">
@@ -46,7 +47,7 @@
     <section class="screen" id="screen-title" aria-label="Title screen">
       <div class="title-bg" id="titleBg" aria-hidden="true"></div>
       <div class="title-inner">
-        <h1 class="big-logo" aria-label="Mix Monsters"><span>M</span><span>I</span><span>X</span> <span>M</span><span>O</span><span>N</span><span>S</span><span>T</span><span>E</span><span>R</span><span>S</span></h1>
+        <h1 class="big-logo" aria-label="Mix Monsters"><span class="lw lw-mix" aria-hidden="true"><span class="ll" data-l="M">M</span><span class="ll" data-l="I">I</span><span class="ll" data-l="X">X</span></span> <span class="lw lw-mon" aria-hidden="true"><span class="ll" data-l="M">M</span><span class="ll" data-l="O">O</span><span class="ll" data-l="N">N</span><span class="ll" data-l="S">S</span><span class="ll" data-l="T">T</span><span class="ll" data-l="E">E</span><span class="ll" data-l="R">R</span><span class="ll" data-l="S">S</span></span></h1>
         <p class="tagline">What happens if you mix <b>these</b> two?</p>
         <button class="play-btn" id="playBtn">PLAY</button>
         <div class="title-links">

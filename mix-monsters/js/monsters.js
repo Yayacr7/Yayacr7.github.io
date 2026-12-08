@@ -224,7 +224,93 @@ var MONSTER_DATA = [
   ['puddle_pete', 'Puddle Pete', 'water', 'secret', 'blob|#bfe8ff|#ffffff|wink|smile|none|none|dots|bubbles', 'Used to be a snowman. Not mad about it.', 'Water is the only common substance found naturally on Earth as a solid, a liquid and a gas.', 'A snowman meets a campfire bear. Uh oh.'],
   ['cluckasaurus', 'Cluckasaurus', 'time', 'secret', 'round|#ffffff|#ffb21a|big|beak|crown|bird|none|sparkle', 'Part dinosaur, part chicken, all cluck.', 'Chickens are distant relatives of dinosaurs like T. rex.', 'Give a dinosaur a LOT more time...'],
   ['loop_loop', 'Loop Loop', 'time', 'secret', 'round|#3fbfae|#9a6bff|three|o|clock|none|swirl|cosmic', 'Already lived this moment. Twice.', 'A day on Venus is longer than a year on Venus.', 'Tock Tock, times two.'],
-  ['prime_goo', 'Prime Goo', 'light', 'secret', 'blob|#7cff6a|#ff8ad8|three|grin|crown|wings|stars|rainbow', 'Says it was the first monster ever mixed. Hates being last.', 'Everything around you is made of tiny particles called atoms.', 'The bird that rises from fire + a whale from the stars.']
+  ['prime_goo', 'Prime Goo', 'light', 'secret', 'blob|#7cff6a|#ff8ad8|three|grin|crown|wings|stars|rainbow', 'Says it was the first monster ever mixed. Hates being last.', 'Everything around you is made of tiny particles called atoms.', 'The bird that rises from fire + a whale from the stars.'],
+
+  /* =====================================================================
+     MORE MONSTERS (53 new, 200 in total). Added at the END so the Book
+     numbers (#1-#147) of monsters players already have do not change.
+     ===================================================================== */
+
+  /* ---------- More Fire ---------- */
+  ['crispy_toast', 'Crispy Toast', 'fire', 'common', 'square|#e8a85a|#9a5a2a|happy|grin|none|arms|dots|steam', 'Pops up every morning. Hates soggy butter.', 'Bread turns brown when you toast it, because heat changes the sugars and proteins inside.'],
+  ['humpty_camel', 'Humpty Camel', 'fire', 'common', 'wide|#d9a45a|#f3d49a|sleepy|cat|tuft|feet|none|flame', 'Crosses hot deserts without a fuss. Hates "Are we there yet?"', 'A camel\'s hump stores fat, not water.'],
+  ['fire_ant', 'Fire Ant Fiona', 'fire', 'common', 'bean|#d8261a|#ff7a3d|dot|fang|antenna|arms|stripes|flame', 'Tiny but fierce. Hates picnic blankets on her hill.', 'Fire ants got their name from their painful, burning sting.'],
+  ['dotty', 'Dotty Dalmatian', 'fire', 'common', 'bean|#ffffff|#3a3a44|big|tongue|ears|feet|spots|flame', 'Rides with the fire crew. Hates sitting still for photos.', 'Dalmatian puppies are born pure white. Their spots show up as they grow.'],
+  ['anvil_andy', 'Anvil Andy', 'fire', 'common', 'square|#4a4a55|#ff7a2a|round|teeth|none|arms|cracks|flame', 'Strikes while the iron is hot. Hates bendy spoons.', 'Blacksmiths heat metal until it glows, so it is soft enough to bend and shape.'],
+  ['ember_panda', 'Ember Panda', 'fire', 'rare', 'round|#c8501e|#fff0e0|happy|smile|ears|tail|stripes|flame', 'Cozy and cuddly. Hates being called a raccoon.', 'Red pandas wrap their fluffy tails around themselves like a blanket to stay warm.'],
+  ['fizzbang', 'Fizzbang', 'fire', 'rare', 'star|#ff3d7a|#ffe14a|sparkle|open|flame|none|stars|rainbow', 'Lights up every party. Hates rainy holidays.', 'Fireworks get their bright colors from different metals mixed inside them.'],
+  ['komodo_blaze', 'Komodo Blaze', 'fire', 'epic', 'wide|#6b7a3a|#ff6b3d|round|tongue|spikes|feet|scales|flame', 'Flicks his tongue to say hi. Hates chilly mornings.', 'Komodo dragons are the biggest lizards on Earth.', 'A see-through lizard + a mountain that goes BOOM.'],
+
+  /* ---------- More Electric ---------- */
+  ['bolt_catcher', 'Bolt Catcher', 'electric', 'common', 'tall|#b8c0cc|#ffe14a|round|grin|antenna|arms|stripes|zap', 'Catches lightning so you don\'t have to. Hates being bent.', 'Benjamin Franklin invented the lightning rod to keep buildings safe from lightning.'],
+  ['wheelie', 'Wheelie Hamster', 'electric', 'common', 'round|#f0b46a|#fff0d8|big|cat|ears|feet|none|zap', 'Runs all night to power the lab. Hates empty seed bowls.', 'Hamsters carry food in stretchy pouches inside their cheeks.'],
+  ['zappy_ray', 'Zappy Ray', 'electric', 'common', 'wide|#4a6fa8|#ffe14a|happy|smile|none|fins|dots|zap', 'Flat out friendly. Hates being stepped on.', 'Some rays can make electric shocks to stun their food.'],
+  ['neon_newt', 'Neon Newt', 'electric', 'rare', 'bean|#ff4a2a|#ffa04a|sparkle|smile|none|feet|swirl|glow', 'Glows like a shop sign. Hates the "Closed" sign.', 'Neon gas glows bright orange-red when electricity runs through it.'],
+  ['platy_zap', 'Platy Zap', 'electric', 'rare', 'bean|#8a5a3a|#ffe14a|round|beak|none|tail|none|zap', 'Part duck, part beaver, all charm. Hates being called weird.', 'A platypus can sense the tiny electric signals made by animals hiding in the mud.'],
+  ['rover_bot', 'Rover Bot', 'electric', 'rare', 'square|#c8ccd4|#d4552e|one|flat|antenna|feet|dots|zap', 'Explores everything, very slowly. Hates dust storms.', 'Robot rovers have driven around on Mars and sent pictures back to Earth.'],
+  ['coil_crackle', 'Coil Crackle', 'electric', 'epic', 'cone|#8a8f9a|#7cd0ff|sparkle|grin|bolt|none|zigzag|zap', 'Crackles with excitement. Please look, don\'t touch.', 'A Tesla coil can make giant, crackling sparks that jump through the air.', 'A lightning catcher + a grumpy storm cloud.'],
+
+  /* ---------- More Ice ---------- */
+  ['frost_fox', 'Frost Fox', 'ice', 'common', 'bean|#f4f8fc|#b8c8d8|happy|cat|catears|tail|none|snow', 'Changes coats with the seasons. Hates muddy snow.', 'Many arctic foxes have white fur in winter and brown or gray fur in summer.'],
+  ['igloo_lou', 'Igloo Lou', 'ice', 'common', 'round|#eef8ff|#a8d0e8|dot|o|none|none|bricks|snow', 'Cozy inside, frosty outside. Hates sunny spells.', 'An igloo can be much warmer inside than outside, because snow traps heat.'],
+  ['frost_fern', 'Frost Fern', 'ice', 'common', 'square|#dff4ff|#9fd8f0|sleepy|o|leaf|none|swirl|snow', 'Draws ferns on windows. Hates warm breath.', 'Frost forms when water vapor in the air turns straight into ice, skipping the liquid step.'],
+  ['snowy_hoot', 'Snowy Hoot', 'ice', 'common', 'round|#ffffff|#e0e6ee|big|beak|catears|bird|dots|snow', 'Fluffed up and ready for winter. Hates cold toes.', 'Snowy owls have feathers on their feet that keep their toes warm.'],
+  ['antler_annie', 'Antler Annie', 'ice', 'rare', 'tall|#8a6a4a|#e8dcc4|round|smile|horns|feet|none|snow|#d9b27c', 'Pulls her weight in every snowstorm. Hates thin ice.', 'Reindeer are the only deer where both males and females grow antlers.'],
+  ['narwhal', 'Narwhal Nova', 'ice', 'epic', 'wide|#8fa8c0|#dfe8f0|happy|smile|unihorn|fins|spots|snow', 'The unicorn of the sea. Hates being asked for wishes.', 'A narwhal\'s long tusk is really a tooth that grows out through its upper lip.', 'A singing white whale + a deer with antlers.'],
+
+  /* ---------- More Air ---------- */
+  ['hummy_bird', 'Hummy Bird', 'air', 'common', 'drop|#3fd0a0|#ff5a9a|big|beak|none|bird|none|sparkle', 'Zips backward just for fun. Hates empty flowers.', 'Hummingbirds can hover in one spot and even fly backward.'],
+  ['sky_squirrel', 'Sky Squirrel', 'air', 'common', 'bean|#a88a6a|#e8d6bd|big|teeth|ears|wings|none|none', 'Leaps first, plans later. Hates squirrel-proof feeders.', 'Flying squirrels can\'t really fly. They glide using flaps of skin between their legs.'],
+  ['balloon_bob', 'Balloon Bob', 'air', 'common', 'round|#ff6b5a|#ffd23f|happy|o|none|none|stripes|flame', 'Rises above every problem. Hates pins.', 'Hot air balloons float because hot air is lighter than the cooler air around it.'],
+  ['flutterby', 'Flutterby', 'air', 'common', 'bean|#ff9a3a|#2b2b3a|happy|smile|antenna|wings|dots|sparkle', 'Was a hungry caterpillar once. Hates butterfly nets.', 'Butterflies taste their food with their feet.'],
+  ['tern_tripper', 'Tern Tripper', 'air', 'rare', 'drop|#ffffff|#c8ccd4|round|beak|tuft|bird|none|none', 'Always on a trip. Hates staying home.', 'Arctic terns fly from the Arctic to the Antarctic and back again every year.'],
+  ['biplane_bea', 'Biplane Bea', 'air', 'rare', 'wide|#e8453a|#ffe0a0|shades|grin|none|wings|stripes|steam', 'Loves loop-the-loops. Hates "Please return to your seat."', 'The Wright brothers made the first powered airplane flight in 1903.'],
+
+  /* ---------- More Music ---------- */
+  ['buzzy_kazoo', 'Buzzy Kazoo', 'music', 'common', 'tall|#ffd23f|#ff7ac0|happy|o|none|arms|stripes|notes', 'Buzzes along to every song. Hates whistling.', 'You play a kazoo by humming into it, not by blowing.'],
+  ['chirpy_cricket', 'Chirpy Cricket', 'music', 'common', 'bean|#5a8a2a|#c8e06a|big|smile|antenna|feet|stripes|notes', 'Sings all night long. Hates being told to hush.', 'Crickets chirp by rubbing their wings together.'],
+  ['beluga_belle', 'Beluga Belle', 'music', 'rare', 'round|#f4f8fc|#c8d8e8|happy|smile|none|fins|none|notes', 'Sings in the icy sea. Hates foghorns.', 'Beluga whales make so many sounds that they are nicknamed "sea canaries".'],
+  ['mocky_bird', 'Mocky Bird', 'music', 'rare', 'pear|#8a8f9a|#e8e8ee|wink|beak|tuft|bird|none|notes', 'Copies every song it hears. Hates being asked for an original.', 'Mockingbirds can copy the songs of many other birds, and even other sounds.'],
+
+  /* ---------- More Light ---------- */
+  ['glow_stix', 'Glow Stix', 'light', 'common', 'tall|#7cff6a|#3fffbf|happy|grin|none|none|none|glow', 'Brightens up every campout. Hates daylight.', 'Glow sticks shine when two chemicals inside them mix together.'],
+  ['angler_glo', 'Angler Glo', 'light', 'rare', 'blob|#3a3a5a|#7a6aa8|big|teeth|antenna|fins|dots|glow', 'Brings her own night-light. Hates sunny beaches.', 'Deep-sea anglerfish use a glowing lure on their heads to attract food.'],
+  ['peacock_prism', 'Peacock Prism', 'light', 'epic', 'pear|#1f6fbf|#2fbf8a|sparkle|beak|crown|bird|scales|rainbow', 'Shows off every chance he gets. Hates plain clothes.', 'Only male peafowl, called peacocks, grow the giant, shimmering tail feathers.', 'A rainbow-making pixie + a friend who looks up at the sky.'],
+
+  /* ---------- More Water ---------- */
+  ['seahorse_sal', 'Seahorse Sal', 'water', 'common', 'tall|#ffb03a|#ffe08a|round|o|fin|none|stripes|bubbles', 'Swims standing up. Hates strong currents.', 'Seahorse dads carry the eggs in a pouch until the babies hatch.'],
+  ['puffy_puffer', 'Puffy Puffer', 'water', 'common', 'round|#f0d060|#ffffff|big|o|spikes|fins|spots|bubbles', 'Puffs up when surprised. Hates surprise parties.', 'Pufferfish can puff up into a big ball by gulping lots of water.'],
+  ['dolphin_dash', 'Dolphin Dash', 'water', 'rare', 'bean|#6fa8d8|#d8ecf8|happy|grin|fin|fins|none|bubbles', 'Never fully asleep. Hates boring games of tag.', 'Dolphins can rest one half of their brain at a time, so they can keep swimming.'],
+
+  /* ---------- More Earth ---------- */
+  ['armadillo_al', 'Armadillo Al', 'earth', 'common', 'round|#b8a088|#8a7058|sleepy|smile|ears|feet|scales|none', 'Rolls up when shy. Hates bowling night.', 'Three-banded armadillos can roll themselves into a tight ball for safety.'],
+  ['geode_jo', 'Geode Jo', 'earth', 'rare', 'blob|#8c7a6a|#c86aff|sparkle|o|none|none|cracks|sparkle', 'Plain outside, dazzling inside. Hates being judged by covers.', 'Geodes look like plain rocks outside, but many are full of crystals inside.'],
+  ['rhino_rumble', 'Rhino Rumble', 'earth', 'epic', 'wide|#7a7a86|#a8a8b4|round|flat|unihorn|feet|cracks|none', 'Charges in for hugs. Hates being called a unicorn.', 'A rhino\'s horn is made of keratin, the same stuff as your fingernails.', 'A hippo at the mud spa + a horned cliff climber.'],
+
+  /* ---------- More Plant ---------- */
+  ['koala_kip', 'Koala Kip', 'plant', 'common', 'round|#a8a8b0|#d8d8e0|sleepy|smile|ears|arms|none|leaves', 'Naps in trees all day. Hates being called a bear.', 'Koalas eat eucalyptus leaves and sleep for most of the day.'],
+  ['panda_munch', 'Panda Munch', 'plant', 'rare', 'round|#ffffff|#2b2b36|round|smile|ears|arms|spots|leaves', 'Munches from breakfast to bedtime. Hates sharing bamboo.', 'Giant pandas spend most of their day eating bamboo.'],
+  ['redwood_rex', 'Redwood Rex', 'plant', 'epic', 'cone|#a0502e|#2f8a4a|sleepy|smile|crown|arms|stripes|leaves', 'Chats with the clouds. Hates short jokes.', 'Coast redwoods are the tallest trees in the world.', 'A wise old oak + a whale floating in the sky.'],
+
+  /* ---------- More Candy ---------- */
+  ['maple_drizzle', 'Maple Drizzle', 'candy', 'common', 'drop|#c8761e|#ffb84a|happy|tongue|sprout|none|none|leaves', 'Sticks with friends. Hates dry pancakes.', 'Maple syrup is made by boiling down the sap of maple trees.'],
+  ['vanilla_bloom', 'Vanilla Bloom', 'candy', 'rare', 'pear|#fff3d8|#e8d0a0|happy|smile|flower|arms|dots|sparkle', 'Plain? Never. Hates being called boring.', 'Vanilla comes from the seed pods of an orchid flower.'],
+
+  /* ---------- More Space ---------- */
+  ['meteor_mite', 'Meteor Mite', 'space', 'common', 'drop|#8a7a6a|#ff7a2a|wink|open|flame|none|cracks|flame', 'Always makes a big entrance. Hates being wished on.', 'Shooting stars are not stars. They are bits of space rock burning up in our air.'],
+  ['side_spinner', 'Side Spinner', 'space', 'rare', 'round|#8fe0e8|#4fb0c8|happy|o|ring|none|swirl|cosmic', 'Rolls through life tipped over. Hates "Sit up straight!"', 'Uranus spins on its side, like a ball rolling around the Sun.'],
+
+  /* ---------- More Time ---------- */
+  ['groundhog_gus', 'Groundhog Gus', 'time', 'common', 'bean|#8a6a4a|#c8a880|sleepy|teeth|ears|arms|none|snow', 'Wakes up in February to check the weather. Hates his shadow.', 'Groundhogs sleep through the winter in their burrows. This is called hibernation.'],
+  ['pyramido', 'Pyramido', 'time', 'epic', 'cone|#e8c87a|#c9a86b|one|flat|none|none|bricks|glow', 'Has worn the same pointy hat for ages. Hates sandstorms.', 'The Great Pyramid of Giza in Egypt is more than 4,500 years old.', 'Sand that tells time + a golem made of bricks.'],
+
+  /* ---------- More Legendary ---------- */
+  ['gale_griffin', 'Gale Griffin', 'air', 'legendary', 'bean|#d8a84a|#a9d8ff|sparkle|beak|crown|wings|swirl|rainbow', 'Rides the jet stream. Hates being grounded.', 'Jet streams are fast rivers of wind high in the sky. Planes flying with them get there sooner.', 'A spinning twister + a bird that flies pole to pole.'],
+  ['octo_orchestra', 'Octo Orchestra', 'music', 'legendary', 'blob|#8a5cff|#ff8ad8|sparkle|smile|crown|tentacles|notes|notes', 'Plays eight instruments at once. Never needs a band.', 'An octopus has three hearts and blue blood.', 'A singing whale + a jelly that glows in the deep.'],
+
+  /* ---------- More SECRET (unusual recipes) ---------- */
+  ['glitch_bug', 'Glitch Bug', 'electric', 'secret', 'bean|#2b2b3a|#7cff6a|three|grin|antenna|wings|zigzag|zap', 'Hides inside computers. Hates bug spray and updates.', 'In 1947, workers found a real moth stuck inside a computer and taped it into their logbook.', 'A moth that loves lamps + a robot that rolls on Mars.'],
+  ['lemon_lemur', 'Lemon Lemur', 'candy', 'secret', 'round|#fff04a|#2b2b36|big|o|ears|tail|stripes|zap', 'Puckers up for every photo. Hates sugar-free days.', 'Lemurs come from Madagascar, a big island off the coast of Africa.', 'Something super sour, mixed with ITSELF.']
 ];
 
 /* Build MM.MONSTERS (by id) and MM.MONSTER_LIST (in book order). */

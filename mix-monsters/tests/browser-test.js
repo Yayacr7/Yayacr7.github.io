@@ -200,7 +200,8 @@ async function closeModals(page) { await page.evaluate(() => { let n = 0; while 
     const waterOnly = await page.evaluate(() => MM.MONSTER_LIST.filter(m => m.element === 'water').length);
     ok(await page.locator('.bcard').count() === waterOnly, 'element filter works');
     await page.click('#elFilter .chip:nth-child(1)'); await page.click('#rarFilter .chip:nth-child(6)'); await page.waitForTimeout(80);
-    ok(await page.locator('.bcard').count() === 10, 'secret filter shows 10');
+    const secretCount = await page.evaluate(() => MM.MONSTER_LIST.filter(m => m.rarity === 'secret').length);
+    ok(secretCount === 12 && await page.locator('.bcard').count() === secretCount, 'secret filter shows all 12 secrets');
     await page.click('#rarFilter .chip:nth-child(1)');
     // card + read aloud
     await page.locator('.bcard.known').first().click(); await page.waitForTimeout(120);

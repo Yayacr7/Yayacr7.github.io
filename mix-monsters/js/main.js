@@ -88,6 +88,7 @@ window.MM = window.MM || {};
       im.style.width = im.style.height = (70 + (i % 3) * 20) + 'px';
       bg.appendChild(im);
     });
+    if (MM.Cinema && MM.Cinema.title) MM.Cinema.title(bg);
   }
 
   /* ---------------- daily reward ---------------- */
@@ -199,6 +200,7 @@ window.MM = window.MM || {};
   function applySettings() {
     var st = MM.state.settings;
     document.body.classList.toggle('reduce-motion', !!st.reducedMotion);
+    document.body.classList.toggle('no-fancy', st.fancy === false);
   }
   function renderSettings() {
     var st = MM.state.settings;
@@ -260,7 +262,7 @@ window.MM = window.MM || {};
     $('setVolume').oninput = function (e) { st().volume = parseFloat(e.target.value); save(); };
     $('setVolume').onchange = function () { MM.Audio.play('bloop'); };
     $('setRead').onchange = function (e) { st().readAloud = e.target.checked; save(); };
-    $('setMotion').onchange = function (e) { st().reducedMotion = e.target.checked; save(); renderSettings(); };
+    $('setMotion').onchange = function (e) { st().reducedMotion = e.target.checked; save(); renderSettings(); if (MM.Scene && MM.Scene.refresh) MM.Scene.refresh(); };
     $('setSkip').onchange = function (e) { st().skipMix = e.target.checked; save(); };
     $('setShake').oninput = function (e) { st().shake = parseInt(e.target.value, 10); $('shakeVal').textContent = st().shake + '%'; save(); };
     $('setShake').onchange = function () { MM.UI.shake(0.6); };

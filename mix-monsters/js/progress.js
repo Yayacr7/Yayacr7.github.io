@@ -69,7 +69,8 @@ MM.mixableNow = function (state) {
   add('epic1', '★', 'Epic Moment', 'Find an Epic monster.', anyOf('epic'));
   add('legend1', '♛', 'Living Legend', 'Find a Legendary monster.', anyOf('legendary'));
   add('secret1', '🔮', 'Secret Finder', 'Find a Secret monster.', anyOf('secret'));
-  add('secret_all', '🗝️', 'Secret Keeper', 'Find all 10 Secret monsters.', function (s) { return MM.countDiscovered(s, function (m) { return m.rarity === 'secret'; }) >= 10; });
+  var SECRET_COUNT = MM.MONSTER_LIST.filter(function (m) { return m.rarity === 'secret'; }).length;
+  add('secret_all', '🗝️', 'Secret Keeper', 'Find all ' + SECRET_COUNT + ' Secret monsters.', function (s) { return MM.countDiscovered(s, function (m) { return m.rarity === 'secret'; }) >= SECRET_COUNT; });
   add('legend_all', '👑', 'Legend Collector', 'Find every Legendary monster.', function (s) {
     return MM.MONSTER_LIST.every(function (m) { return m.rarity !== 'legendary' || s.discovered[m.id]; });
   });
