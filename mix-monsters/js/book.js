@@ -45,7 +45,7 @@ MM.Book = (function () {
   function renderFilters() {
     var ef = $('elFilter'); ef.innerHTML = '';
     var mk = function (box, cur, key, label, set) {
-      var b = el('button', 'chip' + (cur === key ? ' on' : ''), label);
+      var b = el('button', 'chip' + (cur === key ? ' on' : '') + (box.id === 'elFilter' && key !== 'all' ? ' el-' + key : ''), label);
       b.setAttribute('aria-pressed', cur === key);
       b.onclick = function () { set(key); render(); MM.Audio.play('tap'); };
       box.appendChild(b);

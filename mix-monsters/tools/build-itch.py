@@ -44,6 +44,11 @@ for rel in files:
     for m in ref.finditer(text):
         u = m.group(1) or m.group(2)
         if u.startswith(('data:', 'https://', 'http://', 'mailto:', 'tel:')) or u == '#': continue
+        if u.startswith('#'):
+            # In-page reference, e.g. url(#grad) to an SVG gradient: the id must exist in a page.
+            if not any(re.search(r'''id\s*=\s*["']%s["']''' % re.escape(u[1:]), open(os.path.join(STAGE, h), encoding='utf-8').read()) for h in files if h.endswith('.html')):
+                problems.append('%s points to %s, but no page has that id' % (rel, u))
+            continue
         if u.startswith('/'): problems.append('%s uses a root path %s (breaks on itch)' % (rel, u)); continue
         target = os.path.normpath(os.path.join(base, u)).replace(os.sep, '/')
         if target not in files: problems.append('%s points to %s, which is not in the build' % (rel, u))

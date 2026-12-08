@@ -77,17 +77,28 @@
           <div class="cauldron" id="cauldron" aria-label="Cauldron. Drop monsters here.">
             <svg viewBox="0 0 200 170" aria-hidden="true">
               <g class="fire">
-                <path d="M60 158 q8 -26 18 -6 q6 -22 16 -4 q8 -26 16 2 q8 -22 16 0 q8 -18 14 8 z" fill="#ff8a2a"/>
-                <path d="M74 160 q6 -16 12 -2 q6 -14 12 0 q6 -14 12 0 q6 -12 10 4 z" fill="#ffd23f"/>
+                <g transform="translate(100 160) scale(1.1 1.22) translate(-100 -160)"><path class="flame-b" d="M60 158 q8 -26 18 -6 q6 -22 16 -4 q8 -26 16 2 q8 -22 16 0 q8 -18 14 8 z"/></g>
+                <path class="flame-o" d="M60 158 q8 -26 18 -6 q6 -22 16 -4 q8 -26 16 2 q8 -22 16 0 q8 -18 14 8 z"/>
+                <path class="flame-i" d="M74 160 q6 -16 12 -2 q6 -14 12 0 q6 -14 12 0 q6 -12 10 4 z"/>
               </g>
               <ellipse cx="100" cy="64" rx="84" ry="20" class="pot-rim-back"/>
               <path class="pot" d="M24 66 Q18 150 100 152 Q182 150 176 66 Z"/>
+              <path class="pot-b0" d="M24 66 Q18 150 100 152 Q36 146 34 66 Z"/>
+              <path class="pot-b1" d="M176 66 Q182 150 100 152 Q140 138 128 66 Z"/>
+              <path class="pot-b2" d="M176 66 Q182 150 100 152 Q160 142 150 66 Z"/>
+              <path class="pot-b3" d="M176 66 Q182 150 100 152 Q172 146 166 66 Z"/>
+              <path class="pot-line" d="M24 66 Q18 150 100 152 Q182 150 176 66 Z"/>
               <path class="pot-shine" d="M42 80 Q40 120 62 136" fill="none" stroke-width="7" stroke-linecap="round"/>
               <ellipse cx="100" cy="66" rx="74" ry="15" class="liquid"/>
+              <ellipse cx="100" cy="66" rx="74" ry="15" class="liquid-edge"/>
+              <ellipse cx="94" cy="64" rx="46" ry="8" class="liquid-hi"/><ellipse cx="90" cy="63" rx="22" ry="4" class="liquid-hi"/>
               <g class="bubbles">
                 <circle cx="70" cy="64" r="7"/><circle cx="104" cy="60" r="9"/><circle cx="134" cy="66" r="6"/><circle cx="88" cy="70" r="5"/><circle cx="120" cy="58" r="4"/>
+                <circle cx="67.5" cy="61.5" r="2.2"/><circle cx="100.8" cy="56.8" r="2.6"/><circle cx="131.9" cy="63.9" r="1.8"/><circle cx="86.2" cy="68.2" r="1.5"/><circle cx="118.6" cy="56.6" r="1.2"/>
               </g>
               <ellipse cx="100" cy="64" rx="84" ry="20" class="pot-rim"/>
+              <ellipse cx="100" cy="64" rx="84" ry="20" class="pot-rim-metal"/>
+              <path class="pot-rim-hi" d="M21 70.8 A84 20 0 0 0 179 70.8"/>
             </svg>
             <div class="in-pot" id="inPot"></div>
           </div>
