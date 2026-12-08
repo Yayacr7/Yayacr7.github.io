@@ -301,20 +301,24 @@ function facadeTextures(style) {
   const S = 512, k = S / TILE, bay = 3.5 * k, fl = 3.5 * k;
   const cc = document.createElement('canvas'); cc.width = cc.height = S; const g = cc.getContext('2d');
   const rc = document.createElement('canvas'); rc.width = rc.height = S; const q = rc.getContext('2d');
-  const R = (x, y, w, h, c, rough, metal = 0) => {
+  // A height picture drawn alongside the colours: walls in the middle, glass sunk in, frames, sills,
+  // ledges and iron sticking out. It becomes a normal map, so windows look set into the wall.
+  const hc = document.createElement('canvas'); hc.width = hc.height = S; const hq = hc.getContext('2d');
+  const H = (x, y, w, h, v) => { hq.fillStyle = `rgb(${v},${v},${v})`; hq.fillRect(x, y, w, h); };
+  const R = (x, y, w, h, c, rough, metal = 0, ht) => {
     g.fillStyle = c; g.fillRect(x, y, w, h);
-    if (rough !== undefined) { q.fillStyle = `rgb(0,${rough},${metal})`; q.fillRect(x, y, w, h); }
+    if (rough !== undefined) { q.fillStyle = `rgb(0,${rough},${metal})`; q.fillRect(x, y, w, h); H(x, y, w, h, ht ?? (rough >= 220 ? 150 : 215)); }
   };
   const pane = (x, y, w, h, top, bot, rough = 40, metal = 10) => {
     const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, top); gr.addColorStop(1, bot);
     g.fillStyle = gr; g.fillRect(x, y, w, h);
-    q.fillStyle = `rgb(0,${rough},${metal})`; q.fillRect(x, y, w, h);
+    q.fillStyle = `rgb(0,${rough},${metal})`; q.fillRect(x, y, w, h); H(x, y, w, h, 40);
   };
   const shade = (base, amt) => { const c = new THREE.Color(base); c.offsetHSL(0, 0, amt); return '#' + c.getHexString(); };
   const blinds = (x, y, w, h) => {
     const r = rng();
-    if (r < 0.3) R(x, y, w, h * (0.25 + rng() * 0.5), '#d9cfbc', 230, 0);
-    else if (r < 0.4) R(x, y, w, h, '#1c2126', 200, 0);
+    if (r < 0.3) R(x, y, w, h * (0.25 + rng() * 0.5), '#d9cfbc', 230, 0, 48);
+    else if (r < 0.4) R(x, y, w, h, '#1c2126', 200, 0, 44);
   };
   if (style === 'brickRed' || style === 'brickTan') {
     const base = style === 'brickRed' ? '#9a4b36' : '#c9a77f';
@@ -322,7 +326,7 @@ function facadeTextures(style) {
     for (let y = 0; y < S; y += 4) for (let x = (y / 4) % 2 ? 0 : 5; x < S; x += 10) {
       const r = rng(); if (r < 0.3) { g.fillStyle = r < 0.15 ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.07)'; g.fillRect(x, y, 9, 3); }
     }
-    g.fillStyle = 'rgba(0,0,0,0.08)'; for (let y = 3; y < S; y += 4) g.fillRect(0, y, S, 1);
+    g.fillStyle = 'rgba(0,0,0,0.08)'; for (let y = 3; y < S; y += 4) { g.fillRect(0, y, S, 1); H(0, y, S, 1, 128); } // mortar
     const stone = style === 'brickRed' ? '#d8cdb8' : '#efe5d2';
     for (let fy = 0; fy < 6; fy++) for (let bx = 0; bx < 6; bx++) {
       const ww = 1.35 * k, wh = 2.05 * k, x = bx * bay + (bay - ww) / 2, y = fy * fl + 0.6 * k;
@@ -349,16 +353,16 @@ function facadeTextures(style) {
     R(0, 0, S, S, '#d3c6aa', 225, 0);
     g.fillStyle = 'rgba(0,0,0,0.07)';
     for (let y = 0; y < S; y += 0.7 * k) { g.fillRect(0, y, S, 1.5); for (let x = (Math.round(y) % 2) * 20; x < S; x += 40) g.fillRect(x, y, 1.5, 0.7 * k); }
-    for (let bx = 0; bx < 6; bx += 2) R(bx * bay, 0, 0.5 * k, S, '#ddd2b9', 225);
+    for (let bx = 0; bx < 6; bx += 2) R(bx * bay, 0, 0.5 * k, S, '#ddd2b9', 225, 0, 185);
     for (let fy = 0; fy < 6; fy++) for (let bx = 0; bx < 6; bx++) {
       const ww = 1.3 * k, wh = 2.3 * k, x = bx * bay + (bay - ww) / 2, y = fy * fl + 0.45 * k;
       R(x - 5, y - 5, ww + 10, wh + 10, 'rgba(60,50,35,0.35)');
-      R(x, y + wh + 0.18 * k, ww, 0.55 * k, '#c3b597', 225);
+      R(x, y + wh + 0.18 * k, ww, 0.55 * k, '#c3b597', 225, 0, 235);
       pane(x, y, ww, wh, shade('#a9bccb', (rng() - 0.5) * 0.12), '#2a343b');
       blinds(x, y, ww, wh);
       R(x + ww / 2 - 1.5, y, 3, wh, '#e9e2d0', 180); R(x, y + wh * 0.38, ww, 3, '#e9e2d0', 180);
     }
-    R(0, 0, S, 0.45 * k, '#e4dac4', 225); R(0, 0.45 * k, S, 5, 'rgba(0,0,0,0.3)');
+    R(0, 0, S, 0.45 * k, '#e4dac4', 225, 0, 245); R(0, 0.45 * k, S, 5, 'rgba(0,0,0,0.3)');
     addNoise(g, S, S, 12);
   } else if (style === 'glass') {
     R(0, 0, S, S, '#2d3b46', 120, 120);
@@ -391,8 +395,27 @@ function facadeTextures(style) {
   }
   const map = new THREE.CanvasTexture(cc); map.colorSpace = THREE.SRGBColorSpace;
   const rm = new THREE.CanvasTexture(rc); rm.colorSpace = THREE.NoColorSpace;
-  for (const t of [map, rm]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1; }
-  return { map, rm };
+  const nm = normalFromHeight(hq, S, style === 'glass' || style === 'dark' ? 2.2 : 3);
+  for (const t of [map, rm, nm]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1; }
+  return { map, rm, nm };
+}
+// Height picture -> tangent-space normal map (green = up). Softened first so edges get a small bevel.
+function normalFromHeight(hq, S, strength) {
+  const src = hq.getImageData(0, 0, S, S).data, h = new Float32Array(S * S), t = new Float32Array(S * S);
+  for (let i = 0; i < S * S; i++) h[i] = src[i * 4] / 255;
+  for (let pass = 0; pass < 2; pass++) { // two box blurs (rows, then columns), wrapping like the texture
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) t[y * S + x] = (h[y * S + (x + S - 1) % S] + h[y * S + x] + h[y * S + (x + 1) % S]) / 3;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) h[y * S + x] = (t[((y + S - 1) % S) * S + x] + t[y * S + x] + t[((y + 1) % S) * S + x]) / 3;
+  }
+  const out = new ImageData(S, S), d = out.data;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const nx = (h[y * S + (x + S - 1) % S] - h[y * S + (x + 1) % S]) * strength;
+    const ny = (h[((y + 1) % S) * S + x] - h[((y + S - 1) % S) * S + x]) * strength;
+    const l = Math.hypot(nx, ny, 1), i = (y * S + x) * 4;
+    d[i] = (nx / l * 0.5 + 0.5) * 255; d[i + 1] = (ny / l * 0.5 + 0.5) * 255; d[i + 2] = (1 / l * 0.5 + 0.5) * 255; d[i + 3] = 255;
+  }
+  const c = document.createElement('canvas'); c.width = c.height = S; c.getContext('2d').putImageData(out, 0, 0);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.NoColorSpace; return tex;
 }
 const STORE_H = 5, STORE_TILE = 21; // ground-floor shops: 3 shops per 21 m
 function storeTextures() {
@@ -655,7 +678,7 @@ function buildCity() {
   const mat = {};
   STYLES.forEach(s => {
     const t = facadeTextures(s);
-    mat[s] = new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.rm, metalnessMap: t.rm, roughness: 1, metalness: 1, vertexColors: true, envMapIntensity: s === 'glass' || s === 'dark' ? 1.6 : 1.0 });
+    mat[s] = new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.rm, metalnessMap: t.rm, normalMap: t.nm, roughness: 1, metalness: 1, vertexColors: true, envMapIntensity: s === 'glass' || s === 'dark' ? 1.6 : 1.0 });
   });
   const add = (mesh, cast = true, recv = true) => { mesh.castShadow = cast && SHADOWS; mesh.receiveShadow = recv && SHADOWS; scene3.add(mesh); return mesh; };
   STYLES.forEach(s => { if (!fac[s].empty()) add(new THREE.Mesh(fac[s].geometry(), mat[s])); });
@@ -796,42 +819,130 @@ function buildBridge(x0, z) {
 // ---- Traffic and people (look only, they do not collide) --------------------------------
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new V3(), _p = new V3();
 const YAXIS = new V3(0, 1, 0);
-function vehicleGeo(kind) { // white body (tinted per instance), dark glass, black tyres
-  const b = MeshBuilder(), C = c => new THREE.Color(c);
-  const glass = C('#1d242b'), tyre = C('#141414'), wh = C('#ffffff');
-  if (kind === 'bus') {
-    b.box(-1.3, 0.45, -6, 1.3, 3.15, 6, wh);
-    b.box(-1.32, 1.75, -5.6, 1.32, 2.75, 5.3, glass); b.box(-1.31, 1.7, 5.31, 1.31, 2.8, 6.02, glass);
-    b.box(-1.32, 1.2, -6.01, 1.32, 1.5, 6.01, C('#2c63b5'));
-    b.box(-1.2, 3.15, -4, 1.2, 3.45, 1, C('#d8dbdf'));
-    for (const z of [-4, 4]) for (const x of [-1.32, 1.12]) b.box(x, 0, z - 0.5, x + 0.2, 1.0, z + 0.5, tyre);
-  } else {
-    b.box(-0.95, 0.32, -2.3, 0.95, 1.0, 2.3, wh);
-    b.box(-0.86, 1.0, -1.25, 0.86, 1.48, 0.95, glass);
-    b.box(-0.8, 1.48, -1.15, 0.8, 1.55, 0.85, wh);
-    b.box(-0.8, 0.62, 2.3, -0.45, 0.82, 2.33, C('#fff6d8')); b.box(0.45, 0.62, 2.3, 0.8, 0.82, 2.33, C('#fff6d8'));
-    b.box(-0.8, 0.62, -2.33, -0.45, 0.82, -2.3, C('#ff2a2a')); b.box(0.45, 0.62, -2.33, 0.8, 0.82, -2.3, C('#ff2a2a'));
-    for (const z of [-1.45, 1.45]) for (const x of [-1.0, 0.8]) b.box(x, 0, z - 0.34, x + 0.2, 0.68, z + 0.34, tyre);
-    if (kind === 'cab') b.box(-0.38, 1.55, -0.35, 0.38, 1.85, 0.0, C('#fff1c2'));
-  }
-  return b.geometry();
+// ---- Vehicles: curved bodies, glass, wheels with rims, lights, glossy paint -------------------
+// Each kind is three instanced meshes that move together: paint (tinted per car), glass, and
+// trim (tyres, rims, lights, bumpers), plus a soft contact shadow on the road.
+const BEVEL = () => ({ bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: LITE ? 1 : 2, curveSegments: LITE ? 4 : 7 });
+function extrudeSide(shape, width) { // a side profile (x = length, y = height) pushed out to the car's width
+  const g = new THREE.ExtrudeGeometry(shape, { depth: width, ...BEVEL() });
+  g.translate(0, 0, -width / 2); g.rotateY(-Math.PI / 2); // front (+x) now faces +z, the way cars drive
+  return g;
 }
-const vehicleMat = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.35 });
-let cars = [], carMeshes = {}, people = [], peopleMesh = null;
+function sedanShapes() {
+  const b = new THREE.Shape();
+  b.moveTo(-2.32, 0.38);
+  b.lineTo(-1.88, 0.38); b.absarc(-1.42, 0.38, 0.46, Math.PI, 0, true);   // rear wheel arch
+  b.lineTo(0.96, 0.38); b.absarc(1.42, 0.38, 0.46, Math.PI, 0, true);     // front wheel arch
+  b.lineTo(2.3, 0.38);
+  b.quadraticCurveTo(2.44, 0.5, 2.38, 0.74);  // front bumper
+  b.quadraticCurveTo(2.32, 0.92, 1.9, 0.96);  // nose
+  b.lineTo(1.0, 1.02);                         // hood
+  b.quadraticCurveTo(0.6, 1.25, 0.2, 1.42);    // windscreen
+  b.quadraticCurveTo(-0.35, 1.5, -0.9, 1.44);  // roof
+  b.quadraticCurveTo(-1.35, 1.25, -1.7, 1.06); // rear window
+  b.lineTo(-2.2, 1.0);                         // boot
+  b.quadraticCurveTo(-2.42, 0.95, -2.38, 0.7); // tail
+  b.quadraticCurveTo(-2.4, 0.45, -2.32, 0.38);
+  const g = new THREE.Shape(); // the glass sits just outside the body's windscreen and windows
+  g.moveTo(1.05, 1.03); g.quadraticCurveTo(0.65, 1.27, 0.24, 1.44); g.lineTo(-0.9, 1.43);
+  g.quadraticCurveTo(-1.38, 1.27, -1.75, 1.07); g.lineTo(1.05, 1.03);
+  return [b, g];
+}
+function busShapes() {
+  const b = new THREE.Shape();
+  b.moveTo(-6, 0.42);
+  b.lineTo(-4.75, 0.42); b.absarc(-4.2, 0.42, 0.55, Math.PI, 0, true);
+  b.lineTo(3.65, 0.42); b.absarc(4.2, 0.42, 0.55, Math.PI, 0, true);
+  b.lineTo(6, 0.42); b.lineTo(6.05, 2.9); b.quadraticCurveTo(6.02, 3.25, 5.6, 3.25);
+  b.lineTo(-5.75, 3.25); b.quadraticCurveTo(-6.05, 3.22, -6.03, 2.9); b.lineTo(-6, 0.42);
+  const g = new THREE.Shape();
+  g.moveTo(-5.9, 1.72); g.lineTo(6.0, 1.72); g.lineTo(6.08, 2.88); g.lineTo(-5.9, 2.88); g.lineTo(-5.9, 1.72);
+  return [b, g];
+}
+const VEHICLES = {
+  cab: { shapes: sedanShapes, width: 1.66, sy: 1, wheels: [-1.42, 1.42], wr: 0.34, lane: 0.8, len: 2.4 },
+  car: { shapes: sedanShapes, width: 1.66, sy: 1, wheels: [-1.42, 1.42], wr: 0.34, lane: 0.8, len: 2.4 },
+  suv: { shapes: sedanShapes, width: 1.78, sy: 1.2, wheels: [-1.42, 1.42], wr: 0.4, lane: 0.86, len: 2.45 },
+  bus: { shapes: busShapes, width: 2.36, sy: 1, wheels: [-4.2, 4.2], wr: 0.5, lane: 1.08, len: 6.1 },
+};
+const vehicleGeos = {};
+function vehicleParts(kind) {
+  if (vehicleGeos[kind]) return vehicleGeos[kind];
+  const v = VEHICLES[kind], [bs, gs] = v.shapes();
+  const body = extrudeSide(bs, v.width), glass = extrudeSide(gs, v.width + 0.03);
+  if (v.sy !== 1) { body.scale(1, v.sy, 1); glass.scale(1, v.sy, 1); }
+  const P = [], half = v.width / 2 + 0.04, L = v.len, bus = kind === 'bus';
+  const seg = LITE ? 10 : 14;
+  for (const wz of v.wheels) for (const sx of [-1, 1]) {
+    const x = sx * (half - 0.12);
+    P.push([new THREE.CylinderGeometry(v.wr, v.wr, 0.26, seg), '#141414', TR(x, v.wr, wz, 0, 0, Math.PI / 2)]);
+    P.push([new THREE.CylinderGeometry(v.wr * 0.58, v.wr * 0.58, 0.28, seg), '#b9bec3', TR(x, v.wr, wz, 0, 0, Math.PI / 2)]);
+    P.push([new THREE.CylinderGeometry(v.wr * 0.16, v.wr * 0.16, 0.3, 8), '#4a4d50', TR(x, v.wr, wz, 0, 0, Math.PI / 2)]);
+  }
+  const y = (h) => h * v.sy;
+  if (bus) {
+    for (const sx of [-1, 1]) P.push([new THREE.BoxGeometry(0.02, 0.28, 11.6), '#2c63b5', TR(sx * (half + 0.03), 1.25, 0)]);
+    P.push([new THREE.BoxGeometry(2.0, 0.3, 0.05), '#ff8a00', TR(0, 3.0, L + 0.04)]);           // route sign
+    for (const sx of [-0.8, 0.8]) { P.push([new THREE.BoxGeometry(0.4, 0.22, 0.06), '#fffbe8', TR(sx, 0.85, L + 0.03)]); P.push([new THREE.BoxGeometry(0.35, 0.3, 0.06), '#c8101a', TR(sx, 1.0, -L - 0.03)]); }
+    P.push([new THREE.BoxGeometry(2.3, 0.3, 0.14), '#2a2a2a', TR(0, 0.55, L)]); P.push([new THREE.BoxGeometry(2.3, 0.3, 0.14), '#2a2a2a', TR(0, 0.55, -L)]);
+    for (const sx of [-1, 1]) P.push([new THREE.BoxGeometry(0.1, 0.3, 0.2), '#1d1d1d', TR(sx * (half + 0.12), 2.4, L - 0.3)]);
+    for (let z = -5.2; z < 5.5; z += 1.5) for (const sx of [-1, 1]) P.push([new THREE.BoxGeometry(0.03, 1.2, 0.12), '#c9cdd1', TR(sx * (half + 0.075), 2.3, z)]); // window pillars
+    P.push([new THREE.BoxGeometry(0.03, 1.5, 1.0), '#3a3f44', TR(half + 0.075, 1.35, 4.6)]); // door
+  } else {
+    for (const sx of [-0.56, 0.56]) {
+      P.push([new THREE.BoxGeometry(0.42, y(0.15), 0.08), '#fffbe8', TR(sx, y(0.8), L + 0.04)]);  // headlights
+      P.push([new THREE.BoxGeometry(0.38, y(0.14), 0.08), '#c8101a', TR(sx, y(0.84), -L - 0.06)]); // tail lights
+    }
+    P.push([new THREE.BoxGeometry(0.8, y(0.16), 0.06), '#1a1a1a', TR(0, y(0.62), L + 0.06)]);             // grille
+    P.push([new THREE.BoxGeometry(v.width + 0.12, y(0.15), 0.14), '#2a2a2a', TR(0, y(0.46), L + 0.08)]);  // bumpers
+    P.push([new THREE.BoxGeometry(v.width + 0.12, y(0.15), 0.14), '#2a2a2a', TR(0, y(0.46), -L - 0.08)]);
+    P.push([new THREE.BoxGeometry(0.48, 0.13, 0.03), '#eeeeee', TR(0, y(0.6), -L - 0.13)]);         // plate
+    for (const sx of [-1, 1]) {
+      P.push([new THREE.BoxGeometry(0.16, 0.1, 0.2), '#1e1e1e', TR(sx * (half + 0.08), y(1.07), 0.92)]); // mirrors
+      P.push([new THREE.BoxGeometry(0.02, y(0.36), 0.08), '#1e1e1e', TR(sx * (half + 0.015), y(0.78), -0.2)]); // door gap
+    }
+    if (kind === 'cab') {
+      P.push([new THREE.BoxGeometry(0.72, 0.24, 0.3), '#fff3c4', TR(0, 1.64, -0.3)]);
+      for (const sx of [-1, 1]) P.push([new THREE.BoxGeometry(0.02, 0.1, 2.4), '#151515', TR(sx * (half + 0.02), 0.72, 0.1)]); // checker stripe
+    }
+  }
+  return (vehicleGeos[kind] = { body, glass, trim: joinParts(P) });
+}
+let paintMat, glassMat, trimMat;
+function vehicleMats() {
+  if (paintMat) return;
+  paintMat = LITE ? new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.45 })
+    : new THREE.MeshPhysicalMaterial({ roughness: 0.38, metalness: 0.45, clearcoat: 1, clearcoatRoughness: 0.06 });
+  glassMat = new THREE.MeshStandardMaterial({ color: '#33475a', roughness: 0.04, metalness: 0.85, envMapIntensity: 1.6 });
+  trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.35 });
+}
+const shadeTex = () => canvasTex(128, 128, (g) => {
+  const gr = g.createRadialGradient(64, 64, 8, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+});
+let cars = [], carMeshes = [], carShade = null, people = [], peopleMesh = null;
 function buildTraffic() {
-  const n = tune.cars, counts = { cab: Math.round(n * 0.45), car: Math.round(n * 0.45), bus: Math.max(1, Math.round(n * 0.1)) };
-  const paint = ['#f2f0ec', '#1f2328', '#8c949a', '#b5222c', '#27407a', '#d9d5cc', '#4a5560'];
-  for (const kind of ['cab', 'car', 'bus']) {
-    const im = new THREE.InstancedMesh(vehicleGeo(kind), vehicleMat(), Math.max(1, counts[kind]));
-    im.count = counts[kind]; im.castShadow = SHADOWS && !LITE; im.receiveShadow = SHADOWS; carMeshes[kind] = im; scene3.add(im);
+  vehicleMats();
+  const n = tune.cars, counts = { cab: Math.round(n * 0.4), car: Math.round(n * 0.32), suv: Math.round(n * 0.18), bus: Math.max(1, Math.round(n * 0.1)) };
+  const paint = ['#f2f0ec', '#1f2328', '#8c949a', '#b5222c', '#27407a', '#d9d5cc', '#4a5560', '#0f3b2e', '#5b6b7a'];
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2);
+  carShade = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ map: shadeTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), total);
+  carShade.renderOrder = 1; scene3.add(carShade);
+  let si = 0;
+  for (const kind of Object.keys(counts)) {
+    const parts = vehicleParts(kind), nk = Math.max(1, counts[kind]);
+    const ims = [new THREE.InstancedMesh(parts.body, paintMat, nk), new THREE.InstancedMesh(parts.glass, glassMat, nk), new THREE.InstancedMesh(parts.trim, trimMat, nk)];
+    for (const im of ims) { im.count = counts[kind]; im.castShadow = SHADOWS && !LITE; im.receiveShadow = SHADOWS; scene3.add(im); carMeshes.push(im); }
     for (let i = 0; i < counts[kind]; i++) {
       const alongX = rng() < 0.35;
       const lines = alongX ? city.streets : city.avenues;
       const line = lines[Math.floor(rng() * lines.length)], dir = rng() < 0.5 ? 1 : -1;
       const lane = alongX ? dir * tune.street_width * 0.22 : dir * [2.1, 5.6][Math.floor(rng() * 2)];
-      const range = alongX ? city.hx : city.hz;
-      cars.push({ im, i, alongX, line, dir, lane, range, t: (rng() * 2 - 1) * range, speed: tune.car_speed * (kind === 'bus' ? 0.7 : 0.8 + rng() * 0.45) });
-      im.setColorAt(i, new THREE.Color(kind === 'cab' ? '#f2c21b' : kind === 'bus' ? '#eef0f2' : paint[Math.floor(rng() * paint.length)]));
+      const range = alongX ? city.hx : city.hz, v = VEHICLES[kind];
+      cars.push({ ims, i, si: si++, sw: v.width + 0.9, sl: v.len * 2 + 0.9, alongX, line, dir, lane, range, t: (rng() * 2 - 1) * range, speed: tune.car_speed * (kind === 'bus' ? 0.7 : 0.8 + rng() * 0.45) });
+      ims[0].setColorAt(i, new THREE.Color(kind === 'cab' ? '#f2c21b' : kind === 'bus' ? '#eef0f2' : paint[Math.floor(rng() * paint.length)]));
     }
   }
   updateTraffic(0);
@@ -842,9 +953,12 @@ function updateTraffic(dt) {
     if (c.t > c.range) c.t -= 2 * c.range; if (c.t < -c.range) c.t += 2 * c.range;
     const x = c.alongX ? c.t : c.line + c.lane, z = c.alongX ? c.line - c.lane : c.t;
     _q.setFromAxisAngle(YAXIS, c.alongX ? (c.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (c.dir > 0 ? 0 : Math.PI));
-    c.im.setMatrixAt(c.i, _m.compose(_p.set(x, 0, z), _q, _s.set(1, 1, 1)));
+    _m.compose(_p.set(x, 0, z), _q, _s.set(1, 1, 1));
+    for (const im of c.ims) im.setMatrixAt(c.i, _m);
+    carShade.setMatrixAt(c.si, _m.compose(_p.set(x, 0.03, z), _q, _s.set(c.sw, 1, c.sl)));
   }
-  for (const k in carMeshes) carMeshes[k].instanceMatrix.needsUpdate = true;
+  for (const im of carMeshes) im.instanceMatrix.needsUpdate = true;
+  if (carShade) carShade.instanceMatrix.needsUpdate = true;
   updatePeople(dt);
 }
 function personGeo() { // clothes (tinted per person) and legs; the head is its own mesh
@@ -1000,9 +1114,11 @@ function makeCourier() {
 
 // ---- Vehicles and a pedestrian for the figures scene -------------------------------------
 function makeVehicle(kind) {
-  const m = vehicleMat(); m.color.set(kind === 'cab' ? '#f2c21b' : kind === 'bus' ? '#eef0f2' : '#b5222c');
-  const mesh = new THREE.Mesh(vehicleGeo(kind), m); mesh.castShadow = SHADOWS;
-  const g = new THREE.Group(); g.add(mesh); return g;
+  vehicleMats();
+  const parts = vehicleParts(kind), paint = paintMat.clone(); paint.color.set(kind === 'cab' ? '#f2c21b' : kind === 'bus' ? '#eef0f2' : kind === 'suv' ? '#27407a' : '#b5222c');
+  const g = new THREE.Group();
+  for (const [geo, mat] of [[parts.body, paint], [parts.glass, glassMat], [parts.trim, trimMat]]) { const m = new THREE.Mesh(geo, mat); m.castShadow = SHADOWS; g.add(m); }
+  return g;
 }
 function makePerson() {
   const m = new THREE.Mesh(personGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, color: '#ee6c4d' }));
@@ -1331,6 +1447,7 @@ function buildFigures() {
   const c = makeCourier(); c.g.position.set(-9, 0, 0); c.armR.rotation.x = Math.PI; figs.add(c.g);
   const cab = makeVehicle('cab'); cab.position.set(-5, 0, 0); cab.rotation.y = Math.PI / 2; figs.add(cab);
   const car = makeVehicle('car'); car.position.set(0.5, 0, 0); car.rotation.y = Math.PI / 2; figs.add(car);
+  const suv = makeVehicle('suv'); suv.position.set(0.5, 0, -5); suv.rotation.y = -Math.PI / 2; figs.add(suv);
   const bus = makeVehicle('bus'); bus.position.set(8, 0, -1); bus.rotation.y = Math.PI / 2; bus.scale.setScalar(0.6); figs.add(bus);
   const ped = makePerson(); ped.position.set(13, 0, 0); figs.add(ped);
   const pad = makePad(); pad.beam.visible = false; pad.g.position.set(18, 0, 0); figs.add(pad.g);
