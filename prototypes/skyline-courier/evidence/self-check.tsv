@@ -1,0 +1,47 @@
+time	2026-12-08 04:14:00
+keep	lines	0	pinned	0
+briefword	3D	unlisted
+briefword	York	unlisted
+briefword	third-person	unlisted
+checklist	L1	unlisted	-	Look: stylised low-poly city at golden hour, warm sky to violet haze, tall towers with lit window grids, neon billboards with made-up names, yellow cabs and buses moving below; courier hero in teal and orange with a backpack and a glowing cable; every figure drawn in code, no emoji. *(provisional)*	
+checklist	L2	unlisted	-	References: the Short (a city swing seen from behind, billboards, traffic far below); swing feel values from the genre (pendulum, release boost). Not copied: no Spider-Man, no webs, no Marvel names, costumes or New York landmarks.	
+checklist	L3	unlisted	-	View: 3D · Camera: third person behind and above the hero, pulls back with speed.	
+checklist	F1	unlisted	-	Grapple swing with pendulum physics, release fling, jump and run	
+checklist	F2	unlisted	-	Generated city: towers, streets, billboards, moving traffic	
+checklist	F3	unlisted	-	Third-person camera that follows speed	
+checklist	F4	unlisted	-	8-drop timed route with arrow, timer, chain counter	
+checklist	F5	unlisted	-	Start, pause, fail and results screens; best times saved	
+checklist	F6	unlisted	-	Touch controls for phones and tablets	
+checklist	M1	unlisted	-	You stand on a rooftop at sunset.	
+checklist	M2	unlisted	-	A sign says hold Shift to swing.	
+checklist	M3	unlisted	-	You run off the edge, hold Shift, the cable snaps to a tower ahead and you swing low over the traffic; you let go and fly up.	
+checklist	M4	unlisted	-	A glowing ring on a far roof is your first drop: the arrow points to it.	
+checklist	M5	unlisted	-	Hitting it starts the clock for the route.	
+checklist	C1	unlisted	-	From drop 2 the pads sit farther apart and higher, some across wide avenues with few tall towers, so a lazy swing drops you to the street and running costs seconds.	
+checklist	C2	unlisted	-	The clock gives a par time per drop; run out and the delivery fails.	
+checklist	C3	unlisted	-	Later drops need chaining three or more swings.	
+webgl	ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+browser	HeadlessChrome/158.0.0.0
+console	play	1752	[.WebGL-0x3a2c00361400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+scene	play	0	title
+scene	play	1	play
+digits	log	bold 34px "Trebuchet MS", sans-serif	tabular	0
+digits	log	600 21px "Trebuchet MS", "Segoe UI", system-ui, sans-serif	proportional	5.106
+digits	log	bold 20px "Trebuchet MS", "Segoe UI", system-ui, sans-serif	proportional	4.902
+digits	log	600 17px "Trebuchet MS", "Segoe UI", system-ui, sans-serif	proportional	4.134
+digits	log	600 20px "Trebuchet MS", "Segoe UI", system-ui, sans-serif	proportional	4.863
+digits	log	bold 24px "Trebuchet MS", "Segoe UI", system-ui, sans-serif	proportional	5.883
+measure	step-time	play	0.067	1.500	294
+lane	play	stop	4.9	609
+console	play	0	[.WebGL-0x3a2c00361400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+console	play	0	[.WebGL-0x3a2c00361400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+uncaught	play	0
+text	play	canvas	534,27,745,47	30.0	18.56	inside	Clock starts at drop 1
+text	play	canvas	595,54,686,71	25.5	13.04	inside	Drop 1 of 8
+text	play	canvas	556,165,724,185	30.0	18.13	inside	115 m  ·  27 m up
+text	play	canvas	33,26,113,48	36.0	18.56	inside	0 km/h
+text	play	canvas	32,55,97,70	27.0	11.32	inside	On foot
+text	play	canvas	437,652,843,673	30.0	18.68	inside	In the air: hold Shift or left mouse to swing
+screen	play	drawn
+shot	play	prototypes/skyline-courier/evidence/play.png
+responds	changed	4
