@@ -1,1 +1,184 @@
-/* Cinematic layers (cinema.js). */
+/* =====================================================================
+   MIX MONSTERS - cinema.css (loads after style.css)
+   Cinematic layers (cinema.js), the reveal backdrop, the cauldron state
+   classes (.mixing .windup .release .fizzle) and the title intro.
+   Only transform and opacity animate. Layers never take clicks.
+   ===================================================================== */
+
+/* ---------- layers ---------- */
+.cine-back, .cine-front { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.cine-back { z-index: 38; }
+.cine-front { z-index: 47; }
+.cine-back *, .cine-front * { pointer-events: none; }
+.cine-back > *, .cine-front > * { position: absolute; }
+
+.cine-dim { inset: 0; background: #0E0A24; opacity: 0; }
+.cine-dim.spot { background-color: transparent; }
+.cine-vignette { inset: 0; opacity: 0; background: radial-gradient(ellipse 75% 70% at 50% 55%, rgba(14, 10, 36, 0) 45%, rgba(14, 10, 36, .5) 100%); }
+.cine-burst { border-radius: 50%; opacity: 0; }
+
+/* column of light: soft side edges, white core (no white core with Gentle flashes) */
+.cine-beam {
+  opacity: 0; transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 30%, #000 70%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 30%, #000 70%, transparent 100%);
+}
+.cine-beam::after {
+  content: ''; position: absolute; left: 40%; right: 40%; top: 0; bottom: 0;
+  background: linear-gradient(to top, rgba(255, 255, 255, .95), rgba(255, 255, 255, .35) 60%, rgba(255, 255, 255, 0));
+}
+.cine-beam.calm::after { display: none; }
+
+/* god rays: wrapper animates in, the inner fan spins */
+.cine-rays-wrap { opacity: 0; }
+.cine-rays {
+  position: absolute; inset: 0; border-radius: 50%; animation: cineSpin 30s linear infinite;
+  -webkit-mask-image: radial-gradient(closest-side, #000 12%, rgba(0, 0, 0, .55) 50%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 12%, rgba(0, 0, 0, .55) 50%, transparent 100%);
+}
+body.no-fancy .cine-rays, body.reduce-motion .cine-rays { animation: none !important; }
+
+/* flying monsters */
+.cine-fly img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transform-origin: 50% 85%; }
+
+/* vortex on the liquid surface */
+.cine-vortex { opacity: 0; transform-origin: 50% 50%; }
+.cine-vortex .cine-spin { position: absolute; inset: 0; }
+.cine-vortex svg { display: block; width: 100%; height: 100%; }
+
+/* letterbox (the only place --bar is used) */
+.cine-bar { left: 0; right: 0; height: 9%; background: #06030F; }
+.cine-bar.top { top: 0; }
+.cine-bar.bot { bottom: 0; }
+
+/* legendary / secret hero: lit silhouette, color wiped in from the bottom */
+.cine-hero img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cine-hero .col { -webkit-clip-path: inset(100% 0 0 0); clip-path: inset(100% 0 0 0); }
+.cine-hero .cine-wipe {
+  position: absolute; left: -12%; right: -12%; top: -8%; height: 16%; opacity: 0; border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .95) 50%, rgba(255, 255, 255, 0));
+}
+
+/* ---------- display type: glow + depth + gradient face (never text-shadow on the face) ---------- */
+.cine-tt { display: inline-grid; font-weight: 700; line-height: 1.05; text-align: center; max-width: 92vw; }
+.cine-tt > span { grid-area: 1 / 1; }
+.cine-tt .g { color: transparent; text-shadow: 0 0 24px var(--tg, rgba(185, 139, 255, .7)); }
+.cine-tt .d { color: #2A0F5C; -webkit-text-stroke: .14em #2A0F5C; transform: translateY(.07em); }
+.cine-tt .f {
+  color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: var(--face, linear-gradient(180deg, #FFFFFF, #FFF3B0 45%, #FFB82E));
+}
+.cine-tt.banner { font-size: clamp(1.6rem, 6vw, 2.6rem); text-transform: uppercase; letter-spacing: .06em; }
+.cine-tt.name { font-size: clamp(2.4rem, 8vw, 4rem); letter-spacing: .04em; }
+.cine-tt.legendary { --face: linear-gradient(180deg, #FFFFFF, #FFF3B0 45%, #FFB82E); --tg: rgba(255, 184, 46, .75); }
+.cine-tt.secret { --face: linear-gradient(100deg, #FF4FB0, #FFB82E 50%, #59F0FF); --tg: rgba(255, 79, 176, .7); }
+.cine-tt.epic { --face: linear-gradient(180deg, #E0C2FF, #B66CFF); --tg: rgba(182, 108, 255, .7); }
+.cine-tt.levelup { --face: linear-gradient(180deg, #59F0FF, #A98BFF); --tg: rgba(89, 240, 255, .6); }
+
+.cine-title { left: 3%; right: 3%; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; opacity: 0; }
+.cine-tb .cine-tt { transform: rotate(-3deg); }
+
+/* ---------- reveal modal: the cinema owns the backdrop and the entrance ---------- */
+.modal-back.reveal { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
+.modal-back.reveal.cine .modal, .modal-back.levelup.cine .modal { animation: none; }
+.modal-back.reveal.cine .new-banner { animation: none; }
+.modal-back.reveal.cine .mon-wrap .big-mon { animation: none; }
+.modal-back.reveal.cine .mon-wrap .big-mon.cine-idle { animation: cineIdle 2.4s ease-in-out infinite; }
+.modal-back.cine-lock .modal { pointer-events: none; }
+
+/* ---------- level-up card pieces ---------- */
+.pot-mini.cine-gem-slot { position: relative; display: flex; align-items: center; justify-content: center; width: 112px; height: 112px; margin: 0 auto; font-size: 1rem; }
+.cine-gem, .cine-gemfly {
+  width: 96px; height: 96px; border-radius: 50%; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: radial-gradient(circle at 35% 30%, #B79BFF, #7A4BFF 45%, #4A22B8); color: #FFFFFF;
+  font-weight: 700; font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .35), 0 0 28px rgba(122, 75, 255, .75);
+}
+.cine-gem { position: relative; z-index: 1; }
+.cine-gemfly { align-items: flex-start; }
+.cine-roll { display: flex; flex-direction: column; width: 100%; height: 200%; }
+.cine-roll span { display: flex; align-items: center; justify-content: center; height: 50%; flex: none; }
+.cine-lvrays { position: absolute; left: 50%; top: 50%; width: 200px; height: 200px; margin: -100px 0 0 -100px; z-index: 0; pointer-events: none; }
+.cine-lvrays i {
+  position: absolute; inset: 0; border-radius: 50%; animation: cineSpin 24s linear infinite;
+  background: repeating-conic-gradient(from 0deg, rgba(89, 240, 255, .55) 0deg 7deg, rgba(89, 240, 255, 0) 9deg 45deg);
+  -webkit-mask-image: radial-gradient(closest-side, transparent 30%, #000 45%, transparent 100%);
+  mask-image: radial-gradient(closest-side, transparent 30%, #000 45%, transparent 100%);
+}
+body.no-fancy .cine-lvrays i, body.reduce-motion .cine-lvrays i { animation: none !important; }
+.cine-lvl-wrap { margin: 2px 0 0; }
+.cine-lvl-wrap .cine-tt { transform: rotate(-3deg); }
+.cine-unlocks { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 8px 0 2px; }
+.cine-unlock {
+  width: 52px; height: 52px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.6rem;
+  background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, .18), rgba(255, 255, 255, .04));
+  box-shadow: 0 0 0 2px var(--eg, #59F0FF), 0 0 14px var(--eg, #59F0FF);
+}
+.cine-xphot {
+  border-radius: 999px; overflow: hidden; transform-origin: 0 50%;
+  background: linear-gradient(90deg, #59F0FF, #CFFBFF 70%, #FFFFFF); box-shadow: 0 0 12px rgba(89, 240, 255, .8);
+}
+.cine-xphot::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .95), transparent);
+}
+.cine-xphot.drain::after { animation: cineSheen .45s linear; }
+
+/* ---------- cauldron states (override the old ones in style.css) ---------- */
+.cauldron.mixing, .cauldron.windup, .cauldron.release, .cauldron.fizzle { animation: none; }
+.cauldron svg { transform-origin: 50% 90%; }
+.cauldron.mixing svg { filter: none; }
+.cauldron.mixing .bubbles circle { animation-duration: .45s; }
+.cauldron.mixing .liquid { transition: fill .7s ease; }
+.cauldron.windup svg { animation: cineWindup .14s ease-in forwards; }
+.cauldron.release svg { animation: cineRelease .36s cubic-bezier(.34, 1.56, .64, 1); }
+.cauldron.fizzle svg { animation: cineFizzle .6s ease-out; }
+.cauldron.fizz-grey .liquid { fill: #8A8A9A; transition: fill .12s; }
+
+/* ---------- (a) title intro: classes on #screen-title ---------- */
+.cine-ti-cover { position: absolute; inset: 0; background: #0E0A24; pointer-events: none; animation: tiCover 700ms ease-out forwards; }
+.cine-ti-glow {
+  position: absolute; left: -8%; right: -8%; top: -30%; bottom: -30%; z-index: -1; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side, rgba(185, 139, 255, .75), rgba(185, 139, 255, 0));
+  animation: tiGlow 420ms ease-in-out 1250ms;
+}
+#screen-title.ti-play .big-logo { position: relative; isolation: isolate; }
+#screen-title.ti-play .tmon { animation: none; }
+#screen-title.ti-play .lw-mix { animation: tiDrop 380ms cubic-bezier(.34, 1.56, .64, 1) 500ms backwards; }
+#screen-title.ti-play .lw-mix .ll { animation: tiSweep 280ms linear var(--ts, 1250ms); }
+#screen-title.ti-play .lw-mon .ll { animation: tiPop 260ms cubic-bezier(.34, 1.56, .64, 1) var(--tp, 700ms) backwards, tiSweep 280ms linear var(--ts, 1250ms); }
+#screen-title.ti-play .big-logo .ll::before, #screen-title.ti-play .big-logo .ll::after { animation: tiSweep 280ms linear var(--ts, 1250ms); }
+#screen-title.ti-play .lw-mix .ll:nth-child(2) { --ts: 1272ms; }
+#screen-title.ti-play .lw-mix .ll:nth-child(3) { --ts: 1294ms; }
+#screen-title.ti-play .lw-mon .ll:nth-child(1) { --tp: 700ms; --ts: 1316ms; }
+#screen-title.ti-play .lw-mon .ll:nth-child(2) { --tp: 735ms; --ts: 1338ms; }
+#screen-title.ti-play .lw-mon .ll:nth-child(3) { --tp: 770ms; --ts: 1360ms; }
+#screen-title.ti-play .lw-mon .ll:nth-child(4) { --tp: 805ms; --ts: 1382ms; }
+#screen-title.ti-play .lw-mon .ll:nth-child(5) { --tp: 840ms; --ts: 1404ms; }
+#screen-title.ti-play .lw-mon .ll:nth-child(6) { --tp: 875ms; --ts: 1426ms; }
+#screen-title.ti-play .lw-mon .ll:nth-child(7) { --tp: 910ms; --ts: 1448ms; }
+#screen-title.ti-play .lw-mon .ll:nth-child(8) { --tp: 945ms; --ts: 1470ms; }
+#screen-title.ti-play .tagline { animation: tiRise 300ms ease-out 1700ms backwards; }
+/* backwards only: the PLAY press effect uses transform, so nothing may stay filled */
+#screen-title.ti-play .play-btn { animation: tiPlay 320ms ease-out 1900ms backwards; }
+#screen-title.ti-play .title-links, #screen-title.ti-play .title-inner > .tiny { animation: tiFade 200ms ease-out 2200ms backwards; }
+#screen-title.ti-again .title-inner, #screen-title.ti-again .title-bg { animation: tiFade 300ms ease-out; }
+#screen-title.ti-fast .title-inner, #screen-title.ti-fast .title-bg { animation: tiFast 150ms ease-out; }
+body.reduce-motion #screen-title.ti-again .title-inner, body.reduce-motion #screen-title.ti-again .title-bg { animation-duration: 300ms !important; }
+
+/* ---------- keyframes ---------- */
+@keyframes cineSpin { to { transform: rotate(360deg); } }
+@keyframes cineIdle { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-8px) scale(.97, 1.03); } }
+@keyframes cineSheen { to { transform: translateX(350%); } }
+@keyframes cineWindup { from { transform: scale(1.06, .94); } to { transform: scale(1.12, .82); } }
+@keyframes cineRelease { from { transform: scale(.9, 1.16); } 60% { transform: scale(1.04, .97); } to { transform: none; } }
+@keyframes cineFizzle { 0% { transform: none; } 30% { transform: scale(1.1, .8); } 60% { transform: scale(.92, 1.08) rotate(-3deg); } 100% { transform: none; } }
+@keyframes tiCover { 0% { opacity: 1; } 57% { opacity: .3; } 100% { opacity: 0; } }
+@keyframes tiGlow { 0%, 100% { opacity: 0; } 50% { opacity: .55; } }
+@keyframes tiDrop { from { opacity: 0; transform: translateY(-40px) scale(1.3); } to { opacity: 1; transform: none; } }
+@keyframes tiPop { 0% { opacity: 0; transform: scale(0); } 60% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes tiSweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes tiRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes tiPlay { 0% { opacity: 0; transform: scale(.6); } 65% { opacity: 1; transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes tiFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tiFast { from { opacity: .35; } }

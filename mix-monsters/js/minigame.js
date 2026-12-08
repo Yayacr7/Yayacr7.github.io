@@ -178,6 +178,19 @@ MM.Games = (function () {
     var c2 = cv.getContext('2d'), W, H, d = Math.min(2, window.devicePixelRatio || 1);
     function resize() { var r = area.getBoundingClientRect(); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; c2.setTransform(d, 0, 0, d, 0, 0); }
     resize();
+    // The lit play panel (Glow Lab #2B1E66 -> #3A2A86), pre-rendered once per size instead of every frame.
+    var panel = null;
+    function makePanel() {
+      panel = document.createElement('canvas'); panel.width = cv.width; panel.height = cv.height;
+      var p = panel.getContext('2d'); p.setTransform(d, 0, 0, d, 0, 0);
+      var g = p.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2B1E66'); g.addColorStop(1, '#3A2A86');
+      p.fillStyle = g; p.fillRect(0, 0, W, H);
+      var r = p.createRadialGradient(W / 2, H * 0.08, 0, W / 2, H * 0.08, Math.max(W, H) * 0.6);
+      r.addColorStop(0, 'rgba(169,139,255,.22)'); r.addColorStop(1, 'rgba(169,139,255,0)');
+      p.fillStyle = r; p.fillRect(0, 0, W, H);
+      p.fillStyle = '#2FAE5E'; p.fillRect(0, H - 14, W, 14);
+      p.fillStyle = '#8BEA4E'; p.fillRect(0, H - 14, W, 3);
+    }
     var img = new Image(); img.src = MM.Render.url(game.mon, 96);
     var P = game.power, size = Math.max(64, Math.min(110, H * 0.16));
     var player = { x: W / 2, target: W / 2, squash: 0 };
@@ -227,13 +240,12 @@ MM.Games = (function () {
       });
       drops = drops.filter(function (o) { return !o.gone && !o.hit; });
       // draw
-      var g = c2.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#d9f2ff'); g.addColorStop(1, '#fff1fa');
-      c2.fillStyle = g; c2.fillRect(0, 0, W, H);
-      c2.fillStyle = '#9be37a'; c2.fillRect(0, H - 14, W, 14);
+      if (!panel || panel.width !== cv.width || panel.height !== cv.height) makePanel();
+      c2.drawImage(panel, 0, 0, W, H);
       drops.forEach(function (o) {
         if (o.kind === 'junk') { c2.save(); c2.translate(o.x, o.y); c2.rotate(o.rot); c2.font = '34px sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText(o.j, 0, 0); c2.restore(); }
         else {
-          c2.fillStyle = o.kind === 'gold' ? '#ffd23f' : '#5fd34a'; c2.strokeStyle = '#2b1d3a'; c2.lineWidth = 3;
+          c2.fillStyle = o.kind === 'gold' ? '#ffd23f' : '#5fd34a'; c2.strokeStyle = '#1A0F3D'; c2.lineWidth = 3;
           c2.beginPath(); c2.moveTo(o.x, o.y - 18); c2.bezierCurveTo(o.x + 14, o.y - 2, o.x + 13, o.y + 12, o.x, o.y + 12); c2.bezierCurveTo(o.x - 13, o.y + 12, o.x - 14, o.y - 2, o.x, o.y - 18); c2.fill(); c2.stroke();
           c2.fillStyle = 'rgba(255,255,255,0.7)'; c2.beginPath(); c2.arc(o.x - 4, o.y + 2, 3, 0, 7); c2.fill();
         }
@@ -244,8 +256,8 @@ MM.Games = (function () {
       if (img.complete) c2.drawImage(img, -size / 2, -size, size, size);
       c2.restore();
       if (shields) { c2.font = '18px sans-serif'; c2.fillText('🛡️'.repeat(shields), 10, 26); }
-      if (combo >= 5) { c2.fillStyle = '#7b4dff'; c2.font = 'bold 20px Fredoka, sans-serif'; c2.textAlign = 'right'; c2.fillText('Combo ' + combo + '!', W - 10, 28); c2.textAlign = 'start'; }
-      floaters.forEach(function (f) { f.t -= dt; f.y -= 40 * dt; c2.globalAlpha = Math.max(0, f.t); c2.fillStyle = '#2b1d3a'; c2.font = 'bold 18px Fredoka, sans-serif'; c2.textAlign = 'center'; c2.fillText(f.txt, f.x, f.y); c2.globalAlpha = 1; c2.textAlign = 'start'; });
+      if (combo >= 5) { c2.fillStyle = '#D4FF7A'; c2.font = 'bold 20px Fredoka, sans-serif'; c2.textAlign = 'right'; c2.fillText('Combo ' + combo + '!', W - 10, 28); c2.textAlign = 'start'; }
+      floaters.forEach(function (f) { f.t -= dt; f.y -= 40 * dt; c2.globalAlpha = Math.max(0, f.t); c2.fillStyle = '#FFFFFF'; c2.font = 'bold 18px Fredoka, sans-serif'; c2.textAlign = 'center'; c2.fillText(f.txt, f.x, f.y); c2.globalAlpha = 1; c2.textAlign = 'start'; });
       floaters = floaters.filter(function (f) { return f.t > 0; });
       requestAnimationFrame(frame);
     }
