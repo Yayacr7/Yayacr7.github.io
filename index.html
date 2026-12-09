@@ -565,6 +565,7 @@
       <p class="gfxnow">Everything that's been added to Skyforge Champions. Tap a button to try it!</p>
       <div class="wngrid">
         <div class="wn"><span class="wi">🎮</span><div><b class="wt">Easier controls</b><p>Just four big buttons now: <b>Punch, Kick, Jump</b> and <b>Power</b>. Your champion even blocks on their own sometimes.</p></div></div>
+        <div class="wn"><span class="wi">🎥</span><div><b class="wt">The Director</b><p>A camera director now shoots your 3D fights like a movie. Fights open with a <b>face-off</b>. A <b>knockout</b> in an offline fight plays an <b>instant replay</b> in slow motion from the other side, slowing right down as the blow lands (tap or press any key to skip). <b>Super moves</b> get a hero shot of the attacker and the target. <b>Heavy hits and combo finishers</b> cut to a close punch-in for a split second. When someone is <b>nearly out</b>, the frame tightens and the camera breathes with a heartbeat. Pick <b>Full, Light or Off</b> under Cinematic camera in Settings.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
         <div class="wn"><span class="wi">🎬</span><div><b class="wt">Cinematic 3D</b><p>Every blow now <b>really lands</b>: gloves and boots meet the face, body, legs or guard, the attacker lunges in when needed, and the hit champion snaps back. <b>Flying</b> is shot like a film: the body leans into it, the cape streams, glowing contrails and wind streaks, a dust blast on take-off, <b>Superman breaks the sound barrier</b>, shockwaves on landing and a chase camera that banks with the flight. Fights open with a crane shot from the sky and a knockout gets a slow orbit with film bars. Ultra adds a film look and lens flares.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
         <div class="wn"><span class="wi">🌟</span><div><b class="wt">Ultra 3D</b><p>3D fights now have <b>real shadows</b> from the sun, a <b>rim light</b> round every champion, <b>glow</b> on the sun, neon, beams and sparks, and <b>3D sparks</b> that fly out, bounce and kick up <b>dust and chunks of the platform</b>. The camera shake is smoother too. Pick <b>Ultra, High or Low</b> under 3D effects in Settings; Auto steps down by itself if the game slows.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
         <div class="wn"><span class="wi">🦾</span><div><b class="wt">Smoother 3D champions</b><p>In 3D every champion is now <b>one body with a skeleton</b>: arms and legs <b>bend at the elbows and knees</b> instead of being separate tubes, with rounded shoulders, chest and boots. Each champion also takes far fewer draw calls, so 3D should run lighter on phones.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
@@ -646,6 +647,10 @@
           <option value="ultra">Ultra: shadows, glow, 3D sparks</option>
           <option value="high">High: shadows, 3D sparks</option>
           <option value="low">Low (fastest)</option></select></label>
+        <label>Cinematic camera<select id="gCine">
+          <option value="full">Full: punch-ins, super shots, replays</option>
+          <option value="light">Light: super shots and replays</option>
+          <option value="off">Off: follow cameras only</option></select></label>
         <label>Visual style<select id="gStyle">
           <option value="retro">Retro-Future (neon + pixel)</option>
           <option value="classic">Classic</option></select></label>
@@ -1212,7 +1217,7 @@
     balanced:   {res:'1x',    post:'grade',part:1,  weather:1,detail:1,smooth:'auto'},
     high:       {res:'native',post:'full', part:1,  weather:1,detail:1,smooth:'auto'},
     ultra:      {res:'max',   post:'full', part:1.5,weather:1,detail:1,smooth:'on'}};
-  var gfx={preset:'auto',cap:0,shake:1,style:'retro',music:1,diff:'normal',move:'buttons',view:'3d',cam:'third',fx3d:'auto'};
+  var gfx={preset:'auto',cap:0,shake:1,style:'retro',music:1,diff:'normal',move:'buttons',view:'3d',cam:'third',fx3d:'auto',cine:'full'};
   (function(){
     var A=GFX_PRESETS.auto; for(var k in A) gfx[k]=A[k];
     try{
@@ -8237,7 +8242,7 @@
       ctx.globalAlpha=1;
     }
     /* coaching for the first few fights */
-    if(!movie&&!net&&screen==='fight'&&introT<=0&&(save.tut||0)<5){
+    if(!movie&&!net&&screen==='fight'&&introT<=0&&(save.tut||0)<5&&!(typeof r3Replaying==='function'&&r3Replaying())){
       var tip=TIPS[Math.floor(tick/280)%TIPS.length];
       ctx.save();
       ctx.font='800 17px Barlow, sans-serif'; ctx.textAlign='left';
@@ -9790,6 +9795,7 @@
 
   function endFight(win){
     if(screen==='over') return;
+    if(typeof r3HoldEnd==='function'&&r3HoldEnd(win)) return;
     if(net&&net.live){
       if(screen!=='fight'||!me||!foe||(!me.dead&&!foe.dead)) return;
       cine=null; screen='over'; net.live=false; netEnd(win); return;
@@ -11530,6 +11536,9 @@
     R3.marker.matrixAutoUpdate=false; R3.marker.renderOrder=5; sc.add(R3.marker);
     R3.markerEnd=new T3.Mesh(G3.box,R3.marker.material); R3.markerEnd.matrixAutoUpdate=false; R3.markerEnd.renderOrder=5; sc.add(R3.markerEnd);
     R3.ok=true; R3.worldKey='';
+    document.addEventListener('keydown',r3ReplaySkip,true);
+    document.addEventListener('pointerdown',r3ReplaySkip,true);
+    document.addEventListener('touchstart',r3ReplaySkip,{capture:true,passive:false});
     r3Show();
   }
   /* the champion body baked into the 3D file: unpack it into shared buffers */
@@ -11945,10 +11954,15 @@
       if(ext>bestExt){ bestExt=ext; best=L; }
     }
     var want=0;
-    if(ph>0&&best&&bestExt>0.4&&!D.dead&&dir===face){
+    /* a blow that has just landed keeps its glove on the mark for a few game
+       ticks. On a slow device several ticks run in the frame the hit lands, so
+       the hit-stop freeze (and the Director's punch-in) can start on the
+       follow-through frame; without this the glove would hang short in the air. */
+    var stuck=A.hitT&&tick-A.hitT<8;
+    if((ph>0||stuck)&&best&&bestExt>(stuck?0.2:0.4)&&(!D.dead||stuck)&&dir===face){
       var mv=A.mv||(best[3]?'kick':'punch');
       var at=A.x+(A.kb||0)+(A.dx||0)+(A.lunge||0)*face;
-      if(Math.abs(posOf(D)-at)<=reachOf(A,mv)+12||(A.hitT&&tick-A.hitT<24)||(A.leap&&A.airMove)) want=ph;
+      if(Math.abs(posOf(D)-at)<=reachOf(A,mv)+12||(A.hitT&&tick-A.hitT<24)||(A.leap&&A.airMove)) want=stuck?1:ph;
     }
     R.cw=(R.cw||0)+(want-(R.cw||0))*(1-Math.exp(-dt*(want>(R.cw||0)?28:10)));
     R.shift=0;
@@ -11981,24 +11995,33 @@
     }
     goal.lerpVectors(end,goal,R.cw);
     r3IK(root,mid,end,goal,best[3]?TV.cpL.set(dir,0,0):TV.cpA.set(0,-1,0));
-    if(R.cw>0.55){ R3.cpt.copy(T); R3.cptT=tick; }
+    if(R.cw>0.55){ R3.cpt.copy(T); R3.cptT=tick; (R.cpt||(R.cpt=new T3.Vector3())).copy(T); R.cptT=tick; }
+  }
+  /* a hit found by r3Recoil, finished once the contact is placed */
+  function r3HitDue(R,f,Ra){
+    var H=R.hitDue; if(!H) return; R.hitDue=null;
+    var ok=!!(Ra&&Ra.cpt&&tick-Ra.cptT<12);
+    if(ok){ R3.cpt.copy(Ra.cpt); R3.cptT=Ra.cptT; }
+    if(ok&&R3.tier>=1){ TV.cn.set(H.dir,0,0); r3Ring(Ra.cpt,TV.cn,H.heavy?'#FFE9A8':'#FFFFFF',H.heavy?100:62,H.heavy?0.3:0.2); }
+    r3DirHit(f,H.other,H.heavy);
   }
   /* the hit champion's head and shoulders snap back, then spring home.
      It moves on the game's clock, so the freeze of a hit stop holds the
      moment of impact and the recoil follows it. */
   function r3Recoil(R,f,J,dt){
     var fl=f.flash||0;
-    if(fl>=10&&(R.lastFl||0)<10){
+    /* a hit sets the flash to 10 and it only counts down after, so any rise
+       is a new hit (a slow frame can miss the exact 10) */
+    if(fl>(R.lastFl||0)+0.5){
       var other=(f===me)?foe:me;
       var dir=other?((posX(f)>=posX(other))?1:-1):-(f.facing||1);
       var heavy=shake>12;
       R.rcv=(R.rcv||0)+dir*(heavy?640:400);
       R.rcZone=(other&&other.lastZone)||'head';
-      if(R3.tier>=1&&R3.cptT&&tick-R3.cptT<12){
-        TV.cn.set(dir,0,0);
-        r3Ring(R3.cpt,TV.cn,heavy?'#FFE9A8':'#FFFFFF',heavy?100:62,heavy?0.3:0.2);
-      }
       R3.trauma=Math.min(1,(R3.trauma||0)+(heavy?0.3:0.12));
+      /* the ring and the Director wait until this frame's contact has placed
+         the glove, so they use where it lands now, not the last blow's spot */
+      R.hitDue={other:other,dir:dir,heavy:heavy};
     }
     R.lastFl=fl;
     var st=(hitStop>0)?0:Math.min(dt,0.05);
@@ -12362,13 +12385,13 @@
     c.addPass(new T3.RenderPass(R3.scene,R3.cam));
     R3.bloom=new T3.UnrealBloomPass(new T3.Vector2(W,H),reduce?0.35:0.6,0.4,0.82);   /* softer for reduced motion */
     c.addPass(R3.bloom);
-    R3.grade=new T3.ShaderPass({uniforms:{tDiffuse:{value:null},time:{value:0},ca:{value:0},vig:{value:0.32},grain:{value:reduce?0:0.022}},
+    R3.grade=new T3.ShaderPass({uniforms:{tDiffuse:{value:null},time:{value:0},ca:{value:0},vig:{value:0.32},sat:{value:1},grain:{value:reduce?0:0.022}},
       vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-      fragmentShader:['uniform sampler2D tDiffuse;uniform float time,ca,vig,grain;varying vec2 vUv;',
+      fragmentShader:['uniform sampler2D tDiffuse;uniform float time,ca,vig,sat,grain;varying vec2 vUv;',
         'float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}',
         'void main(){vec2 c=vUv-0.5;vec2 o=c*ca;vec3 col;',
         'col.r=texture2D(tDiffuse,vUv+o).r;col.g=texture2D(tDiffuse,vUv).g;col.b=texture2D(tDiffuse,vUv-o).b;',
-        'float l=dot(col,vec3(0.2126,0.7152,0.0722));',
+        'float l=dot(col,vec3(0.2126,0.7152,0.0722));col=mix(vec3(l),col,sat);',
         'col*=mix(vec3(0.95,1.0,1.07),vec3(1.0),smoothstep(0.0,0.3,l));',
         'col*=mix(vec3(1.0),vec3(1.05,1.0,0.94),smoothstep(0.4,1.0,l));',
         'float v=smoothstep(0.95,0.3,length(c*vec2(1.0,0.82)));col*=mix(1.0-vig,1.0,v);',
@@ -12400,7 +12423,7 @@
   function r3PartsClear(){ P3.list.length=0; if(P3.sm){ P3.sm.count=P3.cm.count=P3.dm.count=0; } }
   /* called from spark(): true when the 3D view took the sparks */
   function r3Spark(x,y,col,n){
-    if(!R3.ok||!r3Active()||R3.tier<1||!P3.sm) return false;
+    if(!R3.ok||!r3Active()||R3.tier<1||!P3.sm||DIR.rp) return false;
     var ground=(y>=GY-8), c=r3Col(col), m=Math.max(1,Math.round(n*(R3.tier>=2?1:0.7)));
     function add(p){ if(P3.list.length>=P3.max) P3.list.shift(); P3.list.push(p); }
     var cx=null;
@@ -12423,10 +12446,20 @@
     }
     return true;
   }
+  function r3PartsBurst(p,col,n){
+    if(!P3.sm) return;
+    var c=r3Col(col);
+    for(var i=0;i<n;i++){
+      if(P3.list.length>=P3.max) P3.list.shift();
+      var a=Math.random()*6.283, b=(Math.random()-0.5)*2.4, sp=1.5+Math.random()*4.5;
+      P3.list.push({k:0,x:p.x,y:p.y,z:p.z+(Math.random()-0.5)*14,vx:Math.cos(a)*sp*Math.cos(b*0.5),vy:-Math.sin(a)*sp+1.4,
+        vz:Math.sin(b)*sp*1.2,life:20+Math.random()*16,max:36,r:1.4+Math.random()*2.4,c:c,rx:0,w:0});
+    }
+  }
   function r3PartsStep(dt){
     var L=P3.list; if(!P3.sm) return;
     /* the game's clock: stopped during hit stop, slowed in slow motion */
-    var st=(hitStop>0)?0:dt*60*(slow>0?0.4:1), drag=Math.pow(0.97,st), R2=430*430;
+    var st=(hitStop>0&&!DIR.rp)?0:dt*60*(slow>0&&!DIR.rp?0.4:1)*(DIR.rp?DIR.rp.speed:1), drag=Math.pow(0.97,st), R2=430*430;
     var ns=0,nc=0,nd=0, mm=P3.m, q=P3.q, v=P3.v, sv=P3.s;
     for(var i=L.length-1;i>=0;i--){
       var p=L[i];
@@ -12458,6 +12491,257 @@
       e[0].count=e[1]; if(e[1]){ e[0].instanceMatrix.needsUpdate=true; e[0].instanceColor.needsUpdate=true; } });
   }
 
+  /* ================= the Director =================
+     The cameras below follow the fight. The Director cuts to shots on top of
+     them when the fight does something worth seeing, the way a broadcast or a
+     film would, and hands back as soon as the moment is over:
+       - a knockout plays back the last moments in slow motion from a new
+         angle before the results (tap, click or any key skips it);
+       - a super move gets a low hero shot that slowly circles the attacker;
+       - a heavy blow or a combination finisher cuts to a close, low punch-in
+         for under half a second, held through the hit stop;
+       - when a champion is nearly out, the frame tightens, the edges darken
+         (red if it is you) and the camera breathes with a heartbeat.
+     Every shot has a priority, a shortest and longest length and a cooldown,
+     so the camera never fights the player. Settings > Cinematic camera picks
+     Full, Light (super shots and replays only) or Off (the follow cameras
+     alone); reduced motion turns Full into Light. Online fights get no replay
+     (nothing may wait on one player's camera). The shot bible is
+     design/cinematics.md. Only the camera and the picture change. */
+  var DIR={shot:null,cool:{},clock:0,ten:0,beat:0,lowMe:false,rp:null,rpDone:false,koTick:0,koPt:null,
+    buf:null,bn:0,head:0,hit:null,flashCut:0,fk:null,o:null};
+  var RP_N=300;
+  function dirLevel(){
+    var l=gfx.cine||'full';
+    if(l==='full'&&reduce) l='light';
+    return l;
+  }
+  /* start a shot if nothing more important is on screen and it is not cooling down */
+  function dirStart(S){
+    var cur=DIR.shot;
+    if(DIR.cool[S.id]&&DIR.clock<DIR.cool[S.id]) return false;
+    if(cur&&!cur.out&&cur.pri>=S.pri) return false;
+    S.t=0; S.out=0;
+    DIR.shot=S;
+    if(S.cut) C3.snap=true;
+    return true;
+  }
+  function dirEnd(S){
+    DIR.cool[S.id]=DIR.clock+(S.cool||0);
+    if(S.cut){ DIR.shot=null; C3.snap=true; }       /* cut back to the follow camera */
+    else if(!S.out) S.out=1e-4;                      /* or blend back to it */
+  }
+  /* a fresh hit: heavy blows and the third punch of a combination get a punch-in */
+  function r3DirHit(def,att,heavy){
+    DIR.hit=true;
+    if(dirLevel()!=='full'||!att||screen!=='fight'||koFor||cine||introT>0||movie||(net&&net.role==='local')) return;
+    if(def.dead||def.hp<=0) return;                  /* the knockout has its own moment */
+    var fin=(att.combo===3);
+    if(!heavy&&!fin) return;
+    var dir=(posX(def)>=posX(att))?1:-1, side=(C3.pos&&C3.pos.z<0)?-1:1;
+    var pc=new T3.Vector3();
+    if(R3.cptT&&tick-R3.cptT<12) pc.copy(R3.cpt);
+    else pc.set(posX(def),(def.air||0)+300*bodyH(def)*0.72,0);
+    /* a side-on two-shot, square to the fighting line: the glove, the face it
+       lands on and both shoulders in frame (an over-the-shoulder angle let the
+       attacker's own head block the hit). Pulled back on tall, narrow screens. */
+    var Ra=R3.rigs[att===me?0:1], ax=posX(att)+((Ra&&Ra.shift)||0), mx=(ax+posX(def))/2;
+    var asp=(R3.cam&&R3.cam.aspect)||1.6, dist=430*Math.max(1,1.25/asp);
+    dirStart({id:'impact',pri:60,cut:true,hold:true,min:0.3,max:heavy?0.5:0.42,cool:3.5,def:def,dx0:posX(def),
+      p0:new T3.Vector3(mx-dir*15,Math.max(40,pc.y-55),side*dist),t0:new T3.Vector3(mx*0.4+pc.x*0.6,pc.y-8,0),
+      roll:dir*side*0.05});
+  }
+  /* a super move: a low hero shot that circles the attacker while the cutscene runs */
+  function r3DirSuper(){
+    if(dirLevel()==='off'||!cine||!cine.f||(cine.f!==me&&cine.f!==foe)||movie) return;
+    var cur=DIR.shot;
+    if(cur&&cur.id==='super'&&cur.f===cine.f&&!cur.out) return;
+    dirStart({id:'super',pri:80,cut:false,min:0.6,max:7,cool:0,inT:0.25,outT:0.4,f:cine.f,
+      side:(C3.pos&&C3.pos.z<0)?-1:1,alive:function(){ return !!cine; }});
+  }
+  /* where each shot puts the camera this frame */
+  function dirFrame(S,o){
+    if(S.id==='impact'){
+      var dx=(posX(S.def)-S.dx0)*0.6;
+      o.pos.copy(S.p0); o.pos.x+=dx; o.tgt.copy(S.t0); o.tgt.x+=dx;
+      o.fov=31-3*Math.min(1,S.t/S.max); o.roll=S.roll;
+    }else if(S.id==='super'){
+      /* a low hero shot from the camera's own side of the line: nearly
+         side-on and a little in front of the attacker, so their front and
+         the target both read, slowly circling toward the front. The attacker
+         sits left or right of centre with the target in the open half. */
+      var A=S.f, O=(A===me)?foe:me, face=A.facing||1, Rg=R3.rigs[A===me?0:1], hb=300*bodyH(A);
+      var cx=posX(A)+(Rg.shift||0), cy=(A.air||0)+hb*0.6, gap=O?Math.min(320,Math.abs(posX(O)-cx)):200;
+      var asp=(R3.cam&&R3.cam.aspect)||1.6, d=hb*1.7*Math.max(1,1.1/asp);
+      var a=1.25-Math.min(1,S.t/5)*0.3;
+      o.pos.set(cx+face*Math.cos(a)*d,Math.max(55,cy-hb*0.3),S.side*Math.sin(a)*d);
+      /* a target thrown into the air pulls the frame up after it */
+      var oa=O?Math.min(260,O.air||0):0;
+      o.tgt.set(cx+face*gap*(asp>1.1?0.32:0.12),cy+hb*0.04+oa*0.45,0); o.fov=34+oa*0.02; o.roll=0;
+    }
+  }
+
+  /* ---------- the instant replay ----------
+     The 3D view keeps the last five seconds of both champions as they were
+     drawn (every joint, after contact and flight), and where each blow landed.
+     When a fight ends in a knockout, the result waits while the last moments
+     play again at under half speed, from a low reverse angle that slowly
+     pushes in on the blow, with film bars and REPLAY on screen. Sparks and
+     rings fire again where the blows landed. Any tap, click or key skips it.
+     The fight itself is already over: nothing in it changes. */
+  function r3RecF(){ return {j:new Float32Array(45),rs:1,facing:1,flash:0,x:0,dx:0,kb:0,lunge:0,sway:0,air:0,bob:0,
+    tier:0,dead:false,flyW:0,vx:0,vy:0,shift:0,rage:false,h:null,base:null,big:1,ph:0}; }
+  function r3Record(list){
+    if(!DIR.buf){ DIR.buf=[]; for(var i=0;i<RP_N;i++) DIR.buf.push({tk:-1,hh:0,hx:0,hy:0,hz:0,f:[r3RecF(),r3RecF()]}); }
+    if(screen!=='fight'||!me||!foe||list.length<2) return;
+    if(introT>0){ DIR.bn=0; DIR.head=0; return; }
+    if(DIR.koTick&&tick>DIR.koTick+36) return;       /* stop just after the knockout */
+    var last=DIR.bn?DIR.buf[(DIR.head-1+RP_N)%RP_N]:null, S;
+    if(last&&last.tk===tick) S=last;                 /* the same game moment: keep the latest picture */
+    else{ S=DIR.buf[DIR.head]; DIR.head=(DIR.head+1)%RP_N; DIR.bn=Math.min(RP_N,DIR.bn+1); S.hh=0; }
+    S.tk=tick;
+    if(DIR.hit&&R3.cptT&&tick-R3.cptT<12){ S.hh=1; S.hx=R3.cpt.x; S.hy=R3.cpt.y; S.hz=R3.cpt.z; }
+    for(var r=0;r<2;r++){
+      var f=list[r], J=JS2[r], s=S.f[r], R=R3.rigs[r];
+      for(var k=0;k<JOINTS.length;k++){ var q=J[JOINTS[k]]; s.j[k*3]=q.x; s.j[k*3+1]=q.y; s.j[k*3+2]=q.z; }
+      s.rs=J.rs; s.facing=f.facing||1; s.flash=f.flash||0; s.x=f.x||0; s.dx=f.dx||0; s.kb=f.kb||0; s.lunge=f.lunge||0;
+      s.sway=f.sway||0; s.air=f.air||0; s.bob=f.bob||0; s.tier=f.tier||0; s.dead=!!f.dead; s.rage=!!f.rage;
+      s.h=f.h; s.base=f.base; s.big=f.big||1; s.ph=f.ph||0;
+      s.flyW=R.flyW||0; s.vx=R.vel?R.vel.x:0; s.vy=R.vel?R.vel.y:0; s.shift=R.shift||0;
+    }
+  }
+  /* called first thing by endFight: true while the result should wait */
+  function r3Replaying(){ return !!DIR.rp; }
+  function r3HoldEnd(win){
+    if(DIR.rp) return true;
+    if(DIR.rpDone){ DIR.rpDone=false; return false; }
+    if(!R3.ok||!r3Active()||dirLevel()==='off'||screen!=='fight'||movie||rush||dummy||brawl) return false;
+    if(net&&net.role!=='local') return false;
+    if(!DIR.koTick||DIR.bn<12) return false;
+    var n=DIR.bn, start=(DIR.head-n+RP_N)%RP_N, i, S;
+    /* the knockout blow: the last recorded hit at (or just before) the knockout */
+    var blow=null;
+    for(i=0;i<n;i++){ S=DIR.buf[(start+i)%RP_N]; if(S.hh&&S.tk<=DIR.koTick+2&&S.tk>=DIR.koTick-40) blow=S; }
+    var bt=blow?blow.tk:DIR.koTick, lo=bt-60, hi=bt+36, t0=-1, t1=-1, bk=null, bd=1e9;
+    for(i=0;i<n;i++){ S=DIR.buf[(start+i)%RP_N]; if(S.tk<lo||S.tk>hi) continue; if(t0<0) t0=S.tk; t1=S.tk;
+      var dd=Math.abs(S.tk-bt); if(dd<bd){ bd=dd; bk=S; } }
+    if(t0<0||t1-t0<20||!bk) return false;
+    var D=koFor, A=(D===me)?foe:me;
+    DIR.rp={win:win,t0:t0,t1:t1,pt:t0,last:t0-1,speed:0.5,age:0,blow:bt,
+      bp:blow?new T3.Vector3(blow.hx,blow.hy,blow.hz):DIR.koPt.clone(),
+      dir:(A&&D)?((posX(D)>=posX(A))?1:-1):1,side:(C3.pos&&C3.pos.z<0)?1:-1};
+    /* frame both champions as they were at the blow, not where the loser
+       lies now */
+    var g0=bk.f[0], g1=bk.f[1], x0=g0.x+g0.dx+g0.kb+g0.shift, x1=g1.x+g1.dx+g1.kb+g1.shift;
+    DIR.rp.mid=DIR.rp.cm=(x0+x1)/2; DIR.rp.span=Math.abs(x0-x1);
+    DIR.rp.top=Math.max(300*bodyH(g0)+g0.air,300*bodyH(g1)+g1.air);
+    if(!DIR.fk) DIR.fk=[{},{}];
+    /* a safety net: if the 3D view stops drawing (lost GPU, a hidden tab), the
+       result still comes; the replay itself is about 4 seconds */
+    var P0=DIR.rp; P0.wall=Date.now();
+    P0.to=setTimeout(function(){ if(DIR.rp===P0) r3ReplayEnd(); },12000);
+    DIR.flashCut=1; DIR.shot=null; C3.snap=true;
+    r3PartsClear();
+    return true;
+  }
+  function r3ReplayStop(){
+    if(!DIR.rp) return;
+    clearTimeout(DIR.rp.to); DIR.rp=null; C3.snap=true;
+  }
+  function r3ReplayEnd(){
+    if(!DIR.rp) return;
+    var w=DIR.rp.win; r3ReplayStop(); DIR.rpDone=true; DIR.flashCut=0.7;
+    endFight(w);
+  }
+  /* players are often still mashing when the knockout lands: presses in the
+     first moment of the replay (and held keys repeating) are swallowed, not
+     taken as "skip" */
+  function r3ReplaySkip(e){
+    if(!DIR.rp) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if((DIR.rp.age<1&&Date.now()-DIR.rp.wall<1500)||e.repeat) return;
+    r3ReplayEnd();
+  }
+  function r3ReplayPose(dt,sc){
+    var P=DIR.rp;
+    P.age+=dt;
+    /* the replay slows almost to a stop as the blow lands, then lets go */
+    var nb=Math.min(1,Math.abs(P.pt-P.blow)/9);
+    P.pt+=dt*60*P.speed*(0.25+0.75*nb*nb*(3-2*nb));
+    if(P.last<P.blow&&P.pt>=P.blow){ DIR.flashCut=Math.max(DIR.flashCut,0.4); R3.trauma=Math.min(1,(R3.trauma||0)+0.35); }
+    if(P.pt>=P.t1){ r3ReplayEnd(); return false; }
+    var n=DIR.bn, start=(DIR.head-n+RP_N)%RP_N, a=null, b=null;
+    for(var i=0;i<n;i++){
+      var S=DIR.buf[(start+i)%RP_N];
+      if(S.tk<P.t0||S.tk>P.t1) continue;
+      /* blows landing again */
+      if(S.hh&&S.tk>P.last&&S.tk<=P.pt&&R3.tier>=1){
+        TV.fv.set(S.hx,S.hy,S.hz); TV.cn.set(P.dir,0,0);
+        r3Ring(TV.fv,TV.cn,'#FFFFFF',80,0.45);
+        r3PartsBurst(TV.fv,'#FFE08A',16);
+      }
+      if(S.tk<=P.pt) a=S; else if(!b) b=S;
+    }
+    P.last=P.pt;
+    if(!a) a=b; if(!b) b=a; if(!a) { r3ReplayEnd(); return false; }
+    var u=(b.tk>a.tk)?(P.pt-a.tk)/(b.tk-a.tk):0;
+    var cm=0, cn=0;
+    for(var r=0;r<2;r++){
+      var sa=a.f[r], sb=b.f[r], J=JS2[r], R=R3.rigs[r], fk=DIR.fk[r];
+      if(!sa.h){ r3HideRig(R); continue; }
+      for(var k=0;k<JOINTS.length;k++){ var o=k*3; J[JOINTS[k]].set(sa.j[o]+(sb.j[o]-sa.j[o])*u,sa.j[o+1]+(sb.j[o+1]-sa.j[o+1])*u,sa.j[o+2]+(sb.j[o+2]-sa.j[o+2])*u); }
+      J.rs=sa.rs;
+      fk.h=sa.h; fk.base=sa.base; fk.tier=sa.tier; fk.facing=sa.facing; fk.flash=sa.flash; fk.rage=sa.rage; fk.dead=sa.dead;
+      fk.x=sa.x+(sb.x-sa.x)*u; fk.dx=sa.dx+(sb.dx-sa.dx)*u; fk.kb=sa.kb+(sb.kb-sa.kb)*u; fk.lunge=sa.lunge; fk.sway=sa.sway;
+      fk.air=sa.air+(sb.air-sa.air)*u; fk.bob=sa.bob; fk.big=sa.big; fk.ph=sa.ph; fk.shield=0; fk.pup=0; fk.dizzy=0;
+      R.flyW=sa.flyW; if(R.vel) R.vel.set(sa.vx,sa.vy,0); R.shift=sa.shift;
+      cm+=fk.x+fk.dx+fk.kb+R.shift; cn++;
+      r3PoseRig(R,fk,sc,tick,J); R.st.visible=true; if(!R.st.parent) R3.scene.add(R.st);
+      r3Trails(R,null,null,dt);
+    }
+    if(cn) P.cm=cm/cn;
+    for(var g=0;g<R3.ghosts.length;g++) R3.ghosts[g].g.visible=false;
+    return true;
+  }
+  /* the replay's camera: the reverse angle, a wide two-shot (head to toe
+     between the film bars) that swings slowly round and pushes in on the
+     blow, then holds while the loser falls */
+  function r3ReplayCam(wp,wt){
+    var P=DIR.rp, u=Math.max(0,Math.min(1,(P.pt-P.t0)/Math.max(1,P.t1-P.t0)));
+    var pin=Math.max(0,Math.min(1,(P.pt-P.t0)/Math.max(1,P.blow-P.t0))), pe=pin*pin*(3-2*pin);
+    var cx=P.mid*0.55+P.cm*0.45, asp=(R3.cam&&R3.cam.aspect)||1.6, top=P.top;
+    var fv=34-4*pe, t=Math.tan(fv*Math.PI/360)*0.8;            /* 0.8: the film bars */
+    var d=Math.max((top*0.5+40)/t,(P.span/2+120)/(t*asp))*(1.06-0.1*pe);
+    var a=(-0.1+u*0.35)*P.side, ox=P.dir*30, oz=P.side*d, ca=Math.cos(a), sa=Math.sin(a);
+    wp.set(cx+ox*ca-oz*sa,Math.max(60,top*0.34),ox*sa+oz*ca);
+    wt.set(cx+(P.bp.x-cx)*0.35*pe,top*0.5,0);
+    return fv;
+  }
+  /* the Director's marks on the 2D layer: the tension vignette, the replay's
+     label and skip hint, and the flash of a cut */
+  function r3DirHud(){
+    if(DIR.ten>0.01&&!DIR.rp){
+      var k=DIR.ten*(0.85+DIR.beat*0.15), col=DIR.lowMe?'110,0,0':'0,0,0';
+      var g=ctx.createRadialGradient(W/2,H/2,H*0.35,W/2,H/2,W*0.62);
+      g.addColorStop(0,'rgba('+col+',0)'); g.addColorStop(1,'rgba('+col+','+(0.42*k).toFixed(3)+')');
+      ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    }
+  }
+  function r3DirHudTop(){
+    if(DIR.rp){
+      var bh=Math.round(H*0.085);
+      ctx.fillStyle='#000'; ctx.fillRect(0,0,W,bh); ctx.fillRect(0,H-bh,W,bh);
+      ctx.save(); ctx.textBaseline='middle';
+      var on=(Math.floor(DIR.clock*2.2)%2)===0;
+      ctx.fillStyle=on?'#FF3B30':'rgba(255,59,48,.35)'; ctx.beginPath(); ctx.arc(30,bh/2,7,0,6.283); ctx.fill();
+      ctx.fillStyle='#FFFFFF'; ctx.textAlign='left'; ctx.font='800 20px '+fa(); ctx.fillText('REPLAY',46,bh/2+1);
+      ctx.textAlign='right'; ctx.font='600 14px Barlow, sans-serif'; ctx.fillStyle='rgba(255,255,255,.75)';
+      ctx.fillText('Tap or press any key to skip',W-22,bh/2+1);
+      ctx.restore();
+    }
+    if(DIR.flashCut>0.01){ ctx.fillStyle='rgba(255,255,255,'+(DIR.flashCut*0.55).toFixed(3)+')'; ctx.fillRect(0,0,W,H); }
+  }
+
   /* ---------- the cameras ---------- */
   var C3={pos:null,tgt:null,snap:true,mode:'',fov:50};
   function r3Player(){
@@ -12472,6 +12756,15 @@
     return gfx.cam==='side'?'side':'third';
   }
   function posX(f){ return (f.x||0)+(f.dx||0)+(f.kb||0); }
+  /* the face-off: a side-on medium two-shot, chest up, the two champions
+     at either side of the frame with the "Ready?" between them */
+  function r3FaceOff(A,B,fovDeg,pos,tgt){
+    var ax=posX(A), bx=posX(B), mid=(ax+bx)/2, hw=Math.abs(ax-bx)/2+95;
+    var top=Math.max(300*bodyH(A)+(A.air||0),300*bodyH(B)+(B.air||0)), hh=top*0.36;
+    var t=Math.tan(fovDeg*Math.PI/360), asp=(R3.cam&&R3.cam.aspect)||1.6;
+    var d=Math.max(hh/t,hw/(t*asp));
+    tgt.set(mid,top*0.7,0); pos.set(mid,top*0.62,d);
+  }
   function r3Camera(dt){
     var c3=R3.cam, mode=r3CamMode();
     if(!C3.pos){ C3.pos=new T3.Vector3(); C3.tgt=new T3.Vector3(); C3.wp=new T3.Vector3(); C3.wt=new T3.Vector3(); }
@@ -12494,7 +12787,7 @@
       var mid=(me&&foe)?(posX(me)+posX(foe))/2:W/2, cx=W/2+(mid-W/2)*0.35;
       wt.set(cx,175,0); wp.set(cx,250,1050); fov=38;
     }
-    var P0=r3Player(), fight=(mode==='third'||mode==='side')&&me&&foe&&!movie;
+    var P0=r3Player(), fight=(mode==='third'||mode==='side')&&me&&foe&&!movie, hard=false, roll=0;
     /* flight: the camera chases whoever is in the air */
     C3.bank=0;
     if(fight){
@@ -12520,14 +12813,24 @@
         C3.bank=-d2*0.075*fk*big*(flyer===P0?1:0.5);
       }
     }
-    /* the opening shot: the camera cranes down out of the sky onto the platform */
+    /* the opening shot. "Ready?": a low, wide two-shot from the side, both
+       champions in profile against the sky, slowly pushing in. "Fight!": the
+       camera cranes up and swings round onto your own camera, arriving the
+       moment control starts. With reduced motion it holds the two-shot and
+       cuts. */
     if(fight&&screen==='fight'&&introT>0){
-      if(!C3.intro){ C3.intro=true; C3.snap=true; }
-      var ik=introT/84, ie=ik*ik*(3-2*ik), ca=Math.cos(ie*1.5), sa=Math.sin(ie*1.5);
-      TV.fv.subVectors(wp,wt);
-      var ox2=TV.fv.x*ca-TV.fv.z*sa, oz2=TV.fv.x*sa+TV.fv.z*ca;
-      TV.fv.set(ox2,TV.fv.y,oz2).multiplyScalar(1+ie*1.1); TV.fv.y+=ie*900;
-      wp.copy(wt).add(TV.fv); fov+=ie*8;
+      if(!C3.intro){ C3.intro=true; C3.introCut=false; C3.snap=true; }
+      r3FaceOff(me,foe,36,TV.fv,TV.fw);
+      var push=reduce?0:Math.max(0,Math.min(1,(84-introT)/44));
+      TV.fv.z*=1.1-0.1*push;
+      if(introT>40){ wp.copy(TV.fv); wt.copy(TV.fw); fov=36; }
+      else if(reduce){ /* the follow camera, with a cut at "Fight!" */ if(!C3.introCut){ C3.introCut=true; C3.snap=true; } }
+      else{
+        var u=1-introT/40, ue=u*u*(3-2*u);
+        TV.p.copy(TV.fv); TV.p.y+=Math.sin(u*Math.PI)*170;
+        wp.lerpVectors(TV.p,wp,ue); wt.lerpVectors(TV.fw,wt,ue); fov=36+(fov-36)*ue;
+      }
+      hard=true;
     }else C3.intro=false;
     /* the knockout: slow motion is already the game's; the camera drops low
        and slowly circles the fallen champion, with film bars */
@@ -12543,7 +12846,7 @@
     /* the 2D game's cinematic push-ins (knockouts, finishers) become a dolly
        toward the same spot */
     var zoom=Math.max(1,cam.z);
-    if(zoom>1.01&&!koOn){
+    if(zoom>1.01&&!koOn&&!DIR.rp){
       var k=Math.min(1,(zoom-1)/0.35);
       TV.p.set(W/2-cam.x,GY-(H/2-cam.y),0);
       /* from behind your fighter a full push-in would put your own back in
@@ -12553,7 +12856,47 @@
       wp.sub(wt).multiplyScalar(1/Math.pow(zoom,third?0.6:1.6)).add(wt);
       if(third) wp.y+=60*k;
     }
-    if(C3.snap){ C3.pos.copy(wp); C3.tgt.copy(wt); C3.fov=fov; C3.snap=false; }
+    /* last stand: when someone is nearly out the frame tightens and breathes */
+    var tenT=0;
+    if(dirLevel()==='full'&&fight&&screen==='fight'&&!koFor&&introT<=0&&!cine){
+      var lo=1, lowF=null;
+      if(!me.dead&&me.hp/Math.max(1,me.max)<lo){ lo=me.hp/Math.max(1,me.max); lowF=me; }
+      if(!foe.dead&&foe.hp/Math.max(1,foe.max)<lo){ lo=foe.hp/Math.max(1,foe.max); lowF=foe; }
+      tenT=Math.max(0,Math.min(1,(0.25-lo)/0.15));
+      DIR.lowMe=(lowF&&lowF===(P0||me));
+    }
+    DIR.ten+=(tenT-DIR.ten)*(1-Math.exp(-dt*2));
+    DIR.beat=0;
+    if(DIR.ten>0.01){
+      wp.lerp(wt,0.06*DIR.ten); fov-=4*DIR.ten;
+      if(!reduce){ DIR.beat=Math.pow(Math.max(0,Math.sin(DIR.clock*7.2)),14); fov-=DIR.beat*1.1*DIR.ten; }
+    }
+    /* the Director's shot, on top of the follow camera */
+    roll=0;
+    if(!fight||screen==='home') DIR.shot=null;
+    if(fight) r3DirSuper();
+    var S=DIR.shot;
+    if(S&&koOn&&S.id==='impact'){ DIR.shot=null; S=null; C3.snap=true; }
+    if(S){
+      if(!(S.hold&&hitStop>0)) S.t+=dt;
+      if(!S.out&&(S.t>=S.max||(S.t>=S.min&&S.alive&&!S.alive()))) dirEnd(S);
+      S=DIR.shot;
+    }
+    if(S){
+      if(!DIR.o) DIR.o={pos:new T3.Vector3(),tgt:new T3.Vector3(),fov:50,roll:0};
+      dirFrame(S,DIR.o);
+      var w=1;
+      if(!S.cut){
+        w=Math.min(1,S.t/(S.inT||0.25));
+        if(S.out){ S.out+=dt; w=Math.max(0,1-S.out/(S.outT||0.35)); if(w<=0){ DIR.shot=null; w=0; } }
+        w=w*w*(3-2*w);
+      }else hard=true;
+      wp.lerp(DIR.o.pos,w); wt.lerp(DIR.o.tgt,w); fov+=(DIR.o.fov-fov)*w; roll=DIR.o.roll*w;
+    }
+    /* the instant replay owns the camera */
+    if(DIR.rp&&DIR.koPt){ fov=r3ReplayCam(wp,wt); hard=true; roll=0; }
+    C3.roll=roll;
+    if(C3.snap||hard){ C3.pos.copy(wp); C3.tgt.copy(wt); C3.fov=fov; C3.snap=false; }
     else{
       var k1=1-Math.exp(-dt*(mode==='home'?3:5.5)), k2=1-Math.exp(-dt*8);
       C3.pos.lerp(wp,k1); C3.tgt.lerp(wt,k2); C3.fov+=(fov-C3.fov)*k1;
@@ -12577,6 +12920,7 @@
     c3.fov=C3.fov-camKick*30; c3.updateProjectionMatrix();
     c3.lookAt(C3.tgt);
     if(sk>0.0005) c3.rotateZ(Math.sin(C3.t*1.1)*sk*0.035);
+    if(C3.roll) c3.rotateZ(C3.roll);
     /* bank into a flight, like a chase plane */
     C3.bankS=(C3.bankS||0)+(C3.bank-(C3.bankS||0))*(1-Math.exp(-dt*4));
     if(Math.abs(C3.bankS)>0.0005) c3.rotateZ(C3.bankS);
@@ -12597,9 +12941,28 @@
     if(R3.neonRing) R3.neonRing.material.opacity=0.45+(0.5+Math.sin(tick*0.06)*0.5)*0.4;
     if(R3.embers){ var ep=R3.embers.geometry.attributes.position;
       for(var i=0;i<ep.count;i++){ var y=ep.getY(i)+1.6; if(y>1000) y=-600; ep.setY(i,y); } ep.needsUpdate=true; }
+    /* the Director's clock, and the knockout it may replay */
+    DIR.clock+=dt;
+    DIR.flashCut=Math.max(0,DIR.flashCut-dt*3.5);
+    /* the replay is a film moment: the fight buttons step out of the way
+       (a tap anywhere still skips it) */
+    var rpNow=!!DIR.rp;
+    if(rpNow!==!!DIR.padHid){ DIR.padHid=rpNow;
+      ['fightbar','mvpad','pad2','camBtn'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.visibility=rpNow?'hidden':''; }); }
+    if(screen==='fight'&&introT>0){ DIR.koTick=0; DIR.rpDone=false; }
+    if(koFor&&!DIR.koTick&&screen==='fight'&&me&&foe){
+      DIR.koTick=tick;
+      DIR.koPt=DIR.koPt||new T3.Vector3();
+      if(R3.cptT&&tick-R3.cptT<20) DIR.koPt.copy(R3.cpt);
+      else DIR.koPt.set(posX(koFor),(koFor.air||0)+300*bodyH(koFor)*0.6,0);
+    }
+    if(!koFor) DIR.koTick=0;
     /* the two champions */
     var list=(screen==='home')?[me]:[me,foe], sc=(screen==='home')?2.7:2.45;
     if(!JS2) JS2=[r3NewJ(),r3NewJ()];
+    if(DIR.rp&&screen!=='fight') r3ReplayStop();   /* left the fight some other way: drop it quietly */
+    var replaying=!!DIR.rp&&r3ReplayPose(dt,sc);
+    if(!replaying){
     var live=[false,false];
     for(var r=0;r<2;r++){
       var f=list[r];
@@ -12611,12 +12974,14 @@
       r3Contact(R3.rigs[0],list[0],JS2[0],list[1],JS2[1],dt);
       r3Contact(R3.rigs[1],list[1],JS2[1],list[0],JS2[0],dt);
     }else{ R3.rigs[0].cw=R3.rigs[1].cw=0; R3.rigs[0].shift=R3.rigs[1].shift=0; }
+    for(r=0;r<2;r++) if(live[r]) r3HitDue(R3.rigs[r],list[r],R3.rigs[1-r]);
     for(r=0;r<2;r++){
       var R=R3.rigs[r]; f=list[r];
       if(live[r]){ r3PoseRig(R,f,sc,tick,JS2[r]); R.st.visible=true; if(!R.st.parent) R3.scene.add(R.st); r3Trails(R,f,JS2[r],dt); }
       else { r3HideRig(R); r3Trails(R,null,null,dt); }
     }
-    r3RingsStep(dt);
+    if(live[0]&&live[1]) r3Record(list);
+    DIR.hit=null;
     /* after-images */
     var gi=0;
     for(var e=0;e<fx.length&&gi<R3.ghosts.length;e++){
@@ -12625,6 +12990,8 @@
       G.mat.ghost.opacity=(1-(1-x.life/x.max))*0.36;
     }
     for(;gi<R3.ghosts.length;gi++) R3.ghosts[gi].g.visible=false;
+    }
+    r3RingsStep(dt);
     r3Marker();
     r3Camera(dt);
     r3PartsStep(dt);
@@ -12635,6 +13002,8 @@
       R3.bloom.threshold=R3.bloomT||0.9; R3.bloom.strength=(R3.bloomS||0.5)*(reduce?0.6:1);
       R3.grade.uniforms.time.value=(R3.grade.uniforms.time.value+dt*7.3)%1000;
       R3.grade.uniforms.ca.value=reduce?0:Math.min(0.012,camKick*0.18+(R3.trauma||0)*0.008);
+      R3.grade.uniforms.sat.value=DIR.rp?0.78:1-0.3*DIR.ten;
+      R3.grade.uniforms.vig.value=0.32+0.18*DIR.ten+(DIR.rp?0.12:0);
       cp.render(dt);
     }else rd.render(R3.scene,R3.cam);
     R3.drew++;
@@ -12642,7 +13011,7 @@
   /* the range line: how far your punch reaches, lit when they are inside it */
   function r3Marker(){
     var mk=R3.marker, me2=R3.markerEnd, P=r3Player();
-    var on=(P&&screen==='fight'&&r3CamMode()==='third'&&!P.dead&&introT<=0);
+    var on=(P&&screen==='fight'&&r3CamMode()==='third'&&!P.dead&&introT<=0&&!DIR.rp);
     mk.visible=me2.visible=!!on;
     if(!on) return;
     var O=(P===me)?foe:me, px=posX(P), ox=posX(O), dir=(ox>=px)?1:-1;
@@ -12655,7 +13024,7 @@
   }
   /* the flat effects, drawn by the same code as the 2D game, hung on the fighting line */
   function r3FxPass(){
-    var need=(fx.length>0||sparks.length>0||(brawl&&brawl.orb));
+    var need=!DIR.rp&&(fx.length>0||sparks.length>0||(brawl&&brawl.orb));
     if(!need){ R3.fxPlane.visible=false; return; }
     var c=R3.fxC, q=Math.min(1,Math.max(0.5,cvs.width/W)), w=Math.round(W*q), h=Math.round(H*q);
     if(c.width!==w||c.height!==h){ c.width=w; c.height=h; }
@@ -12712,6 +13081,7 @@
     r3Frame();
     ctx.save();
     r3Flare();
+    r3DirHud();
     drawWeather();
     if(screen==='home'){
       if(me){
@@ -12724,12 +13094,12 @@
         ctx.fillRect(W/2-tw/2-14,H-52,tw+28,28);
         ctx.fillStyle='#FFE9A8'; ctx.fillText(t1,W/2,H-33);
       }
-    }else if(me&&foe){
+    }else if(me&&foe&&!DIR.rp){
       r3NetTags();
       if(!cine&&camZ3()<1.06&&!movie) drawFightHud();
     }
     ctx.textAlign='center';
-    for(var f2=0;f2<floats.length;f2++){
+    for(var f2=0;f2<(DIR.rp?0:floats.length);f2++){
       var fl=floats[f2]; r3Proj(fl.x,fl.y,PJ); if(!PJ.ok) continue;
       ctx.globalAlpha=Math.min(1,fl.life/26);
       ctx.font='800 '+Math.round((fl.big?32:22)*(RETRO()?0.76:1))+'px '+fa();
@@ -12739,8 +13109,9 @@
     ctx.globalAlpha=1;
     ctx.restore();
     r3Bars();
+    r3DirHudTop();
     drawCine();
-    drawHype();
+    if(!DIR.rp) drawHype();
     drawMovie();
     drawToasts();
     if(flash>0){ ctx.fillStyle='rgba(255,250,220,'+(flash/16*0.5).toFixed(3)+')'; ctx.fillRect(0,0,W,H); }
@@ -12774,7 +13145,7 @@
   /* ---------- the Graphics panel ---------- */
   var GFX_FIELDS={gPreset:'preset',gCap:'cap',gRes:'res',gPost:'post',gPart:'part',
     gDetail:'detail',gWeather:'weather',gSmooth:'smooth',gShake:'shake',gStyle:'style',gMusic:'music',gDiff:'diff',gMove:'move',
-    gView:'view',gCam:'cam',gFx3d:'fx3d'};
+    gView:'view',gCam:'cam',gFx3d:'fx3d',gCine:'cine'};
   function saveGfx(){ try{ localStorage.setItem('skyforge.gfx',JSON.stringify(gfx)); }catch(e){} }
   function applyGfx(){
     postOn=POST_OK&&!reduce&&gfx.post!=='off';
@@ -12808,7 +13179,7 @@
         var P=GFX_PRESETS[v]; if(P) for(var pk in P) gfx[pk]=P[pk];
       }else{
         gfx[k]=(k==='cap'||k==='part'||k==='detail'||k==='weather'||k==='shake'||k==='music')?Number(v):v;
-        if(k!=='cap'&&k!=='shake'&&k!=='style'&&k!=='music'&&k!=='diff'&&k!=='move'&&k!=='view'&&k!=='cam'&&k!=='fx3d') gfx.preset='custom';
+        if(k!=='cap'&&k!=='shake'&&k!=='style'&&k!=='music'&&k!=='diff'&&k!=='move'&&k!=='view'&&k!=='cam'&&k!=='fx3d'&&k!=='cine') gfx.preset='custom';
         if(k==='move') moveUI();
       }
       applyGfx(); saveGfx();
@@ -12824,7 +13195,7 @@
   /* ---------- What's New ----------
      Opens by itself the first time someone loads this version, and any
      time from the top bar. Remembered per browser. */
-  var NEW_VER='2026-12-d';
+  var NEW_VER='2026-12-e';
   function newSeen(){ try{ return localStorage.getItem('skyforge.seenNew')===NEW_VER; }catch(e){ return true; } }
   function markNewSeen(){ try{ localStorage.setItem('skyforge.seenNew',NEW_VER); }catch(e){} $('newBtn').classList.remove('unseen'); }
   function openNew(){
@@ -12922,7 +13293,7 @@
     {q:'What are chests and trophies?',k:'chest chests trophy trophies rewards prizes diamond gold silver',
      a:'Every win drops a chest: Wooden, Silver, Gold or Diamond, full of credits. Twenty trophies pay credits the moment you earn them.',go:'trophies',gl:'Trophies'},
     {q:'How do I change the camera or the 3D view?',k:'3d 2d camera view behind side classic angle see switch',
-     a:'Press C in a fight (or tap the \uD83C\uDFA5 button) to swap between behind your fighter and the side view. 3D effects in \u2699\ufe0f Settings picks Ultra (shadows, glow, 3D sparks), High or Low; Auto lowers it by itself if the game slows down. Want the old flat look? Pick Classic 2D under View.',go:'gfx',gl:'Open Settings'},
+     a:'Press C in a fight (or tap the \uD83C\uDFA5 button) to swap between behind your fighter and the side view. 3D effects in \u2699\ufe0f Settings picks Ultra (shadows, glow, 3D sparks), High or Low; Auto lowers it by itself if the game slows down. Cinematic camera picks Full, Light or Off for the punch-ins, super shots and knockout replays (tap to skip a replay). Want the old flat look? Pick Classic 2D under View.',go:'gfx',gl:'Open Settings'},
     {q:'The game is slow. What do I do?',k:'slow lag laggy fps frame rate choppy stutter performance speed up',
      a:'Open ⚙️ Settings and pick Performance, or let Auto choose. Turning off weather and particles helps older phones.',go:'gfx',gl:'Open Settings'},
     {q:'How do I turn the sound off?',k:'sound mute quiet volume announcer music noise',

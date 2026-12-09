@@ -43,12 +43,22 @@ The knockout cancels an impact punch-in at once.
 
 Times are in seconds. FOV is the vertical lens angle in degrees (lower = longer lens).
 
-### 1. Intro: crane down
+### 1. Intro: face-off, then crane (cutscene)
 - **Trigger:** the "Ready?" count (`introT > 0`, 84 ticks, about 1.4 s).
-- **Shot:** starts high in the sky, swung round 1.5 rad, about 2x further out,
-  and cranes down onto the follow position with an eased curve. FOV +8 at the start.
-- **Why:** establishes the arena and the two champions before control starts.
+- **"Ready?" (ticks 84-41):** a side-on medium two-shot (`r3FaceOff`), chest up,
+  camera at 62% of the taller champion's height, aimed at 70%. The distance is
+  worked out from the gap and the screen shape so each champion sits near an
+  edge of the frame and the "Ready?" word sits in the gap between them.
+  FOV 36, a slow 10% push in.
+- **"Fight!" (ticks 40-0):** an eased move from the face-off to your follow
+  camera with a 170-unit crane arc, arriving exactly as control starts. The
+  camera is placed exactly on the path every frame (no lag).
+- **Reduced motion:** holds the face-off, then a cut to the follow camera at "Fight!".
+- **Why:** the face-off introduces both champions (it is the best place for
+  faces); the crane then hands the player their own camera.
 - **Limits:** the fight cannot start until the count ends anyway. Also at Off (this is the follow camera, not the Director).
+- **Replaced (Dec 9):** the old crane from straight overhead read as a grey
+  haze with two tiny figures under the "Ready?" word.
 
 ### 2. Neutral: follow cameras
 - **Third person (default):** behind your champion and off to the open side,
@@ -85,13 +95,23 @@ Times are in seconds. FOV is the vertical lens angle in degrees (lower = longer 
 - **Limits:** side-on so the gap and the opponent stay visible; short enough not
   to cost a reaction; off at Light, Off and with reduced motion.
 
-### 5. Super hero shot (Director, Full and Light)
+### 5. Super hero shot (Director, Full and Light; cutscene)
 - **Trigger:** the game's super-move cutscene (`cine`) for either champion. Not in the owner's movie.
-- **Shot:** blends in over 0.25: low (150 under the chest), 250 in front of
-  the attacker and 330 to the side, looking up at the chest, slowly circling
-  (0.16 rad/s). FOV 36. Blends out over 0.4 when the cutscene ends.
+- **Shot:** blends in over 0.25 s. From the camera's own side of the line,
+  nearly side-on and a little in front of the attacker (1.25 rad from their
+  facing, turning to 0.95 rad over 5 s), 1.7 x body height away (more on
+  narrow screens), 30% of the body height under the chest, looking slightly
+  up. The aim point sits about a third of the way toward the target, so the
+  attacker is on one side and the target fills the open half. A target thrown
+  into the air pulls the aim up after it (up to 45% of its height, FOV up to +5).
+  FOV 34. Blends out over 0.4 s when the cutscene ends.
 - **Duration:** min 0.6, max 7 (ends with the cutscene). No cooldown. Priority 80.
 - **Why:** the game already pauses for the super, so the camera can be a hero shot at no gameplay cost.
+- **Known:** the move's own title card (bottom left) covers the attacker's
+  legs, and on Ultra the game's big burst can white out the frame for a moment.
+- **Replaced (Dec 9):** the old shot sat 150 under the chest looking up, so
+  both champions were dark silhouettes against the sky and the target was
+  often cut off.
 
 ### 6. Last stand (Director, Full only)
 - **Trigger:** the lower health of the two drops under 25% (full strength at 10%), in live play.
@@ -108,22 +128,30 @@ Times are in seconds. FOV is the vertical lens angle in degrees (lower = longer 
   FOV 40, black film bars slide in.
 - **Why:** the game already plays the knockout in slow motion; the camera mourns it.
 
-### 8. Instant replay (Director, Full and Light, offline only)
+### 8. Instant replay (Director, Full and Light, offline only; cutscene)
 - **Trigger:** the result is about to show after a knockout (`endFight` asks
   `r3HoldEnd`). Needs at least 20 recorded ticks around the blow.
 - **Never in:** online fights, Classic 2D, Off, the owner's movie, Rush, the
   training dummy, Brawl.
 - **What is recorded:** a 300-slot ring buffer of both champions' joints and
   drawing state, every game tick while the fight runs (cleared at each intro,
-  stops 36 ticks after the knockout). Drawing only; the game's state is not touched.
-- **Shot:** white flash cut, then the 96 ticks around the blow
-  (66 before, 30 after) at 0.42 speed, about 3.8 s. Camera on the far side of the
-  line (reverse angle), 420 units out (more on narrow screens), aimed at the
-  pair as they were at the blow, nudged toward the blow, slowly swinging
-  0.45 rad. FOV 38 to 32. Recorded hits replay their rings and bursts (High,
-  Ultra). Ultra grade: 78% colour and a stronger vignette.
+  stops 36 ticks after the knockout), with a mark on each tick a blow landed.
+  Drawing only; the game's state is not touched.
+- **The blow:** the last marked hit at or up to 40 ticks before the knockout.
+  The replay is the 60 ticks before it and 36 after.
+- **Timing:** 0.5 speed, slowing to 0.125 within 9 ticks of the blow and
+  letting go after it (about 3.5 s in all). A small white flash and a camera
+  jolt (shake setting permitting) as it lands.
+- **Shot:** white flash cut. Reverse angle (the far side of the line). A wide
+  two-shot: the distance is worked out so both champions fit head to toe
+  between the film bars at the screen's shape, then pushes in about 10% and
+  FOV 34 to 30 by the blow. Swings slowly (-0.1 to +0.25 rad). Aimed at the
+  pair as they were at the blow, 45% toward where they are now (so a thrown
+  loser stays in frame) and 35% toward the blow. Recorded hits replay their
+  rings and bursts (High, Ultra). Ultra grade: 78% colour and a stronger vignette.
 - **Overlay:** black bars, a blinking red dot, "REPLAY", and "Tap or press any key
-  to skip". The fight buttons and the coaching tip are hidden.
+  to skip". The fight buttons, the camera button, the coaching tip and the
+  game's "K.O.!" banner are hidden.
 - **Skip:** any key, click or tap after the first 1.0 s of replay (or 1.5 s of
   real time), so a player still mashing punch does not skip it by accident;
   held-key repeats do not count.
@@ -134,7 +162,9 @@ Times are in seconds. FOV is the vertical lens angle in degrees (lower = longer 
 - **Why:** the knockout is the climax; seeing it again from the other side is the movie moment.
 
 ### 9. Results
-- The game's own result screen. No Director shot.
+- The game's own result screen over the knockout orbit (moment 7). No Director
+  shot: the card covers the middle of the picture, so a winner shot behind it
+  was rated 6/10 and not built.
 
 ## Levels
 
@@ -177,3 +207,11 @@ Not built:
   blow that just landed now keeps its glove on the mark for 8 ticks.
 - The hit ring and the punch-in used the previous blow's contact point (recoil
   ran before contact). They now wait until this frame's contact is placed.
+- (Dec 9) The knockout blow never showed contact: contact was switched off as
+  soon as the loser was knocked out, which is the same tick the blow lands. A
+  blow that just landed now keeps its glove on the mark for its 8 ticks even
+  on a knockout, live and in the replay.
+- (Dec 9) The replay was timed on the knockout tick, which can come after the
+  blow; it now finds the blow itself.
+- (Dec 9) The replay was framed so tight that heads and the attacker were cut
+  off and the glove landed out of frame.
