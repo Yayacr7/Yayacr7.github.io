@@ -1,4 +1,3 @@
 User-agent: *
 Disallow: /apps/
 Disallow: /contractors/
-Disallow: /spas/
