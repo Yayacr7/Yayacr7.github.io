@@ -79,6 +79,8 @@ function chart(){
   grad(defs, id + 'b', { x1: 0, x2: 0, y1: 0, y2: 1 }, [[0, '#a5f3fc'], [.45, '#22d3ee'], [1, '#0e7490']]);
   grad(defs, id + 'g', { x1: 0, x2: 1, y1: 0, y2: 0 }, [[0, '#22d3ee', .05], [1, '#ffd43b', .12]]);
   grad(defs, id + 'c', { x1: 0, x2: 0, y1: 0, y2: 1 }, [[0, '#22d3ee', .5], [1, '#22d3ee', .04]]);
+  grad(defs, id + 's', { x1: 0, x2: 0, y1: 0, y2: 1 }, [[0, '#0e7490', .7], [1, '#0e7490', .06]]);   // 3D: the glass side
+  grad(defs, id + 'd', { x1: 0, x2: 0, y1: 0, y2: 1 }, [[0, '#0e7490'], [1, '#155e75']]);           // 3D: the bright cap's side
   svgEl('rect', { x: 0, y: T - 12, width: W - AX, height: PH + 12, rx: 12, fill: url('g') }, svg);
   var g = svgEl('g', { class: 'fl-grid' }, svg);
   for(var i = 0; i <= 3; i++){ var v = top / 1.15 * i / 3; svgEl('line', { x1: 0, x2: W - AX, y1: Y(v), y2: Y(v) }, g); if(i && i < 3) svgEl('text', { x: W - AX + 8, y: Y(v) + 4, class: 'fl-ax' }, svg).textContent = money(v); }
@@ -88,18 +90,24 @@ function chart(){
   var hs = svgEl('text', { x: 10 + tw(hv, 90) + 12, y: 27, class: 'pc-sub' }, svg);
   svgEl('tspan', {}, hs).textContent = 'kept · '; svgEl('tspan', { class: 'pc-gold' }, hs).textContent = money(m * 12) + ' in a year';
   if(10 + tw(hv, 90) + 12 + tw(hs, 0) > W - AX - 4) hs.remove();
-  // Each month is a glowing column of everything kept so far; its bright cap is that month's new money.
-  var pts = []; for(i = 0; i < 12; i++) pts.push(X(i).toFixed(1) + ',' + Y(m * (i + 1)).toFixed(1));
+  // Each month is a glowing 3D column of everything kept so far (owner, 2026-12-09: "3D and cinematic"); its bright cap is that
+  // month's new money, with a gold top on the last month (the year total). Side and top faces are drawn up and to the right.
+  var dx = Math.max(3, Math.min(11, bw * .45)), dy = -dx * .62, base = T + PH;
+  var poly = function(p, at, parent){ at.points = p.map(function(v){ return v.toFixed(1); }).join(' '); return svgEl('polygon', at, parent); };
+  var pts = []; for(i = 0; i < 12; i++) pts.push((X(i) + dx / 2).toFixed(1) + ',' + (Y(m * (i + 1)) + dy / 2).toFixed(1));
   for(i = 0; i < 12; i++){
-    var c = svgEl('g', { class: 'fl-c pc-c st-good' + (anim ? ' dm-c' : '') }, svg), y1 = Y(m * (i + 1)), y2 = Y(m * i), r = Math.min(4, bw / 4);
+    var c = svgEl('g', { class: 'fl-c pc-c st-good' + (anim ? ' dm-c' : '') }, svg), y1 = Y(m * (i + 1)), y2 = Y(m * i), l = X(i) - bw / 2, rt = X(i) + bw / 2, ch = Math.max(3, y2 - y1);
     if(anim) c.style.animationDelay = (i * 45) + 'ms';
-    svgEl('rect', { x: X(i) - bw / 2, y: y1, width: bw, height: Math.max(0, T + PH - y1), rx: r, fill: url('c') }, c);
-    var b = svgEl('rect', { x: X(i) - bw / 2, y: y1, width: bw, height: Math.max(3, y2 - y1), rx: r, class: 'body' }, c); b.style.fill = url('b');
+    svgEl('rect', { x: l, y: y1, width: bw, height: Math.max(0, base - y1), rx: 1, fill: url('c') }, c);
+    poly([rt, y1, rt + dx, y1 + dy, rt + dx, base + dy, rt, base], { fill: url('s') }, c);
+    poly([rt, y1, rt + dx, y1 + dy, rt + dx, y1 + ch + dy, rt, y1 + ch], { fill: url('d') }, c);
+    poly([l, y1, l + dx, y1 + dy, rt + dx, y1 + dy, rt, y1], { fill: i === 11 ? '#ffd43b' : '#cffafe' }, c);
+    var b = svgEl('rect', { x: l, y: y1, width: bw, height: ch, rx: 1, class: 'body' }, c); b.style.fill = url('b');
     if(i === 2 || i === 5 || i === 8 || i === 11) svgEl('text', { x: Math.min(X(i), W - AX - 14), y: H - 5, class: 'fl-x' }, svg).textContent = i === 11 ? '1 yr' : (i + 1) + ' mo';
   }
   var line = svgEl('polyline', { points: pts.join(' '), class: 'fl-trend pc-line' + (anim ? ' draw' : ''), pathLength: 1 }, svg);
   line.style.stroke = url('l'); line.style.filter = 'drop-shadow(0 0 7px rgba(255,212,59,.55))';
-  var ex = X(11), ey = Y(m * 12);
+  var ex = X(11) + dx / 2, ey = Y(m * 12) + dy / 2;
   svgEl('circle', { cx: ex, cy: ey, r: 5, fill: '#ffd43b', class: 'pc-pulse' }, svg);
   var dot = svgEl('circle', { cx: ex, cy: ey, r: 5, class: 'pc-end' }, svg); dot.style.stroke = '#ffd43b'; dot.style.filter = 'drop-shadow(0 0 6px #ffd43b)';
   var tg = svgEl('g', { class: 'pc-tag gold', transform: 'translate(' + (W - AX + 1) + ',' + ey + ')' }, svg);
@@ -234,6 +242,7 @@ function go(to){
   if(to === '1') r1(); if(to === '2'){ r2(); $('dm-say').textContent = SAY[2]; } if(to === '3') r3(); if(to === 'end'){ rEnd(); if(window.SharpPop) setTimeout(function(){ SharpPop($('dm-e1'), { n: 16, big: true }); }, 450); }
   if(to === '1') $('dm-say').textContent = SAY[1];
   var h = document.querySelector('#dm-' + to + ' h2'); if(h && started){ h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+  if(started && window.SharpWorld) window.SharpWorld.push();   // the 3D world behind the page moves forward a step
   started = true;
   var head = document.querySelector('.site-head'), top = $('dm').getBoundingClientRect().top + scrollY - (head ? head.offsetHeight : 80) - 12; if(scrollY > top) scrollTo({ top: top, behavior: reduce ? 'auto' : 'smooth' });
 }
