@@ -19,6 +19,15 @@ const gradientMap = (() => {
   return t;
 })();
 
+// Characters get gentler steps so a face is never split by a dark band.
+const charGradient = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([165, 212, 242, 255]), 4, 1, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  return t;
+})();
+const MASK = 0x2b2248, CHEEK = 0xff8fa6, SMILE = 0x3a2240;
+
 // Walls and props between the camera and you dissolve with a dither, so you
 // are never hidden and nothing needs transparency sorting.
 const fadeU = { uFadeOn: { value: 0 }, uFadeA: { value: new THREE.Vector3() }, uFadeB: { value: new THREE.Vector3() } };
@@ -572,7 +581,7 @@ export class View {
 
   // ---------- characters ----------
   setCrew(chars) {
-    for (const c of this.chars) { this.scene.remove(c.group); c.mesh.geometry.dispose(); }
+    for (const c of this.chars) { this.scene.remove(c.group); c.mesh.geometry.dispose(); c.outline.geometry.dispose(); }
     this.chars = chars.map((c) => this.makeChar(c));
   }
 
@@ -595,26 +604,34 @@ export class View {
       put(parts, G.cap(0.12, 0.3), suit, s * 0.52, 0.92, 0, { bone: b });
       put(parts, G.sph(0.14, 10, 8), 0xffffff, s * 0.52, 0.66, 0.02, { bone: b });
     }
-    // big friendly head with a bandit mask
-    put(parts, G.sph(0.44, 20, 14), c.skin, 0, 1.68, 0, { bone: B.head });
-    put(parts, new THREE.CylinderGeometry(0.447, 0.447, 0.2, 24, 1, true), 0x231d38, 0, 1.73, 0, { bone: B.head });
-    put(parts, G.sph(0.06, 8, 6), 0xff9ab0, -0.26, 1.57, 0.33, { bone: B.head, sz: 0.4 });
-    put(parts, G.sph(0.06, 8, 6), 0xff9ab0, 0.26, 1.57, 0.33, { bone: B.head, sz: 0.4 });
-    put(parts, G.torus(0.075, 0.022, Math.PI), 0x3a2240, 0, 1.53, 0.41, { bone: B.head, rz: Math.PI });
+    // big friendly head with a bandit mask. Face details go in their own list:
+    // the ink outline is drawn round the body and head only, never round an eye,
+    // cheek or the smile, so the face stays clean.
+    const face = [];
+    put(parts, G.sph(0.44, 24, 18), c.skin, 0, 1.68, 0, { bone: B.head });
+    // the mask hugs the head (a band of a sphere, no flat ends) and ties at the back
+    put(face, new THREE.SphereGeometry(0.452, 32, 6, 0, Math.PI * 2, 1.2, 0.47), MASK, 0, 1.68, 0, { bone: B.head });
+    put(parts, G.sph(0.07, 10, 8), MASK, 0, 1.75, -0.45, { bone: B.head, sx: 1.3 });
+    for (const s of [-1, 1]) put(parts, G.cap(0.035, 0.12), MASK, s * 0.07, 1.62, -0.46, { bone: B.head, rz: s * 0.5, rx: 0.3 });
     for (const s of [-1, 1]) {
-      put(parts, G.sph(0.1, 12, 10), 0xffffff, s * 0.16, 1.74, 0.38, { bone: B.eyes, sz: 0.55 });
-      put(parts, G.sph(0.05, 10, 8), 0x14142a, s * 0.16, 1.745, 0.435, { bone: B.eyes, sz: 0.5 });
-      put(parts, G.sph(0.016, 6, 4), 0xffffff, s * 0.16 + 0.02, 1.765, 0.46, { bone: B.eyes });
+      // eyes sit in the mask: white, pupil looking a little inward, one shine
+      put(face, G.sph(0.105, 18, 14), 0xffffff, s * 0.16, 1.74, 0.405, { bone: B.eyes, sz: 0.3, ry: s * 0.36 });
+      put(face, G.sph(0.06, 16, 12), 0x1a1430, s * 0.15, 1.735, 0.436, { bone: B.eyes, sz: 0.3, ry: s * 0.34 });
+      put(face, G.sph(0.019, 8, 6), 0xffffff, s * 0.15 + 0.022, 1.758, 0.458, { bone: B.eyes, sz: 0.5 });
+      // rosy cheeks laid flat on the face
+      put(face, G.sph(0.062, 14, 10), CHEEK, s * 0.215, 1.56, 0.362, { bone: B.head, sz: 0.22, ry: s * 0.53 });
     }
+    // a thin, tidy smile
+    put(face, G.torus(0.082, 0.024, Math.PI), SMILE, 0, 1.555, 0.42, { bone: B.head, rz: Math.PI, rx: 0.4 });
     // hat
     const h = c.hat;
     if (h === 'beanie') {
-      put(parts, G.hemi(0.46), dark, 0, 1.79, 0, { bone: B.head, sy: 0.85 });
-      put(parts, G.torus(0.44, 0.07), suit, 0, 1.83, 0, { bone: B.head, rx: Math.PI / 2 });
-      put(parts, G.sph(0.12, 10, 8), 0xffffff, 0, 2.22, 0, { bone: B.head });
+      put(parts, G.hemi(0.46), dark, 0, 1.82, 0, { bone: B.head, sy: 0.85 });
+      put(parts, G.torus(0.44, 0.07), suit, 0, 1.865, 0, { bone: B.head, rx: Math.PI / 2 });
+      put(parts, G.sph(0.12, 10, 8), 0xffffff, 0, 2.25, 0, { bone: B.head });
     } else if (h === 'cap') {
       put(parts, G.hemi(0.46), dark, 0, 1.8, 0, { bone: B.head, sy: 0.75 });
-      put(parts, G.cyl(0.3, 0.3, 0.05, 18), dark, 0, 1.84, 0.38, { bone: B.head, sz: 1.2 });
+      put(parts, G.cyl(0.22, 0.22, 0.045, 18), dark, 0, 1.87, 0.4, { bone: B.head, sz: 0.95, rx: -0.28 });
       put(parts, G.sph(0.06, 8, 6), suit, 0, 2.15, 0, { bone: B.head });
     } else if (h === 'cat') {
       for (const s of [-1, 1]) {
@@ -634,7 +651,8 @@ export class View {
       put(parts, G.box(0.7, 0.03, 0.12), 0xffd23f, 0, 2.36, 0, { bone: B.head, ry: 0.4 });
       put(parts, G.sph(0.05, 8, 6), 0xff4b4b, 0, 2.38, 0, { bone: B.head });
     }
-    const geo = mergeGeometries(parts);
+    const geo = mergeGeometries([...parts, ...face]);
+    const outlineGeo = mergeGeometries(parts);
     // bones
     const root = new THREE.Bone();
     const armL = new THREE.Bone(); armL.position.set(-0.5, 1.12, 0);
@@ -647,13 +665,13 @@ export class View {
     head.add(eyes);
     const bones = [root, armL, armR, legL, legR, head, eyes];
     const group = new THREE.Group();
-    const mesh = new THREE.SkinnedMesh(geo, this.charMat || (this.charMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap })));
+    const mesh = new THREE.SkinnedMesh(geo, this.charMat || (this.charMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: charGradient })));
     mesh.add(root);
     group.add(mesh);
     mesh.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(bones);
     mesh.bind(skeleton);
-    const outline = new THREE.SkinnedMesh(geo, this.outlineMat || (this.outlineMat = makeOutlineMat()));
+    const outline = new THREE.SkinnedMesh(outlineGeo, this.outlineMat || (this.outlineMat = makeOutlineMat()));
     outline.bind(skeleton, mesh.bindMatrix);
     group.add(outline);
     mesh.castShadow = true;
