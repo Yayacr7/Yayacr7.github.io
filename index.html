@@ -565,6 +565,7 @@
       <p class="gfxnow">Everything that's been added to Skyforge Champions. Tap a button to try it!</p>
       <div class="wngrid">
         <div class="wn"><span class="wi">🎮</span><div><b class="wt">Easier controls</b><p>Just four big buttons now: <b>Punch, Kick, Jump</b> and <b>Power</b>. Your champion even blocks on their own sometimes.</p></div></div>
+        <div class="wn"><span class="wi">🧑</span><div><b class="wt">Modern 3D champions</b><p>Champions in 3D now have <b>real faces</b>, modelled in Blender: eyes that blink, and expressions that react to the fight (a grimace when hit, a shout on big attacks, eyes shut on a knockout, a smile for the winner). Every champion gets their <b>own face shape</b>, sculpted <b>hair</b> and a head that fits the body. Lighting is now <b>film-style</b> with realistic skin, fabric and glossy eyes, and the cartoon outlines are gone. Masked heroes keep their masks. Classic 2D is unchanged.</p><button class="btn ghost" data-go="fight">See them fight</button></div></div>
         <div class="wn"><span class="wi">🎥</span><div><b class="wt">The Director</b><p>A camera director now shoots your 3D fights like a movie. Fights open with a <b>face-off</b>. A <b>knockout</b> in an offline fight plays an <b>instant replay</b> in slow motion from the other side, slowing right down as the blow lands (tap or press any key to skip). <b>Super moves</b> get a hero shot of the attacker and the target. <b>Heavy hits and combo finishers</b> cut to a close punch-in for a split second. When someone is <b>nearly out</b>, the frame tightens and the camera breathes with a heartbeat. Pick <b>Full, Light or Off</b> under Cinematic camera in Settings.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
         <div class="wn"><span class="wi">🎬</span><div><b class="wt">Cinematic 3D</b><p>Every blow now <b>really lands</b>: gloves and boots meet the face, body, legs or guard, the attacker lunges in when needed, and the hit champion snaps back. <b>Flying</b> is shot like a film: the body leans into it, the cape streams, glowing contrails and wind streaks, a dust blast on take-off, <b>Superman breaks the sound barrier</b>, shockwaves on landing and a chase camera that banks with the flight. Fights open with a crane shot from the sky and a knockout gets a slow orbit with film bars. Ultra adds a film look and lens flares.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
         <div class="wn"><span class="wi">🌟</span><div><b class="wt">Ultra 3D</b><p>3D fights now have <b>real shadows</b> from the sun, a <b>rim light</b> round every champion, <b>glow</b> on the sun, neon, beams and sparks, and <b>3D sparks</b> that fly out, bounce and kick up <b>dust and chunks of the platform</b>. The camera shake is smoother too. Pick <b>Ultra, High or Low</b> under 3D effects in Settings; Auto steps down by itself if the game slows.</p><button class="btn ghost" data-go="fight">Try it</button></div></div>
@@ -11417,7 +11418,7 @@
     if(window.THREE&&THREE.WebGLRenderer&&THREE.SkyforgeBody){ r3Init(); return; }
     R3.loading=true; r3Note();
     var s=document.createElement('script');
-    s.src='vendor/three/three-skyforge.min.js?v=2';
+    s.src='vendor/three/three-skyforge.min.js?v=3';
     s.onload=function(){ R3.loading=false; if(window.THREE&&THREE.WebGLRenderer&&THREE.SkyforgeBody) r3Init();
       else r3Fail('The 3D files did not load properly, so the classic 2D view is showing.'); };
     s.onerror=function(){ r3Fail('The 3D files could not load (offline?), so the classic 2D view is showing.'); };
@@ -11432,9 +11433,11 @@
   }
 
   /* ---------- shared shapes and materials ---------- */
-  var G3={}, TV={}, OUTLINE=null, OUTLINE_SK=null, GRAD=null, TEX={}, BODY=null;
+  var G3={}, TV={}, OUTLINE=null, OUTLINE_SK=null, OUTLINE_MO=null, GRAD=null, TEX={}, BODY=null, FACE=null;
   function r3Init(){
     T3=window.THREE;
+    /* the face is optional: without it the champions keep the plain round head */
+    try{ FACE=T3.SkyforgeFace?r3Face(T3.SkyforgeFace):null; }catch(e){ FACE=null; }
     try{ BODY=r3Body(T3.SkyforgeBody); }
     catch(e){ r3Fail('The 3D files did not load properly, so the classic 2D view is showing.'); return; }
     try{
@@ -11443,6 +11446,7 @@
       var rd=new T3.WebGLRenderer({canvas:cv,antialias:true,alpha:false,powerPreference:'high-performance'});
       if(!rd.getContext()) throw new Error('no context');
       rd.outputColorSpace=T3.SRGBColorSpace;
+      rd.toneMapping=T3.ACESFilmicToneMapping; rd.toneMappingExposure=0.92;
       rd.setPixelRatio(1);
       R3.cv=cv; R3.rd=rd;
       cv.addEventListener('webglcontextlost',function(e){ e.preventDefault();
@@ -11493,6 +11497,17 @@
         'mv.xyz+=(l>1e-6?n/l:vec3(0.0))*w;gl_Position=projectionMatrix*mv;',
         'if(ol<0.5) gl_Position=vec4(0.0,0.0,2.0,1.0);}'].join('\n'),
       fragmentShader:'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.0);}'});
+    /* the same outline for the faces: the shell follows the expressions and
+       is pushed straight out from the head's centre, so the eye sockets and
+       the sides of the nose do not show stray lines */
+    OUTLINE_MO=new T3.ShaderMaterial({uniforms:{c:OUTLINE.uniforms.c,w:OUTLINE.uniforms.w},side:T3.BackSide,
+      vertexShader:['#include <common>','#include <morphtarget_pars_vertex>','uniform float w;','void main(){',
+        '#include <morphinstance_vertex>','#include <beginnormal_vertex>','#include <morphnormal_vertex>',
+        '#include <begin_vertex>','#include <morphtarget_vertex>',
+        'vec4 mv=modelViewMatrix*vec4(transformed,1.0);vec3 n=normalize(normalMatrix*normalize(transformed));',
+        'mv.xyz+=n*w;gl_Position=projectionMatrix*mv;}'].join('\n'),
+      fragmentShader:'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.0);}'});
+    OUTLINE.visible=false; OUTLINE_SK.visible=false; OUTLINE_MO.visible=false;
     TEX.glow=r3CanvasTex(64,function(q){
       var g=q.createRadialGradient(32,32,0,32,32,32);
       g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(0.35,'rgba(255,255,255,.55)'); g.addColorStop(1,'rgba(255,255,255,0)');
@@ -11506,6 +11521,9 @@
       q.fillStyle='#FFFFFF'; q.fillText('★',32,36); });
 
     var sc=new T3.Scene(); R3.scene=sc;
+    /* a soft studio reflection for the champions only (eyes, skin, gloves,
+       armour); the arena keeps its own light so the sky stays clear */
+    try{ var pm=new T3.PMREMGenerator(R3.rd); R3.envT=pm.fromScene(new T3.RoomEnvironment(),0.04).texture; pm.dispose(); }catch(e){ R3.envT=null; }
     R3.cam=new T3.PerspectiveCamera(50,W/H,5,20000);
     R3.hemi=new T3.HemisphereLight(0xffffff,0x444444,1.5); sc.add(R3.hemi);
     R3.sun=new T3.DirectionalLight(0xffffff,1.6); sc.add(R3.sun); sc.add(R3.sun.target);
@@ -11579,8 +11597,44 @@
       'float rimF=1.0-abs(dot(normalize(normal),normalize(vViewPosition)));\n'+
       'outgoingLight+=rimC*rimK*smoothstep(0.6,0.76,rimF);\n#include <opaque_fragment>');
   }
-  function r3Rim(m){ m.onBeforeCompile=r3RimPatch; m.customProgramCacheKey=function(){ return 'skyRim'; }; return m; }
-  function r3Toon(c){ return r3Rim(new T3.MeshToonMaterial({color:r3Col(c),gradientMap:GRAD})); }
+  function r3Rim(m){ if(m.isMeshStandardMaterial&&R3.envT){ m.envMap=R3.envT; m.envMapIntensity=0.4; } m.onBeforeCompile=r3RimPatch; m.customProgramCacheKey=function(){ return 'skyRim'; }; return m; }
+  /* the modern look: physically based materials lit by the arena and a soft
+     studio reflection, with film tone mapping (see r3Init). */
+  function r3Toon(c){ return r3Rim(new T3.MeshStandardMaterial({color:r3Col(c),roughness:0.55,metalness:0.04})); }
+
+
+  /* ---------- the champion face ----------
+     Modelled in Blender (vendor/three/face.py: nose, brow ridge, eye
+     sockets, cheekbones, lips, chin, ears and a mouth that opens) and cut to
+     3,000 triangles by meshoptimizer (face.mjs). Four expressions are Blender
+     shape keys played as morph targets: hurt, shout, ko and smile. Six more
+     shape keys (id_jaw, id_nose, id_brow, id_chin, id_cheek, id_slim) are mixed
+     differently for every champion, so each one has their own face. */
+  function r3B64(s){ var b=atob(s), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u.buffer; }
+  function r3Face(D){
+    var n=D.count, q=new Uint16Array(r3B64(D.pos)), p=new Float32Array(n*3);
+    for(var i=0;i<n*3;i++){ var k=i%3; p[i]=D.min[k]+q[i]*D.scale[k]; }
+    var F={count:n,pos:new T3.BufferAttribute(p,3),nrm:new T3.BufferAttribute(new Int8Array(r3B64(D.nrm)),3,true),
+      slot:new Uint8Array(r3B64(D.slot)),idx:new T3.BufferAttribute(new Uint16Array(r3B64(D.idx)),1),
+      si:{},mp:[],mn:[],names:[],eye:D.eye||[0.83,0.04,0.248,0.095]};
+    D.slots.forEach(function(nm,i){ F.si[nm]=i; });
+    D.morph.forEach(function(M){
+      var dq=new Int16Array(r3B64(M.dpos)), dp=new Float32Array(n*3), dn=M.dnrm?new Int8Array(r3B64(M.dnrm)):null, nn=new Float32Array(n*3);
+      for(var i=0;i<n*3;i++){ dp[i]=dq[i]*M.scale; nn[i]=dn?dn[i]/127:0; }
+      F.mp.push(new T3.BufferAttribute(dp,3)); F.mn.push(new T3.BufferAttribute(nn,3)); F.names.push(M.name);
+    });
+    /* hairstyles modelled in Blender (crop, long, spiky) */
+    F.hair={};
+    for(var hk in (D.hair||{})){ var H=D.hair[hk], hq=new Uint16Array(r3B64(H.pos)), hp=new Float32Array(H.count*3);
+      for(var i2=0;i2<H.count*3;i2++){ var k2=i2%3; hp[i2]=H.min[k2]+hq[i2]*H.scale[k2]; }
+      var hg=new T3.BufferGeometry(); hg.setAttribute('position',new T3.BufferAttribute(hp,3));
+      hg.setAttribute('normal',new T3.BufferAttribute(new Int8Array(r3B64(H.nrm)),3,true));
+      hg.setIndex(new T3.BufferAttribute(new Uint16Array(r3B64(H.idx)),1)); F.hair[hk]=hg; }
+    return F;
+  }
+  /* which heads hide the face completely (helmets and full masks) */
+  var R3_MASKED={helmet:1,domehelm:1,omegahelm:1,hawkhelm:1,cyborg:1,luchador:1,strokemask:1,boarmask:1,
+    flashmask:1,cowl:1,catcowl:1,skull:1};
 
   /* ---------- a champion: one skinned body, plus head, cape and markers ---------- */
   var IDENT4=null;
@@ -11605,7 +11659,7 @@
     if(!ghost){ R.col=new T3.BufferAttribute(new Float32Array(BODY.count*3),3); geo.setAttribute('color',R.col); }
     geo.setIndex(ghost?BODY.low:BODY.idx); R.lod=!!ghost;
     R.geo=geo;
-    var bm=ghost?gm:r3Rim(new T3.MeshToonMaterial({color:0xffffff,vertexColors:true,gradientMap:GRAD}));
+    var bm=ghost?gm:r3Rim(new T3.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:0.62,metalness:0.03,sheen:0.6,sheenRoughness:0.55,sheenColor:new T3.Color(0x8a8a8a)}));
     if(!ghost){ R.mat.body=bm; R.lit.push(bm); }
     R.body=new T3.SkinnedMesh(geo,bm); R.body.bind(R.skel,IDENT4);
     R.body.frustumCulled=false; R.body.matrixAutoUpdate=false; R.g.add(R.body);
@@ -11622,6 +11676,36 @@
     if(!ghost){
       var ho=new T3.Mesh(G3.sph,OUTLINE); hm.add(ho);
       R.acc=new T3.Group(); R.head.add(R.acc);
+      if(FACE){
+        var fg=new T3.BufferGeometry();
+        fg.setAttribute('position',FACE.pos); fg.setAttribute('normal',FACE.nrm);
+        R.fcol=new T3.BufferAttribute(new Float32Array(FACE.count*3),3); fg.setAttribute('color',R.fcol);
+        fg.setIndex(FACE.idx); fg.morphAttributes.position=FACE.mp; fg.morphAttributes.normal=FACE.mn;
+        fg.morphTargetsRelative=true;
+        R.mat.face=r3Rim(new T3.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:0.5,sheen:0.35,sheenRoughness:0.45,sheenColor:new T3.Color(0xd08070),clearcoat:0.06,clearcoatRoughness:0.5}));
+        R.lit.push(R.mat.face);
+        R.face=new T3.Mesh(fg,R.mat.face); R.face.castShadow=true; R.head.add(R.face);
+        R.faceLine=new T3.Mesh(fg,OUTLINE_MO); R.face.add(R.faceLine);
+        R.fx={hurt:0,shout:0,ko:0,smile:0,blink:0,blT:2+Math.random()*3};
+        R.mat.hair=r3Rim(new T3.MeshPhysicalMaterial({color:0x2a1d14,side:T3.DoubleSide,roughness:0.42,sheen:1,sheenRoughness:0.35,sheenColor:new T3.Color(0x9a8a7a)}));
+        R.hairM={};
+        for(var hs in FACE.hair){ var hm2=new T3.Mesh(FACE.hair[hs],R.mat.hair); hm2.castShadow=true; hm2.visible=false; R.head.add(hm2); R.hairM[hs]=hm2; }
+        /* eyes: glossy eyeballs with a coloured iris and pupil, set into the
+           Blender sockets, with an upper lid that blinks and closes */
+        R.eyes=new T3.Group(); R.head.add(R.eyes); R.lids=[];
+        var E=FACE.eye, er=E[3];
+        R.mat.eyeW=new T3.MeshPhysicalMaterial({color:0xF2EEE8,roughness:0.25,clearcoat:1,clearcoatRoughness:0.04,envMap:R3.envT,envMapIntensity:0.8});
+        R.mat.iris=new T3.MeshPhysicalMaterial({color:0x5A3A1E,roughness:0.4,clearcoat:1,clearcoatRoughness:0.02,envMap:R3.envT,envMapIntensity:0.8});
+        R.mat.lid=r3Toon('#C89478');
+        var pup=new T3.MeshStandardMaterial({color:0x050505,roughness:0.2});
+        [-1,1].forEach(function(z){
+          var e=new T3.Group(); e.position.set(E[0],E[1],z*E[2]); R.eyes.add(e);
+          var w=new T3.Mesh(G3.sph,R.mat.eyeW); w.scale.set(er,er,er); e.add(w);
+          var ir=new T3.Mesh(G3.sph,R.mat.iris); ir.position.set(er*0.83,0,0); ir.scale.set(er*0.22,er*0.5,er*0.5); e.add(ir);
+          var pp=new T3.Mesh(G3.sph,pup); pp.position.set(er*0.93,0,0); pp.scale.set(er*0.12,er*0.22,er*0.22); e.add(pp);
+          var lid=new T3.Mesh(G3.hemi,R.mat.lid); lid.scale.set(er*1.1,er*1.1,er*1.1); e.add(lid); R.lids.push(lid);
+        });
+      }
       /* shadow, glows and status markers */
       R.shadow=new T3.Mesh(G3.plane,new T3.MeshBasicMaterial({map:TEX.shadow,transparent:true,depthWrite:false,fog:false}));
       R.shadow.rotation.x=-Math.PI/2; R.shadow.renderOrder=2; R.st=new T3.Group();
@@ -11662,6 +11746,10 @@
     while(R.acc.children.length){ var o=R.acc.children.pop(); if(o.material&&o.material!==OUTLINE&&R.lit.indexOf(o.material)<0) o.material.dispose(); }
     var headCol=h.skin;
     var A=R.acc, hd=h.head||'short';
+    /* with the modelled face, hair is a sculpted style instead of a cap */
+    var useF=!!(R.face&&!R3_MASKED[hd]), hairStyle=null, hairCol=null, hdKey=hd;
+    if(R.hairM) for(var hs2 in R.hairM) R.hairM[hs2].visible=false;
+    if(useF&&(hd==='longhair'||hd==='spiky')){ hairStyle=(hd==='longhair')?'long':'spiky'; hd='bald'; }
     function acc(geo,col,px,py,pz,sx,sy,sz,rz,ry,line,opac){
       var mat;
       if(opac){ mat=new T3.MeshBasicMaterial({color:r3Col(col),transparent:true,opacity:opac,depthWrite:false}); }
@@ -11671,7 +11759,8 @@
       if(line!==0&&!opac){ var o=new T3.Mesh(geo,OUTLINE); m.add(o); }
       A.add(m); return m;
     }
-    function cap(col){ acc(G3.hemi,col||h.hair,-0.08,0.02,0,1.1,1.08,1.1,0.32); }
+    function cap(col){ if(useF){ hairStyle=hairStyle||'crop'; hairCol=col||h.hair; return; }
+      acc(G3.hemi,col||h.hair,-0.08,0.02,0,1.1,1.08,1.1,0.32); }
     function helm(col,s){ acc(G3.sph,col,-0.04,0.06,0,s||1.13,s||1.13,s||1.13); }
     function ears(col,len){ [-1,1].forEach(function(z){ acc(G3.cone,col,-0.05,0.95+len*0.35,z*0.5,0.28,len,0.22,0,0,1); }); }
     function brim(col,y,r){ acc(G3.cyl,col,0,y,0,r,0.09,r); }
@@ -11706,15 +11795,68 @@
     else if(hd==='harley'){ cap(); acc(G3.sph,h.trim,-0.35,0.75,0.75,0.38,0.6,0.38,0.6); acc(G3.sph,h.suit,-0.35,0.75,-0.75,0.38,0.6,0.38,0.6); }
     else if(hd==='clown'){ cap(); acc(G3.sph,h.hair,-0.3,0.1,0.95,0.42,0.5,0.42); acc(G3.sph,h.hair,-0.3,0.1,-0.95,0.42,0.5,0.42); }
     else cap();
+    hd=hdKey;
+    if(useF&&hairStyle&&R.hairM[hairStyle]){ R.hairM[hairStyle].visible=true; R.mat.hair.color.copy(r3Col(hairCol||h.hair)); }
     var bd=h.beard;
     if(bd&&bd!=='none'&&bd!=='stubble'){
       var big=(bd==='full'||bd===true||bd===1||bd==='chops');
       acc(G3.sph,h.hair,0.5,-0.62,0,big?0.62:0.38,big?0.5:0.36,big?0.82:0.4);
     }
-    if(eyeOut>0){ [-1,1].forEach(function(z){ acc(G3.sph,eyeCol,0.8*eyeOut,0.14,z*0.34*eyeOut,0.15,0.19,0.15,0,0,0); }); }
+    if(eyeOut>0&&!(R.face&&!R3_MASKED[hd]&&eyeCol==='#14161E'&&eyeOut===1.0)){ [-1,1].forEach(function(z){ acc(G3.sph,eyeCol,0.8*eyeOut,0.14,z*0.34*eyeOut,0.15,0.19,0.15,0,0,0); }); }
+    var useFace=!!(R.face&&!R3_MASKED[hd]);
+    if(R.face){
+      R.face.visible=useFace; R.headMesh.visible=!useFace;
+      /* real eyes when the champion shows them plainly; masks keep their painted eyes */
+      R.eyes.visible=useFace&&eyeCol==='#14161E'&&eyeOut===1.0;
+      if(useFace){
+        var fc={skin:r3Col(headCol),lips:r3Col(lerpHex(headCol,'#9E3F48',0.42)),mouth:r3Col('#2A0E12'),
+          brow:r3Col(h.hair&&h.hair!==h.skin?h.hair:lerpHex(headCol,'#2A1D14',0.6)),cheek:r3Col(lerpHex(headCol,'#E07C78',0.16))};
+        var fp=[]; for(var fs in FACE.si) fp[FACE.si[fs]]=fc[fs]||fc.skin;
+        var fa=R.fcol.array; for(var fv=0;fv<FACE.count;fv++){ var c3=fp[FACE.slot[fv]]; fa[fv*3]=c3.r; fa[fv*3+1]=c3.g; fa[fv*3+2]=c3.b; }
+        R.fcol.needsUpdate=true;
+        R.mat.lid.color.copy(fc.skin);
+        /* this champion's own face: a steady mix from their name, with broad
+           builds getting heavier jaws and brows and slim builds finer faces */
+        var bw=Math.max(-1,Math.min(1,((buildOf(base||h).w||1)-1)/0.16)), sd=0, idn=String((base&&base.id)||h.id||h.name||'');
+        for(var ci=0;ci<idn.length;ci++) sd=(sd*31+idn.charCodeAt(ci))>>>0;
+        function rnd(){ sd=(sd*1103515245+12345)>>>0; return ((sd>>>8)&65535)/65535; }
+        function cl(v){ return Math.max(0,Math.min(1,v)); }
+        var slim=cl(-bw*0.8+(rnd()-0.5)*0.7);
+        var idw={id_jaw:cl(0.2+0.65*bw+(rnd()-0.5)*0.7)*(1-slim*0.7),id_brow:cl(0.15+0.55*bw+(rnd()-0.5)*0.8),
+          id_nose:cl(rnd()*0.95),id_chin:cl(rnd()*0.85),id_cheek:cl(rnd()*0.8-0.15*bw),id_slim:slim};
+        var finf=R.face.morphTargetInfluences;
+        for(var fi=0;fi<FACE.names.length;fi++) if(idw[FACE.names[fi]]!=null) finf[fi]=idw[FACE.names[fi]];
+        R.idw=idw;
+        var irisC=['#5A3A1E','#3B2616','#4D6A8A','#5C6B3A','#7A5A2E','#2E1D12'];
+        R.mat.iris.color.copy(r3Col(irisC[Math.floor(rnd()*irisC.length)]));
+      }
+    }
     R.headMesh.material=R.mat.head||(R.mat.head=r3Toon(headCol));
     R.mat.head.color.copy(r3Col(headCol));
     if(R.lit.indexOf(R.mat.head)<0) R.lit.push(R.mat.head);
+  }
+
+
+  /* the face reacts to the fight: a grimace when hit or dizzy, a shout on
+     attacks and rage, slack and eyes shut on a knockout, a smile for the
+     winner, and a blink every few seconds. Drawing only. */
+  function r3Expr(R,f){
+    var X=R.fx, now=performance.now(), dt=Math.min(0.05,(now-(X.t||now))/1000); X.t=now;
+    var other=(f===me)?foe:(f===foe?me:null);
+    var tg={hurt:0,shout:0,ko:0,smile:0};
+    if(f.dead) tg.ko=1;
+    else if(other&&other.dead) tg.smile=1;
+    else if((f.flash||0)>2||(f.dizzy||0)>0||(f.stun||0)>0) tg.hurt=1;
+    else if(f.anim&&((f.lunge||0)>0||(f.rage||0)>0||f.airMove==='punch')) tg.shout=0.9;
+    else if(f.anim) tg.shout=0.35;
+    var k=1-Math.exp(-dt*(tg.hurt?26:12)), inf=R.face.morphTargetInfluences, nm=FACE.names;
+    for(var i=0;i<nm.length;i++){ var key=nm[i]; if(key.charAt(2)==='_') continue; X[key]+=((tg[key]||0)-X[key])*k; inf[i]=X[key]; }
+    R.faceLine.morphTargetInfluences=inf;
+    /* blink, squint and shut eyes */
+    X.blT-=dt; if(X.blT<=0){ X.blink=1; X.blT=2.2+Math.random()*3.4; }
+    X.blink=Math.max(0,X.blink-dt*9);
+    var shut=Math.max(X.ko,Math.sin(Math.min(1,X.blink)*Math.PI), X.hurt*0.45);
+    for(var li=0;li<R.lids.length;li++) R.lids[li].rotation.z=0.95-shut*2.45;
   }
 
   /* where every joint is in the world, from the same numbers the 2D rig uses */
@@ -11834,15 +11976,16 @@
     /* neck and head */
     r3SegM(b[BI.neck].matrixWorld,J.neck,J.head,3.4*rs);
     if(gh||!R.hasEmblem) r3HideBone(b[BI.emblem].matrixWorld,mid);
-    var hr=7.4*rs*(ab('bighead')?1.85:1);
+    var hr=7.4*rs*(ab('bighead')?1.85:1)*((R.face&&R.face.visible)?1.32:1);
     var HX=TV.e.copy(Z).multiplyScalar(chest);
     var HZ=TV.c.crossVectors(HX,Y);
     var hm=R.head.matrix.elements;
     hm[0]=HX.x*hr; hm[1]=HX.y*hr; hm[2]=HX.z*hr; hm[3]=0;
     hm[4]=Y.x*hr*1.1; hm[5]=Y.y*hr*1.1; hm[6]=Y.z*hr*1.1; hm[7]=0;
     hm[8]=HZ.x*hr; hm[9]=HZ.y*hr; hm[10]=HZ.z*hr; hm[11]=0;
-    hm[12]=J.head.x; hm[13]=J.head.y+1.2*rs; hm[14]=J.head.z; hm[15]=1;
+    hm[12]=J.head.x; hm[13]=J.head.y+1.2*rs+((R.face&&R.face.visible)?hr*0.22:0); hm[14]=J.head.z; hm[15]=1;
     R.head.matrixWorldNeedsUpdate=true;
+    if(R.face&&R.face.visible) r3Expr(R,f);
     if(R.ghost) return;
     /* chest emblem */
     if(R.hasEmblem){
@@ -13002,7 +13145,7 @@
       R3.bloom.threshold=R3.bloomT||0.9; R3.bloom.strength=(R3.bloomS||0.5)*(reduce?0.6:1);
       R3.grade.uniforms.time.value=(R3.grade.uniforms.time.value+dt*7.3)%1000;
       R3.grade.uniforms.ca.value=reduce?0:Math.min(0.012,camKick*0.18+(R3.trauma||0)*0.008);
-      R3.grade.uniforms.sat.value=DIR.rp?0.78:1-0.3*DIR.ten;
+      R3.grade.uniforms.sat.value=(DIR.rp?0.78:1-0.3*DIR.ten)*1.15;   /* richer colour after the film tone mapping */
       R3.grade.uniforms.vig.value=0.32+0.18*DIR.ten+(DIR.rp?0.12:0);
       cp.render(dt);
     }else rd.render(R3.scene,R3.cam);
@@ -13195,7 +13338,7 @@
   /* ---------- What's New ----------
      Opens by itself the first time someone loads this version, and any
      time from the top bar. Remembered per browser. */
-  var NEW_VER='2026-12-e';
+  var NEW_VER='2026-12-f';
   function newSeen(){ try{ return localStorage.getItem('skyforge.seenNew')===NEW_VER; }catch(e){ return true; } }
   function markNewSeen(){ try{ localStorage.setItem('skyforge.seenNew',NEW_VER); }catch(e){} $('newBtn').classList.remove('unseen'); }
   function openNew(){
