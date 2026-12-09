@@ -6,7 +6,7 @@
 "Now show me the replica." · "Just watch the link."
 (The Short, "Claude Opus 5.5 Just Built This" by Understanding AI HQ, shows a 3D Spider-Man swinging on webs through a New York-like city with billboards, traffic and a third-person camera. Read from its title and preview images; the video itself was not watched.)
 
-**Pitch:** Swing through a sunset city on a wrist grapple-cable and race parcels to rooftop drop pads before the clock runs out.
+**Pitch:** Swing through a daytime New York-style city on a wrist grapple-cable and race parcels to rooftop drop pads before the clock runs out.
 
 **Genre:** 3D swinging / traversal racer *(inferred (strong))*
 
@@ -19,12 +19,12 @@
 **Intent:** payoff builds *(provisional: speed grows with a clean chain)*
 
 ## Look and references
-- Look: stylised low-poly city at golden hour, warm sky to violet haze, tall towers with lit window grids, neon billboards with made-up names, yellow cabs and buses moving below; courier hero in teal and orange with a backpack and a glowing cable; every figure drawn in code, no emoji. *(provisional)*
-- References: the Short (a city swing seen from behind, billboards, traffic far below); swing feel values from the genre (pendulum, release boost). Not copied: no Spider-Man, no webs, no Marvel names, costumes or New York landmarks.
+- Look (changed Dec 8, 2026, Yaya: "make it look like the video... fix the New York"): a realistic daytime New York-style island: hazy blue sky, long Manhattan-style grid (wide avenues, narrow streets), brick walk-ups with fire escapes and water towers, limestone and glass towers with setbacks, shops with awnings, a square lined with stacked giant screens (made-up ads), trees, yellow cabs, buses, crowds, a park, a river with a generic suspension bridge and far shores; real-time shadows and sky reflections. Courier hero stays teal and orange with a backpack and a glowing cable; every figure and texture drawn in code.
+- References: the Short (a city swing seen from behind, billboards, traffic far below); swing feel values from the genre (pendulum, release boost). Not copied: no Spider-Man, no webs, no Marvel names or costumes; the city is New York-style but no real landmark, building or brand is copied.
 - View: 3D · Camera: third person behind and above the hero, pulls back with speed.
 
 ## First minute
-You stand on a rooftop at sunset. A sign says hold Shift to swing. You run off the edge, hold Shift, the cable snaps to a tower ahead and you swing low over the traffic; you let go and fly up. A glowing ring on a far roof is your first drop: the arrow points to it. Hitting it starts the clock for the route.
+You stand on a rooftop on a clear afternoon. A sign says hold Shift to swing. You run off the edge, hold Shift, the cable snaps to a tower ahead and you swing low over the traffic; you let go and fly up. A glowing ring on a far roof is your first drop: the arrow points to it. Hitting it starts the clock for the route.
 
 ## Challenge
 From drop 2 the pads sit farther apart and higher, some across wide avenues with few tall towers, so a lazy swing drops you to the street and running costs seconds. The clock gives a par time per drop; run out and the delivery fails. Later drops need chaining three or more swings.
@@ -55,7 +55,7 @@ From drop 2 the pads sit farther apart and higher, some across wide avenues with
 -
 
 ## Avoid
-- Anything Spider-Man or Marvel: name, suit, webs, logos, New York landmarks (not ours to copy).
+- Anything Spider-Man or Marvel: name, suit, webs, logos. Real New York landmarks, buildings or brands (the city is New York-style, not a copy).
 
 ## Build order
 1. Swing + run in the city with the route, timer and screens.
