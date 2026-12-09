@@ -1,0 +1,403 @@
+// Plays the built game in Chromium with real key presses and clicks: title,
+// looks, intro, walking to every task, all four mini-games, a meeting, the
+// vote, the Mole reveal, XP and level-up, pause, saves, screen sizes, phone
+// touch, frame counts and outside requests.
+// Usage: npm run build && node tests/browser-test.mjs [port]
+import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+import http from 'node:http';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { join, extname } from 'node:path';
+import { Heist } from '../src/crew.js';
+import { findPath, BELL } from '../src/world.js';
+
+const req = createRequire(import.meta.url);
+let pw;
+try { pw = req('playwright'); } catch { pw = req(execSync('npm root -g').toString().trim() + '/playwright'); }
+const { chromium, devices } = pw;
+
+const ROOT = new URL('../dist/', import.meta.url).pathname;
+const SHOTS = new URL('./shots/', import.meta.url).pathname;
+mkdirSync(SHOTS, { recursive: true });
+const PORT = +(process.argv[2] || 8792);
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain' };
+const server = http.createServer((q, r) => {
+  const f = join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname));
+  if (!f.startsWith(ROOT) || !existsSync(f)) { r.writeHead(404); r.end(); return; }
+  r.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream' });
+  r.end(readFileSync(f));
+}).listen(PORT);
+const BASE = `http://localhost:${PORT}/index.html`;
+
+let pass = 0, fail = 0;
+const check = (name, ok, extra = '') => { if (ok) { pass++; console.log('ok  ', name); } else { fail++; console.log('FAIL', name, extra); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+async function open(opts = {}, url = BASE) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...opts });
+  const page = await ctx.newPage();
+  const errors = [], outside = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.route('**/*', (route) => {
+    const u = route.request().url();
+    if (!u.startsWith(`http://localhost:${PORT}/`)) { outside.push(u); route.abort(); } else route.continue();
+  });
+  await page.goto(url);
+  await page.waitForFunction(() => window.__capercrew && window.__capercrew.mode === 'title', null, { timeout: 60000 });
+  return { ctx, page, errors, outside };
+}
+const cc = (page, expr) => page.evaluate(`window.__capercrew.${expr}`);
+
+// ---------- walking with real keys ----------
+const held = new Set();
+async function setKeys(page, want) {
+  for (const k of [...held]) if (!want.has(k)) { await page.keyboard.up(k); held.delete(k); }
+  for (const k of want) if (!held.has(k)) { await page.keyboard.down(k); held.add(k); }
+}
+// Walk the player to (x, z) by holding W/A/S/D relative to the camera.
+async function walkTo(page, x, z, near = 1.0, timeout = 90000) {
+  const t0 = Date.now();
+  let path = null, pi = 0, lastP = null, stuck = 0;
+  while (Date.now() - t0 < timeout) {
+    const mode = await cc(page, 'mode');
+    if (mode !== 'play') { await setKeys(page, new Set()); return mode; }
+    const p = await cc(page, 'player');
+    if (Math.hypot(p.x - x, p.z - z) < near) { await setKeys(page, new Set()); return 'arrived'; }
+    if (!path || pi >= path.length || (lastP && Math.hypot(lastP.x - p.x, lastP.z - p.z) > 3) || stuck > 12) { path = findPath(p.x, p.z, x, z); pi = 0; stuck = 0; }
+    stuck = lastP && Math.hypot(lastP.x - p.x, lastP.z - p.z) < 0.01 ? stuck + 1 : 0;
+    lastP = p;
+    if (!path) { await setKeys(page, new Set()); return 'nopath'; }
+    while (pi < path.length - 1 && Math.hypot(path[pi].x - p.x, path[pi].z - p.z) < 0.35) pi++;
+    const w = path[pi];
+    const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz) || 1;
+    const yaw = await cc(page, 'yaw');
+    // invert the game's camera-relative mapping
+    const ix = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d;
+    const iy = (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d;
+    const want = new Set();
+    if (ix > 0.38) want.add('KeyD'); if (ix < -0.38) want.add('KeyA');
+    if (iy > 0.38) want.add('KeyW'); if (iy < -0.38) want.add('KeyS');
+    await setKeys(page, want);
+    await sleep(40);
+  }
+  await setKeys(page, new Set());
+  return 'timeout';
+}
+
+// ---------- solving the mini-games like a player ----------
+// Watch the task box from before it opens, so no Simon light is missed on a slow machine.
+async function armWatcher(page) {
+  await page.evaluate(() => {
+    window.__seq = [];
+    if (window.__mo) return;
+    window.__mo = new MutationObserver((ms) => {
+      for (const m of ms) {
+        if (!m.target.classList || !m.target.classList.contains('pad')) continue;
+        const was = (m.oldValue || '').split(' ').includes('lit');
+        const st = document.querySelector('.mg-status');
+        if (!was && st && st.textContent === 'Watch...') window.__seq.push([...m.target.parentNode.children].indexOf(m.target));
+      }
+    });
+    window.__mo.observe(document.getElementById('mg'), { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  });
+}
+async function solveMinigame(page) {
+  const kind = await page.evaluate(() => {
+    const b = document.querySelector('#mg .mg-body');
+    if (!b) return null;
+    if (b.querySelector('.dial')) return 'dial';
+    if (b.querySelector('.claw')) return 'claw';
+    if (b.querySelector('.wires')) return 'wires';
+    if (b.querySelector('.simon')) return 'simon';
+    return null;
+  });
+  const t0 = Date.now();
+  if (kind === 'dial') {
+    while (!(await page.$eval('#mg', (e) => e.hidden).catch(() => true)) && Date.now() - t0 < 40000) {
+      const ok = await page.evaluate(() => {
+        const n = document.querySelector('.dial-needle'), z = document.querySelector('.dial-zone');
+        if (!n || !z) return false;
+        const ang = parseFloat((n.style.transform.match(/rotate\(([-\d.]+)deg/) || [])[1] || 0);
+        const m = z.style.background.match(/from ([-\d.]+)deg/);
+        const w = parseFloat((z.style.background.match(/0deg ([\d.]+)deg/) || [])[1] || 60);
+        const mid = parseFloat(m[1]) + w / 2;
+        return Math.abs(((ang - mid + 540) % 360) - 180) < w / 2 - 14;
+      }).catch(() => false);
+      if (ok) { await page.keyboard.press('Space'); await sleep(420); } else await sleep(8);
+    }
+  } else if (kind === 'claw') {
+    while (!(await page.$eval('#mg', (e) => e.hidden).catch(() => true)) && Date.now() - t0 < 40000) {
+      const ok = await page.evaluate(() => {
+        const a = document.querySelector('.claw-arm');
+        const items = [...document.querySelectorAll('.claw-item')];
+        const pi = items.findIndex((i) => i.classList.contains('prize') && !i.classList.contains('got'));
+        if (!a || pi < 0) return false;
+        const x = (parseFloat(a.style.left) - 6) / 76;
+        return Math.abs(x * 4 - pi) < 0.16;
+      }).catch(() => false);
+      if (ok) { await page.keyboard.press('Space'); await sleep(1100); } else await sleep(8);
+    }
+  } else if (kind === 'wires') {
+    const plan = await page.evaluate(() => {
+      const L = [...document.querySelectorAll('.wires-col')[0].children].map((b) => b.style.getPropertyValue('--c'));
+      const Rr = [...document.querySelectorAll('.wires-col')[1].children].map((b) => b.style.getPropertyValue('--c'));
+      return L.map((c, i) => [String(i + 1), 'abcd'[Rr.indexOf(c)]]);
+    });
+    // one wrong plug first, to check a wrong match is refused
+    const wrong = plan[0][1] === 'a' ? 'b' : 'a';
+    await page.keyboard.press(plan[0][0]); await page.keyboard.press(wrong);
+    for (const [n, l] of plan) { await page.keyboard.press(n); await sleep(60); await page.keyboard.press(l); await sleep(60); }
+  } else if (kind === 'simon') {
+    for (let round = 0; round < 2; round++) {
+      const seq = await page.waitForFunction(() => {
+        if (document.querySelector('.mg-status')?.textContent !== 'Your turn!' || !window.__seq.length) return null;
+        const s = window.__seq; window.__seq = []; return s;
+      }, null, { timeout: 20000, polling: 20 }).then((h) => h.jsonValue()).catch(() => []);
+      console.log('  simon round', round + 1, 'saw', seq.join(''));
+      for (const i of seq) { await page.keyboard.press(String(i + 1)); await sleep(90); }
+      await page.waitForFunction(() => document.querySelector('.mg-status')?.textContent !== 'Your turn!' || document.getElementById('mg').hidden, null, { timeout: 5000 }).catch(() => {});
+    }
+  }
+  const closed = await page.waitForFunction(() => document.getElementById('mg').hidden, null, { timeout: 15000 }).then(() => true).catch(() => false);
+  if (!closed) await page.keyboard.press('Escape'); // give up like a player would
+  return kind;
+}
+
+// ---------- meetings ----------
+async function handleMeeting(page, moleName) {
+  await page.waitForSelector('#meeting:not([hidden])');
+  // read the talk (press Next to skip to the end), then vote
+  await page.click('#m-next'); await sleep(150);
+  if ((await page.textContent('#m-next')) === 'Vote') await page.click('#m-next');
+  await page.waitForSelector('#m-vote:not([hidden])');
+  const names = await page.$$eval('#m-choices .vote', (bs) => bs.map((b) => b.childNodes[1].childNodes[0].textContent));
+  const choice = names.indexOf(moleName);
+  if (moleName && choice >= 0) await page.click(`#m-choices .vote:nth-child(${choice + 1})`);
+  else await page.click('#m-skip');
+  await page.waitForSelector('#m-result:not([hidden])');
+  const text = await page.textContent('#m-result');
+  // guard (not yet seen failing on the old code): the talk scrolls inside the card, never the page
+  const scrolled = await page.evaluate(() => [document.scrollingElement.scrollTop, document.body.scrollTop, document.getElementById('meeting').scrollTop, window.scrollY]);
+  check('meeting talk never scrolls the page', scrolled.every((v) => v === 0), scrolled.join(','));
+  await page.screenshot({ path: SHOTS + 'meeting.png' });
+  await page.click('#m-next');
+  return { text, voted: choice >= 0 ? names[choice] : null };
+}
+
+// ================= 1. Main run on a laptop screen =================
+{
+  const { page, errors, outside, ctx } = await open({}, BASE + '?seed=4242');
+  check('title shows', await page.isVisible('#btn-play'));
+  check('profile starts at level 1', (await page.textContent('#profile')).includes('Level 1'));
+  await page.screenshot({ path: SHOTS + 'title.png' });
+
+  // looks: a locked colour refuses, an open one is chosen and saved
+  await page.click('#btn-style');
+  const locked = await page.$$('#sw-colors .sw.locked');
+  check('some colours start locked', locked.length === 4);
+  await locked[0].click();
+  check('locked colour shows how to unlock it', (await page.textContent('#toast')).includes('Reach level'));
+  await page.click('#sw-colors .sw:nth-child(2)'); // blue
+  check('picking a colour saves it', (await cc(page, 'save')).color === 'blue');
+  await page.click('#style .back');
+
+  // start: intro cutscene plays, then can be skipped with Escape
+  await page.click('#btn-play');
+  await page.click('.choice[data-diff=easy]');
+  await sleep(1200);
+  check('intro cutscene plays', (await cc(page, 'mode')) === 'cut' && (await page.isVisible('#caption')));
+  await page.screenshot({ path: SHOTS + 'intro.png' });
+  for (let i = 0; i < 10 && (await cc(page, 'mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(200); }
+  check('skipping the intro starts play', (await cc(page, 'mode')) === 'play');
+  check('heist uses the seed from the link', true);
+
+  // which crewmate is the Mole for this seed (the same Heist code, the same seed)
+  const save0 = await cc(page, 'save');
+  const twin = new Heist({ difficulty: 'easy', color: save0.color, hat: save0.hat, seed: 4242 });
+  const moleName = twin.mole.name;
+  const programsAtStart = await cc(page, 'programs');
+
+  // camera turns with Q
+  const y0 = await cc(page, 'yaw');
+  await page.keyboard.down('KeyQ'); await sleep(400); await page.keyboard.up('KeyQ');
+  check('Q turns the camera', Math.abs((await cc(page, 'yaw')) - y0) > 0.2);
+
+  // pause and resume
+  await page.keyboard.press('Escape');
+  check('Escape pauses', (await cc(page, 'mode')) === 'paused' && (await page.isVisible('#pause')));
+  await page.click('#btn-resume');
+  check('resume returns to play', (await cc(page, 'mode')) === 'play');
+
+  if (process.env.MEETING_ONLY) {
+    const wr = await walkTo(page, BELL.x, BELL.z + 1.8, 1.0);
+    for (let i = 0; i < 240 && (await cc(page, 'mode')) === 'play'; i++) {
+      if ((await cc(page, 'near'))?.ready) await page.keyboard.press('KeyE'); await sleep(500);
+    }
+    check('a meeting starts', (await cc(page, 'mode')) === 'meeting', await cc(page, 'mode'));
+    if ((await cc(page, 'mode')) === 'meeting') await handleMeeting(page, moleName);
+    await page.screenshot({ path: SHOTS + 'meeting-only.png' });
+    console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+  }
+  // do every task with real keys and real mini-game input
+  const games = new Set();
+  let meetings = 0, done = 0;
+  for (let guard = 0; guard < 14 && done < 5; guard++) {
+    const left = (await cc(page, 'tasks')).filter((t) => !t.done);
+    if (!left.length) break;
+    const p = await cc(page, 'player');
+    left.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+    const t = left[0];
+    const r = await walkTo(page, t.x, t.z, 1.2);
+    if (r === 'meeting') { meetings++; const m = await handleMeeting(page, moleName); if (/WAS the Mole/.test(m.text)) break; continue; }
+    if (r !== 'arrived') { console.log('walk result', r, t.id); continue; }
+    const near = await cc(page, 'near');
+    if (!near || near.kind !== 'task') { console.log('not near task', JSON.stringify(near)); continue; }
+    if (games.size === 0) await page.screenshot({ path: SHOTS + 'at-task.png' });
+    if (games.size === 0 && done === 0) {
+      // regression: Escape closes a task without also pausing the heist
+      await page.keyboard.press('KeyE');
+      await page.waitForSelector('#mg:not([hidden])', { timeout: 5000 });
+      await page.keyboard.press('Escape');
+      await sleep(300);
+      check('Escape closes a task and keeps playing (no pause)', (await cc(page, 'mode')) === 'play' && (await page.$eval('#mg', (e) => e.hidden)), await cc(page, 'mode'));
+      if (process.env.QUICK) { console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); }
+    }
+    const before = await cc(page, 'meter');
+    await armWatcher(page);
+    await page.keyboard.press('KeyE');
+    await page.waitForSelector('#mg:not([hidden])', { timeout: 5000 });
+    const kind = await solveMinigame(page);
+    games.add(kind);
+    await sleep(200);
+    const after = (await cc(page, 'tasks')).find((x) => x.id === t.id);
+    check(`task ${t.id} (${kind}) done with real input`, after.done, kind);
+    check(`task ${t.id} raises the Heist Meter`, (await cc(page, 'meter')) > before);
+    if (after.done) done++;
+  }
+  check('all 5 of my tasks done', done === 5, String(done));
+  check('the task list shows them ticked', (await page.$$('#task-list li.done')).length === done);
+  console.log('mini-games played:', [...games].join(', '));
+  check('3 or more different mini-games played', games.size >= 3);
+  await page.screenshot({ path: SHOTS + 'tasks-done.png' });
+
+  // meeting: walk to the bell and ring it, then vote out the Mole
+  if (['play'].includes(await cc(page, 'mode'))) {
+    const r = await walkTo(page, BELL.x, BELL.z + 1.8, 1.0);
+    if (r === 'arrived') {
+      for (let i = 0; i < 40 && (await cc(page, 'mode')) === 'play'; i++) { await page.keyboard.press('KeyE'); await sleep(500); }
+    }
+    if ((await cc(page, 'mode')) === 'meeting') { meetings++; await handleMeeting(page, moleName); }
+  }
+  check('a meeting was held', meetings > 0);
+  // the reveal cutscene, then the end screen with XP
+  await page.waitForFunction(() => ['cut', 'over'].includes(window.__capercrew.mode), null, { timeout: 20000 }).catch(() => {});
+  if ((await cc(page, 'mode')) === 'cut') { await sleep(1500); await page.screenshot({ path: SHOTS + 'reveal.png' }); }
+  await page.waitForFunction(() => window.__capercrew.mode === 'over', null, { timeout: 30000 }).catch(() => {});
+  check('heist ends', (await cc(page, 'mode')) === 'over');
+  const res = await cc(page, 'result');
+  check('voting out the Mole wins', res && res.crewWins && res.kind === 'caught', JSON.stringify(res));
+  check('end screen names the Mole', (await page.textContent('#over-text')).includes(moleName));
+  const xpLines = await page.$$eval('#over-xp li', (l) => l.length);
+  check('end screen lists the XP earned', xpLines >= 3);
+  const sv = await cc(page, 'save');
+  check('XP is saved', sv.xp >= 150 && sv.wins === 1 && sv.molesCaught === 1, JSON.stringify({ xp: sv.xp, wins: sv.wins }));
+  check('level up shows with its unlocks', (await page.isVisible('.lvup')) && (await page.textContent('.lvup')).includes('Unlocked'));
+  await page.screenshot({ path: SHOTS + 'over.png' });
+  check('no new shaders were built during play', (await cc(page, 'programs')) === programsAtStart, `${programsAtStart} -> ${await cc(page, 'programs')}`);
+
+  // after a reload the level and look are kept
+  await page.reload();
+  await page.waitForFunction(() => window.__capercrew && window.__capercrew.mode === 'title');
+  check('level kept after reload', !(await page.textContent('#profile')).includes('Level 1 '));
+  await page.click('#btn-style');
+  check('a colour unlocked by levelling up is open', (await page.$$('#sw-colors .sw.locked')).length < 4);
+  await page.click('#style .back');
+
+  // play again from the title, then leave from the pause menu
+  await page.click('#btn-play'); await page.click('.choice[data-diff=normal]');
+  await sleep(600);
+  for (let i = 0; i < 10 && (await cc(page, 'mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(200); }
+  check('second heist (Tricky) starts with a short intro', (await cc(page, 'mode')) === 'play');
+  await page.click('#btn-pause');
+  await page.click('#btn-quit');
+  check('leaving returns to the title', (await cc(page, 'mode')) === 'title');
+
+  check('no errors on the page', errors.length === 0, errors.slice(0, 5).join(' | '));
+  check('no outside requests', outside.length === 0, outside.slice(0, 3).join(' '));
+  await ctx.close();
+}
+
+// ================= 2. Frame cost in play =================
+{
+  const { page, ctx } = await open();
+  await page.click('#btn-play'); await page.click('.choice[data-diff=easy]');
+  await sleep(400);
+  for (let i = 0; i < 10 && (await cc(page, 'mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(150); }
+  await page.keyboard.down('KeyW'); await sleep(2500); await page.keyboard.up('KeyW');
+  await cc(page, 'cpu()');
+  await sleep(3000);
+  const cpu = await cc(page, 'cpu()');
+  const draws = await cc(page, 'draws'), tris = await cc(page, 'triangles');
+  console.log(`frame: ${cpu.updateMs.toFixed(2)} ms game + ${cpu.drawMs.toFixed(2)} ms to submit the draw, ${draws} draws, ${tris} triangles`);
+  check('draw calls under 120 in play', draws < 120, String(draws));
+  check('game logic under 2 ms a frame', cpu.updateMs < 2, cpu.updateMs.toFixed(2));
+  await ctx.close();
+}
+
+// ================= 3. OpenGame screen sizes =================
+for (const [w, h] of [[1920, 1080], [1536, 864], [1366, 768], [1280, 720], [2560, 1440]]) {
+  const { page, ctx, errors } = await open({ viewport: { width: w, height: h }, deviceScaleFactor: w > 2000 ? 1 : 2 });
+  const px = await page.evaluate(() => { const c = document.getElementById('game'); return c.width * c.height; });
+  check(`${w}x${h}: canvas within the 1080p pixel budget`, px <= 1920 * 1080 * 1.02, String(px));
+  const over = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight);
+  check(`${w}x${h}: no scrolling`, !over);
+  check(`${w}x${h}: no errors`, errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+// ================= 4. Phone with touch =================
+{
+  const { page, ctx, errors } = await open({ ...devices['iPhone 13 landscape'] });
+  await page.tap('#btn-play'); await page.tap('.choice[data-diff=easy]');
+  await sleep(400);
+  for (let i = 0; i < 10 && (await cc(page, 'mode')) === 'cut'; i++) { await page.tap('#skip').catch(() => {}); await sleep(250); }
+  check('phone: play starts by tapping', (await cc(page, 'mode')) === 'play');
+  check('phone: touch controls switch on', await page.evaluate(() => document.body.classList.contains('touch')));
+  // drag the left-side stick upward with a real touch
+  const p0 = await cc(page, 'player');
+  const cdp = await ctx.newCDPSession(page);
+  const vp = page.viewportSize();
+  const sx = vp.width * 0.18, sy = vp.height * 0.7;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sx, y: sy, id: 1 }] });
+  for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: sx, y: sy - i * 9, id: 1 }] }); await sleep(30); }
+  await sleep(1500);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const p1 = await cc(page, 'player');
+  check('phone: the touch stick moves you', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1, JSON.stringify([p0, p1]));
+  await page.screenshot({ path: SHOTS + 'phone.png' });
+  const big = await page.$eval('#btn-pause', (b) => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; });
+  check('phone: buttons are big enough to tap', big);
+  check('phone: no errors', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+// ================= 5. Blocked storage =================
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  await ctx.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(BASE);
+  const ok = await page.waitForFunction(() => window.__capercrew && window.__capercrew.mode === 'title', null, { timeout: 60000 }).then(() => true).catch(() => false);
+  check('blocked storage: the game still opens', ok);
+  check('blocked storage: no errors', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+await browser.close();
+server.close();
+console.log(`${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

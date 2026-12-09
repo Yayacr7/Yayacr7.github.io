@@ -1,0 +1,44 @@
+{
+  "title": "Caper Crew: Who's the Mole?",
+  "tagline": "A cartoon museum heist with a secret Mole in your crew.",
+  "description": "A kid-friendly 3D heist mystery. Sneak into a cartoon museum with five computer crewmates, do quick mini-game tasks to fill the Heist Meter and dodge robot guards. One crewmate is secretly the Mole, faking tasks, setting off alarms and trapping people in bubble gum. Talk it out, spot the fib and vote, or fill the meter and race to the van. Level up to unlock suits and hats. No violence.",
+  "genre": "auto",
+  "kind": "game",
+  "controls": [
+    "keyboard",
+    "mouse",
+    "gamepad"
+  ],
+  "players": "single",
+  "build": {
+    "command": "npm run build",
+    "output": "dist"
+  },
+  "achievements": [
+    {
+      "id": "first_heist",
+      "title": "First caper",
+      "description": "Finish any heist."
+    },
+    {
+      "id": "mole_catcher",
+      "title": "Mole catcher",
+      "description": "Vote out the Mole."
+    },
+    {
+      "id": "getaway",
+      "title": "Clean getaway",
+      "description": "Fill the Heist Meter and reach the van."
+    },
+    {
+      "id": "sharp_eyes",
+      "title": "Sharp eyes",
+      "description": "Win a heist without a single wrong vote."
+    },
+    {
+      "id": "level_five",
+      "title": "Detective",
+      "description": "Reach level 5."
+    }
+  ]
+}

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caper Crew: Who's the Mole?</title>
+<meta name="description" content="A cartoon museum heist with a secret Mole in your crew. Do tasks, dodge the guards, talk it out and vote.">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Caper Crew game view"></canvas>
+<div id="flash"></div>
+<div id="bars" aria-hidden="true"><i></i><i></i></div>
+<div id="caption" aria-live="polite"></div>
+
+<div id="hud" class="hidden">
+  <div id="meter-box">
+    <div id="meter-label">HEIST METER</div>
+    <div id="meter"><div id="meter-fill"></div><span id="meter-num">0%</span></div>
+  </div>
+  <div id="tasks" aria-label="Your tasks"><b>Your tasks</b><ul id="task-list"></ul></div>
+  <canvas id="minimap" width="208" height="160" aria-label="Map"></canvas>
+  <div id="alarm-box" hidden><b>ALARM!</b> Fix it at the Security panel <span id="alarm-time">50</span>s</div>
+  <div id="status-box" hidden></div>
+  <button id="action" type="button" hidden><span id="action-key">E</span><span id="action-text">Use</span></button>
+  <button id="btn-pause" type="button" aria-label="Pause">II</button>
+</div>
+<div id="toast" role="status"></div>
+<div id="fps" hidden></div>
+
+<div id="touch">
+  <div id="stick-zone"></div>
+  <div id="stick"></div>
+</div>
+
+<div id="mg" hidden></div>
+
+<div id="meeting" hidden>
+  <div class="m-card">
+    <h2 id="m-title">Huddle!</h2>
+    <div id="m-chat" aria-live="polite"></div>
+    <div id="m-vote" hidden>
+      <p class="m-ask">Who is the Mole? Tap to vote.</p>
+      <div id="m-choices"></div>
+      <button id="m-skip" type="button">Not sure (skip)</button>
+    </div>
+    <div id="m-result" hidden></div>
+    <button id="m-next" type="button" class="primary">Next</button>
+  </div>
+</div>
+
+<div id="overlay">
+  <section id="loading" class="panel title">
+    <h1 class="logo-text">CAPER<br>CREW</h1>
+    <p class="tag">Getting the museum ready...</p>
+    <div class="load-bar"><i id="load-fill"></i></div>
+  </section>
+
+  <section id="title" class="panel title" hidden>
+    <h1 class="logo-text">CAPER<br>CREW</h1>
+    <p class="tag">Who's the Mole?</p>
+    <div id="profile"></div>
+    <div class="buttons">
+      <button id="btn-play" class="primary" type="button">Play</button>
+      <button id="btn-style" type="button">My crew look</button>
+      <button id="btn-howto" type="button">How to play</button>
+      <button id="btn-settings" type="button">Settings</button>
+    </div>
+  </section>
+
+  <section id="play" class="panel" hidden>
+    <h2>Pick your heist</h2>
+    <div class="choices">
+      <button class="choice" data-diff="easy" type="button"><b>Easy</b><span>A slower Mole that tells clumsy fibs. Long alarm timer.</span></button>
+      <button class="choice" data-diff="normal" type="button"><b>Tricky</b><span>A sneaky Mole with smarter fibs. Shorter alarm timer.</span></button>
+    </div>
+    <div class="buttons row"><button class="back" type="button">Back</button></div>
+  </section>
+
+  <section id="style" class="panel" hidden>
+    <h2>My crew look</h2>
+    <p class="muted">Level up to unlock more colours and hats.</p>
+    <h3>Suit colour</h3>
+    <div id="sw-colors" class="swatches"></div>
+    <h3>Hat</h3>
+    <div id="sw-hats" class="swatches"></div>
+    <div class="buttons row"><button class="back primary" type="button">Done</button></div>
+  </section>
+
+  <section id="howto" class="panel" hidden>
+    <h2>How to play</h2>
+    <ol class="steps">
+      <li><b>Move</b> with WASD or the arrow keys (the left side of the screen on touch, the stick on a gamepad). Turn the camera with Q and R, or by dragging the screen.</li>
+      <li>Walk to a yellow <b>!</b> and press <b>E</b> (or the big button) to do a <b>task</b>. Tasks fill the <b>Heist Meter</b>.</li>
+      <li>One of your crew is secretly <b>the Mole</b>. The Mole fakes tasks, sets off alarms, swipes loot and traps crewmates in <b>bubble gum</b>.</li>
+      <li>If the <b>alarm</b> goes off, run to the Security panel and fix it before the clock runs out.</li>
+      <li>Find someone in a bubble? <b>Report</b> it. Or ring the <b>Huddle Bell</b> in the Lobby. Everyone says where they were. Spot the fib and <b>vote</b>.</li>
+      <li>Robot <b>guards</b> only see in front of them. If one catches you, you're back at the Loading Dock.</li>
+      <li>Crew wins by voting out the Mole, or by filling the meter and running to the <b>van</b>.</li>
+    </ol>
+    <div class="buttons row"><button class="back primary" type="button">Got it</button></div>
+  </section>
+
+  <section id="settings" class="panel" hidden>
+    <h2>Settings</h2>
+    <label class="row-set">Volume <input id="set-vol" type="range" min="0" max="1" step="0.05"></label>
+    <label class="row-set">Graphics
+      <select id="set-gfx"><option value="auto">Auto (keeps it smooth)</option><option value="high">High</option><option value="low">Low</option></select>
+    </label>
+    <label class="row-set"><span>Calm motion (less shaking and swooping)</span><input id="set-reduced" type="checkbox"></label>
+    <label class="row-set"><span>Show frame rate</span><input id="set-fps" type="checkbox"></label>
+    <p class="muted small">Your level and looks are saved on this device only.</p>
+    <div class="buttons row"><button class="back primary" type="button">Done</button></div>
+  </section>
+
+  <section id="pause" class="panel" hidden>
+    <h2>Paused</h2>
+    <div class="buttons">
+      <button id="btn-resume" class="primary" type="button">Keep playing</button>
+      <button id="btn-pause-howto" type="button">How to play</button>
+      <button id="btn-pause-settings" type="button">Settings</button>
+      <button id="btn-quit" type="button">Leave heist</button>
+    </div>
+  </section>
+
+  <section id="over" class="panel" hidden>
+    <h2 id="over-title">Crew wins!</h2>
+    <p id="over-text"></p>
+    <ul id="over-xp" class="xp-lines"></ul>
+    <div id="over-level"></div>
+    <div class="buttons row">
+      <button id="btn-again" class="primary" type="button">Play again</button>
+      <button id="btn-menu" type="button">Menu</button>
+    </div>
+  </section>
+</div>
+<button id="skip" type="button" hidden>Skip ▸</button>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
