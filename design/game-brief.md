@@ -1,62 +1,45 @@
-# Game Brief: Skyline Courier
+# Game Brief: Dreamrunner
 
 ## In your words
-"https://youtube.com/shorts/iFMGT48582g Is it possible for you to make me a replica of that using the stuff I sent you from earlier"
-"configure it for the website, for the replica, and so you can make the replica better"
-"Now show me the replica." · "Just watch the link."
-(The Short, "Claude Opus 5.5 Just Built This" by Understanding AI HQ, shows a 3D Spider-Man swinging on webs through a New York-like city with billboards, traffic and a third-person camera. Read from its title and preview images; the video itself was not watched.)
+"Dreamrunner is a third-person 3D adventure game where players enter different dream dimensions. ... The world of dreams is breaking apart. Different dreams are colliding ... explore these dimensions, solve puzzles, collect Dream Fragments, defeat nightmare creatures, and discover why the dream world is collapsing. ... mysterious, beautiful, adventurous, and occasionally frightening. The central gameplay idea: Every dream dimension has different rules. The player must learn those rules to survive and progress."
+"using these images." (two mood pictures: a pastel tower of stairs, arches, water channels and floating islands; a golden desert sky of floating rock islands, a sandstorm wall, a spired tower and a blue energy beam)
 
-**Pitch:** Swing through a daytime New York-style city on a wrist grapple-cable and race parcels to rooftop drop pads before the clock runs out.
+**Pitch:** Walk into broken dreams, learn each one's rule, and carry its three Dream Fragments back before the dreams collapse.
 
-**Genre:** 3D swinging / traversal racer *(inferred (strong))*
+**Genre:** 3D third-person exploration / light puzzle adventure
 
-**Controls:** WASD or arrows to run and steer, Space to jump, hold Shift or left mouse (or the Swing button on touch) to fire the cable and swing, let go to fling; mouse drag or the right stick area turns the camera. *(provisional)*
+**Controls:** WASD or arrows move, mouse looks (click the screen first), Space jumps, F or right click sends a light pulse, E holds a tether in the Amber Drift, Esc or P pauses. Phones: left stick, drag to look, Jump / Light / Tether buttons.
 
-**Question:** Is swinging between towers with momentum fun enough to replay a timed route? *(provisional)*
+**Question:** Is learning a new rule in each dream (and using it to reach the fragments) fun?
 
-**Hooks:** The cable hooks onto any real building face ahead of you; letting go at the bottom of a swing flings you faster, so a good chain of swings never touches the street. *(provisional)*
-
-**Intent:** payoff builds *(provisional: speed grows with a clean chain)*
+**Hooks:** Each dream bends one rule: doors that lead somewhere else; a storm that breathes on a clock. Its creatures follow the same rule, so learning the dream also teaches you how to beat what lives there.
 
 ## Look and references
-- Look (changed Dec 8, 2026, Yaya: "make it look like the video... fix the New York"): a realistic daytime New York-style island: hazy blue sky, long Manhattan-style grid (wide avenues, narrow streets), brick walk-ups with fire escapes and water towers, limestone and glass towers with setbacks, shops with awnings, a square lined with stacked giant screens (made-up ads), trees, yellow cabs, buses, crowds, a park, a river with a generic suspension bridge and far shores; real-time shadows and sky reflections. Courier hero stays teal and orange with a backpack and a glowing cable; every figure and texture drawn in code.
-- References: the Short (a city swing seen from behind, billboards, traffic far below); swing feel values from the genre (pendulum, release boost). Not copied: no Spider-Man, no webs, no Marvel names or costumes; the city is New York-style but no real landmark, building or brand is copied.
-- View: 3D · Camera: third person behind and above the hero, pulls back with speed.
+- The Threshold: a violet starry void, a round platform, the Dream Well and three gates.
+- The Lilac Stair (from the pastel picture): pastel pink, lavender, blue and peach blocks with stairs, arched windows, water channels and waterfalls, floating islands and cubes, soft bloom.
+- The Amber Drift (from the golden picture): low golden sun, floating rock islands over a sand sea, a turning sandstorm wall, a spired citadel on the horizon, a crackling blue tether beam.
+- Not copied: no characters, buildings, names, logos or levels from any existing game; the two pictures were used only for colour and mood and are not stored in the repo (one is a screenshot of a commercial game).
 
-## First minute
-You stand on a rooftop on a clear afternoon. A sign says hold Shift to swing. You run off the edge, hold Shift, the cable snaps to a tower ahead and you swing low over the traffic; you let go and fly up. A glowing ring on a far roof is your first drop: the arrow points to it. Hitting it starts the clock for the route.
-
-## Challenge
-From drop 2 the pads sit farther apart and higher, some across wide avenues with few tall towers, so a lazy swing drops you to the street and running costs seconds. The clock gives a par time per drop; run out and the delivery fails. Later drops need chaining three or more swings.
-
-## Core loop
-- Find the next drop pad (arrow and distance)
-- Chain swings and releases to keep speed and height
-- Touch the pad: time bonus, next pad lights up
+## The dreams and their rules
+- **The Lilac Stair:** doors never lead where they seem (3 door pairs: one loop, one to a floating isle, one from the isle to the tower top). The Hollows only move when you are not looking at them. Water channels carry you.
+- **The Amber Drift:** lighter gravity; the storm breathes every 15 s (3 s warning, 3.4 s gust west). Shelter behind a storm stone or hold your tether to a blue crystal. Sand Hollows only move during a gust.
+- **The Fault:** opens when all 6 fragments are in the Dream Well; a short reveal of why the dreams are falling (the prototype's ending).
 
 ## Goal & fail state
-- Deliver all 8 parcels; results show total time, best chain and a medal against par times saved on the device.
-- The clock hits zero: delivery failed, restart the route.
+- Collect 3 fragments in each dream (a way back appears after the third), then enter the Fault.
+- Hollows drain lucidity (5 diamonds; a fragment gives one back). At 0 you wake up and dream again from the dream's start; fragments are kept. Falling out of a dream only costs time.
 
 ## Features
-- [x] Grapple swing with pendulum physics, release fling, jump and run
-- [x] Generated city: towers, streets, billboards, moving traffic
-- [x] Third-person camera that follows speed
-- [x] 8-drop timed route with arrow, timer, chain counter
-- [x] Start, pause, fail and results screens; best times saved
+- [x] Third-person hero (hooded runner, glowing scarf, lantern), camera that avoids walls
+- [x] Hub + 2 dreams + ending, each with its own sky, light, fog, music chord
+- [x] Door pairs, water currents, gusts with shelter, tether, low gravity, moving islands
+- [x] Hollows with a rule each, light pulse to dispel them, lucidity
+- [x] Rule card on entry, dream-voice lines, pause, woke-up, ending screens
+- [x] Progress saved on the device, Continue / Start over, Graphics High/Low
 - [x] Touch controls for phones and tablets
 
-## Out of scope
-- Combat, enemies, story, missions besides the route *(later)*
-- Wall running and tricks *(later)*
-- Sound *(later)*
-
-## Keep
--
+## Out of scope (later)
+- More dreams (the colliding-dreams idea: two rule sets at once), bosses, story scenes, voice, a real map, gamepad.
 
 ## Avoid
-- Anything Spider-Man or Marvel: name, suit, webs, logos. Real New York landmarks, buildings or brands (the city is New York-style, not a copy).
-
-## Build order
-1. Swing + run in the city with the route, timer and screens.
-2. Touch controls and the tweak panel.
+- Copying any game's characters, levels or look; storing the reference pictures in the public repo.

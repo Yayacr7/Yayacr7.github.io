@@ -1,0 +1,9 @@
+# Where each file in assets/ and vendor/ came from, one entry per file.
+- path: vendor/three.js
+  origin: licensed
+  source: {product: three.js, version: "0.186.1", url: https://threejs.org}
+  licence: {id: MIT}
+  tool: "copied from prototypes/skyline-courier/vendor/three.js (esbuild bundle, one plain script for play from a file)"
+  date: 2026-12-11
+  ships: true
+# Every texture, model and sound in the game is made by code in game.js at run time.
