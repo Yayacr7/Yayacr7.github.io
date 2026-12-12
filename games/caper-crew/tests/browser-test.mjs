@@ -11,7 +11,7 @@ import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, extname } from 'node:path';
 // Note: only world.js is imported (never crew.js), so this file's map keeps
 // every door open and the walker can plan routes the game has unlocked.
-import { findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS } from '../src/world.js';
+import { findPath, sees, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS } from '../src/world.js';
 import { SUSPECT_SPOTS } from '../src/levels.js';
 
 const req = createRequire(import.meta.url);
@@ -79,6 +79,17 @@ async function walkTo(page, x, z, near = 1.0, timeout = 90000) {
     // invert the game's camera-relative mapping
     const ix = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d;
     const iy = (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d;
+    // like a careful player: wait while a patrolling guard's light would reach the next step
+    const gs = await cc(page, 'guards');
+    const ahead = { x: p.x + (dx / d) * 1.2, z: p.z + (dz / d) * 1.2 };
+    const lit = gs && gs.list.some((g) => {
+      if (g.state !== 'patrol') return false;
+      const gx = ahead.x - g.x, gz = ahead.z - g.z, gd = Math.hypot(gx, gz);
+      if (gd > gs.sight + 1.5) return false;
+      const a = Math.atan2(gx, gz) - g.heading;
+      return (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.9 || gd < 2) && sees(g.x, g.z, ahead.x, ahead.z);
+    });
+    if (lit) { await setKeys(page, new Set()); await sleep(60); continue; }
     const want = new Set();
     if (ix > 0.38) want.add('KeyD'); if (ix < -0.38) want.add('KeyA');
     if (iy > 0.38) want.add('KeyW'); if (iy < -0.38) want.add('KeyS');
