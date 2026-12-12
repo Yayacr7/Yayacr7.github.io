@@ -1001,34 +1001,38 @@ export class View {
       if (!g.visible) return;
       g.position.set(c.x, 0, c.z);
       const diff = Math.atan2(Math.sin(c.heading - v.heading), Math.cos(c.heading - v.heading));
-      v.heading += diff * Math.min(1, dt * 12);
+      const turn = diff * Math.min(1, dt * 16);
+      v.heading += turn;
       g.rotation.y = v.heading;
       const b = v.bones;
       const reduce = this.reducedMotion;
-      if (c.moving) {
-        v.phase += dt * (c.small ? 14 : 11);
-        const sn = Math.sin(v.phase);
-        b.legL.rotation.x = sn * 0.75; b.legR.rotation.x = -sn * 0.75;
-        b.armL.rotation.set(-sn * 0.8, 0, 0.12); b.armR.rotation.set(sn * 0.8, 0, -0.12);
-        b.root.position.y = Math.abs(Math.cos(v.phase)) * 0.08;
-        b.root.rotation.x = 0.08;
-        b.head.rotation.z = sn * 0.05;
-      } else if (v.work > 0) {
+      // walk amount blends smoothly with real speed, so starting, stopping and
+      // slowing down never snap the legs between two poses
+      const want = c.moving ? Math.min(1, (c.speed ?? 5) / 5) : 0;
+      v.walk = (v.walk || 0) + (want - (v.walk || 0)) * Math.min(1, dt * 14);
+      const w = v.walk;
+      // lean into the turn and forward with speed (none with reduce motion)
+      const turnRate = dt > 0 ? turn / dt : 0;
+      v.lean = (v.lean || 0) + ((reduce ? 0 : THREE.MathUtils.clamp(-turnRate * 0.035 * w, -0.16, 0.16)) - (v.lean || 0)) * Math.min(1, dt * 10);
+      if (v.work > 0 && w < 0.3) {
         v.phase += dt * 14;
         b.legL.rotation.x = b.legR.rotation.x = 0;
         b.armL.rotation.set(-1.3 + Math.sin(v.phase) * 0.25, 0, 0.2);
         b.armR.rotation.set(-1.3 - Math.sin(v.phase) * 0.25, 0, -0.2);
-        b.root.position.y = 0; b.root.rotation.x = 0;
+        b.root.position.y = 0; b.root.rotation.set(0, 0, 0);
         b.head.rotation.x = 0.25;
       } else {
-        v.phase += dt * 2;
-        b.legL.rotation.x = b.legR.rotation.x = 0;
-        const wave = v.wave > 0 ? Math.sin(this.time * 14) : 0;
-        b.armL.rotation.set(c.carrying ? -2.7 : 0, 0, 0.12 + Math.sin(v.phase) * 0.04);
-        b.armR.rotation.set(wave || c.carrying ? -2.6 : 0, 0, wave ? -0.4 + wave * 0.3 : -0.12 - Math.sin(v.phase) * 0.04);
-        b.root.position.y = reduce ? 0 : Math.sin(v.phase) * 0.02;
-        b.root.rotation.x = 0;
-        b.head.rotation.x = 0; b.head.rotation.z = 0;
+        v.phase += dt * (c.small ? 14 : 11) * Math.max(0.45, w);
+        v.idle = (v.idle || 0) + dt * 2;
+        const sn = Math.sin(v.phase), id = Math.sin(v.idle);
+        const wave = v.wave > 0 && w < 0.5 ? Math.sin(this.time * 14) : 0;
+        b.legL.rotation.x = sn * 0.75 * w; b.legR.rotation.x = -sn * 0.75 * w;
+        const carryL = c.carrying ? -2.7 : 0, carryR = c.carrying ? -2.6 : 0;
+        b.armL.rotation.set(c.carrying ? carryL : -sn * 0.8 * w, 0, 0.12 + id * 0.04 * (1 - w));
+        b.armR.rotation.set(wave ? -2.6 : c.carrying ? carryR : sn * 0.8 * w, 0, wave ? -0.4 + wave * 0.3 : -0.12 - id * 0.04 * (1 - w));
+        b.root.position.y = Math.abs(Math.cos(v.phase)) * 0.08 * w + (reduce ? 0 : id * 0.02 * (1 - w));
+        b.root.rotation.set(0.1 * w, 0, v.lean);
+        b.head.rotation.x = 0; b.head.rotation.z = sn * 0.05 * w - v.lean * 0.5;
       }
       v.wave = Math.max(0, v.wave - dt);
       v.work = Math.max(0, (v.work || 0) - dt);
@@ -1076,7 +1080,12 @@ export class View {
     } else if (mode === 'chase' && player) {
       const d = 7.2, pitch = 0.5;
       want.set(player.x + Math.sin(this.yaw) * d * Math.cos(pitch), 1.2 + d * Math.sin(pitch), player.z + Math.cos(this.yaw) * d * Math.cos(pitch));
-      look.set(player.x - Math.sin(this.yaw) * 1.6, 1.3, player.z - Math.cos(this.yaw) * 1.6);
+      // look a little ahead of where you are walking, so you see what is coming
+      const la = this.lookAhead || (this.lookAhead = new THREE.Vector2());
+      const ax = this.reducedMotion ? 0 : (player.vx || 0) * 0.22, az = this.reducedMotion ? 0 : (player.vz || 0) * 0.22;
+      la.x += (ax - la.x) * Math.min(1, dt * 3); la.y += (az - la.y) * Math.min(1, dt * 3);
+      want.x += la.x * 0.6; want.z += la.y * 0.6;
+      look.set(player.x - Math.sin(this.yaw) * 1.6 + la.x, 1.3, player.z - Math.cos(this.yaw) * 1.6 + la.y);
       rate = 9;
     } else {
       const a = this.time * 0.05;

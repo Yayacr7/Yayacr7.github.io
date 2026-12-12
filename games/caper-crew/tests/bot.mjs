@@ -63,6 +63,9 @@ export function bot(h, careful = true) {
     if (step > GRAB && !h.carrier) step = GRAB;
     if (steps[step]()) { step++; path = null; goal = null; return { mx: 0, mz: 0 }; }
     if (!path || pi >= path.length) return { mx: 0, mz: 0 };
+    // like a player holding the stick, steer straight on to the next point
+    // instead of letting go at every corner of the path
+    while (pi < path.length - 1 && Math.hypot(path[pi].x - p.x, path[pi].z - p.z) < 0.25) pi++;
     const w = path[pi];
     const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz);
     if (d < 0.25) { pi++; return { mx: 0, mz: 0 }; }

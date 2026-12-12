@@ -922,8 +922,11 @@ function frame(now) {
   const h = app.h;
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
   if (app.mode === 'play' && h && !app.hostPaused) {
-    if (keys.has('KeyQ')) view.yaw += dt * 2.2;
-    if (keys.has('KeyR')) view.yaw -= dt * 2.2;
+    // the camera turn eases in and out instead of starting and stopping dead
+    const turnWant = (keys.has('KeyQ') ? 2.4 : 0) - (keys.has('KeyR') ? 2.4 : 0);
+    app.yawV = (app.yawV || 0) + (turnWant - (app.yawV || 0)) * Math.min(1, dt * 10);
+    if (Math.abs(app.yawV) < 0.01) app.yawV = 0;
+    view.yaw += app.yawV * dt;
     const inp = moveInput();
     let left = dt;
     while (left > 1e-6 && h.phase === 'play') { const s = Math.min(1 / 30, left); h.update(s, inp); left -= s; }

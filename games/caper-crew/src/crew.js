@@ -31,6 +31,8 @@ export const CREW = [
 export const SPEED = 5.0;
 const FOLLOW_SPEED = 4.6;
 const MINI_SPEED = 5.4;
+const ACCEL = 48; // m/s each second: full speed in about 0.1 s
+const BRAKE = 140; // letting go or turning round brakes hard: you stop in 2 frames (about 9 cm), good for sneaking
 export const ALERT_TIME = 12;
 export const VAN_R = 4.2; // how close to the van counts as "in the van" // seconds guards stay extra alert after a fake gem
 
@@ -145,14 +147,34 @@ export class Heist {
     this.t += dt;
     this.alertT = Math.max(0, this.alertT - dt);
     const p = this.player;
+    // Movement with a little weight: about 0.1 s to reach full speed, a short glide
+    // when you let go, and a fast turn-around (pushing against your own motion
+    // brakes harder than speeding up). Speed comes from what really happened, so
+    // walking into a wall stops the walk instead of running in place.
     const len = Math.hypot(input.mx, input.mz);
-    if (len > 0.05) {
-      const k = Math.min(1, len), sp = p.small ? MINI_SPEED : SPEED;
-      const vx = (input.mx / len) * k * sp, vz = (input.mz / len) * k * sp;
+    const sp = p.small ? MINI_SPEED : SPEED;
+    const k = len > 0.05 ? Math.min(1, len) : 0;
+    const tx = k ? (input.mx / len) * k * sp : 0, tz = k ? (input.mz / len) * k * sp : 0;
+    const vx0 = p.vx || 0, vz0 = p.vz || 0;
+    const dvx = tx - vx0, dvz = tz - vz0, dv = Math.hypot(dvx, dvz);
+    const braking = !k || tx * vx0 + tz * vz0 < 0;
+    const rate = (braking ? BRAKE : ACCEL) * dt;
+    const f = dv > rate ? rate / dv : 1;
+    let vx = vx0 + dvx * f, vz = vz0 + dvz * f;
+    if (Math.hypot(vx, vz) > 1e-3) {
+      const x0 = p.x, z0 = p.z;
       moveBody(p, vx * dt, vz * dt);
-      p.heading = Math.atan2(vx, vz);
-      p.moving = true;
-    } else p.moving = false;
+      // keep only the speed that really moved you (a wall eats the rest)
+      const ax = (p.x - x0) / dt, az = (p.z - z0) / dt;
+      if (Math.abs(ax) < Math.abs(vx) * 0.5) vx = ax;
+      if (Math.abs(az) < Math.abs(vz) * 0.5) vz = az;
+    } else { vx = 0; vz = 0; }
+    p.vx = vx; p.vz = vz;
+    const v = Math.hypot(vx, vz);
+    p.speed = v;
+    if (k) p.heading = Math.atan2(tx, tz);
+    else if (v > 0.5) p.heading = Math.atan2(vx, vz);
+    p.moving = v > 0.4;
     p.path = null;
     if (this.followOn) this.updateFollowers(dt);
     else for (const c of this.chars) if (c !== p) c.moving = false;

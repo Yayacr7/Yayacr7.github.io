@@ -363,5 +363,22 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   check('regression: with the leader at the van, the whole crew climbs in and the heist ends', h.phase === 'over', h.chars.map((c) => dist(c, VAN).toFixed(1)).join());
 }
 
+{ // movement feel: a short speed-up and stop, quick turn-around, no running in place
+  const mk = () => { const h = new Heist({ seed: 3, difficulty: 'easy', level: 1 }); h.guards.length = 0; h.followOn = false; return h; };
+  const speedOf = (h, n, inp) => { const p = h.player, x0 = p.x, z0 = p.z; for (let i = 0; i < n; i++) h.update(1 / 60, inp); return Math.hypot(p.x - x0, p.z - z0) / (n / 60); };
+  // an open stretch of hallway to walk in
+  let h = mk(); Object.assign(h.player, { x: 5, z: 10 });
+  check('feel: the first frame of a press moves you, but not yet at full speed', (() => { const v = speedOf(h, 1, { mx: 1, mz: 0 }); return v > 0.5 && v < 4.6; })());
+  check('feel: full walking speed within 0.15 s', speedOf(h, 9, { mx: 1, mz: 0 }) > 0 && speedOf(h, 3, { mx: 1, mz: 0 }) > 4.8);
+  check('feel: letting go stops you within 0.15 s, with a short glide first', (() => { const g = speedOf(h, 1, { mx: 0, mz: 0 }); speedOf(h, 9, { mx: 0, mz: 0 }); const end = speedOf(h, 2, { mx: 0, mz: 0 }); return g > 0.3 && end < 0.05 && !h.player.moving; })());
+  h = mk(); Object.assign(h.player, { x: 5, z: 10 });
+  speedOf(h, 30, { mx: 1, mz: 0 });
+  check('feel: turning right round takes under 0.2 s', (() => { const p = h.player; for (let i = 0; i < 12; i++) h.update(1 / 60, { mx: -1, mz: 0 }); return (p.vx || 0) < -2; })());
+  // walking straight into the outside wall: you stop, you do not run in place
+  h = mk(); Object.assign(h.player, { x: 5, z: 10 });
+  for (let i = 0; i < 60 * 8; i++) h.update(1 / 60, { mx: 0, mz: -1 });
+  check('feel: pushing into a wall stops the walk (no running in place)', !h.player.moving && Math.hypot(h.player.vx || 0, h.player.vz || 0) < 0.3);
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
