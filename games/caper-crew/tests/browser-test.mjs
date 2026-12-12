@@ -234,6 +234,10 @@ async function solveMinigame(page) {
   check('resume returns to play', (await cc(page, 'mode')) === 'play');
 
   const state = () => cc(page, 'state');
+  // The real-key walker is not a stealth player and software rendering runs the
+  // game slowly, so guards stop seeing for this whole-heist walk. Guards and
+  // catching are checked in tests/logic-test.mjs (and on Tricky below).
+  await page.evaluate(() => window.__capercrew.calmGuards(true));
   const as = async (key, name) => { await page.keyboard.press(key); await sleep(120); return (await cc(page, 'player')).name === name; };
   // walk there, retrying after a guard sends the kid back to the van
   async function reach(pt, near = 0.9) {

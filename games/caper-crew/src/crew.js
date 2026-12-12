@@ -255,7 +255,7 @@ export class Heist {
 
   // Can this guard see this kid right now?
   spots(g, c) {
-    if (this.phase !== 'play') return false;
+    if (this.phase !== 'play' || this.testCalm) return false; // testCalm: only the browser test's whole-heist walk sets it
     // On Easy, a crewmate standing still (not the one you control) is hiding.
     if (this.easy && c !== this.player && !c.moving) return false;
     const range = this.sight() - (c.small ? 0.8 : 0);
