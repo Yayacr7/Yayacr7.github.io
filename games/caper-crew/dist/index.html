@@ -16,7 +16,7 @@
 
 <div id="hud" class="hidden">
   <div id="crew-bar" aria-label="Your crew"></div>
-  <div id="tasks" aria-label="Goal and clues"><b id="goal-text">Goal</b><ul id="task-list"></ul></div>
+  <div id="tasks" aria-label="Goal and clues" aria-live="polite"><span id="goal-step">Step 1</span><b id="goal-text">Goal</b><p id="goal-who" hidden></p><ul id="task-list"></ul></div>
   <canvas id="minimap" width="208" height="160" aria-label="Map"></canvas>
   <div id="alarm-box" hidden><b>GUARDS ON ALERT!</b> They see further for <span id="alarm-time">12</span>s</div>
   <div id="status-box" hidden></div>
@@ -99,16 +99,20 @@
   <section id="howto" class="panel" hidden>
     <h2>How to play</h2>
     <ol class="steps">
-      <li><b>Move</b> with WASD or the arrow keys (the left side of the screen on touch, the stick on a gamepad). Turn the camera with Q and R, or by dragging the screen.</li>
-      <li>You have a crew of three. <b>Switch</b> with 1, 2 and 3 (or Tab, or tap their cards at the top). <b>Pip</b> picks locks, <b>Byte</b> hacks the Security computer, and little <b>Mini</b> crawls through vents.</li>
-      <li>Walk up to something and press <b>E</b> (or the big button). The button says who can do it.</li>
-      <li>Byte's hack turns off the hallway <b>lasers</b> and the <b>gem camera</b>. Grab a gem while the camera is on and you are sent back to the van.</li>
-      <li>Find the three <b>clue notes</b> (blue <b>?</b>). Only one of the four gems fits all three clues. Grab a fake one and the guards go on alert.</li>
-      <li>Robot <b>guards</b> only see in front of them. If one catches a kid, that kid goes back to the van.</li>
-      <li>Press <b>F</b> to make the crew follow you. Win by getting the real gem and all three kids to the <b>van</b>.</li>
-      <li>One of the <b>museum staff</b> in the Lobby swapped the gems. Ask all four where they were (E), and collect the <b>camera log pages</b> (from Byte's hack and with the clue notes). After the getaway, name the one whose room the log shows was <b>EMPTY</b>.</li>
-      <li>Five heists, each with a new trick, and an ending after the fifth. The <b>daily heist</b> is the same for everyone each day, with 3 challenges for extra XP.</li>
+      <li><b>Follow the glowing arrows</b> on the floor. They always lead to your next step, shown at the top left.</li>
+      <li><b>Press E</b> (or the big button) when it shows up. Your crew follows you, and the right kid steps in by themselves: <b>Pip</b> picks locks, <b>Byte</b> hacks, little <b>Mini</b> crawls through vents.</li>
+      <li><b>Stay out of the guards' light.</b> A caught kid goes back to the van. Nobody gets hurt.</li>
+      <li><b>Read the 3 blue ? clues</b>, grab the one gem that fits them all, and run to the van. That's it!</li>
     </ol>
+    <details class="more-help"><summary>More (keys, bonus case, daily heist)</summary>
+      <ul class="small">
+        <li>Move: WASD or arrows (left side of the screen on touch, the stick on a gamepad). Turn the camera: Q and R, or drag.</li>
+        <li>Switch kids yourself: 1, 2, 3 or Tab. F: crew waits here / follows you.</li>
+        <li>A fake gem sets the guards on alert. Grabbing while the gem camera is on sends you back to the van, so Byte hacks it first.</li>
+        <li>Bonus case: one of the 4 staff in the Lobby swapped the gems. Ask each where they were and collect the camera log pages. After the getaway, name the one whose room the log shows was EMPTY.</li>
+        <li>Five heists, each with a new trick, and an ending. The daily heist is the same for everyone each day, with 3 challenges for extra XP.</li>
+      </ul>
+    </details>
     <div class="buttons row"><button class="back primary" type="button">Got it</button></div>
   </section>
 

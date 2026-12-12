@@ -257,7 +257,17 @@ async function solveMinigame(page) {
     return 'done';
   }
 
-  // 1. Byte can't pick the Security lock: the button says so and nothing opens
+  // 0. A new player is guided: the crew follows, and arrows on the floor lead the way
+  check('the crew follows you from the start', (await state()).followOn && (await page.textContent('#follow-text')).includes('follow'));
+  await sleep(400);
+  check('glowing arrows on the floor lead to the first step', (await cc(page, 'trailArrows')) > 0, String(await cc(page, 'trailArrows')));
+  const aim = await cc(page, 'trailAim');
+  check('regression: the floor arrows point along the path, not back at you', aim !== null && aim > 0.9, String(aim));
+  check('the goal box says who does the step', (await page.textContent('#goal-who')).includes('Pip'));
+  await page.keyboard.press('KeyF'); await sleep(100);
+  check('F makes the crew wait', !(await state()).followOn && (await page.textContent('#follow-text')).includes('wait'));
+
+  // 1. Byte can't pick the Security lock and Pip is far away: the button says so and nothing opens
   check('2 switches to Byte', await as('Digit2', 'Byte'));
   const rb = await reach(DOORS[2].spot);
   const nb = await cc(page, 'near');
@@ -270,10 +280,17 @@ async function solveMinigame(page) {
   check('pressing E as Byte explains who can do it, and the door stays shut', (await page.textContent('#toast')).includes('Only Pip') && !(await state()).doors.security);
   await page.screenshot({ path: SHOTS + 'locked-door.png' });
 
-  // 2. Pip picks it (the dial mini-game, with real keys)
-  check('1 switches to Pip', await as('Digit1', 'Pip'));
+  // 2. F: the crew comes over; once Pip is close, E makes Pip step in and pick it (dial, real keys)
+  await page.keyboard.press('KeyF'); await sleep(100);
+  for (let i = 0; i < 60; i++) {
+    const cr = await cc(page, 'crew'), pl = await cc(page, 'player');
+    if (Math.hypot(cr[0].x - pl.x, cr[0].z - pl.z) < 4) break;
+    await sleep(250);
+  }
+  check('with Pip close by, the button says Pip will do it', (await page.textContent('#action-text')).includes('Pip:'), await page.textContent('#action-text'));
   await reach(DOORS[2].spot);
   const r1 = await act('lock');
+  check('E as Byte: Pip steps in (you now play Pip)', (await cc(page, 'player')).name === 'Pip');
   check('Pip picks the Security lock with the dial', r1 === 'mg:dial' && (await state()).doors.security, r1);
   check('regression: picking Security leaves the Gem Gallery locked', !(await state()).doors.gallery);
 
@@ -307,7 +324,7 @@ async function solveMinigame(page) {
   const s5 = await state();
   check('all three clues found', s5.found.every(Boolean));
   check('exactly one gem fits all three clues', s5.candidates.length === 1 && s5.candidates[0] === s5.real, JSON.stringify(s5.candidates));
-  check('the clue list shows the one gem that fits', (await page.textContent('#task-list')).includes('still fit'));
+  check('the clue list shows the one gem that fits', /still fit|The real gem/.test(await page.textContent('#task-list')));
   await reach(VENTS[3], 0.6);
   await act('vent');
 
@@ -341,8 +358,8 @@ async function solveMinigame(page) {
   check('Pip\'s crew card shows the gem', await page.$eval('#crew-bar .crew-card:nth-child(1)', (b) => b.classList.contains('gem')));
 
   // 7. F: the crew follows; everyone to the van
-  await page.keyboard.press('KeyF'); await sleep(100);
-  check('F makes the crew follow', (await state()).followOn && (await page.textContent('#follow-text')).includes('follow'));
+  if (!(await state()).followOn) { await page.keyboard.press('KeyF'); await sleep(100); }
+  check('the crew follows you to the van', (await state()).followOn && (await page.textContent('#follow-text')).includes('follow'));
   const before = (await cc(page, 'crew')).map((c) => [c.x, c.z]);
   await reach({ x: VAN.x + 0.6, z: VAN.z + 1.2 }, 0.6);
   const moved = (await cc(page, 'crew')).map((c, i) => Math.hypot(c.x - before[i][0], c.z - before[i][1]));

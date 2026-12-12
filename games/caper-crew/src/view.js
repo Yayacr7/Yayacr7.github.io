@@ -602,6 +602,22 @@ export class View {
       this.scene.add(s);
       this.markers.push(s);
     }
+    // the glowing arrow trail on the floor from you to the next step
+    {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0.62); sh.lineTo(0.5, -0.06); sh.lineTo(0.2, -0.06); sh.lineTo(0.2, -0.5);
+      sh.lineTo(-0.2, -0.5); sh.lineTo(-0.2, -0.06); sh.lineTo(-0.5, -0.06); sh.closePath();
+      const g = new THREE.ShapeGeometry(sh);
+      g.rotateX(-Math.PI / 2); // face up; the tip now points to -z
+      g.rotateY(Math.PI); // tip to +z, the way the path goes
+      this.trailMax = 16;
+      this.trail = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }), this.trailMax);
+      this.trail.count = 0;
+      this.trail.frustumCulled = false;
+      this.trail.renderOrder = 2;
+      this.scene.add(this.trail);
+      this.trailM = new THREE.Matrix4(); this.trailQ = new THREE.Quaternion(); this.trailS = new THREE.Vector3(); this.trailP = new THREE.Vector3(); this.trailUp = new THREE.Vector3(0, 1, 0);
+    }
     this.clueMarks = CLUE_SPOTS.map((c) => {
       const m = labelSprite('?', '#7fe7ff', 1.3);
       m.scale.set(1.1, 1.1, 1);
@@ -920,9 +936,40 @@ export class View {
       m.visible = !!tk;
       if (tk) m.position.set(tk.x, 2.6 + Math.sin(t * 3 + i) * 0.18, tk.z);
     });
+    this.drawTrail(opts.trail, t);
     this.updateFx(dt);
     this.updateCamera(h, dt, opts);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  // Arrows every 1.2 m along the path (skipping the first metre under your
+  // feet), pointing the way, with a soft wave running toward the goal.
+  drawTrail(pts, t) {
+    const tr = this.trail;
+    let n = 0;
+    if (pts && pts.length > 1) {
+      const step = 1.5;
+      let carry = 1.6;
+      for (let i = 1; i < pts.length && n < this.trailMax; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
+        if (len < 1e-3) continue;
+        const yaw = Math.atan2(dx, dz);
+        let d = carry;
+        while (d <= len && n < this.trailMax) {
+          const wave = this.reducedMotion ? 1 : 0.8 + 0.28 * Math.max(0, Math.sin(t * 5 - n * 0.7));
+          this.trailP.set(a.x + (dx * d) / len, 0.06, a.z + (dz * d) / len);
+          this.trailQ.setFromAxisAngle(this.trailUp, yaw);
+          this.trailS.set(wave, 1, wave);
+          tr.setMatrixAt(n++, this.trailM.compose(this.trailP, this.trailQ, this.trailS));
+          d += step;
+        }
+        carry = d - len;
+      }
+    }
+    tr.count = n;
+    tr.visible = n > 0;
+    if (n) tr.instanceMatrix.needsUpdate = true;
   }
 
   drawCrew(h, dt, opts) {

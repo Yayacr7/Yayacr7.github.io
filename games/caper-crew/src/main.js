@@ -3,7 +3,7 @@
 import { og } from '@opengamehq/sdk';
 import manifest from '../opengame.json';
 import { Heist, COLORS, HATS, HAT_NAMES, VAN_R } from './crew.js';
-import { GW, GH, walk, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, KEYPAD } from './world.js';
+import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, KEYPAD } from './world.js';
 import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, heistScore } from './levels.js';
 import { View } from './view.js';
 import { Sound } from './audio.js';
@@ -217,59 +217,70 @@ function setFollowButton() {
   $('follow-text').textContent = on ? 'Crew: follow me' : 'Crew: wait here';
 }
 
-// The next step, in plain words, and where it is (for the ! markers).
+// The next step, in plain words and short, and where it is (for the ! markers
+// and the glowing trail). `who` is the kid who does it (0 Pip, 1 Byte, 2 Mini).
+// The staff case is a bonus: it is never a step you must do.
 function nextGoal(h) {
   const left = h.clueSpots.map((c, i) => (h.found[i] ? null : c.room)).filter(Boolean);
-  if (h.carrier) return { text: `${h.carrier.name} has the real gem! Get all three kids to the van. Press F so the crew follows you.`, marks: [VAN] };
-  if (!h.doors.security) return { text: 'Pip (1): pick the lock on the Security door, at the west end of the hallway.', marks: [DOORS[2].spot] };
-  if (h.lasersOn) return { text: 'Byte (2): hack the Security computer. It turns off the lasers and the gem camera, and prints a camera log page.', marks: [TERMINAL] };
+  if (h.carrier) return { step: 'Last step', text: 'You have the real gem! Run to the van with your crew.', marks: [VAN] };
+  if (!h.doors.security) return { step: 'Step 1', text: 'Open the Security door.', who: 0, marks: [DOORS[2].spot] };
+  if (h.lasersOn) return { step: 'Step 2', text: 'Hack the Security computer. It turns off the lasers and the gem camera.', who: 1, marks: [TERMINAL] };
   const vaultIn = h.level.gemRoom === 'vault';
   const needVault = left.includes('vault') || vaultIn;
   if (needVault && !h.doors.vault) {
-    if (h.vaultPicked) return { text: 'Double lock! Byte (2): hack the Vault keypad next to the door.', marks: [KEYPAD] };
-    return { text: 'Pip (1): pick the Vault door lock.' + (h.level.vaultHack ? ' It has a second lock: Byte hacks its keypad.' : ''), marks: [DOORS[1].spot] };
+    if (h.vaultPicked) return { step: 'Step 3', text: 'Double lock! Hack the keypad next to the Vault door.', who: 1, marks: [KEYPAD] };
+    return { step: 'Step 3', text: 'Open the Vault door.' + (h.level.vaultHack ? ' It has two locks.' : ''), who: 0, marks: [DOORS[1].spot] };
   }
   if (left.length) {
-    const tips = { vault: 'the Vault', dino: 'the Dino Hall', art: 'the Art Wing (only Mini, through the Lobby vent)', gallery: 'the Gem Gallery (Pip opens it)' };
     const marks = [];
-    if (left.includes('gallery') && !h.doors.gallery) marks.push(DOORS[0].spot);
-    if (left.includes('art')) marks.push(VENTS[2]);
+    let who;
+    if (left.includes('gallery') && !h.doors.gallery) { marks.push(DOORS[0].spot); who = 0; }
+    if (left.includes('art')) { marks.push(VENTS[2]); if (left.length === 1) who = 2; }
     h.clueSpots.forEach((c, i) => { if (!h.found[i] && c.room !== 'art' && (c.room !== 'gallery' || h.doors.gallery)) marks.push(c); });
-    return { text: `Find the blue ? clue notes: ${left.map((r) => tips[r]).join(', ')}.`, marks };
+    const found = 3 - left.length;
+    return { step: 'Clues', text: `Find the blue ? clue notes (${found} of 3 found). They tell you which gem is real.` + (left.includes('art') ? ' One is in the Art Wing: only Mini fits through the Lobby vent.' : ''), who, marks };
   }
-  const notAsked = h.suspects.filter((sp) => !h.talked[sp.i]);
-  if (notAsked.length) return { text: `Ask the museum staff in the Lobby where they were at 9 pm (${4 - notAsked.length} of 4 asked). One of them swapped the gems!`, marks: notAsked.map((sp) => SUSPECT_SPOTS[sp.i]) };
-  if (!vaultIn && !h.doors.gallery) return { text: 'Pip (1): pick the Gem Gallery door. Then grab the gem that fits every clue.', marks: [DOORS[0].spot] };
-  return { text: `Grab the gem that fits all three clues${vaultIn ? ' (in the Vault)' : ''}!`, marks: h.candidates.map((i) => h.gemSpots[i]) };
+  if (!vaultIn && !h.doors.gallery) return { step: 'Almost there', text: 'Open the Gem Gallery door.', who: 0, marks: [DOORS[0].spot] };
+  const one = h.candidates.length === 1 ? h.gems[h.candidates[0]] : null;
+  return { step: 'Grab it', text: one ? `Grab gem ${one.num}: it is the only one that fits all three clues.` : 'Grab the gem that fits all three clues.', marks: h.candidates.map((i) => h.gemSpots[i]) };
 }
 function renderGoal() {
   const h = app.h;
   const g = nextGoal(h);
   app.goal = g;
-  $('goal-text').textContent = g.text;
+  const doer = g.who !== undefined ? h.chars[g.who] : null;
+  const key = JSON.stringify([g.text, g.who, h.active, h.found, h.candidates, h.talked, h.pagesFound]);
   const ul = $('task-list');
-  const key = JSON.stringify([g.text, h.found, h.candidates, h.talked, h.pagesFound]);
   if (ul.dataset.key === key) return;
   ul.dataset.key = key;
+  $('goal-step').textContent = g.step;
+  $('goal-text').textContent = g.text;
+  const who = $('goal-who');
+  who.hidden = !doer;
+  if (doer) {
+    const mine = g.who === h.active;
+    who.textContent = mine ? `${doer.name} can do this. Follow the glowing arrows.` : `${doer.name}'s job: walk there and press E, ${doer.name} steps in. (Or press ${g.who + 1}.)`;
+  } else who.textContent = '';
   ul.innerHTML = '';
-  h.clues.forEach((c, i) => {
+  const anyClue = h.found.some(Boolean);
+  if (anyClue) {
+    h.clues.forEach((c, i) => {
+      if (!h.found[i]) return;
+      const li = document.createElement('li');
+      li.className = 'clue done-clue';
+      li.textContent = c.text;
+      ul.append(li);
+    });
+    const fits = h.candidates.map((i) => `${h.gems[i].num} (${h.gems[i].color.name}, ${h.gems[i].stand.name})`);
     const li = document.createElement('li');
-    li.className = 'clue' + (h.found[i] ? ' done-clue' : '');
-    li.textContent = h.found[i] ? c.text : 'Clue ' + (i + 1) + ': not found yet';
-    if (!h.found[i]) li.style.color = 'var(--muted)';
+    li.className = 'fits';
+    li.textContent = h.candidates.length === 1 ? `The real gem: ${fits[0]}` : `Gems that still fit: ${fits.join(', ')}`;
     ul.append(li);
-  });
-  const fits = h.candidates.map((i) => {
-    const g2 = h.gems[i];
-    return `${g2.num} (${g2.color.name}, ${g2.stand.name})`;
-  });
-  const li = document.createElement('li');
-  li.className = 'fits';
-  li.textContent = `Gems that still fit: ${fits.join(', ')}`;
-  ul.append(li);
+  }
+  const asked = h.talked.filter(Boolean).length;
   const cs = document.createElement('li');
-  cs.className = 'fits';
-  cs.textContent = `Case: ${h.talked.filter(Boolean).length} of 4 staff asked · ${h.pagesFound.filter(Boolean).length} of ${h.pagesFound.length} camera log page${h.pagesFound.length > 1 ? 's' : ''} found`;
+  cs.className = 'bonus';
+  cs.textContent = asked ? `Bonus case: ${asked} of 4 staff asked · ${h.pagesFound.filter(Boolean).length} of ${h.pagesFound.length} camera log page${h.pagesFound.length > 1 ? 's' : ''}` : 'Bonus: the 4 staff in the Lobby know who swapped the gems.';
   ul.append(cs);
 }
 
@@ -338,7 +349,7 @@ function beginPlay() {
   $('hud').classList.remove('hidden');
   show(null);
   minimapStatic = null;
-  toast('Follow the goal at the top left. Switch kids with 1, 2 and 3.', 'gold', 3.6);
+  toast(`Follow the glowing arrows on the floor. ${document.body.classList.contains('touch') ? 'Tap' : 'Press E or tap'} the big button when it shows.`, 'gold', 4);
 }
 
 // ---------------- Game over ----------------
@@ -535,6 +546,7 @@ function handleEvents() {
         markCrew();
         break;
       }
+      case 'stepin': break;
       case 'follow': setFollowButton(); toast(e.on ? 'Crew: follow me!' : 'Crew: wait here.', '', 1.6); sound.play('click'); break;
       case 'unlocked': sound.play('fixed'); view.addShake(0.15); toast(`Click! The ${DOORS.find((d) => d.id === e.id).name.replace(' door', '')} door is open.`, 'green'); { const d = DOORS.find((x) => x.id === e.id); view.spark(d.x + d.w / 2, 1.4, d.z + 0.5, 0xffd23f, 26, 3, 1); } break;
       case 'hacked': sound.play('fixed'); flash(0.25); toast('Hacked! The lasers and the gem camera are off. A camera log page printed out: ' + e.page.map(logLine).join(' '), 'green', 5); view.spark(TERMINAL.x, 1.5, TERMINAL.z - 1, 0x3fe0ff, 30, 3, 1); break;
@@ -590,10 +602,18 @@ async function doAction() {
   if (!near) return;
   if (!near.ok) {
     const g = near.kind === 'lock' ? 'lock' : near.kind === 'hack' || near.kind === 'keypad' ? 'hack' : 'vent';
-    const what = { lock: 'can pick this lock', hack: 'can hack this computer', vent: 'is small enough for vents' }[g];
-    toast(`Only ${WHO[g]} ${what}. Press ${KEYOF[g]} to switch.`, '', 2.6);
-    sound.play('click');
-    return;
+    // the right kid is close by: they step in and do it
+    if (h.handOff(KEYOF[g] - 1)) {
+      handleEvents();
+      toast(`${WHO[g]} steps in!`, '', 1.4);
+      near = h.nearby();
+      if (!near || !near.ok) return;
+    } else {
+      const what = { lock: 'can pick this lock', hack: 'can hack this computer', vent: 'is small enough for vents' }[g];
+      toast(`Only ${WHO[g]} ${what}. ${WHO[g]} is too far away: press ${KEYOF[g]} to switch, or F so the crew follows you.`, '', 3.2);
+      sound.play('click');
+      return;
+    }
   }
   const mg = { lock: { name: 'Pick the lock', game: 'dial' }, hack: { name: 'Hack the computer', game: 'wires' }, keypad: { name: 'Hack the keypad', game: 'simon' }, gem: { name: 'Grab the gem', game: 'claw' } }[near.kind];
   if (mg && !(near.kind === 'gem' && near.camera)) {
@@ -637,15 +657,42 @@ function updateHud(dt) {
     let label;
     // each label is worked out only for the kind that is near (a gem label
     // needs near.gem, a talk label needs near.who)
-    if (!near.ok) label = { lock: 'Locked: Pip', hack: 'Byte\'s job', keypad: 'Byte\'s job', vent: 'Only Mini fits' }[k];
+    if (!near.ok) {
+      const g = k === 'lock' ? 'lock' : k === 'vent' ? 'vent' : 'hack';
+      const kid = h.chars[KEYOF[g] - 1];
+      const close = Math.hypot(kid.x - h.player.x, kid.z - h.player.z) <= 6;
+      label = close ? { lock: 'Pip: pick lock', hack: 'Byte: hack', keypad: 'Byte: hack keypad', vent: 'Mini: crawl in' }[k] : { lock: 'Locked: Pip', hack: 'Byte\'s job', keypad: 'Byte\'s job', vent: 'Only Mini fits' }[k];
+      near.close = close;
+    }
     else if (k === 'talk') label = `Ask ${h.suspects[near.who].name}${near.again ? ' again' : ''}`;
     else if (k === 'gem') label = near.camera ? `Grab ${near.gem.num} (camera ON!)` : `Grab gem ${near.gem.num}`;
     else label = { lock: 'Pick lock', hack: 'Hack', keypad: 'Hack keypad', vent: 'Crawl in', clue: 'Read clue' }[k];
     $('action-text').textContent = label;
-    a.className = !near.ok ? 'off' : k === 'gem' && near.camera ? 'fix' : '';
+    a.className = !near.ok && !near.close ? 'off' : k === 'gem' && near.camera ? 'fix' : '';
   }
   mapT -= dt;
   if (mapT <= 0) { mapT = 0.1; drawMinimap(); }
+}
+
+// ---------------- The arrow trail ----------------
+// A walkable path from the kid you control to the nearest next-step marker,
+// worked out 4 times a second (the map is small, so this is cheap).
+let trailT = 0;
+function updateTrail(dt) {
+  trailT -= dt;
+  if (trailT > 0) return;
+  trailT = 0.25;
+  const h = app.h, p = h.player, marks = (app.goal && app.goal.marks) || [];
+  let best = null, bestLen = Infinity;
+  for (const m of marks) {
+    if (Math.hypot(m.x - p.x, m.z - p.z) < 1.6) continue; // already there
+    const path = findPath(p.x, p.z, m.x, m.z);
+    if (!path) continue;
+    let len = 0, prev = p;
+    for (const q of path) { len += Math.hypot(q.x - prev.x, q.z - prev.z); prev = q; }
+    if (len < bestLen) { bestLen = len; best = [{ x: p.x, z: p.z }, ...path]; }
+  }
+  app.trail = best;
 }
 
 // ---------------- Minimap ----------------
@@ -898,8 +945,10 @@ function frame(now) {
   // while a mini-game is open the 3D scene behind it is drawn only every 4th
   // frame, so the mini-game itself stays smooth on a weak laptop
   app.mgSkip = app.mode === 'minigame' ? ((app.mgSkip || 0) + 1) % 4 : 0;
+  if (h && app.mode === 'play') updateTrail(dt); else app.trail = null;
   if (app.mgSkip === 0) view.draw(h, dt, {
     marks: h && app.mode === 'play' && app.goal ? app.goal.marks : [],
+    trail: app.trail,
     showYou: app.mode === 'cut' || app.mode === 'ending',
     hideCrew: app.vanDrive !== undefined && app.vanDrive > 0.3,
   });
@@ -931,6 +980,21 @@ window.__capercrew = {
   calmGuards(on = true) { if (app.h) app.h.testCalm = !!on; },
   get guards() { return app.h ? { calm: !!app.h.testCalm, sight: app.h.sight(), list: app.h.guards.map((g) => ({ x: g.x, z: g.z, heading: g.heading, state: g.state })) } : null; },
   get goal() { return app.goal ? app.goal.text : ''; },
+  get goalWho() { return app.goal ? app.goal.who : undefined; },
+  get trail() { return app.trail ? app.trail.length : 0; },
+  get trailArrows() { return view.trail.count; },
+  // how well the first floor arrow points along the path (1 = exactly, -1 = backwards)
+  get trailAim() {
+    const t = app.trail; if (!t || view.trail.count < 1) return null;
+    const m = new view.trail.instanceMatrix.array.constructor(16); m.set(view.trail.instanceMatrix.array.subarray(0, 16));
+    // the arrow's tip (its point furthest from the middle), turned into the world
+    const pos = view.trail.geometry.attributes.position;
+    let tx = 0, tz = 0, best = -1;
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), d = x * x + z * z; if (d > best) { best = d; tx = x; tz = z; } }
+    const fx = m[0] * tx + m[8] * tz, fz = m[2] * tx + m[10] * tz, fl = Math.hypot(fx, fz) || 1;
+    const a = t[0], b = t[1], dl = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return (fx / fl) * ((b.x - a.x) / dl) + (fz / fl) * ((b.z - a.z) / dl);
+  },
   get yaw() { return view.yaw; },
   get result() { return app.h ? app.h.result : null; },
   get save() { return JSON.parse(JSON.stringify(save)); },
@@ -955,7 +1019,7 @@ function boot() {
   view.setHeist(warmH);
   warmH.alertT = 5;
   view.camMode = 'chase';
-  view.draw(warmH, 0.016, { marks: GEM_SPOTS.concat(CLUE_SPOTS, [TERMINAL, VAN]) });
+  view.draw(warmH, 0.016, { marks: GEM_SPOTS.concat(CLUE_SPOTS, [TERMINAL, VAN]), trail: [{ x: VAN.x, z: VAN.z }, { x: VAN.x + 6, z: VAN.z }] });
   view.setShadows(false); view.warm();
   view.setShadows(true); view.warm();
   view.camMode = 'orbit';

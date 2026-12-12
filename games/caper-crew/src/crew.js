@@ -96,7 +96,7 @@ export class Heist {
     this.cameraOn = true;
     this.alertT = 0;
     this.active = 0;
-    this.followOn = false;
+    this.followOn = true; // the crew follows you from the start (F makes them wait)
 
     const pick = COLORS.find((c) => c.id === opts.color) || COLORS[5];
     const used = new Set([pick.id]);
@@ -334,6 +334,21 @@ export class Heist {
     this.active = i;
     this.stats.swaps++;
     this.emit('swap', { who: i });
+    return true;
+  }
+  // "Step in": the kid who has the right gadget swaps places with you and
+  // you control them, if they are close by (following you). Returns true if
+  // it worked. The two spots swapped are both places a kid already stands.
+  handOff(i, reach = 6) {
+    if (this.phase !== 'play' || i === this.active || !this.chars[i]) return false;
+    const p = this.player, k = this.chars[i];
+    if (Math.hypot(k.x - p.x, k.z - p.z) > reach) return false;
+    const px = p.x, pz = p.z, ph = p.heading;
+    p.x = k.x; p.z = k.z;
+    k.x = px; k.z = pz; k.heading = ph;
+    k.path = null; p.path = null;
+    if (!this.switchTo(i)) return false;
+    this.emit('stepin', { who: i });
     return true;
   }
   cycle(d = 1) { return this.switchTo((this.active + d + 3) % 3); }
