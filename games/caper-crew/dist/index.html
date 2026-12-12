@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caper Crew: The Real Gem</title>
+<meta name="claude:search" content="A kid-friendly 3D cartoon heist game. Switch between three kids with different gadgets (Pip picks locks, Byte hacks the security computer, little Mini crawls through vents) to sneak past robot guards in a museum, find three clue notes, work out which of four gems is the real one, ask the museum staff where they were, name who swapped the gems, and get the whole crew back to the van. Five heists with an ending, a daily heist with challenges and a score. No violence and no way to lose.">
+<meta name="description" content="A cartoon museum heist. Swap between three kids with different gadgets, sneak past robot guards, use the clues to find the real gem and get to the van.">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Caper Crew game view"></canvas>
+<div id="flash"></div>
+<div id="bars" aria-hidden="true"><i></i><i></i></div>
+<div id="caption" aria-live="polite"></div>
+
+<div id="hud" class="hidden">
+  <div id="crew-bar" aria-label="Your crew"></div>
+  <div id="tasks" aria-label="Goal and clues"><b id="goal-text">Goal</b><ul id="task-list"></ul></div>
+  <canvas id="minimap" width="208" height="160" aria-label="Map"></canvas>
+  <div id="alarm-box" hidden><b>GUARDS ON ALERT!</b> They see further for <span id="alarm-time">12</span>s</div>
+  <div id="status-box" hidden></div>
+  <button id="btn-follow" type="button"><span id="follow-text">Crew: wait here</span><span class="key">F</span></button>
+  <button id="action" type="button" hidden><span id="action-key">E</span><span id="action-text">Use</span></button>
+  <button id="btn-pause" type="button" aria-label="Pause">II</button>
+</div>
+<div id="toast" role="status"></div>
+<div id="fps" hidden></div>
+
+<div id="touch">
+  <div id="stick-zone"></div>
+  <div id="stick"></div>
+</div>
+
+<div id="mg" hidden></div>
+
+<div id="overlay">
+  <section id="loading" class="panel title">
+    <h1 class="logo-text">CAPER<br>CREW</h1>
+    <p class="tag">Getting the museum ready...</p>
+    <div class="load-bar"><i id="load-fill"></i></div>
+  </section>
+
+  <section id="title" class="panel title" hidden>
+    <h1 class="logo-text">CAPER<br>CREW</h1>
+    <p class="tag">Which gem is real?</p>
+    <div id="profile"></div>
+    <div class="buttons">
+      <button id="btn-play" class="primary" type="button">Play</button>
+      <button id="btn-style" type="button">My crew look</button>
+      <button id="btn-howto" type="button">How to play</button>
+      <button id="btn-settings" type="button">Settings</button>
+    </div>
+  </section>
+
+  <section id="play" class="panel wide" hidden>
+    <h2>Pick your heist</h2>
+    <div class="diff-row" role="group" aria-label="Difficulty">
+      <button class="diff" data-diff="easy" type="button">Easy</button>
+      <button class="diff" data-diff="normal" type="button">Tricky</button>
+    </div>
+    <p id="diff-note" class="muted small"></p>
+    <div id="heist-list" class="heist-list"></div>
+    <div id="daily-box" class="daily-box"></div>
+    <div class="buttons row"><button class="back" type="button">Back</button></div>
+  </section>
+
+  <section id="accuse" class="panel wide" hidden>
+    <h2>Who swapped the gems?</h2>
+    <p class="muted small">One of the museum staff swapped the real gems for candy fakes. Whoever said they were in a room the camera log shows was EMPTY is not telling the truth.</p>
+    <div id="case-notes" class="case-notes"></div>
+    <div id="suspect-list" class="suspect-list"></div>
+    <p id="accuse-result" class="accuse-result" aria-live="polite"></p>
+    <div class="buttons row"><button id="btn-accuse-skip" type="button">I'm not sure (skip)</button><button id="btn-accuse-next" class="primary" type="button" hidden>Continue</button></div>
+  </section>
+
+  <section id="ending" class="panel wide" hidden>
+    <h2>You beat Caper Crew!</h2>
+    <p>All five heists done. Pip, Byte and Mini handed every real gem back to the museums, and the gem swappers were found out. The museums are throwing a party in the Lobby.</p>
+    <div class="credits">
+      <p><b>Caper Crew: The Real Gem</b></p>
+      <p>Made by Yaya's game studio with Claude</p>
+      <p>Built with three.js (MIT licence)</p>
+      <p>Thanks for playing! Try the daily heist for new challenges every day.</p>
+    </div>
+    <div class="buttons row"><button id="btn-ending-ok" class="primary" type="button">Continue</button></div>
+  </section>
+
+  <section id="style" class="panel" hidden>
+    <h2>My crew look</h2>
+    <p class="muted">Level up to unlock more colours and hats.</p>
+    <h3>Suit colour</h3>
+    <div id="sw-colors" class="swatches"></div>
+    <h3>Hat</h3>
+    <div id="sw-hats" class="swatches"></div>
+    <div class="buttons row"><button class="back primary" type="button">Done</button></div>
+  </section>
+
+  <section id="howto" class="panel" hidden>
+    <h2>How to play</h2>
+    <ol class="steps">
+      <li><b>Move</b> with WASD or the arrow keys (the left side of the screen on touch, the stick on a gamepad). Turn the camera with Q and R, or by dragging the screen.</li>
+      <li>You have a crew of three. <b>Switch</b> with 1, 2 and 3 (or Tab, or tap their cards at the top). <b>Pip</b> picks locks, <b>Byte</b> hacks the Security computer, and little <b>Mini</b> crawls through vents.</li>
+      <li>Walk up to something and press <b>E</b> (or the big button). The button says who can do it.</li>
+      <li>Byte's hack turns off the hallway <b>lasers</b> and the <b>gem camera</b>. Grab a gem while the camera is on and you are sent back to the van.</li>
+      <li>Find the three <b>clue notes</b> (blue <b>?</b>). Only one of the four gems fits all three clues. Grab a fake one and the guards go on alert.</li>
+      <li>Robot <b>guards</b> only see in front of them. If one catches a kid, that kid goes back to the van.</li>
+      <li>Press <b>F</b> to make the crew follow you. Win by getting the real gem and all three kids to the <b>van</b>.</li>
+      <li>One of the <b>museum staff</b> in the Lobby swapped the gems. Ask all four where they were (E), and collect the <b>camera log pages</b> (from Byte's hack and with the clue notes). After the getaway, name the one whose room the log shows was <b>EMPTY</b>.</li>
+      <li>Five heists, each with a new trick, and an ending after the fifth. The <b>daily heist</b> is the same for everyone each day, with 3 challenges for extra XP.</li>
+    </ol>
+    <div class="buttons row"><button class="back primary" type="button">Got it</button></div>
+  </section>
+
+  <section id="settings" class="panel" hidden>
+    <h2>Settings</h2>
+    <label class="row-set">Volume <input id="set-vol" type="range" min="0" max="1" step="0.05"></label>
+    <label class="row-set">Graphics
+      <select id="set-gfx"><option value="auto">Auto (keeps it smooth)</option><option value="high">High</option><option value="low">Low</option></select>
+    </label>
+    <label class="row-set"><span>Calm motion (less shaking and swooping)</span><input id="set-reduced" type="checkbox"></label>
+    <label class="row-set"><span>Show frame rate</span><input id="set-fps" type="checkbox"></label>
+    <p class="muted small">Your level and looks are saved on this device only.</p>
+    <div class="buttons row"><button class="back primary" type="button">Done</button></div>
+  </section>
+
+  <section id="pause" class="panel" hidden>
+    <h2>Paused</h2>
+    <div class="buttons">
+      <button id="btn-resume" class="primary" type="button">Keep playing</button>
+      <button id="btn-pause-howto" type="button">How to play</button>
+      <button id="btn-pause-settings" type="button">Settings</button>
+      <button id="btn-quit" type="button">Leave heist</button>
+    </div>
+  </section>
+
+  <section id="over" class="panel" hidden>
+    <h2 id="over-title">Crew wins!</h2>
+    <p id="over-text"></p>
+    <p id="over-case" class="small"></p>
+    <ul id="over-xp" class="xp-lines"></ul>
+    <div id="over-board" class="board"></div>
+    <div id="over-level"></div>
+    <div class="buttons row">
+      <button id="btn-again" class="primary" type="button">Play again</button>
+      <button id="btn-menu" type="button">Menu</button>
+    </div>
+  </section>
+</div>
+<button id="skip" type="button" hidden>Skip ▸</button>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

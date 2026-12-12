@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loopline</title>
+<meta name="description" content="A time-loop heist where your whole crew is you.">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Loopline game view"></canvas>
+<div id="flash"></div>
+
+<div id="hud" class="hidden" aria-live="polite">
+  <div id="hud-top">
+    <div id="loopinfo">Loop 1 / 8</div>
+    <div id="clock">
+      <div id="timer">10.0</div>
+      <div id="bar"><div id="bar-fill"></div><div id="marks"></div></div>
+    </div>
+    <div id="lanes" aria-label="Your loops"></div>
+  </div>
+  <div id="hint"></div>
+</div>
+<div id="brief"><b id="brief-title"></b><span id="brief-text"></span></div>
+<div id="toast" role="status"></div>
+<div id="fps" hidden></div>
+
+<div id="touch">
+  <div id="stick-zone"></div>
+  <div id="stick"></div>
+  <div id="touch-buttons">
+    <button id="t-end" type="button">End loop</button>
+    <button id="t-undo" type="button">Undo</button>
+    <button id="t-pause" type="button" aria-label="Pause">II</button>
+  </div>
+</div>
+
+<div id="overlay">
+  <section id="title" class="panel title">
+    <div class="logo" aria-hidden="true"><span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span></div>
+    <h1>LOOPLINE</h1>
+    <p class="tag">A time-loop heist where your whole crew is you.</p>
+    <p id="progress" class="muted"></p>
+    <div class="buttons">
+      <button id="btn-play" class="primary" type="button">Play</button>
+      <button id="btn-rooms" type="button">Rooms</button>
+      <button id="btn-howto" type="button">How to play</button>
+      <button id="btn-code" type="button">Watch a replay code</button>
+      <button id="btn-board" type="button">Leaderboard</button>
+      <button id="btn-settings" type="button">Settings</button>
+    </div>
+  </section>
+
+  <section id="howto" class="panel">
+    <h2>How to play</h2>
+    <ol class="steps">
+      <li><b>Move</b> with WASD or the arrow keys (stick on a gamepad). The loop clock starts when you move.</li>
+      <li>When the clock runs out, or you press <b>Space</b>, that loop becomes an <b>echo</b>: a past you that replays exactly what you did.</li>
+      <li>Start the next loop. Every echo runs beside you. Stand on a <b>plate</b> to open its door or switch off its laser.</li>
+      <li>Get the <b>loot</b> to the <b>EXIT</b> pad. Any loop can carry it.</li>
+      <li>Watch out: if you block a past loop, it goes <b>off-script</b> and its plan falls apart. A laser touched by anyone sets off the alarm.</li>
+    </ol>
+    <p class="muted keys">Z or Backspace: undo the last loop · R: retry this loop · Esc or P: pause</p>
+    <div class="buttons"><button type="button" data-back>Back</button></div>
+  </section>
+
+  <section id="rooms" class="panel">
+    <h2>Rooms</h2>
+    <div id="room-list"></div>
+    <div class="buttons"><button type="button" data-back>Back</button></div>
+  </section>
+
+  <section id="settings" class="panel">
+    <h2>Settings</h2>
+    <label class="row">Graphics
+      <select id="set-quality">
+        <option value="auto">Auto (keeps it smooth)</option>
+        <option value="high">High</option>
+        <option value="low">Low</option>
+      </select>
+    </label>
+    <p id="set-effective" class="muted small"></p>
+    <label class="row">Volume <input id="set-volume" type="range" min="0" max="100" step="5"></label>
+    <label class="row check"><input id="set-motion" type="checkbox"> Reduced motion (no shake or zoom)</label>
+    <label class="row check"><input id="set-fps" type="checkbox"> Show frame rate</label>
+    <div class="buttons"><button type="button" data-back>Back</button></div>
+  </section>
+
+  <section id="pause" class="panel">
+    <h2>Paused</h2>
+    <div class="buttons">
+      <button id="p-resume" class="primary" type="button">Resume</button>
+      <button id="p-retry" type="button">Retry this loop</button>
+      <button id="p-restart" type="button">Restart room (erase all loops)</button>
+      <button id="p-rooms" type="button">Rooms</button>
+      <button id="p-settings" type="button">Settings</button>
+      <button id="p-menu" type="button">Main menu</button>
+    </div>
+  </section>
+
+  <section id="win" class="panel">
+    <p id="w-room" class="muted"></p>
+    <h2 id="w-title">Heist complete</h2>
+    <div id="w-medal" class="medal big gold">gold</div>
+    <dl class="stats">
+      <div><dt>Loops</dt><dd id="w-loops"></dd></div>
+      <div><dt>Par</dt><dd id="w-par"></dd></div>
+      <div><dt>Out in</dt><dd id="w-time"></dd></div>
+      <div><dt>Score</dt><dd id="w-score"></dd></div>
+    </dl>
+    <p id="w-note" class="muted"></p>
+    <div class="buttons">
+      <button id="w-next" class="primary" type="button">Next room</button>
+      <button id="w-replay" type="button">Watch the replay</button>
+      <button id="w-copy" type="button">Copy replay code</button>
+      <textarea id="w-code" readonly hidden rows="2" aria-label="Replay code"></textarea>
+      <button id="w-retry" type="button">Try for fewer loops</button>
+      <button id="w-menu" type="button">Main menu</button>
+    </div>
+  </section>
+
+  <section id="codebox" class="panel">
+    <h2>Watch a replay code</h2>
+    <p id="rp-room" class="muted"></p>
+    <textarea id="code-in" rows="3" placeholder="Paste a code that starts with LL1-" aria-label="Replay code"></textarea>
+    <p id="code-msg" class="muted"></p>
+    <div class="buttons">
+      <button id="code-go" class="primary" type="button">Watch</button>
+      <button id="code-play" type="button" hidden>Play this room</button>
+      <button type="button" data-back>Back</button>
+    </div>
+  </section>
+
+  <section id="board" class="panel">
+    <h2>Leaderboard</h2>
+    <p class="muted small">Your score adds up your best in all three rooms. Fewer loops count most.</p>
+    <ol id="board-list"></ol>
+    <div class="buttons"><button type="button" data-back>Back</button></div>
+  </section>
+</div>
+
+<div id="cover"><p>Loading Loopline…</p></div>
+<noscript><p style="color:#fff;padding:2em">Loopline needs JavaScript.</p></noscript>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

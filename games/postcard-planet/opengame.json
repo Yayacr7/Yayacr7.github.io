@@ -1,0 +1,25 @@
+{
+  "title": "Postcard Planet",
+  "tagline": "A cozy travel journal on a toy globe.",
+  "description": "Spin a toy low-poly globe and fly to 43 famous landmarks, each rebuilt as a little island you can walk around. Read the sign to learn a fact and earn a passport stamp, rank up from Bronze to Diamond, and plan your route by searching or picking a continent. Every day, a Daily Mystery Destination gives everyone the same three clues and one guess. Photo mode with filters turns each visit into a postcard. No timer, no way to fail.",
+  "genre": "auto",
+  "kind": "game",
+  "controls": ["keyboard", "mouse", "gamepad"],
+  "players": "single",
+  "build": { "command": "npm run build", "output": "dist" },
+  "leaderboards": [
+    { "key": "mystery_best", "order": "desc", "label": "Best daily mystery score", "min": 0, "max": 6000 }
+  ],
+  "achievements": [
+    { "id": "first_stamp", "title": "First stamp", "description": "Read a landmark's sign and get your first passport stamp." },
+    { "id": "rank_bronze", "title": "Bronze traveller", "description": "Collect 5 stamps." },
+    { "id": "rank_silver", "title": "Silver traveller", "description": "Collect 12 stamps." },
+    { "id": "rank_gold", "title": "Gold traveller", "description": "Collect 22 stamps." },
+    { "id": "rank_platinum", "title": "Platinum traveller", "description": "Collect 32 stamps." },
+    { "id": "rank_diamond", "title": "Diamond traveller", "description": "Collect all 43 stamps." },
+    { "id": "six_continents", "title": "Six continents", "description": "Get a stamp on every continent with a landmark." },
+    { "id": "mystery_first", "title": "Mystery solver", "description": "Make your first Daily Mystery guess." },
+    { "id": "mystery_close", "title": "Sharp eye", "description": "Guess a Daily Mystery within 500 km." },
+    { "id": "first_postcard", "title": "Wish you were here", "description": "Make your first postcard in photo mode." }
+  ]
+}

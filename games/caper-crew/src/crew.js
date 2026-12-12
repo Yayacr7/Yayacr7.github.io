@@ -1,0 +1,469 @@
+// Caper Crew game logic: a crew of three kids with different gadgets, robot
+// guards, locked doors, vents, lasers, a gem camera and the "which gem is
+// real?" clue puzzle. No drawing here, so tests can play whole heists in Node.
+import {
+  DOORS, GEM_SPOTS, VAULT_GEM_SPOTS, GEM_COLORS, STANDS, CLUE_SPOTS, GALLERY_CLUE, TERMINAL, VENTS, VAN, SPAWNS, GUARD_ROUTES,
+  GALLERY_CAM, VAULT_CAM, KEYPAD, resetWorld, setDoor, setLasers, moveBody, sees, findPath, free, rng, R, roomIndexAt, ROOMS,
+} from './world.js';
+import { LEVELS, SUSPECTS, SUSPECT_SPOTS, makeCase } from './levels.js';
+
+export const COLORS = [
+  { id: 'red', name: 'Red', hex: 0xff4b4b },
+  { id: 'blue', name: 'Blue', hex: 0x3d8bff },
+  { id: 'green', name: 'Green', hex: 0x36d66b },
+  { id: 'yellow', name: 'Yellow', hex: 0xffd23f },
+  { id: 'pink', name: 'Pink', hex: 0xff6fcf },
+  { id: 'orange', name: 'Orange', hex: 0xff8a2a },
+  { id: 'purple', name: 'Purple', hex: 0x9b6bff },
+  { id: 'cyan', name: 'Cyan', hex: 0x2fd8e0 },
+];
+export const HATS = ['beanie', 'cap', 'cat', 'headphones', 'tophat', 'propeller'];
+export const HAT_NAMES = { beanie: 'Beanie', cap: 'Cap', cat: 'Cat ears', headphones: 'Headphones', tophat: 'Top hat', propeller: 'Propeller' };
+const SKINS = [0xffd9b8, 0xf1c27d, 0xc68642, 0x8d5524, 0xe0ac69, 0xffe0c4];
+
+// The crew. Pip wears the player's chosen suit and hat.
+export const CREW = [
+  { name: 'Pip', gadget: 'lock', gadgetName: 'Lock picks', can: 'opens locked doors', prefer: null },
+  { name: 'Byte', gadget: 'hack', gadgetName: 'Hacker tablet', can: 'hacks the Security computer', prefer: ['blue', 'cyan', 'purple'] },
+  { name: 'Mini', gadget: 'vent', gadgetName: 'Small enough', can: 'crawls through vents', prefer: ['green', 'yellow', 'pink'] },
+];
+
+export const SPEED = 5.0;
+const FOLLOW_SPEED = 4.6;
+const MINI_SPEED = 5.4;
+export const ALERT_TIME = 12;
+export const VAN_R = 4.2; // how close to the van counts as "in the van" // seconds guards stay extra alert after a fake gem
+
+// ---------------- The gem puzzle ----------------
+// Every clue is a true statement about the real gem. Three clues together
+// leave exactly one gem; no single clue gives it away.
+const CLUE_KINDS = [
+  (g) => g.map((x) => ({ text: `The real gem is NOT ${x.color.name}.`, test: (y) => y.color.id !== x.color.id, about: x.color.id })),
+  (g) => g.map((x) => ({ text: `The real gem is NOT on the ${x.stand.name} stand.`, test: (y) => y.stand.id !== x.stand.id, about: x.stand.id })),
+  () => [
+    { text: 'The real gem\'s stand has an EVEN number.', test: (y) => y.num % 2 === 0, about: 'even' },
+    { text: 'The real gem\'s stand has an ODD number.', test: (y) => y.num % 2 === 1, about: 'odd' },
+    { text: 'The real gem\'s stand number is bigger than 2.', test: (y) => y.num > 2, about: 'big' },
+    { text: 'The real gem\'s stand number is 2 or less.', test: (y) => y.num <= 2, about: 'small' },
+  ],
+];
+export function makeGems(r, spots = GEM_SPOTS) {
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const cols = shuffle(GEM_COLORS.slice()), stands = shuffle(STANDS.slice());
+  const gems = spots.map((s, i) => ({ i, num: i + 1, color: cols[i], stand: stands[i], x: s.x, z: s.z, sx: s.sx, sz: s.sz, gone: false }));
+  const real = Math.floor(r() * 4);
+  const pool = [];
+  for (const k of CLUE_KINDS) for (const c of k(gems)) if (c.test(gems[real])) pool.push(c);
+  const left = (cs) => gems.filter((g) => cs.every((c) => c.test(g))).length;
+  const triples = [];
+  for (let a = 0; a < pool.length; a++) for (let b = a + 1; b < pool.length; b++) for (let c = b + 1; c < pool.length; c++) {
+    const t = [pool[a], pool[b], pool[c]];
+    if (left(t) !== 1 || t.some((x) => left([x]) < 2)) continue;
+    // every clue counts: drop any one and more than one gem is left
+    const needed = t.every((_, i) => left(t.filter((__, j) => j !== i)) > 1);
+    triples.push({ t, needed });
+  }
+  const best = triples.filter((x) => x.needed);
+  const list = best.length ? best : triples;
+  const pick = list[Math.floor(r() * list.length)].t;
+  return { gems, real, clues: shuffle(pick.slice()).map((c) => ({ text: c.text, test: c.test })) };
+}
+// Which gems still fit the clues found so far (for the HUD and the tests).
+export function candidates(gems, clues, found) {
+  return gems.filter((g) => !g.gone && clues.every((c, i) => !found[i] || c.test(g))).map((g) => g.i);
+}
+
+export class Heist {
+  constructor(opts = {}) {
+    this.seed = opts.seed ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+    this.r = rng(this.seed);
+    this.easy = opts.difficulty === 'easy';
+    this.level = LEVELS.find((l) => l.n === opts.level) || LEVELS[0];
+    this.daily = !!opts.daily;
+    this.t = 0;
+    this.phase = 'play'; // play | over
+    this.events = [];
+    this.result = null;
+    const L = this.level;
+    resetWorld(L.gemRoom === 'vault');
+    this.gemSpots = L.gemRoom === 'vault' ? VAULT_GEM_SPOTS : GEM_SPOTS;
+    this.clueSpots = L.gemRoom === 'vault' ? [GALLERY_CLUE, CLUE_SPOTS[1], CLUE_SPOTS[2]] : CLUE_SPOTS;
+    this.cam = L.gemRoom === 'vault' ? VAULT_CAM : GALLERY_CAM;
+    this.camRoom = ROOMS.findIndex((r) => r.id === this.cam.room);
+    this.vaultPicked = false; // double lock: Pip picked it, Byte still has to hack the keypad
+    this.doors = Object.fromEntries(DOORS.map((d) => [d.id, false]));
+    this.lasersOn = true;
+    this.cameraOn = true;
+    this.alertT = 0;
+    this.active = 0;
+    this.followOn = false;
+
+    const pick = COLORS.find((c) => c.id === opts.color) || COLORS[5];
+    const used = new Set([pick.id]);
+    const skins = SKINS.slice();
+    for (let i = skins.length - 1; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [skins[i], skins[j]] = [skins[j], skins[i]]; }
+    this.chars = CREW.map((k, i) => {
+      let col = pick;
+      if (i > 0) { col = COLORS.find((c) => k.prefer.includes(c.id) && !used.has(c.id)); used.add(col.id); }
+      const s = SPAWNS[i];
+      return {
+        id: i, name: k.name, gadget: k.gadget, gadgetName: k.gadgetName, can: k.can,
+        colorId: col.id, color: col.hex, small: k.gadget === 'vent',
+        hat: i === 0 ? (opts.hat || 'beanie') : i === 1 ? 'headphones' : 'cap',
+        skin: i === 0 ? (opts.skin ?? skins[0]) : skins[i],
+        isPlayer: i === 0, status: 'active', carrying: false,
+        x: s.x, z: s.z, heading: Math.PI, moving: false, working: false, path: null, pi: 0, repath: 0,
+      };
+    });
+    const g = makeGems(this.r, this.gemSpots);
+    this.gems = g.gems; this.realGem = g.real; this.clues = g.clues;
+    this.found = [false, false, false];
+    // the case: who swapped the gems?
+    this.case = makeCase(this.r, L);
+    this.suspects = SUSPECTS.map((sp, i) => ({ ...sp, i, x: SUSPECT_SPOTS[i].x, z: SUSPECT_SPOTS[i].z, heading: Math.atan2(26 - SUSPECT_SPOTS[i].x, 27 - SUSPECT_SPOTS[i].z) }));
+    this.talked = [false, false, false, false];
+    this.pagesFound = this.case.pages.map(() => false);
+    this.accused = -1;
+    this.vents = 0;
+    this.gadgetsUsed = new Set();
+    this.stats = { caught: 0, wrongGrabs: 0, swaps: 0 };
+    this.guards = L.guards.map((gi) => GUARD_ROUTES[gi]).map((route) => ({
+      x: route[0].x, z: route[0].z, route, wi: 1, heading: Math.atan2(route[1].x - route[0].x, route[1].z - route[0].z),
+      state: 'patrol', target: -1, chaseT: 0, lostT: 0, cool: 0, path: null, pi: 0, repath: 0, alert: 0,
+    }));
+  }
+
+  emit(type, data = {}) { this.events.push({ type, ...data }); }
+  takeEvents() { const e = this.events; this.events = []; return e; }
+  get player() { return this.chars[this.active]; }
+  get carrier() { return this.chars.find((c) => c.carrying) || null; }
+  get candidates() { return candidates(this.gems, this.clues, this.found); }
+
+  // ---------------- Per frame ----------------
+  update(dt, input = { mx: 0, mz: 0 }) {
+    if (this.phase !== 'play') return;
+    this.t += dt;
+    this.alertT = Math.max(0, this.alertT - dt);
+    const p = this.player;
+    const len = Math.hypot(input.mx, input.mz);
+    if (len > 0.05) {
+      const k = Math.min(1, len), sp = p.small ? MINI_SPEED : SPEED;
+      const vx = (input.mx / len) * k * sp, vz = (input.mz / len) * k * sp;
+      moveBody(p, vx * dt, vz * dt);
+      p.heading = Math.atan2(vx, vz);
+      p.moving = true;
+    } else p.moving = false;
+    p.path = null;
+    if (this.followOn) this.updateFollowers(dt);
+    else for (const c of this.chars) if (c !== p) c.moving = false;
+    this.updateGuards(dt);
+    if (this.level.sweep && this.cameraOn) for (const c of this.chars) if (this.camSees(c)) { this.catchKid(c, 'camera'); break; }
+    if (this.carrier && this.chars.every((c) => Math.hypot(c.x - VAN.x, c.z - VAN.z) < VAN_R)) this.end();
+  }
+
+  updateFollowers(dt) {
+    const lead = this.player;
+    let slot = 0;
+    for (const c of this.chars) {
+      if (c === lead) continue;
+      slot++;
+      // when the leader is at the van, everyone climbs in at the van door
+      // (a spot behind the leader can be just outside the getaway zone)
+      const atVan = Math.hypot(lead.x - VAN.x, lead.z - VAN.z) < VAN_R;
+      const seat = SPAWNS[c.id];
+      const d = atVan ? Math.hypot(seat.x - c.x, seat.z - c.z) : Math.hypot(lead.x - c.x, lead.z - c.z);
+      if (d < (atVan ? 0.4 : 1.2 + slot * 0.3)) { c.path = null; c.moving = false; continue; }
+      c.repath -= dt;
+      if (c.repath <= 0 || !c.path || c.atVan !== atVan) {
+        c.repath = 0.45; c.atVan = atVan;
+        const bx = lead.x - Math.sin(lead.heading) * 1.2 * slot, bz = lead.z - Math.cos(lead.heading) * 1.2 * slot;
+        c.path = atVan ? findPath(c.x, c.z, seat.x, seat.z)
+          : (free(bx, bz) && findPath(c.x, c.z, bx, bz)) || findPath(c.x, c.z, lead.x, lead.z);
+        c.pi = 0;
+      }
+      if (!c.path || !c.path.length) { c.path = null; c.moving = false; continue; }
+      // followers are careful: they wait rather than step into a guard's light
+      const q = c.path[Math.min(c.pi, c.path.length - 1)];
+      const qd = Math.hypot(q.x - c.x, q.z - c.z) || 1;
+      const ahead = { x: c.x + ((q.x - c.x) / qd) * 1.2, z: c.z + ((q.z - c.z) / qd) * 1.2, moving: true, small: c.small };
+      const threat = this.danger(c, 1.6);
+      if (threat) { this.flee(c, threat, dt); c.hiding = true; continue; }
+      if (this.guards.some((g) => g.state === 'patrol' && this.spots(g, ahead))) { c.moving = false; c.hiding = true; continue; }
+      c.hiding = false;
+      this.followPath(c, dt, FOLLOW_SPEED);
+    }
+  }
+
+  followPath(c, dt, speed) {
+    if (!c.path) return true;
+    let step = speed * dt;
+    while (step > 0 && c.pi < c.path.length) {
+      const q = c.path[c.pi];
+      const dx = q.x - c.x, dz = q.z - c.z, d = Math.hypot(dx, dz);
+      if (d <= step) { this.stepTo(c, q.x, q.z); c.pi++; step -= d; continue; }
+      this.stepTo(c, c.x + (dx / d) * step, c.z + (dz / d) * step);
+      c.heading = Math.atan2(dx, dz);
+      step = 0;
+    }
+    c.moving = c.pi < c.path.length;
+    if (!c.moving) { c.path = null; return true; }
+    return false;
+  }
+  stepTo(c, x, z) {
+    if (free(x, z, R - 0.1) || !free(c.x, c.z, R - 0.1)) { c.x = x; c.z = z; } else moveBody(c, x - c.x, z - c.z);
+  }
+
+  // A patrolling guard that will see this kid within `secs` (guessing it keeps walking its route).
+  danger(c, secs) {
+    const probe = { x: c.x, z: c.z, moving: true, small: c.small };
+    for (const g of this.guards) {
+      if (g.state !== 'patrol') continue;
+      const w = g.route[g.wi];
+      const wx = w.x - g.x, wz = w.z - g.z, wd = Math.hypot(wx, wz) || 1;
+      for (let t = 0; t <= secs; t += 0.4) {
+        const k = Math.min(wd, this.patrolSpeed() * t);
+        const ghost = { x: g.x + (wx / wd) * k, z: g.z + (wz / wd) * k, heading: wd > 0.2 ? Math.atan2(wx, wz) : g.heading };
+        if (this.spots(ghost, probe)) return g;
+      }
+    }
+    return null;
+  }
+  // Step away from a guard, sliding along walls.
+  flee(c, g, dt) {
+    const dx = c.x - g.x, dz = c.z - g.z, d = Math.hypot(dx, dz) || 1;
+    const sp = FOLLOW_SPEED * dt;
+    const bx = c.x, bz = c.z;
+    moveBody(c, (dx / d) * sp, (dz / d) * sp);
+    c.moving = Math.hypot(c.x - bx, c.z - bz) > 1e-4;
+    if (c.moving) c.heading = Math.atan2(c.x - bx, c.z - bz);
+    c.path = null;
+  }
+
+  // The sweeping gem camera (heists 3-5): where it points, and who it sees.
+  camAngle() { return Math.PI + Math.sin(this.t * 0.7) * 0.3; }
+  camSees(c) {
+    if (roomIndexAt(c.x, c.z) !== this.camRoom) return false;
+    const dx = c.x - this.cam.x, dz = c.z - this.cam.z, d = Math.hypot(dx, dz);
+    if (d > 9.5) return false;
+    const a = Math.atan2(dx, dz) - this.camAngle();
+    return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.36;
+  }
+
+  // How far a guard's light reaches right now.
+  sight() { return (this.easy ? 4.5 : 6.5) + (this.alertT > 0 ? 1.6 : 0); }
+  patrolSpeed() { return (this.easy ? 1.8 : 2.1) * (this.alertT > 0 ? 1.15 : 1) * (this.level.fastGuards ? 1.12 : 1); }
+
+  // Can this guard see this kid right now?
+  spots(g, c) {
+    if (this.phase !== 'play' || this.testCalm) return false; // testCalm: only the browser test's whole-heist walk sets it
+    // On Easy, a crewmate standing still (not the one you control) is hiding.
+    if (this.easy && c !== this.player && !c.moving) return false;
+    const range = this.sight() - (c.small ? 0.8 : 0);
+    const dx = c.x - g.x, dz = c.z - g.z, d = Math.hypot(dx, dz);
+    if (d > range) return false;
+    const ang = Math.atan2(dx, dz) - g.heading;
+    const diff = Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang)));
+    return (diff < 0.75 || d < 1.4) && sees(g.x, g.z, c.x, c.z);
+  }
+
+  updateGuards(dt) {
+    for (const g of this.guards) {
+      g.cool = Math.max(0, g.cool - dt);
+      g.alert = Math.max(0, g.alert - dt);
+      if (g.state === 'patrol' && g.cool <= 0) {
+        let best = -1, bd = 99;
+        for (const c of this.chars) {
+          if (!this.spots(g, c)) continue;
+          const d = Math.hypot(c.x - g.x, c.z - g.z);
+          if (d < bd) { bd = d; best = c.id; }
+        }
+        if (best >= 0) { g.state = 'chase'; g.target = best; g.chaseT = 0; g.lostT = 0; g.alert = 1.2; this.emit('spotted', { who: best }); }
+      }
+      const fast = this.alertT > 0 ? 1.15 : 1;
+      if (g.state === 'chase') {
+        const c = this.chars[g.target];
+        const d = Math.hypot(c.x - g.x, c.z - g.z);
+        g.chaseT += dt;
+        g.lostT = this.spots(g, c) || (d < 6 && sees(g.x, g.z, c.x, c.z)) ? 0 : g.lostT + dt;
+        if (g.lostT > 1.2 || g.chaseT > 5.5) { g.state = 'return'; g.path = null; }
+        else {
+          g.repath -= dt;
+          if (g.repath <= 0 || !g.path) { g.repath = 0.4; g.path = findPath(g.x, g.z, c.x, c.z); g.pi = 0; }
+          this.followPath(g, dt, (this.easy ? 3.9 : 4.4) * fast);
+          if (d < 0.85) { this.catchKid(c, 'guard'); g.state = 'return'; g.path = null; g.cool = 3; }
+        }
+      }
+      if (g.state === 'return') {
+        if (!g.path) {
+          const w = g.route[g.wi];
+          g.path = findPath(g.x, g.z, w.x, w.z); g.pi = 0;
+          if (!g.path) { g.x = w.x; g.z = w.z; g.state = 'patrol'; }
+        }
+        if (g.path && this.followPath(g, dt, 2.6)) g.state = 'patrol';
+      }
+      if (g.state === 'patrol') {
+        const w = g.route[g.wi];
+        const wx = w.x - g.x, wz = w.z - g.z, wd = Math.hypot(wx, wz);
+        const s = this.patrolSpeed() * dt;
+        if (wd <= s) { g.x = w.x; g.z = w.z; g.wi = (g.wi + 1) % g.route.length; }
+        else {
+          g.x += (wx / wd) * s; g.z += (wz / wd) * s;
+          const target = Math.atan2(wx, wz);
+          const da = Math.atan2(Math.sin(target - g.heading), Math.cos(target - g.heading));
+          g.heading += da * Math.min(1, dt * 5);
+        }
+      }
+    }
+  }
+
+  // A caught kid is sent back to the van. A carried gem goes back on its stand.
+  catchKid(c, by) {
+    const s = SPAWNS[c.id];
+    c.x = s.x; c.z = s.z; c.path = null; c.moving = false; c.heading = Math.PI;
+    this.stats.caught++;
+    const dropped = c.carrying;
+    c.carrying = false;
+    if (dropped) this.gems[this.realGem].gone = false;
+    this.emit('caught', { who: c.id, by, dropped });
+  }
+
+  // ---------------- Crew controls ----------------
+  switchTo(i) {
+    if (this.phase !== 'play' || i === this.active || i < 0 || i > 2) return false;
+    this.chars[this.active].moving = false;
+    this.active = i;
+    this.stats.swaps++;
+    this.emit('swap', { who: i });
+    return true;
+  }
+  cycle(d = 1) { return this.switchTo((this.active + d + 3) % 3); }
+  toggleFollow() {
+    this.followOn = !this.followOn;
+    for (const c of this.chars) { c.path = null; c.repath = 0; }
+    this.emit('follow', { on: this.followOn });
+    return this.followOn;
+  }
+
+  // What the kid you control can do here. `ok: false` means "someone else can".
+  nearby() {
+    if (this.phase !== 'play') return null;
+    const p = this.player;
+    const d = (o) => Math.hypot(o.x - p.x, o.z - p.z);
+    // Nearest locked door: two door spots can be only 1.1 m apart.
+    let door = null;
+    for (const dr of DOORS) {
+      if (this.doors[dr.id] || (dr.id === 'vault' && this.vaultPicked)) continue;
+      if (d(dr.spot) < 1.9 && (!door || d(dr.spot) < d(door.spot))) door = dr;
+    }
+    if (door) return { kind: 'lock', door, ok: p.gadget === 'lock' };
+    if (this.vaultPicked && !this.doors.vault && d(KEYPAD) < 1.5) return { kind: 'keypad', ok: p.gadget === 'hack' };
+    if (this.lasersOn || this.cameraOn) if (d(TERMINAL) < 1.7) return { kind: 'hack', ok: p.gadget === 'hack' };
+    for (const v of VENTS) if (d(v) < 1.3) return { kind: 'vent', vent: v, ok: p.gadget === 'vent' };
+    for (let i = 0; i < this.clueSpots.length; i++) if (!this.found[i] && d(this.clueSpots[i]) < 1.7) return { kind: 'clue', i, ok: true };
+    for (const sp of this.suspects) if (d(sp) < 1.8) return { kind: 'talk', who: sp.i, ok: true, again: this.talked[sp.i] };
+    if (!this.carrier) {
+      let best = null;
+      for (const g of this.gems) if (!g.gone && d(g) < 1.25 && (!best || d(g) < d(best))) best = g;
+      if (best) return { kind: 'gem', gem: best, ok: true, camera: this.cameraOn };
+    }
+    return null;
+  }
+
+  unlock(id) {
+    const p = this.player;
+    if (p.gadget !== 'lock' || this.doors[id] === undefined || this.doors[id]) return false;
+    this.gadgetsUsed.add('lock');
+    if (id === 'vault' && this.level.vaultHack) {
+      if (this.vaultPicked) return false;
+      this.vaultPicked = true;
+      this.emit('picked', { id });
+      return true;
+    }
+    this.doors[id] = true;
+    setDoor(id, true);
+    this.emit('unlocked', { id });
+    return true;
+  }
+  // Double lock: Byte hacks the Vault keypad after Pip picks the lock.
+  keypad() {
+    if (this.player.gadget !== 'hack' || !this.vaultPicked || this.doors.vault) return false;
+    this.doors.vault = true;
+    setDoor('vault', true);
+    this.gadgetsUsed.add('hack');
+    this.emit('unlocked', { id: 'vault' });
+    return true;
+  }
+  hack() {
+    if (this.player.gadget !== 'hack' || (!this.lasersOn && !this.cameraOn)) return false;
+    this.lasersOn = false; this.cameraOn = false;
+    setLasers(false);
+    this.gadgetsUsed.add('hack');
+    this.pagesFound[0] = true;
+    this.emit('hacked', { page: this.case.pages[0] });
+    return true;
+  }
+  crawl(ventId) {
+    const p = this.player;
+    const v = VENTS.find((x) => x.id === ventId);
+    if (p.gadget !== 'vent' || !v) return false;
+    const to = VENTS.find((x) => x.id === v.to);
+    p.x = to.x; p.z = to.z; p.path = null;
+    this.gadgetsUsed.add('vent');
+    this.vents++;
+    this.emit('vent', { from: v.id, to: to.id });
+    return true;
+  }
+  readClue(i) {
+    if (this.found[i] === undefined || this.found[i]) return false;
+    this.found[i] = true;
+    // the other camera log pages are tucked in with the clue notes
+    const page = this.case.pages[i + 1];
+    if (page) this.pagesFound[i + 1] = true;
+    this.emit('clue', { i, text: this.clues[i].text, page });
+    return true;
+  }
+  talk(i) {
+    if (!this.suspects[i]) return false;
+    const first = !this.talked[i];
+    this.talked[i] = true;
+    this.emit('talk', { who: i, text: this.case.claims[i].text, first });
+    return true;
+  }
+  // After the getaway: name the gem swapper (no penalty for a wrong guess).
+  accuse(i) {
+    if (this.phase !== 'over' || this.accused >= 0 || !this.suspects[i]) return null;
+    this.accused = i;
+    const solved = i === this.case.culprit;
+    this.result.solved = solved;
+    this.emit('accused', { who: i, solved });
+    return solved;
+  }
+  // Grab a gem. Returns 'camera' (spotted and sent back), 'fake' or 'real'.
+  grab(i) {
+    const g = this.gems[i], p = this.player;
+    if (!g || g.gone || this.carrier || this.phase !== 'play') return null;
+    if (this.cameraOn) { this.catchKid(p, 'camera'); return 'camera'; }
+    if (i !== this.realGem) {
+      g.gone = true;
+      this.stats.wrongGrabs++;
+      this.alertT = ALERT_TIME;
+      for (const gd of this.guards) gd.alert = 1.5;
+      this.emit('fake', { i });
+      return 'fake';
+    }
+    p.carrying = true;
+    g.gone = true;
+    this.emit('real', { i });
+    return 'real';
+  }
+
+  end() {
+    this.phase = 'over';
+    const stars = 1 + (this.stats.caught === 0 ? 1 : 0) + (this.stats.wrongGrabs === 0 ? 1 : 0);
+    this.result = {
+      crewWins: true, kind: 'escaped', time: this.t, stars, caught: this.stats.caught, wrongGrabs: this.stats.wrongGrabs,
+      gadgets: this.gadgetsUsed.size, level: this.level.n, daily: this.daily, tricky: !this.easy, vents: this.vents, solved: false,
+    };
+    this.emit('over', this.result);
+  }
+}

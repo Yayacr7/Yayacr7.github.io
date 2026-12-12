@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Postcard Planet</title>
+<meta name="description" content="Spin a toy globe, visit 43 famous landmarks as little islands, collect passport stamps and make postcards.">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Postcard Planet game view"></canvas>
+<div id="fade"></div>
+
+<div id="loading"><div class="ld-card"><b>Postcard Planet</b><span>Unpacking the globe…</span></div></div>
+
+<div id="hud" class="hidden">
+  <button id="rank" type="button" class="chip" aria-label="Open passport">
+    <i id="rank-dot"></i><span id="rank-name">Traveller</span><small id="rank-count">0 / 43</small>
+  </button>
+  <div id="place" hidden><b id="place-name"></b><small id="place-sub"></small></div>
+  <nav id="tools" aria-label="Tools">
+    <button type="button" data-act="explore" title="Search and plan a route (F)"><span class="k">F</span>Explore</button>
+    <button type="button" data-act="passport" title="Passport (B)"><span class="k">B</span>Passport</button>
+    <button type="button" data-act="mystery" title="Daily Mystery (M)"><span class="k">M</span>Mystery</button>
+    <button type="button" data-act="photo" title="Photo mode (P)"><span class="k">P</span>Photo</button>
+    <button type="button" data-act="next" title="Next landmark (N)"><span class="k">N</span>Next</button>
+    <button type="button" data-act="globe" id="btn-globe" hidden title="Back to the globe (Esc)"><span class="k">Esc</span>Globe</button>
+    <button type="button" data-act="settings" aria-label="Settings" title="Settings">⚙</button>
+  </nav>
+  <div id="turn" hidden>
+    <button type="button" data-act="turnL" aria-label="Turn camera left (Q)">⟲<span class="k">Q</span></button>
+    <button type="button" data-act="turnR" aria-label="Turn camera right (R)">⟳<span class="k">R</span></button>
+  </div>
+  <button id="action" type="button" hidden><span class="k">E</span><span id="action-text">Read the sign</span></button>
+  <div id="hint"></div>
+  <div id="pin-card" hidden>
+    <div class="pc-top"><b id="pc-name"></b><span id="pc-stamp" hidden>Stamped</span></div>
+    <small id="pc-sub"></small>
+    <div class="pc-row"><button type="button" class="primary" id="pc-go">Fly there</button><button type="button" id="pc-close" aria-label="Close">✕</button></div>
+  </div>
+  <div id="guess-bar" hidden>
+    <span>Your guess is placed.</span>
+    <button type="button" class="primary" id="guess-ok">Lock in guess</button>
+    <button type="button" id="guess-move">Move it</button>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="fps" hidden></div>
+
+<div id="photo-bar" hidden>
+  <div id="filters" role="radiogroup" aria-label="Filter"></div>
+  <div class="pb-row">
+    <button type="button" class="primary" id="snap">Make postcard</button>
+    <button type="button" id="photo-close">Done</button>
+  </div>
+  <small>Drag to look around. Esc or P to leave.</small>
+</div>
+
+<div id="modal" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <button type="button" class="x" id="modal-x" aria-label="Close">✕</button>
+    <h2 id="modal-title"></h2>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<noscript><p class="nojs">Postcard Planet needs JavaScript to run.</p></noscript>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
