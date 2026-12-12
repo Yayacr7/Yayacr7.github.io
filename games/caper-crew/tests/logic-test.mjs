@@ -325,6 +325,18 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const b = { ...spot };
   moveBody(b, 0.05, -0.05);
   check('regression: a wall-pressed kid can step out of the corner', dist(b, spot) > 0.02);
+  // Bug: holding "up" into the corner of a Lobby table stopped a kid dead
+  // (seen in the browser test); now a small side-step slips round it.
+  resetWorld();
+  const cb = { x: 22.25, z: 28.34 };
+  for (let i = 0; i < 60; i++) moveBody(cb, 0, -4 / 30);
+  check('regression: walking straight into a table corner slips round it', cb.z < 27.5, JSON.stringify(cb));
+  // control: walking into the middle of a long wall does not slide or jitter
+  const wb = { x: 4.5, z: 0 };
+  for (let z = 0.5; z < 30; z += 0.05) if (free(4.5, z) && !free(4.5, z - 0.4) && free(3.5, z) && free(5.5, z) && !free(3.5, z - 0.4) && !free(5.5, z - 0.4)) { wb.z = z; break; }
+  const wx = wb.x, wz = wb.z;
+  for (let i = 0; i < 60; i++) moveBody(wb, 0, -4 / 30);
+  check('control: pressing into a flat wall keeps you in place', Math.abs(wb.x - wx) < 1e-9 && wb.z <= wz, JSON.stringify({ wx, wz, wb }));
   // Bug: at the van, the third kid waited in her spot behind the leader,
   // 4.2 m from the van, just outside the getaway zone, so the heist never ended.
   const h = new Heist({ seed: 1, difficulty: 'easy', level: 1 });

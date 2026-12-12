@@ -160,6 +160,26 @@ export function moveBody(b, dx, dz) {
   else if (dx) { const s = Math.sign(dx) * 0.02; for (let i = 0; i < 12 && free(b.x + s, b.z, r); i++) b.x += s; }
   if (dz && free(b.x, b.z + dz, r)) b.z += dz;
   else if (dz) { const s = Math.sign(dz) * 0.02; for (let i = 0; i < 12 && free(b.x, b.z + s, r); i++) b.z += s; }
+  // corner help: walking straight into the edge of a wall or table slips you
+  // round it, if a small side-step (up to 0.35 m) would clear the way
+  const step = Math.hypot(dx, dz);
+  if (step > 1e-4) {
+    const bz = Math.abs(dz) > Math.abs(dx) * 2 && !free(b.x, b.z + Math.sign(dz) * 0.03, r);
+    const bx = Math.abs(dx) > Math.abs(dz) * 2 && !free(b.x + Math.sign(dx) * 0.03, b.z, r);
+    if (bz || bx) {
+      for (let off = 0.05; off <= 0.35; off += 0.05) {
+        for (const sgn of [1, -1]) {
+          const ox = bz ? sgn * off : 0, oz = bx ? sgn * off : 0;
+          const ax = bz ? 0 : Math.sign(dx) * 0.03, az = bz ? Math.sign(dz) * 0.03 : 0;
+          if (free(b.x + ox, b.z + oz, r) && free(b.x + ox + ax, b.z + oz + az, r)) {
+            const k = Math.min(off, step) / off; // slide sideways at walking speed
+            b.x += ox * k; b.z += oz * k;
+            return;
+          }
+        }
+      }
+    }
+  }
 }
 
 // Line of sight: walls and closed doors block it, furniture does not.
