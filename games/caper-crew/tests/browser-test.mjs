@@ -139,17 +139,19 @@ async function solveMinigame(page) {
   });
   const t0 = Date.now();
   if (kind === 'dial') {
-    while (!(await page.$eval('#mg', (e) => e.hidden).catch(() => true)) && Date.now() - t0 < 40000) {
-      const ok = await page.evaluate(() => {
+    // watch every frame (slow software rendering moves the needle in big jumps),
+    // and press Space as soon as a frame shows the needle inside the green zone
+    while (!(await page.$eval('#mg', (e) => e.hidden).catch(() => true)) && Date.now() - t0 < 60000) {
+      const ok = await page.waitForFunction(() => {
         const n = document.querySelector('.dial-needle'), z = document.querySelector('.dial-zone');
-        if (!n || !z) return false;
+        if (!n || !z || document.getElementById('mg').hidden) return 'closed';
         const ang = parseFloat((n.style.transform.match(/rotate\(([-\d.]+)deg/) || [])[1] || 0);
         const m = z.style.background.match(/from ([-\d.]+)deg/);
         const w = parseFloat((z.style.background.match(/0deg ([\d.]+)deg/) || [])[1] || 60);
         const mid = parseFloat(m[1]) + w / 2;
-        return Math.abs(((ang - mid + 540) % 360) - 180) < w / 2 - 14;
-      }).catch(() => false);
-      if (ok) { await page.keyboard.press('Space'); await sleep(420); } else await sleep(8);
+        return Math.abs(((ang - mid + 540) % 360) - 180) < w / 2 - 2 ? 'in' : false;
+      }, null, { polling: 'raf', timeout: 8000 }).then((h) => h.jsonValue()).catch(() => false);
+      if (ok === 'in') { await page.keyboard.press('Space'); await sleep(450); }
     }
   } else if (kind === 'claw') {
     while (!(await page.$eval('#mg', (e) => e.hidden).catch(() => true)) && Date.now() - t0 < 40000) {
