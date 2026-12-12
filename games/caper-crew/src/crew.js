@@ -349,11 +349,13 @@ export class Heist {
     if (this.phase !== 'play') return null;
     const p = this.player;
     const d = (o) => Math.hypot(o.x - p.x, o.z - p.z);
-    for (const door of DOORS) {
-      if (this.doors[door.id]) continue;
-      if (door.id === 'vault' && this.vaultPicked) continue;
-      if (d(door.spot) < 1.9) return { kind: 'lock', door, ok: p.gadget === 'lock' };
+    // Nearest locked door: two door spots can be only 1.1 m apart.
+    let door = null;
+    for (const dr of DOORS) {
+      if (this.doors[dr.id] || (dr.id === 'vault' && this.vaultPicked)) continue;
+      if (d(dr.spot) < 1.9 && (!door || d(dr.spot) < d(door.spot))) door = dr;
     }
+    if (door) return { kind: 'lock', door, ok: p.gadget === 'lock' };
     if (this.vaultPicked && !this.doors.vault && d(KEYPAD) < 1.5) return { kind: 'keypad', ok: p.gadget === 'hack' };
     if (this.lasersOn || this.cameraOn) if (d(TERMINAL) < 1.7) return { kind: 'hack', ok: p.gadget === 'hack' };
     for (const v of VENTS) if (d(v) < 1.3) return { kind: 'vent', vent: v, ok: p.gadget === 'vent' };

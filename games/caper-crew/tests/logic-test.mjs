@@ -337,6 +337,18 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const wx = wb.x, wz = wb.z;
   for (let i = 0; i < 60; i++) moveBody(wb, 0, -4 / 30);
   check('control: pressing into a flat wall keeps you in place', Math.abs(wb.x - wx) < 1e-9 && wb.z <= wz, JSON.stringify({ wx, wz, wb }));
+  // Bug: the Security and Gem Gallery door spots are 1.1 m apart, and E at
+  // the Security door picked the Gallery lock (the first door in the list).
+  {
+    const h = new Heist({ seed: 2 });
+    const sec = DOORS.find((d) => d.id === 'security');
+    Object.assign(h.chars[0], { x: sec.spot.x, z: sec.spot.z });
+    const n = h.nearby();
+    check('regression: at the Security door, E picks the Security lock', n && n.kind === 'lock' && n.door.id === 'security', JSON.stringify(n && n.door && n.door.id));
+    const gal = DOORS.find((d) => d.id === 'gallery');
+    Object.assign(h.chars[0], { x: gal.spot.x, z: gal.spot.z });
+    check('control: at the Gallery door, E picks the Gallery lock', h.nearby().door.id === 'gallery');
+  }
   // Bug: at the van, the third kid waited in her spot behind the leader,
   // 4.2 m from the van, just outside the getaway zone, so the heist never ended.
   const h = new Heist({ seed: 1, difficulty: 'easy', level: 1 });

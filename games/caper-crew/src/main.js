@@ -925,6 +925,9 @@ window.__capercrew = {
     return { doors: { ...h.doors }, lasersOn: h.lasersOn, cameraOn: h.cameraOn, found: h.found.slice(), candidates: h.candidates, real: h.realGem, alertT: h.alertT, followOn: h.followOn, stats: { ...h.stats }, gems: h.gems.map((g) => ({ gone: g.gone })), level: h.level.n, daily: h.daily, talked: h.talked.slice(), pagesFound: h.pagesFound.slice(), vaultPicked: h.vaultPicked };
   },
   // for the browser test's long whole-heist walk only: guards stop seeing (stealth is checked in the rules tests)
+  // for tests: open one mini-game on its own and report whether it was won
+  openMinigameForTest(game) { app.mgTest = null; openMinigame({ name: 'Test', game }, { sound, reduced: reduced() }).then((ok) => { app.mgTest = ok; }); },
+  get mgTest() { return app.mgTest; },
   calmGuards(on = true) { if (app.h) app.h.testCalm = !!on; },
   get guards() { return app.h ? { sight: app.h.sight(), list: app.h.guards.map((g) => ({ x: g.x, z: g.z, heading: g.heading, state: g.state })) } : null; },
   get goal() { return app.goal ? app.goal.text : ''; },
