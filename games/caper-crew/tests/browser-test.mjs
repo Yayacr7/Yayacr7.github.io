@@ -90,9 +90,9 @@ async function walkTo(page, x, z, near = 1.0, timeout = 90000) {
       return (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.9 || gd < 2) && sees(g.x, g.z, ahead.x, ahead.z);
     });
     // and step back out of a light that is coming this way
-    const near = gs && gs.list.find((g) => g.state === 'patrol' && Math.hypot(p.x - g.x, p.z - g.z) < gs.sight + 1.5 && sees(g.x, g.z, p.x, p.z) && Math.abs(Math.atan2(Math.sin(Math.atan2(p.x - g.x, p.z - g.z) - g.heading), Math.cos(Math.atan2(p.x - g.x, p.z - g.z) - g.heading))) < 0.9);
-    if (near) {
-      const ax = p.x - near.x, az = p.z - near.z, ad = Math.hypot(ax, az) || 1;
+    const threat = gs && gs.list.find((g) => g.state === 'patrol' && Math.hypot(p.x - g.x, p.z - g.z) < gs.sight + 1.5 && sees(g.x, g.z, p.x, p.z) && Math.abs(Math.atan2(Math.sin(Math.atan2(p.x - g.x, p.z - g.z) - g.heading), Math.cos(Math.atan2(p.x - g.x, p.z - g.z) - g.heading))) < 0.9);
+    if (threat) {
+      const ax = p.x - threat.x, az = p.z - threat.z, ad = Math.hypot(ax, az) || 1;
       const jx = (ax * Math.cos(yaw) - az * Math.sin(yaw)) / ad, jy = (-ax * Math.sin(yaw) - az * Math.cos(yaw)) / ad;
       const away = new Set();
       if (jx > 0.38) away.add('KeyD'); if (jx < -0.38) away.add('KeyA');
