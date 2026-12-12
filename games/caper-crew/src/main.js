@@ -1,9 +1,9 @@
-// Caper Crew: Who's the Mole? Screens, input, meetings, cutscenes,
+// Caper Crew: The Real Gem. Screens, input, crew swapping, cutscenes,
 // progression and the OpenGame connection. The rules live in crew.js.
 import { og } from '@opengamehq/sdk';
 import manifest from '../opengame.json';
-import { Heist, COLORS, HATS, HAT_NAMES } from './crew.js';
-import { TASKS, GW, GH, walk, PANEL, BELL, VAN, SPAWNS, roomIndexAt, roomName } from './world.js';
+import { Heist, COLORS, HATS, HAT_NAMES, VAN_R } from './crew.js';
+import { GW, GH, walk, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS } from './world.js';
 import { View } from './view.js';
 import { Sound } from './audio.js';
 import { openMinigame } from './minigames.js';
@@ -16,7 +16,7 @@ const mql = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: redu
 const reduced = () => (save.settings.reduced ?? (mql ? mql.matches : false));
 if (!P.unlockedAt(P.levelFromXp(save.xp).level).colors.includes(save.color)) save.color = 'red';
 
-const app = { mode: 'loading', h: null, paused: false, hostPaused: false, cut: null, meeting: null, over: null, busy: false };
+const app = { mode: 'loading', h: null, paused: false, hostPaused: false, cut: null, over: null, busy: false };
 
 // ---------------- OpenGame ----------------
 let sdkOk = false;
@@ -72,7 +72,9 @@ function flash(a = 0.6) {
   requestAnimationFrame(() => { f.style.transition = 'opacity 0.45s'; f.style.opacity = 0; });
 }
 const colorOf = (i) => '#' + app.h.chars[i].color.toString(16).padStart(6, '0');
-const nameOf = (i) => (i === 0 ? 'You' : app.h.chars[i].name);
+const nameOf = (i) => app.h.chars[i].name;
+const WHO = { lock: 'Pip', hack: 'Byte', vent: 'Mini' };
+const KEYOF = { lock: 1, hack: 2, vent: 3 };
 
 // ---------------- Title, profile, looks ----------------
 function renderProfile() {
@@ -117,9 +119,9 @@ function toTitle() {
   view.camMode = 'orbit';
   view.setCrew([]);
   view.setGuards([]);
+  view.setHeist(null);
   document.body.classList.remove('cinema');
   $('hud').classList.add('hidden');
-  $('meeting').hidden = true;
   renderProfile();
   show('title');
 }
@@ -128,29 +130,92 @@ function toTitle() {
 function startHeist(diff) {
   save.settings.difficulty = diff;
   P.save(save);
-  // ?seed=N replays the same heist (same Mole, same bot plans) for sharing and testing
+  // ?seed=N replays the same heist (same gems and clues) for sharing and testing
   const qs = new URLSearchParams(location.search).get('seed');
   const h = new Heist({ difficulty: diff, color: save.color, hat: save.hat, seed: qs && /^\d{1,9}$/.test(qs) ? +qs : undefined });
-  h.playerFixes = 0; h.playerReports = 0;
   app.h = h;
   view.setCrew(h.chars);
   view.setGuards(h.guards);
-  view.yaw = h.player.heading + Math.PI;
-  $('meeting').hidden = true;
-  buildTaskList();
+  view.setHeist(h);
+  view.yaw = 0;
+  buildCrewBar();
+  renderGoal();
+  setFollowButton();
   track('heist_start', { difficulty: diff });
-  playIntro(!save.seenIntro);
+  playIntro(!save.seenIntro2);
 }
 
-function buildTaskList() {
-  const ul = $('task-list'); ul.innerHTML = '';
-  for (const pt of app.h.playerTasks) {
-    const t = TASKS.find((x) => x.id === pt.id);
-    const li = document.createElement('li');
-    li.dataset.id = pt.id;
-    li.innerHTML = `<span>${t.name} <small>· ${roomName(roomIndexAt(t.x, t.z))}</small></span>`;
-    ul.append(li);
+function buildCrewBar() {
+  const bar = $('crew-bar'); bar.innerHTML = '';
+  app.h.chars.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'crew-card';
+    b.dataset.i = i;
+    b.style.setProperty('--c', colorOf(i));
+    b.innerHTML = `<span class="dot">${i + 1}</span><span>${c.name}<small>${c.gadgetName}</small></span>`;
+    b.setAttribute('aria-label', `${c.name}: ${c.can}. Key ${i + 1}.`);
+    b.onclick = () => { sound.unlock(); if (app.mode === 'play' && app.h.switchTo(i)) handleEvents(); };
+    bar.append(b);
+  });
+  markCrew();
+}
+function markCrew() {
+  const h = app.h;
+  for (const b of $('crew-bar').children) {
+    const i = +b.dataset.i;
+    b.classList.toggle('on', i === h.active);
+    b.classList.toggle('gem', !!h.chars[i].carrying);
+    b.setAttribute('aria-pressed', i === h.active);
   }
+}
+function setFollowButton() {
+  const on = !!(app.h && app.h.followOn);
+  $('btn-follow').classList.toggle('on', on);
+  $('follow-text').textContent = on ? 'Crew: follow me' : 'Crew: wait here';
+}
+
+// The next step, in plain words, and where it is (for the ! markers).
+function nextGoal(h) {
+  const left = CLUE_SPOTS.map((c, i) => (h.found[i] ? null : c.room)).filter(Boolean);
+  if (h.carrier) return { text: `${h.carrier.name} has the real gem! Get all three kids to the van. Press F so the crew follows you.`, marks: [VAN] };
+  if (!h.doors.security) return { text: 'Pip (1): pick the lock on the Security door, at the west end of the hallway.', marks: [DOORS[2].spot] };
+  if (h.lasersOn) return { text: 'Byte (2): hack the Security computer. It turns off the lasers and the gem camera.', marks: [TERMINAL] };
+  if (left.length) {
+    const tips = { vault: 'the Vault (Pip opens it)', dino: 'the Dino Hall', art: 'the Art Wing (only Mini, through the Lobby vent)' };
+    const marks = [];
+    if (left.includes('vault') && !h.doors.vault) marks.push(DOORS[1].spot);
+    if (left.includes('art')) marks.push(VENTS[2]);
+    return { text: `Find the blue ? clue notes: ${left.map((r) => tips[r]).join(', ')}.`, marks };
+  }
+  if (!h.doors.gallery) return { text: 'Pip (1): pick the Gem Gallery door. Then grab the gem that fits every clue.', marks: [DOORS[0].spot] };
+  return { text: 'Grab the gem that fits all three clues!', marks: h.candidates.map((i) => GEM_SPOTS[i]) };
+}
+function renderGoal() {
+  const h = app.h;
+  const g = nextGoal(h);
+  app.goal = g;
+  $('goal-text').textContent = g.text;
+  const ul = $('task-list');
+  const key = JSON.stringify([g.text, h.found, h.candidates]);
+  if (ul.dataset.key === key) return;
+  ul.dataset.key = key;
+  ul.innerHTML = '';
+  h.clues.forEach((c, i) => {
+    const li = document.createElement('li');
+    li.className = 'clue' + (h.found[i] ? ' done-clue' : '');
+    li.textContent = h.found[i] ? c.text : 'Clue ' + (i + 1) + ': not found yet';
+    if (!h.found[i]) li.style.color = 'var(--muted)';
+    ul.append(li);
+  });
+  const fits = h.candidates.map((i) => {
+    const g2 = h.gems[i];
+    return `${g2.num} (${g2.color.name}, ${g2.stand.name})`;
+  });
+  const li = document.createElement('li');
+  li.className = 'fits';
+  li.textContent = `Gems that still fit: ${fits.join(', ')}`;
+  ul.append(li);
 }
 
 // ---------------- Cutscenes ----------------
@@ -195,17 +260,17 @@ function playIntro(long) {
   const behind = [p.x + Math.sin(view.yaw) * 7, 4.6, p.z + Math.cos(view.yaw) * 7];
   const shots = long ? [
     { pos: [26, 34, 66], look: [26, 0, 20], text: 'Tonight: the Sunny Hills Museum. Closed for the night...', dur: 3.4, snap: true, rate: 1 },
-    { pos: [4, 4.5, 3.5], look: [9, 1.6, 8], text: '...and full of shiny loot. Like the Starlight Gem!', dur: 3.2, snap: true, rate: 1.2 },
-    { pos: [26, 7, 19], look: [26, 1, 26], text: 'Do tasks to fill the Heist Meter, then get to the van.', dur: 3.2, snap: true, rate: 1.4 },
-    { pos: [12, 5, 12.8], look: [24, 1, 16.5], text: 'Robot guards patrol the halls. Stay out of their light!', dur: 3.2, snap: true },
-    { pos: [BELL.x, 4.5, BELL.z + 6], look: [BELL.x, 1.2, BELL.z], text: 'But one of your crew is secretly THE MOLE...', dur: 3.4, snap: true, rate: 1.6 },
-    { pos: behind, look: [p.x, 1.3, p.z], text: 'Find the Mole. Or finish the job. Go, crew!', dur: 2.4, rate: 2.5 },
+    { pos: [8.5, 3.2, 10.5], look: [8.5, 1.3, 4.5], text: '...with FOUR shiny gems. Only one is real. The others are candy!', dur: 3.4, snap: true, rate: 1.2 },
+    { pos: [12, 4, 19.5], look: [10, 1.2, 16.5], text: 'Pip picks locks. Byte hacks computers. Little Mini fits through vents.', dur: 3.4, snap: true, rate: 1.4 },
+    { pos: [30, 3.2, 20], look: [35, 1, 16.5], text: 'Lasers block the hall and a camera watches the gems. Byte can switch them off.', dur: 3.4, snap: true },
+    { pos: [24, 5, 12.5], look: [30, 1, 16.5], text: 'Robot guards only see what is in their light. Stay out of it!', dur: 3.0, snap: true },
+    { pos: behind, look: [p.x, 1.3, p.z], text: 'Find the clues, take the real gem, and get everyone to the van. Go, crew!', dur: 2.8, rate: 2.5 },
   ] : [
-    { pos: [BELL.x, 9, BELL.z + 10], look: [BELL.x, 1, BELL.z], text: 'One of the crew is the Mole. Watch closely!', dur: 2.6, snap: true, rate: 1.5 },
+    { pos: [8.5, 3.2, 10.5], look: [8.5, 1.3, 4.5], text: 'Four gems. One is real. Find the clues!', dur: 2.4, snap: true, rate: 1.5 },
     { pos: behind, look: [p.x, 1.3, p.z], text: '', dur: 0.9, rate: 3 },
   ];
   shots.forEach((s) => { s.pos = shotPos({ x: s.pos[0], y: s.pos[1], z: s.pos[2] }); });
-  runCut(shots, () => { save.seenIntro = true; P.save(save); beginPlay(); });
+  runCut(shots, () => { save.seenIntro2 = true; P.save(save); beginPlay(); });
 }
 
 function beginPlay() {
@@ -214,159 +279,16 @@ function beginPlay() {
   $('hud').classList.remove('hidden');
   show(null);
   minimapStatic = null;
-  toast('Find your tasks! Look for the yellow !', 'gold', 3);
-}
-
-// ---------------- Meetings ----------------
-function startMeeting() {
-  const h = app.h;
-  const m = h.meeting;
-  app.mode = 'meeting';
-  sound.play('bell');
-  // everyone gathers around the bell for the talk
-  let i = 0;
-  for (const c of h.chars) {
-    if (c.status === 'home') continue;
-    if (c.status === 'bubbled' && !c.isPlayer) continue;
-    const s = SPAWNS[i++ % SPAWNS.length];
-    c.x = s.x; c.z = s.z; c.moving = false; c.working = false;
-    c.heading = Math.atan2(BELL.x - s.x, BELL.z - s.z);
-  }
-  view.camMode = 'meeting';
-  view.camSnap = true;
-  flash(0.5);
-  $('hud').classList.add('hidden');
-  $('meeting').hidden = false;
-  $('m-title').textContent = m.reason === 'body' ? 'Bubble found! Huddle!' : 'Huddle Bell!';
-  $('m-chat').innerHTML = '';
-  $('m-vote').hidden = true;
-  $('m-result').hidden = true;
-  $('m-next').hidden = false;
-  $('m-next').textContent = 'Next';
-  app.meeting = { lines: m.lines.slice(), shown: 0, t: 0.4, stage: 'talk', choice: null };
-  $('m-next').focus();
-}
-function addLine(l) {
-  const h = app.h;
-  const div = document.createElement('div');
-  div.className = 'line' + (l.who < 0 ? ' sys' : '') + (/Wait!|saw|clean/.test(l.text) ? ' clue' : '');
-  if (l.who >= 0) {
-    div.style.setProperty('--c', colorOf(l.who));
-    div.innerHTML = `<span class="dot"></span><span><span class="who">${nameOf(l.who)}:</span> <span class="txt"></span></span>`;
-    div.querySelector('.txt').textContent = l.text;
-    const v = view.chars[l.who];
-    if (v) v.wave = 1.2;
-  } else {
-    div.innerHTML = '<span class="txt"></span>';
-    div.querySelector('.txt').textContent = l.text;
-  }
-  $('m-chat').append(div);
-  const card = $('m-chat').parentNode;
-  card.scrollTop = card.scrollHeight; // scroll only the card, never the page
-  sound.play('click');
-  void h;
-}
-function meetingTick(dt) {
-  const M = app.meeting;
-  if (!M || M.stage !== 'talk') return;
-  M.t -= dt;
-  if (M.t <= 0 && M.shown < M.lines.length) {
-    addLine(M.lines[M.shown++]);
-    M.t = reduced() ? 0.6 : 1.1;
-    if (M.shown >= M.lines.length) $('m-next').textContent = 'Vote';
-  }
-}
-function meetingNext() {
-  const M = app.meeting;
-  if (!M) return;
-  sound.unlock();
-  if (M.stage === 'talk') {
-    if (M.shown < M.lines.length) { while (M.shown < M.lines.length) addLine(M.lines[M.shown++]); $('m-next').textContent = 'Vote'; return; }
-    openVote();
-  } else if (M.stage === 'result') {
-    finishMeeting();
-  }
-}
-function openVote() {
-  const h = app.h, M = app.meeting;
-  M.stage = 'vote';
-  $('m-next').hidden = true;
-  $('m-vote').hidden = false;
-  const box = $('m-choices'); box.innerHTML = '';
-  for (const c of h.chars) {
-    if (c.isPlayer || c.status !== 'active') continue;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'vote';
-    b.style.setProperty('--c', colorOf(c.id));
-    const claim = h.meeting.claims[c.id];
-    b.innerHTML = `<span class="dot"></span><span>${c.name}<small>${claim === undefined || claim === -3 ? 'said nothing' : 'said: ' + roomName(claim)}</small></span>`;
-    b.onclick = () => castVote(c.id);
-    box.append(b);
-  }
-  $('m-skip').onclick = () => castVote(-1);
-  const f = box.querySelector('button'); if (f) f.focus();
-}
-function castVote(id) {
-  const h = app.h, M = app.meeting;
-  if (M.stage !== 'vote') return;
-  sound.play('vote');
-  const r = h.vote(id);
-  M.stage = 'result';
-  M.result = r;
-  $('m-vote').hidden = true;
-  const res = $('m-result');
-  res.hidden = false;
-  const tally = [];
-  r.votes.forEach((n, i) => { if (n) tally.push(`${nameOf(i)}: ${n}`); });
-  if (r.skip) tally.push(`Skipped: ${r.skip}`);
-  let head;
-  if (r.ejected < 0) head = 'No one got enough votes. The heist goes on!';
-  else if (r.wasMole) head = `${h.chars[r.ejected].name} WAS the Mole!`;
-  else head = `${h.chars[r.ejected].name} was NOT the Mole... uh oh.`;
-  res.innerHTML = `<div></div><div class="tally"></div>`;
-  res.firstChild.textContent = head;
-  res.lastChild.textContent = 'Votes: ' + tally.join(' · ');
-  $('m-next').hidden = false;
-  $('m-next').textContent = r.wasMole ? 'Reveal!' : 'Back to the heist';
-  $('m-next').focus();
-  if (r.ejected >= 0) {
-    const c = h.chars[r.ejected];
-    view.cut = { pos: shotPos({ x: c.x + Math.sin(c.heading) * 4.2, y: 2.4, z: c.z + Math.cos(c.heading) * 4.2 }), look: vec([c.x, 1.4, c.z]), fov: 45, rate: 3 };
-    sound.play(r.wasMole ? 'reveal' : 'fail');
-    if (r.wasMole) view.spark(c.x, 2, c.z, 0xffd23f, 40, 4, 1.2);
-    track('vote', { ejected: r.ejected >= 0, wasMole: r.wasMole });
-  }
-}
-function finishMeeting() {
-  const h = app.h;
-  $('meeting').hidden = true;
-  view.cut = null;
-  app.meeting = null;
-  h.endMeeting();
-  if (h.phase === 'over') { handleEvents(); return; }
-  app.mode = 'play';
-  view.camMode = 'chase';
-  view.yaw = h.player.heading + Math.PI;
-  view.camSnap = true;
-  $('hud').classList.remove('hidden');
+  toast('Follow the goal at the top left. Switch kids with 1, 2 and 3.', 'gold', 3.6);
 }
 
 // ---------------- Game over ----------------
 function gameOver(res) {
-  const h = app.h;
   app.mode = 'ending';
-  const m = h.mole;
-  // bring the Mole back for the reveal even if they were sent home
-  if (m.status === 'home') { m.status = 'active'; m.x = BELL.x; m.z = BELL.z + 1.5; m.heading = 0; }
-  const shots = [];
-  if (res.crewWins && res.kind === 'escaped') {
-    shots.push({ pos: [VAN.x + 7, 3.2, VAN.z - 3], look: [VAN.x - 2, 1.2, VAN.z], text: 'Everyone into the van!', dur: 2.2, snap: true, on: () => sound.play('van') });
-    shots.push({ pos: [VAN.x + 9, 5, VAN.z + 6], look: [VAN.x - 10, 1, VAN.z], text: 'The crew got away with the loot!', dur: 2.6, on: () => { app.vanDrive = 0; } });
-  }
-  shots.push({ pos: [m.x + Math.sin(m.heading) * 3.6, 2.2, m.z + Math.cos(m.heading) * 3.6], look: [m.x, 1.5, m.z], snap: true, rate: 2,
-    text: res.kind === 'caught' ? `Busted! ${m.name} was the Mole all along.` : `The Mole was... ${m.name}!`, dur: 3,
-    on: () => { const v = view.chars[m.id]; if (v) { v.group.visible = true; v.wave = 3; } view.spark(m.x, 2.2, m.z, 0xff5fa8, 36, 3.5, 1.2); sound.play('reveal'); } });
+  const shots = [
+    { pos: [VAN.x + 7, 3.2, VAN.z - 3], look: [VAN.x - 2, 1.2, VAN.z], text: 'Everyone into the van!', dur: 2.2, snap: true, on: () => { sound.play('van'); for (const v of view.chars) v.wave = 2; } },
+    { pos: [VAN.x + 9, 5, VAN.z + 6], look: [VAN.x - 10, 1, VAN.z], text: 'The crew got away with the real gem!', dur: 2.6, on: () => { app.vanDrive = 0; } },
+  ];
   runCut(shots.map((s) => ({ ...s, pos: shotPos({ x: s.pos[0], y: s.pos[1], z: s.pos[2] }) })), () => showOver(res));
 }
 
@@ -379,21 +301,21 @@ function showOver(res) {
   const { lines, total } = P.roundXp(h);
   save.xp += total;
   save.plays++;
-  if (res.crewWins) save.wins++;
-  if (res.kind === 'caught') save.molesCaught++;
-  if (res.kind === 'escaped') save.escapes++;
+  save.wins++;
+  save.escapes++;
+  const time = Math.round(res.time);
+  const newBest = !save.best || res.stars > save.best.stars || (res.stars === save.best.stars && time < save.best.time);
+  if (newBest) save.best = { stars: res.stars, time };
   P.save(save);
   const after = P.levelFromXp(save.xp);
-  sound.play(res.crewWins ? 'win' : 'lose');
-  const titles = {
-    caught: ['Mole caught!', 'You voted out the Mole. Great detective work!'],
-    escaped: ['Clean getaway!', 'The meter was full and the crew made it to the van.'],
-    alarm: ['The alarm won...', 'Nobody fixed the alarm in time. Next time, run to the Security panel!'],
-    outnumbered: ['The Mole wins...', 'Too many crewmates got bubbled or sent home.'],
-  };
-  const [t1, t2] = titles[res.kind] || ['Heist over', ''];
-  $('over-title').textContent = t1;
-  $('over-text').textContent = `${t2} The Mole was ${h.mole.name}.`;
+  sound.play('win');
+  const stars = '★'.repeat(res.stars) + '☆'.repeat(3 - res.stars);
+  $('over-title').textContent = `Heist done! ${stars}`;
+  const m = Math.floor(time / 60), sec = String(time % 60).padStart(2, '0');
+  const notes = [];
+  notes.push(res.wrongGrabs ? `${res.wrongGrabs} candy gem${res.wrongGrabs > 1 ? 's' : ''} grabbed by mistake` : 'Real gem on the first try');
+  notes.push(res.caught ? `${res.caught} catch${res.caught > 1 ? 'es' : ''} by guards or the camera` : 'nobody got caught');
+  $('over-text').textContent = `Time ${m}:${sec}. ${notes.join(', ')}.${newBest ? ' New best!' : ''}`;
   const ul = $('over-xp'); ul.innerHTML = '';
   for (const [label, xp] of lines) { const li = document.createElement('li'); li.innerHTML = `<span></span><b>+${xp} XP</b>`; li.firstChild.textContent = label; ul.append(li); }
   const lvBox = $('over-level');
@@ -412,50 +334,62 @@ function showOver(res) {
   }
   show('over');
   achieve('first_heist');
-  if (res.kind === 'caught') achieve('mole_catcher');
-  if (res.kind === 'escaped') achieve('getaway');
-  if (res.crewWins && !h.stats.wrongVotes) achieve('sharp_eyes');
-  track('heist_end', { kind: res.kind, crewWins: res.crewWins, time: Math.round(res.time), tasks: h.stats.tasks });
+  if (!res.wrongGrabs) achieve('sharp_eyes');
+  if (!res.caught) achieve('ghost_crew');
+  if (res.gadgets >= 3) achieve('full_toolkit');
+  track('heist_end', { result: 'escaped', score: res.stars, duration_ms: Math.round(res.time * 1000) });
 }
 
 // ---------------- Events from the heist ----------------
 function handleEvents() {
   const h = app.h;
   if (!h) return;
-  const p = h.player;
   for (const e of h.takeEvents()) {
     switch (e.type) {
-      case 'task':
-        if (e.mine) { view.spark(e.x, 1.4, e.z, 0xffd23f, 30, 3.2, 1.1); view.addShake(0.2); markTasks(); }
-        else if (Math.hypot(e.x - p.x, e.z - p.z) < 14) { view.spark(e.x, 1.4, e.z, 0x9dff6a, 10, 2, 0.8); sound.play('botTask'); }
-        break;
-      case 'allTasks': toast('All your tasks are done! Help the crew, or hunt the Mole.', 'green', 3.4); break;
-      case 'alarm': sound.play('alarm'); flash(0.35); view.addShake(0.35); toast(`ALARM in the ${roomName(e.room)}! Fix it at the Security panel!`, 'red', 3.6); break;
-      case 'fixed': sound.play('fixed'); toast(e.who === 0 ? 'You fixed the alarm. Hero!' : `${nameOf(e.who)} fixed the alarm!`, 'green'); break;
-      case 'bubble': {
-        const b = h.chars[e.who];
-        const seen = Math.hypot(b.x - p.x, b.z - p.z) < 14;
-        sound.play('bubble');
-        toast(seen ? `Uh oh! ${b.name} got trapped in bubble gum!` : 'Pop! Someone got trapped in bubble gum somewhere...', 'pink', 3);
+      case 'swap': {
+        const c = h.chars[e.who];
+        sound.play('click');
+        view.yaw = c.heading + Math.PI;
+        view.camSnap = !!reduced();
+        toast(`Now playing ${c.name}: ${c.can}.`, '', 2);
+        markCrew();
         break;
       }
-      case 'playerBubbled': sound.play('bubble'); view.addShake(0.4); toast(`${h.chars[e.by].name} bubbled you! You'll pop free soon. Remember who did it!`, 'pink', 4); break;
-      case 'popped': sound.play('pop'); toast('Pop! You\'re free!', 'green', 1.6); break;
-      case 'swipe': sound.play('swipe'); toast('Someone swiped loot from the van! Meter down.', 'red', 3); break;
-      case 'spotted': sound.play('spotted'); toast('A guard spotted you! Run!', 'red', 1.8); break;
-      case 'caught': sound.play('caught'); flash(0.5); toast('Caught! The guard sent you back to the Loading Dock.', 'red', 2.8); view.camSnap = true; break;
-      case 'escape': sound.play('escape'); flash(0.4); toast('Heist Meter full! RUN TO THE VAN!', 'gold', 4); break;
-      case 'meeting': startMeeting(); break;
+      case 'follow': setFollowButton(); toast(e.on ? 'Crew: follow me!' : 'Crew: wait here.', '', 1.6); sound.play('click'); break;
+      case 'unlocked': sound.play('fixed'); view.addShake(0.15); toast(`Click! The ${DOORS.find((d) => d.id === e.id).name.replace(' door', '')} door is open.`, 'green'); { const d = DOORS.find((x) => x.id === e.id); view.spark(d.x + d.w / 2, 1.4, d.z + 0.5, 0xffd23f, 26, 3, 1); } break;
+      case 'hacked': sound.play('fixed'); flash(0.25); toast('Hacked! The lasers and the gem camera are off.', 'green', 3); view.spark(TERMINAL.x, 1.5, TERMINAL.z - 1, 0x3fe0ff, 30, 3, 1); break;
+      case 'vent': sound.play('pop'); toast('Mini crawls through the vent...', '', 1.6); view.camSnap = true; break;
+      case 'clue': sound.play('task'); view.spark(h.player.x, 1.6, h.player.z, 0x7fe7ff, 24, 2.6, 1); toast('Clue: ' + e.text, 'gold', 4.5); break;
+      case 'fake': {
+        const g = GEM_SPOTS[e.i];
+        sound.play('swipe'); flash(0.35); view.addShake(0.35);
+        view.spark(g.sx, 1.4, g.sz, 0xff8ad8, 40, 3.5, 1.2);
+        toast('Oops! That gem was candy. The guards are on alert!', 'red', 3.6);
+        break;
+      }
+      case 'real': {
+        const g = GEM_SPOTS[e.i];
+        sound.play('escape'); flash(0.4); view.addShake(0.25);
+        view.spark(g.sx, 1.5, g.sz, 0xffd23f, 50, 4, 1.4);
+        toast('That\'s the REAL gem! Now get the whole crew to the van!', 'gold', 4);
+        markCrew();
+        break;
+      }
+      case 'spotted': sound.play('spotted'); toast(`A guard spotted ${nameOf(e.who)}! Run!`, 'red', 1.8); break;
+      case 'caught': {
+        sound.play('caught'); flash(0.45);
+        const who = nameOf(e.who);
+        const why = e.by === 'camera' ? `The gem camera saw ${who}! Byte should hack the Security computer first.` : `Caught! ${who} was sent back to the van.`;
+        toast(why + (e.dropped ? ' The gem went back on its stand.' : ''), 'red', 3.6);
+        if (e.who === h.active) view.camSnap = true;
+        markCrew();
+        break;
+      }
       case 'over': gameOver(e); break;
       default: break;
     }
   }
-}
-function markTasks() {
-  for (const pt of app.h.playerTasks) {
-    const li = $('task-list').querySelector(`[data-id="${pt.id}"]`);
-    if (li) li.classList.toggle('done', pt.done);
-  }
+  if (app.mode === 'play') renderGoal();
 }
 
 // ---------------- The action button ----------------
@@ -466,46 +400,55 @@ async function doAction() {
   sound.unlock();
   near = h.nearby();
   if (!near) return;
-  if (near.kind === 'task') {
+  if (!near.ok) {
+    const g = near.kind === 'lock' ? 'lock' : near.kind === 'hack' ? 'hack' : 'vent';
+    const what = { lock: 'can pick this lock', hack: 'can hack this computer', vent: 'is small enough for vents' }[g];
+    toast(`Only ${WHO[g]} ${what}. Press ${KEYOF[g]} to switch.`, '', 2.6);
+    sound.play('click');
+    return;
+  }
+  const mg = { lock: { name: 'Pick the lock', game: 'dial' }, hack: { name: 'Hack the computer', game: 'wires' }, gem: { name: 'Grab the gem', game: 'claw' } }[near.kind];
+  if (mg && !(near.kind === 'gem' && near.camera)) {
     app.busy = true;
     app.mode = 'minigame';
-    const ok = await openMinigame(near.task, { sound, reduced: reduced() });
+    const v = view.chars[h.active];
+    if (v) v.work = 99;
+    const ok = await openMinigame(mg, { sound, reduced: reduced() });
+    if (v) v.work = 0;
     app.busy = false;
     if (app.mode !== 'minigame') return;
     app.mode = 'play';
-    if (ok) h.completePlayerTask(near.task.id);
-    $('game').focus && $('game').blur();
-  } else if (near.kind === 'fix') {
-    if (h.fixAlarm()) h.playerFixes++;
-  } else if (near.kind === 'report') {
-    h.playerReports++;
-    h.report(near.body);
-  } else if (near.kind === 'bell') {
-    if (!h.ringBell()) toast(h.escape ? 'No time for talk. Get to the van!' : `The bell needs ${Math.ceil(h.bellCooldown)} more seconds.`);
+    if (!ok) return;
   }
+  if (near.kind === 'lock') h.unlock(near.door.id);
+  else if (near.kind === 'hack') h.hack();
+  else if (near.kind === 'vent') h.crawl(near.vent.id);
+  else if (near.kind === 'clue') h.readClue(near.i);
+  else if (near.kind === 'gem') h.grab(near.gem.i);
   handleEvents();
 }
 
 function updateHud(dt) {
   const h = app.h;
-  $('meter-fill').style.width = h.meter.toFixed(1) + '%';
-  $('meter-fill').classList.toggle('full', h.meter >= 100);
-  $('meter-num').textContent = Math.floor(h.meter) + '%';
-  $('alarm-box').hidden = !h.alarm.on;
-  if (h.alarm.on) $('alarm-time').textContent = Math.ceil(h.alarm.left);
-  const p = h.player;
+  $('alarm-box').hidden = !(h.alertT > 0);
+  if (h.alertT > 0) $('alarm-time').textContent = Math.ceil(h.alertT);
   let status = '';
-  if (p.status === 'bubbled') status = `Stuck in bubble gum! Popping in ${Math.ceil(h.playerBubbleT)}...`;
-  else if (h.escape) status = 'Run to the getaway van at the Loading Dock!';
+  if (h.carrier) {
+    const missing = h.chars.filter((c) => Math.hypot(c.x - VAN.x, c.z - VAN.z) >= VAN_R).map((c) => c.name);
+    status = missing.length ? `To the van! Still missing: ${missing.join(', ')}` : '';
+  }
   $('status-box').hidden = !status;
   $('status-box').textContent = status;
   near = h.nearby();
   const a = $('action');
-  const labels = { task: 'Do task', fix: 'Fix alarm', report: 'Report', bell: 'Ring bell' };
   a.hidden = !near;
   if (near) {
-    $('action-text').textContent = labels[near.kind];
-    a.className = near.kind === 'report' ? 'report' : near.kind === 'fix' ? 'fix' : near.kind === 'bell' && !near.ready ? 'off' : '';
+    const k = near.kind;
+    let label;
+    if (!near.ok) label = { lock: 'Locked: Pip', hack: 'Byte\'s job', vent: 'Only Mini fits' }[k];
+    else label = { lock: 'Pick lock', hack: 'Hack', vent: 'Crawl in', clue: 'Read clue', gem: near.camera ? `Grab ${near.gem.num} (camera ON!)` : `Grab gem ${near.gem.num}` }[k];
+    $('action-text').textContent = label;
+    a.className = !near.ok ? 'off' : k === 'gem' && near.camera ? 'fix' : '';
   }
   mapT -= dt;
   if (mapT <= 0) { mapT = 0.1; drawMinimap(); }
@@ -522,21 +465,28 @@ function drawMinimap() {
     const m = minimapStatic.getContext('2d');
     m.fillStyle = '#c9b8e8';
     for (let z = 0; z < GH; z++) for (let xx = 0; xx < GW; xx++) if (walk[z * GW + xx]) m.fillRect(ox + xx * s, oz + z * s, s + 0.5, s + 0.5);
+    m.fillStyle = '#5a6078';
+    for (const v of VENTS) m.fillRect(ox + v.x * s - 3, oz + v.z * s - 3, 6, 6);
   }
   const h = app.h;
   x.clearRect(0, 0, W, H);
   x.drawImage(minimapStatic, 0, 0);
   const dot = (px, pz, r, col, ring) => { x.beginPath(); x.arc(ox + px * s, oz + pz * s, r, 0, 7); x.fillStyle = col; x.fill(); if (ring) { x.lineWidth = 2; x.strokeStyle = '#241a3e'; x.stroke(); } };
-  for (const pt of h.playerTasks) if (!pt.done) { const t = TASKS.find((q) => q.id === pt.id); dot(t.x, t.z, 4, '#ffcf3a', true); }
-  dot(BELL.x, BELL.z, 3, '#ff8a2a');
-  if (h.alarm.on && Math.sin(view.time * 10) > 0) dot(PANEL.x, PANEL.z, 6, '#ff4b5c', true);
-  if (h.escape) dot(VAN.x, VAN.z, 6, '#2fbf62', true);
+  for (const d of DOORS) if (!h.doors[d.id]) { x.fillStyle = '#e0503a'; x.fillRect(ox + d.x * s, oz + d.z * s, d.w * s, Math.max(2, d.h * s)); }
+  if (h.lasersOn) { x.fillStyle = '#ff2a40'; x.fillRect(ox + 34.6 * s, oz + 15 * s, 2, 3 * s); }
+  CLUE_SPOTS.forEach((c, i) => { if (!h.found[i]) dot(c.x, c.z, 3.5, '#7fe7ff', true); });
+  for (const m of (app.goal && app.goal.marks) || []) dot(m.x, m.z, 4, '#ffcf3a', true);
+  if (h.carrier) dot(VAN.x, VAN.z, 6, '#2fbf62', true);
+  h.chars.forEach((c, i) => {
+    if (i === h.active) return;
+    dot(c.x, c.z, 3.5, colorOf(i), true);
+  });
   const p = h.player;
   x.save();
   x.translate(ox + p.x * s, oz + p.z * s);
   x.rotate(-p.heading + Math.PI);
   x.beginPath(); x.moveTo(0, -7); x.lineTo(5, 5); x.lineTo(-5, 5); x.closePath();
-  x.fillStyle = colorOf(0); x.fill(); x.lineWidth = 2; x.strokeStyle = '#241a3e'; x.stroke();
+  x.fillStyle = colorOf(h.active); x.fill(); x.lineWidth = 2; x.strokeStyle = '#241a3e'; x.stroke();
   x.restore();
 }
 
@@ -576,13 +526,18 @@ function pollPad(dt) {
   if (Math.abs(rx) > 0.2 && app.mode === 'play') view.yaw -= rx * dt * 2.6;
   const pressed = (i) => g.buttons[i] && g.buttons[i].pressed;
   const edge = (i) => { const p = pressed(i), was = padPrev[i]; padPrev[i] = p; return p && !was; };
-  if (edge(0)) { if (app.mode === 'play') doAction(); else if (app.mode === 'meeting') meetingNext(); else if (app.mode === 'cut') endCut(); else { const f = document.activeElement; if (f && f.click && f !== document.body) f.click(); } }
+  if (edge(0)) { if (app.mode === 'play') doAction(); else if (app.mode === 'cut') endCut(); else { const f = document.activeElement; if (f && f.click && f !== document.body) f.click(); } }
   if (edge(9)) { if (app.mode === 'play') openPause(); else if (app.mode === 'paused') resume(); }
   if (edge(1) && app.mode === 'paused') resume();
   if (edge(12) || edge(13)) moveFocus(edge(13) || pressed(13) ? 1 : -1);
+  if (app.mode === 'play' && app.h) {
+    if (edge(4)) { app.h.cycle(-1); handleEvents(); }
+    if (edge(5)) { app.h.cycle(1); handleEvents(); }
+    if (edge(3)) { app.h.toggleFollow(); handleEvents(); }
+  }
 }
 function moveFocus(d) {
-  const all = [...document.querySelectorAll('#overlay section:not([hidden]) button, #meeting:not([hidden]) button:not([hidden])')].filter((b) => b.offsetParent);
+  const all = [...document.querySelectorAll('#overlay section:not([hidden]) button')].filter((b) => b.offsetParent);
   if (!all.length) return;
   const i = all.indexOf(document.activeElement);
   all[(i + d + all.length) % all.length].focus();
@@ -594,11 +549,14 @@ window.addEventListener('keydown', (e) => {
   const k = e.code;
   if (app.mode === 'play') {
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE', 'Space'].includes(k)) e.preventDefault();
+    if (k === 'Tab') e.preventDefault();
     if ((k === 'KeyE' || k === 'Space' || k === 'Enter') && !e.repeat) { doAction(); return; }
+    if (!e.repeat && (k === 'Digit1' || k === 'Digit2' || k === 'Digit3')) { app.h.switchTo(+k.slice(5) - 1); handleEvents(); return; }
+    if (!e.repeat && k === 'Tab') { app.h.cycle(e.shiftKey ? -1 : 1); handleEvents(); return; }
+    if (!e.repeat && k === 'KeyF') { app.h.toggleFollow(); handleEvents(); return; }
     if (k === 'Escape' || k === 'KeyP') { openPause(); return; }
   } else if (app.mode === 'paused' && (k === 'Escape' || k === 'KeyP')) { resume(); return; }
   else if (app.mode === 'cut' && (k === 'Escape' || k === 'Enter' || k === 'Space')) { e.preventDefault(); endCut(); return; }
-  else if (app.mode === 'meeting' && k === 'Escape') return;
   keys.add(k);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -639,6 +597,7 @@ window.addEventListener('pointerup', onUp);
 window.addEventListener('pointercancel', onUp);
 document.addEventListener('pointerdown', (e) => { sound.unlock(); if (e.pointerType === 'touch' && !usingTouch) { usingTouch = true; document.body.classList.add('touch'); } }, true);
 $('action').addEventListener('click', () => doAction());
+$('btn-follow').addEventListener('click', () => { sound.unlock(); if (app.mode === 'play' && app.h) { app.h.toggleFollow(); handleEvents(); } });
 
 // ---------------- Pause and settings ----------------
 function openPause() {
@@ -679,7 +638,6 @@ $('btn-pause-settings').onclick = () => openSettings('pause');
 $('btn-quit').onclick = () => { track('heist_quit', {}); toTitle(); };
 $('btn-again').onclick = () => { sound.play('click'); startHeist(save.settings.difficulty || 'easy'); };
 $('btn-menu').onclick = () => toTitle();
-$('m-next').onclick = meetingNext;
 $('skip').onclick = () => endCut();
 
 // ---------------- Graphics quality ----------------
@@ -729,7 +687,7 @@ function frame(now) {
     while (left > 1e-6 && h.phase === 'play') { const s = Math.min(1 / 30, left); h.update(s, inp); left -= s; }
     handleEvents();
     if (app.mode === 'play') updateHud(dt);
-  } else if (app.mode === 'meeting') meetingTick(dt);
+  }
   if (app.mode === 'cut' && app.cut) {
     const c = app.cut;
     c.t += dt;
@@ -743,9 +701,8 @@ function frame(now) {
   }
   const t1 = performance.now();
   view.draw(h, dt, {
-    myTasks: h && app.mode !== 'meeting' ? h.playerTasks.filter((p) => !p.done).map((p) => TASKS.find((t) => t.id === p.id)) : [],
-    nearBell: near && near.kind === 'bell',
-    showYou: app.mode === 'meeting' || app.mode === 'cut',
+    marks: h && app.mode === 'play' && app.goal ? app.goal.marks : [],
+    showYou: app.mode === 'cut' || app.mode === 'ending',
     hideCrew: app.vanDrive !== undefined && app.vanDrive > 0.3,
   });
   const t2 = performance.now();
@@ -760,10 +717,16 @@ function frame(now) {
 window.__capercrew = {
   get mode() { return app.mode; },
   get phase() { return app.h ? app.h.phase : null; },
-  get meter() { return app.h ? app.h.meter : 0; },
-  get player() { const p = app.h && app.h.player; return p ? { x: p.x, z: p.z, status: p.status } : null; },
-  get near() { return app.h ? app.h.nearby() : null; },
-  get tasks() { return app.h ? app.h.playerTasks.map((t) => ({ ...t, ...TASKS.find((q) => q.id === t.id) })) : []; },
+  get active() { return app.h ? app.h.active : -1; },
+  get crew() { return app.h ? app.h.chars.map((c) => ({ name: c.name, gadget: c.gadget, x: c.x, z: c.z, carrying: c.carrying })) : []; },
+  get player() { const p = app.h && app.h.player; return p ? { x: p.x, z: p.z, name: p.name } : null; },
+  get near() { const n = app.h ? app.h.nearby() : null; return n ? { kind: n.kind, ok: n.ok, gem: n.gem ? n.gem.i : undefined, camera: n.camera } : null; },
+  get state() {
+    const h = app.h;
+    if (!h) return null;
+    return { doors: { ...h.doors }, lasersOn: h.lasersOn, cameraOn: h.cameraOn, found: h.found.slice(), candidates: h.candidates, real: h.realGem, alertT: h.alertT, followOn: h.followOn, stats: { ...h.stats }, gems: h.gems.map((g) => ({ gone: g.gone })) };
+  },
+  get goal() { return app.goal ? app.goal.text : ''; },
   get yaw() { return view.yaw; },
   get result() { return app.h ? app.h.result : null; },
   get save() { return JSON.parse(JSON.stringify(save)); },
@@ -785,8 +748,10 @@ function boot() {
   const warmH = new Heist({ seed: 1, color: save.color, hat: save.hat });
   view.setCrew(warmH.chars);
   view.setGuards(warmH.guards);
+  view.setHeist(warmH);
+  warmH.alertT = 5;
   view.camMode = 'chase';
-  view.draw(warmH, 0.016, { myTasks: TASKS.slice(0, 5) });
+  view.draw(warmH, 0.016, { marks: GEM_SPOTS.concat(CLUE_SPOTS, [TERMINAL, VAN]) });
   view.setShadows(false); view.warm();
   view.setShadows(true); view.warm();
   view.camMode = 'orbit';

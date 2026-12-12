@@ -1,7 +1,7 @@
 {
-  "title": "Caper Crew: Who's the Mole?",
-  "tagline": "A cartoon museum heist with a secret Mole in your crew.",
-  "description": "A kid-friendly 3D heist mystery. Sneak into a cartoon museum with five computer crewmates, do quick mini-game tasks to fill the Heist Meter and dodge robot guards. One crewmate is secretly the Mole, faking tasks, setting off alarms and trapping people in bubble gum. Talk it out, spot the fib and vote, or fill the meter and race to the van. Level up to unlock suits and hats. No violence.",
+  "title": "Caper Crew: The Real Gem",
+  "tagline": "Swap between three kid gadgeteers to pull off a cartoon museum heist.",
+  "description": "A kid-friendly 3D heist. Switch between three kids with different gadgets: Pip picks locks, Byte hacks the Security computer to shut off lasers and the gem camera, and little Mini crawls through vents. Sneak past robot guards, find three clue notes and work out which of four gems is real (the rest are candy). Then get the whole crew to the van. No violence and no way to lose. Level up to unlock suits and hats.",
   "genre": "auto",
   "kind": "game",
   "controls": [
@@ -18,22 +18,22 @@
     {
       "id": "first_heist",
       "title": "First caper",
-      "description": "Finish any heist."
-    },
-    {
-      "id": "mole_catcher",
-      "title": "Mole catcher",
-      "description": "Vote out the Mole."
-    },
-    {
-      "id": "getaway",
-      "title": "Clean getaway",
-      "description": "Fill the Heist Meter and reach the van."
+      "description": "Finish a heist."
     },
     {
       "id": "sharp_eyes",
       "title": "Sharp eyes",
-      "description": "Win a heist without a single wrong vote."
+      "description": "Grab the real gem on the first try."
+    },
+    {
+      "id": "ghost_crew",
+      "title": "Ghost crew",
+      "description": "Finish a heist without anyone getting caught."
+    },
+    {
+      "id": "full_toolkit",
+      "title": "Full toolkit",
+      "description": "Use all three gadgets in one heist."
     },
     {
       "id": "level_five",

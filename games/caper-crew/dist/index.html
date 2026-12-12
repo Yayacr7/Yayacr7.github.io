@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Caper Crew: Who's the Mole?</title>
-<meta name="claude:search" content="A kid-friendly 3D cartoon heist mystery game. You and five computer crewmates sneak through a museum at sunset, play quick mini-game tasks, dodge robot guards and vote out the secret Mole. Bright toon look with masked characters, like a social deduction party game.">
-<meta name="description" content="A cartoon museum heist with a secret Mole in your crew. Do tasks, dodge the guards, talk it out and vote.">
+<title>Caper Crew: The Real Gem</title>
+<meta name="claude:search" content="A kid-friendly 3D cartoon heist game. Switch between three kids with different gadgets (Pip picks locks, Byte hacks the security computer, little Mini crawls through vents) to sneak past robot guards in a museum, find three clue notes, work out which of four gems is the real one and get the whole crew back to the van. No violence and no way to lose.">
+<meta name="description" content="A cartoon museum heist. Swap between three kids with different gadgets, sneak past robot guards, use the clues to find the real gem and get to the van.">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -15,14 +15,12 @@
 <div id="caption" aria-live="polite"></div>
 
 <div id="hud" class="hidden">
-  <div id="meter-box">
-    <div id="meter-label">HEIST METER</div>
-    <div id="meter"><div id="meter-fill"></div><span id="meter-num">0%</span></div>
-  </div>
-  <div id="tasks" aria-label="Your tasks"><b>Your tasks</b><ul id="task-list"></ul></div>
+  <div id="crew-bar" aria-label="Your crew"></div>
+  <div id="tasks" aria-label="Goal and clues"><b id="goal-text">Goal</b><ul id="task-list"></ul></div>
   <canvas id="minimap" width="208" height="160" aria-label="Map"></canvas>
-  <div id="alarm-box" hidden><b>ALARM!</b> Fix it at the Security panel <span id="alarm-time">50</span>s</div>
+  <div id="alarm-box" hidden><b>GUARDS ON ALERT!</b> They see further for <span id="alarm-time">12</span>s</div>
   <div id="status-box" hidden></div>
+  <button id="btn-follow" type="button"><span id="follow-text">Crew: wait here</span><span class="key">F</span></button>
   <button id="action" type="button" hidden><span id="action-key">E</span><span id="action-text">Use</span></button>
   <button id="btn-pause" type="button" aria-label="Pause">II</button>
 </div>
@@ -36,20 +34,6 @@
 
 <div id="mg" hidden></div>
 
-<div id="meeting" hidden>
-  <div class="m-card">
-    <h2 id="m-title">Huddle!</h2>
-    <div id="m-chat" aria-live="polite"></div>
-    <div id="m-vote" hidden>
-      <p class="m-ask">Who is the Mole? Tap to vote.</p>
-      <div id="m-choices"></div>
-      <button id="m-skip" type="button">Not sure (skip)</button>
-    </div>
-    <div id="m-result" hidden></div>
-    <button id="m-next" type="button" class="primary">Next</button>
-  </div>
-</div>
-
 <div id="overlay">
   <section id="loading" class="panel title">
     <h1 class="logo-text">CAPER<br>CREW</h1>
@@ -59,7 +43,7 @@
 
   <section id="title" class="panel title" hidden>
     <h1 class="logo-text">CAPER<br>CREW</h1>
-    <p class="tag">Who's the Mole?</p>
+    <p class="tag">Which gem is real?</p>
     <div id="profile"></div>
     <div class="buttons">
       <button id="btn-play" class="primary" type="button">Play</button>
@@ -72,8 +56,8 @@
   <section id="play" class="panel" hidden>
     <h2>Pick your heist</h2>
     <div class="choices">
-      <button class="choice" data-diff="easy" type="button"><b>Easy</b><span>A slower Mole that tells clumsy fibs. Long alarm timer.</span></button>
-      <button class="choice" data-diff="normal" type="button"><b>Tricky</b><span>A sneaky Mole with smarter fibs. Shorter alarm timer.</span></button>
+      <button class="choice" data-diff="easy" type="button"><b>Easy</b><span>Slower guards that see less. Crewmates who stand still are hidden.</span></button>
+      <button class="choice" data-diff="normal" type="button"><b>Tricky</b><span>Faster guards that see further, and they spot anyone in their light, even crewmates waiting.</span></button>
     </div>
     <div class="buttons row"><button class="back" type="button">Back</button></div>
   </section>
@@ -92,12 +76,12 @@
     <h2>How to play</h2>
     <ol class="steps">
       <li><b>Move</b> with WASD or the arrow keys (the left side of the screen on touch, the stick on a gamepad). Turn the camera with Q and R, or by dragging the screen.</li>
-      <li>Walk to a yellow <b>!</b> and press <b>E</b> (or the big button) to do a <b>task</b>. Tasks fill the <b>Heist Meter</b>.</li>
-      <li>One of your crew is secretly <b>the Mole</b>. The Mole fakes tasks, sets off alarms, swipes loot and traps crewmates in <b>bubble gum</b>.</li>
-      <li>If the <b>alarm</b> goes off, run to the Security panel and fix it before the clock runs out.</li>
-      <li>Find someone in a bubble? <b>Report</b> it. Or ring the <b>Huddle Bell</b> in the Lobby. Everyone says where they were. Spot the fib and <b>vote</b>.</li>
-      <li>Robot <b>guards</b> only see in front of them. If one catches you, you're back at the Loading Dock.</li>
-      <li>Crew wins by voting out the Mole, or by filling the meter and running to the <b>van</b>.</li>
+      <li>You have a crew of three. <b>Switch</b> with 1, 2 and 3 (or Tab, or tap their cards at the top). <b>Pip</b> picks locks, <b>Byte</b> hacks the Security computer, and little <b>Mini</b> crawls through vents.</li>
+      <li>Walk up to something and press <b>E</b> (or the big button). The button says who can do it.</li>
+      <li>Byte's hack turns off the hallway <b>lasers</b> and the <b>gem camera</b>. Grab a gem while the camera is on and you are sent back to the van.</li>
+      <li>Find the three <b>clue notes</b> (blue <b>?</b>). Only one of the four gems fits all three clues. Grab a fake one and the guards go on alert.</li>
+      <li>Robot <b>guards</b> only see in front of them. If one catches a kid, that kid goes back to the van.</li>
+      <li>Press <b>F</b> to make the crew follow you. Win by getting the real gem and all three kids to the <b>van</b>.</li>
     </ol>
     <div class="buttons row"><button class="back primary" type="button">Got it</button></div>
   </section>

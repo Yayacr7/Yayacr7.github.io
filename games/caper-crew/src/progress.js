@@ -1,7 +1,7 @@
 // Caper Crew progression: XP, levels, unlocks and badges. Saved on this
 // device only (localStorage), versioned, and safe if storage is blocked.
 
-export const XP = { task: 10, fix: 15, report: 5, catchMole: 60, escape: 50, win: 40, play: 15, noWrongVote: 20 };
+export const XP = { play: 15, clue: 10, gadget: 10, escape: 50, firstTry: 25, noCatch: 20 };
 
 // XP needed to go from level n to n+1 grows slowly so early levels come fast.
 export function xpForLevel(n) { return 80 + (n - 1) * 40; }
@@ -36,24 +36,24 @@ export function unlockLevel(kind, id) {
   return 99;
 }
 
-// Work out the XP lines for one finished round.
+// Work out the XP lines for one finished heist.
 export function roundXp(h) {
   const r = h.result, lines = [];
   lines.push(['Played a heist', XP.play]);
-  if (h.stats.tasks) lines.push([`${h.stats.tasks} task${h.stats.tasks > 1 ? 's' : ''}`, h.stats.tasks * XP.task]);
-  if (h.playerFixes) lines.push([`Fixed the alarm${h.playerFixes > 1 ? ' x' + h.playerFixes : ''}`, h.playerFixes * XP.fix]);
-  if (h.playerReports) lines.push(['Reported a bubble', h.playerReports * XP.report]);
+  const clues = h.found.filter(Boolean).length;
+  if (clues) lines.push([`${clues} clue${clues > 1 ? 's' : ''} found`, clues * XP.clue]);
+  const g = h.gadgetsUsed.size;
+  if (g) lines.push([`${g} gadget${g > 1 ? 's' : ''} used`, g * XP.gadget]);
   if (r && r.crewWins) {
-    if (r.kind === 'caught') lines.push(['Caught the Mole', XP.catchMole]);
-    if (r.kind === 'escaped') lines.push(['Got away in the van', XP.escape]);
-    lines.push(['Crew wins', XP.win]);
-    if (!h.stats.wrongVotes) lines.push(['No wrong votes', XP.noWrongVote]);
+    lines.push(['Got away with the real gem', XP.escape]);
+    if (!r.wrongGrabs) lines.push(['Real gem on the first try', XP.firstTry]);
+    if (!r.caught) lines.push(['Nobody got caught', XP.noCatch]);
   }
   return { lines, total: lines.reduce((s, l) => s + l[1], 0) };
 }
 
 const KEY = 'capercrew.save.v1';
-const DEFAULT = { v: 1, xp: 0, wins: 0, plays: 0, molesCaught: 0, escapes: 0, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy' } };
+const DEFAULT = { v: 1, xp: 0, wins: 0, plays: 0, escapes: 0, best: null, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy' } };
 
 export function load(storage = safeStorage()) {
   try {

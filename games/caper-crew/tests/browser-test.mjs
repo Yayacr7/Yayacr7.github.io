@@ -1,15 +1,17 @@
 // Plays the built game in Chromium with real key presses and clicks: title,
-// looks, intro, walking to every task, all four mini-games, a meeting, the
-// vote, the Mole reveal, XP and level-up, pause, saves, screen sizes, phone
-// touch, frame counts and outside requests.
+// looks, intro, a whole heist (swapping kids with 1/2/3, picking locks,
+// hacking, crawling through a vent, reading clues, grabbing the real gem,
+// the follow command, the van), XP and level-up, pause, saves, screen sizes,
+// phone touch, frame counts and outside requests.
 // Usage: npm run build && node tests/browser-test.mjs [port]
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import http from 'node:http';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, extname } from 'node:path';
-import { Heist } from '../src/crew.js';
-import { findPath, BELL } from '../src/world.js';
+// Note: only world.js is imported (never crew.js), so this file's map keeps
+// every door open and the walker can plan routes the game has unlocked.
+import { findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS } from '../src/world.js';
 
 const req = createRequire(import.meta.url);
 let pw;
@@ -165,31 +167,11 @@ async function solveMinigame(page) {
   return kind;
 }
 
-// ---------- meetings ----------
-async function handleMeeting(page, moleName) {
-  await page.waitForSelector('#meeting:not([hidden])');
-  // read the talk (press Next to skip to the end), then vote
-  await page.click('#m-next'); await sleep(150);
-  if ((await page.textContent('#m-next')) === 'Vote') await page.click('#m-next');
-  await page.waitForSelector('#m-vote:not([hidden])');
-  const names = await page.$$eval('#m-choices .vote', (bs) => bs.map((b) => b.childNodes[1].childNodes[0].textContent));
-  const choice = names.indexOf(moleName);
-  if (moleName && choice >= 0) await page.click(`#m-choices .vote:nth-child(${choice + 1})`);
-  else await page.click('#m-skip');
-  await page.waitForSelector('#m-result:not([hidden])');
-  const text = await page.textContent('#m-result');
-  // guard (not yet seen failing on the old code): the talk scrolls inside the card, never the page
-  const scrolled = await page.evaluate(() => [document.scrollingElement.scrollTop, document.body.scrollTop, document.getElementById('meeting').scrollTop, window.scrollY]);
-  check('meeting talk never scrolls the page', scrolled.every((v) => v === 0), scrolled.join(','));
-  await page.screenshot({ path: SHOTS + 'meeting.png' });
-  await page.click('#m-next');
-  return { text, voted: choice >= 0 ? names[choice] : null };
-}
-
-// ================= 1. Main run on a laptop screen =================
+// ================= 1. A whole heist on a laptop screen =================
 {
   const { page, errors, outside, ctx } = await open({}, BASE + '?seed=4242');
   check('title shows', await page.isVisible('#btn-play'));
+  check('title says what the heist is about', (await page.textContent('#title .tag')).includes('real'));
   check('profile starts at level 1', (await page.textContent('#profile')).includes('Level 1'));
   await page.screenshot({ path: SHOTS + 'title.png' });
 
@@ -199,8 +181,8 @@ async function handleMeeting(page, moleName) {
   check('some colours start locked', locked.length === 4);
   await locked[0].click();
   check('locked colour shows how to unlock it', (await page.textContent('#toast')).includes('Reach level'));
-  await page.click('#sw-colors .sw:nth-child(2)'); // blue
-  check('picking a colour saves it', (await cc(page, 'save')).color === 'blue');
+  await page.click('#sw-colors .sw:nth-child(1)'); // red (so Byte can be blue)
+  check('picking a colour saves it', (await cc(page, 'save')).color === 'red');
   await page.click('#style .back');
 
   // start: intro cutscene plays, then can be skipped with Escape
@@ -209,100 +191,126 @@ async function handleMeeting(page, moleName) {
   await sleep(1200);
   check('intro cutscene plays', (await cc(page, 'mode')) === 'cut' && (await page.isVisible('#caption')));
   await page.screenshot({ path: SHOTS + 'intro.png' });
-  for (let i = 0; i < 10 && (await cc(page, 'mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(200); }
+  for (let i = 0; i < 12 && (await cc(page, 'mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(200); }
   check('skipping the intro starts play', (await cc(page, 'mode')) === 'play');
-  check('heist uses the seed from the link', true);
-
-  // which crewmate is the Mole for this seed (the same Heist code, the same seed)
-  const save0 = await cc(page, 'save');
-  const twin = new Heist({ difficulty: 'easy', color: save0.color, hat: save0.hat, seed: 4242 });
-  const moleName = twin.mole.name;
   const programsAtStart = await cc(page, 'programs');
+  check('the crew bar shows Pip, Byte and Mini', (await page.$$eval('#crew-bar .crew-card', (b) => b.map((x) => x.textContent).join())).match(/Pip.*Byte.*Mini/) !== null);
+  check('the goal box says what to do first', (await page.textContent('#goal-text')).includes('Security door'));
 
-  // camera turns with Q
   const y0 = await cc(page, 'yaw');
   await page.keyboard.down('KeyQ'); await sleep(400); await page.keyboard.up('KeyQ');
   check('Q turns the camera', Math.abs((await cc(page, 'yaw')) - y0) > 0.2);
-
-  // pause and resume
   await page.keyboard.press('Escape');
   check('Escape pauses', (await cc(page, 'mode')) === 'paused' && (await page.isVisible('#pause')));
   await page.click('#btn-resume');
   check('resume returns to play', (await cc(page, 'mode')) === 'play');
 
-  if (process.env.MEETING_ONLY) {
-    const wr = await walkTo(page, BELL.x, BELL.z + 1.8, 1.0);
-    for (let i = 0; i < 240 && (await cc(page, 'mode')) === 'play'; i++) {
-      if ((await cc(page, 'near'))?.ready) await page.keyboard.press('KeyE'); await sleep(500);
-    }
-    check('a meeting starts', (await cc(page, 'mode')) === 'meeting', await cc(page, 'mode'));
-    if ((await cc(page, 'mode')) === 'meeting') await handleMeeting(page, moleName);
-    await page.screenshot({ path: SHOTS + 'meeting-only.png' });
-    console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+  const state = () => cc(page, 'state');
+  const as = async (key, name) => { await page.keyboard.press(key); await sleep(120); return (await cc(page, 'player')).name === name; };
+  // walk there, retrying after a guard sends the kid back to the van
+  async function reach(pt, near = 0.9) {
+    for (let i = 0; i < 4; i++) { const r = await walkTo(page, pt.x, pt.z, near); if (r === 'arrived') return true; if (r !== 'timeout' && r !== 'nopath') return false; }
+    return false;
   }
-  // do every task with real keys and real mini-game input
-  const games = new Set();
-  let meetings = 0, done = 0;
-  for (let guard = 0; guard < 14 && done < 5; guard++) {
-    const left = (await cc(page, 'tasks')).filter((t) => !t.done);
-    if (!left.length) break;
-    const p = await cc(page, 'player');
-    left.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
-    const t = left[0];
-    const r = await walkTo(page, t.x, t.z, 1.2);
-    if (r === 'meeting') { meetings++; const m = await handleMeeting(page, moleName); if (/WAS the Mole/.test(m.text)) break; continue; }
-    if (r !== 'arrived') { console.log('walk result', r, t.id); continue; }
-    const near = await cc(page, 'near');
-    if (!near || near.kind !== 'task') { console.log('not near task', JSON.stringify(near)); continue; }
-    if (games.size === 0) await page.screenshot({ path: SHOTS + 'at-task.png' });
-    if (games.size === 0 && done === 0) {
-      // regression: Escape closes a task without also pausing the heist
-      await page.keyboard.press('KeyE');
-      await page.waitForSelector('#mg:not([hidden])', { timeout: 5000 });
-      await page.keyboard.press('Escape');
-      await sleep(300);
-      check('Escape closes a task and keeps playing (no pause)', (await cc(page, 'mode')) === 'play' && (await page.$eval('#mg', (e) => e.hidden)), await cc(page, 'mode'));
-      if (process.env.QUICK) { console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); }
-    }
-    const before = await cc(page, 'meter');
+  async function act(kind) {
+    const n = await cc(page, 'near');
+    if (!n || n.kind !== kind) return `not near ${kind}: ${JSON.stringify(n)}`;
     await armWatcher(page);
     await page.keyboard.press('KeyE');
-    await page.waitForSelector('#mg:not([hidden])', { timeout: 5000 });
-    const kind = await solveMinigame(page);
-    games.add(kind);
-    await sleep(200);
-    const after = (await cc(page, 'tasks')).find((x) => x.id === t.id);
-    check(`task ${t.id} (${kind}) done with real input`, after.done, kind);
-    check(`task ${t.id} raises the Heist Meter`, (await cc(page, 'meter')) > before);
-    if (after.done) done++;
+    await sleep(250);
+    if (!(await page.$eval('#mg', (e) => e.hidden))) return 'mg:' + (await solveMinigame(page));
+    return 'done';
   }
-  check('all 5 of my tasks done', done === 5, String(done));
-  check('the task list shows them ticked', (await page.$$('#task-list li.done')).length === done);
-  console.log('mini-games played:', [...games].join(', '));
-  check('3 or more different mini-games played', games.size >= 3);
-  await page.screenshot({ path: SHOTS + 'tasks-done.png' });
 
-  // meeting: walk to the bell and ring it, then vote out the Mole
-  if (['play'].includes(await cc(page, 'mode'))) {
-    const r = await walkTo(page, BELL.x, BELL.z + 1.8, 1.0);
-    if (r === 'arrived') {
-      for (let i = 0; i < 40 && (await cc(page, 'mode')) === 'play'; i++) { await page.keyboard.press('KeyE'); await sleep(500); }
-    }
-    if ((await cc(page, 'mode')) === 'meeting') { meetings++; await handleMeeting(page, moleName); }
+  // 1. Byte can't pick the Security lock: the button says so and nothing opens
+  check('2 switches to Byte', await as('Digit2', 'Byte'));
+  await reach(DOORS[2].spot);
+  const nb = await cc(page, 'near');
+  check('Byte at a locked door: the button says it is Pip\'s job', nb && nb.kind === 'lock' && !nb.ok && (await page.textContent('#action-text')).includes('Pip'), JSON.stringify(nb));
+  await page.keyboard.press('KeyE'); await sleep(150);
+  check('pressing E as Byte explains who can do it, and the door stays shut', (await page.textContent('#toast')).includes('Only Pip') && !(await state()).doors.security);
+  await page.screenshot({ path: SHOTS + 'locked-door.png' });
+
+  // 2. Pip picks it (the dial mini-game, with real keys)
+  check('1 switches to Pip', await as('Digit1', 'Pip'));
+  await reach(DOORS[2].spot);
+  const r1 = await act('lock');
+  check('Pip picks the Security lock with the dial', r1 === 'mg:dial' && (await state()).doors.security, r1);
+
+  // 3. Byte hacks the computer (wires)
+  await as('Digit2', 'Byte');
+  await reach(TERMINAL);
+  const r2 = await act('hack');
+  const s2 = await state();
+  check('Byte hacks with the wires: lasers and gem camera off', r2 === 'mg:wires' && !s2.lasersOn && !s2.cameraOn, r2);
+
+  // 4. Pip: the Vault, its clue, then the Dino Hall clue (past the lasers)
+  await as('Digit1', 'Pip');
+  await reach(DOORS[1].spot);
+  const r3 = await act('lock');
+  check('Pip opens the Vault', (await state()).doors.vault, r3);
+  await reach(CLUE_SPOTS[0]);
+  await act('clue');
+  check('reading a clue adds it to the list', (await state()).found[0] && (await page.textContent('#task-list')).includes('NOT'));
+  await reach(CLUE_SPOTS[2]);
+  await act('clue');
+  check('the Dino Hall clue is reachable once the lasers are off', (await state()).found[2]);
+
+  // 5. Mini: through the Lobby vent into the Art Wing
+  check('3 switches to Mini', await as('Digit3', 'Mini'));
+  await reach(VENTS[2], 0.6);
+  const r4 = await act('vent');
+  const pm = await cc(page, 'player');
+  check('Mini crawls through the vent into the Art Wing', r4 === 'done' && Math.hypot(pm.x - VENTS[3].x, pm.z - VENTS[3].z) < 0.2, JSON.stringify(pm));
+  await reach(CLUE_SPOTS[1]);
+  await act('clue');
+  const s5 = await state();
+  check('all three clues found', s5.found.every(Boolean));
+  check('exactly one gem fits all three clues', s5.candidates.length === 1 && s5.candidates[0] === s5.real, JSON.stringify(s5.candidates));
+  check('the clue list shows the one gem that fits', (await page.textContent('#task-list')).includes('still fit'));
+  await reach(VENTS[3], 0.6);
+  await act('vent');
+
+  // 6. Pip: the Gem Gallery, then the real gem (claw)
+  await as('Digit1', 'Pip');
+  await reach(DOORS[0].spot);
+  await act('lock');
+  check('Pip opens the Gem Gallery', (await state()).doors.gallery);
+  let got = false;
+  for (let tries = 0; tries < 4 && !got; tries++) {
+    const g = GEM_SPOTS[(await state()).candidates[0]];
+    await reach(g, 0.45);
+    const rg = await act('gem');
+    got = (await cc(page, 'crew'))[0].carrying;
+    if (tries === 0) check('grabbing a gem plays the claw game', rg === 'mg:claw', rg);
   }
-  check('a meeting was held', meetings > 0);
-  // the reveal cutscene, then the end screen with XP
-  await page.waitForFunction(() => ['cut', 'over'].includes(window.__capercrew.mode), null, { timeout: 20000 }).catch(() => {});
-  if ((await cc(page, 'mode')) === 'cut') { await sleep(1500); await page.screenshot({ path: SHOTS + 'reveal.png' }); }
+  check('Pip carries the real gem', got);
+  await page.screenshot({ path: SHOTS + 'gem.png' });
+  check('Pip\'s crew card shows the gem', await page.$eval('#crew-bar .crew-card:nth-child(1)', (b) => b.classList.contains('gem')));
+
+  // 7. F: the crew follows; everyone to the van
+  await page.keyboard.press('KeyF'); await sleep(100);
+  check('F makes the crew follow', (await state()).followOn && (await page.textContent('#follow-text')).includes('follow'));
+  const before = (await cc(page, 'crew')).map((c) => [c.x, c.z]);
+  await reach({ x: VAN.x + 0.6, z: VAN.z + 1.2 }, 0.6);
+  const moved = (await cc(page, 'crew')).map((c, i) => Math.hypot(c.x - before[i][0], c.z - before[i][1]));
+  check('the other two kids followed', moved[1] > 3 && moved[2] > 3, moved.map((m) => m.toFixed(1)).join());
+  for (let i = 0; i < 120 && (await cc(page, 'mode')) === 'play'; i++) {
+    if (!(await cc(page, 'crew'))[0].carrying) break; // caught on the way: the loop below re-runs
+    await sleep(250);
+  }
+  await page.waitForFunction(() => ['cut', 'ending', 'over'].includes(window.__capercrew.mode), null, { timeout: 40000 }).catch(() => {});
+  check('the getaway cutscene plays', ['cut', 'ending', 'over'].includes(await cc(page, 'mode')), await cc(page, 'mode'));
+  if ((await cc(page, 'mode')) === 'cut') { await sleep(1300); await page.screenshot({ path: SHOTS + 'getaway.png' }); }
   await page.waitForFunction(() => window.__capercrew.mode === 'over', null, { timeout: 30000 }).catch(() => {});
   check('heist ends', (await cc(page, 'mode')) === 'over');
   const res = await cc(page, 'result');
-  check('voting out the Mole wins', res && res.crewWins && res.kind === 'caught', JSON.stringify(res));
-  check('end screen names the Mole', (await page.textContent('#over-text')).includes(moleName));
+  check('the crew got away with the gem', res && res.crewWins && res.gadgets === 3, JSON.stringify(res));
+  check('end screen shows stars and the time', /★/.test(await page.textContent('#over-title')) && /Time \d+:\d\d/.test(await page.textContent('#over-text')));
   const xpLines = await page.$$eval('#over-xp li', (l) => l.length);
-  check('end screen lists the XP earned', xpLines >= 3);
+  check('end screen lists the XP earned', xpLines >= 4, String(xpLines));
   const sv = await cc(page, 'save');
-  check('XP is saved', sv.xp >= 150 && sv.wins === 1 && sv.molesCaught === 1, JSON.stringify({ xp: sv.xp, wins: sv.wins }));
+  check('XP, the win and the best time are saved', sv.xp >= 150 && sv.wins === 1 && sv.best && sv.best.stars >= 1, JSON.stringify({ xp: sv.xp, wins: sv.wins, best: sv.best }));
   check('level up shows with its unlocks', (await page.isVisible('.lvup')) && (await page.textContent('.lvup')).includes('Unlocked'));
   await page.screenshot({ path: SHOTS + 'over.png' });
   check('no new shaders were built during play', (await cc(page, 'programs')) === programsAtStart, `${programsAtStart} -> ${await cc(page, 'programs')}`);
@@ -315,11 +323,15 @@ async function handleMeeting(page, moleName) {
   check('a colour unlocked by levelling up is open', (await page.$$('#sw-colors .sw.locked')).length < 4);
   await page.click('#style .back');
 
-  // play again from the title, then leave from the pause menu
+  // play again (Tricky), swap with Tab, then leave from the pause menu
   await page.click('#btn-play'); await page.click('.choice[data-diff=normal]');
   await sleep(600);
   for (let i = 0; i < 10 && (await cc(page, 'mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(200); }
   check('second heist (Tricky) starts with a short intro', (await cc(page, 'mode')) === 'play');
+  await page.keyboard.press('Tab'); await sleep(100);
+  check('Tab swaps to the next kid', (await cc(page, 'active')) === 1);
+  await page.click('#crew-bar .crew-card:nth-child(3)'); await sleep(100);
+  check('clicking a crew card swaps to that kid', (await cc(page, 'active')) === 2);
   await page.click('#btn-pause');
   await page.click('#btn-quit');
   check('leaving returns to the title', (await cc(page, 'mode')) === 'title');
@@ -377,6 +389,15 @@ for (const [w, h] of [[1920, 1080], [1536, 864], [1366, 768], [1280, 720], [2560
   const p1 = await cc(page, 'player');
   check('phone: the touch stick moves you', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1, JSON.stringify([p0, p1]));
   await page.screenshot({ path: SHOTS + 'phone.png' });
+  await page.tap('#crew-bar .crew-card:nth-child(2)'); await sleep(150);
+  check('phone: tapping a crew card swaps kids', (await cc(page, 'active')) === 1);
+  const fits = await page.evaluate(() => {
+    const r = (id) => document.querySelector(id).getBoundingClientRect();
+    const a = r('#crew-bar'), m = r('#minimap'), t = r('#tasks');
+    const hit = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+    return !hit(a, m) && !hit(a, t) && !hit(t, m) && a.right <= innerWidth;
+  });
+  check('phone: crew bar, goal box and map do not overlap', fits);
   const big = await page.$eval('#btn-pause', (b) => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; });
   check('phone: buttons are big enough to tap', big);
   check('phone: no errors', errors.length === 0, errors.join(' | '));

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { GW, GH, ROOMS, PROPS, TASKS, PANEL, BELL, VAN, ALARM_BOXES, walk, roomOf } from './world.js';
+import { GW, GH, ROOMS, PROPS, DOORS, LASERS, JAMMED, GEM_SPOTS, GALLERY_CAM, CLUE_SPOTS, TERMINAL, VENTS, VAN, walk, roomOf } from './world.js';
 
 const SKY_FOG = 0xffb592;
 const WALL_H = 3;
@@ -305,15 +305,29 @@ export class View {
     // furniture
     const art = [];
     for (const p of PROPS) this.addProp(p, toon, glow, art);
-    // a few lamps on the wall tops and alarm beacons (shown during the alarm)
+    // alarm beacons on the wall tops (shown while the guards are on alert)
     const beacons = [];
-    for (const b of [...ALARM_BOXES, { x: 12, z: 15 }, { x: 40, z: 15 }, { x: 18, z: 22 }, { x: 34, z: 34 }]) {
-      put(beacons, G.cyl(0.22, 0.28, 0.35, 10), 0xff2a40, Math.round(b.x), WALL_H + 0.35, Math.round(b.z));
+    for (const b of [{ x: 12, z: 15 }, { x: 40, z: 15 }, { x: 18, z: 22 }, { x: 34, z: 34 }, { x: 15, z: 2 }, { x: 49, z: 29 }, { x: 37, z: 8 }]) {
+      put(beacons, G.cyl(0.22, 0.28, 0.35, 10), 0xff2a40, b.x, WALL_H + 0.35, b.z);
     }
-    for (const a of ALARM_BOXES) {
-      put(toon, G.rbox(0.6, 0.8, 0.3, 0.06), 0xffffff, a.x, 1.4, a.z);
-      put(glow, G.sph(0.14, 10, 8), 0xff3048, a.x, 1.5, a.z + 0.15);
+    // vents: floor grates
+    for (const v of VENTS) {
+      put(toon, G.rbox(1.1, 0.06, 1.1, 0.02), 0x5a6078, v.x, 0.03, v.z);
+      for (let i = 0; i < 4; i++) put(toon, G.box(0.9, 0.05, 0.08), 0x2a2e44, v.x, 0.07, v.z - 0.33 + i * 0.22);
     }
+    // the jammed Art Wing door, drawn on the hallway side of the wall
+    put(toon, G.rbox(JAMMED.w - 0.2, 2.4, 0.12, 0.04), 0xb8865a, JAMMED.x + JAMMED.w / 2, 1.2, JAMMED.z - 0.02);
+    for (const [y, rz] of [[0.8, 0.35], [1.7, -0.3]]) put(toon, G.box(JAMMED.w + 0.2, 0.22, 0.08), 0x8a5a3c, JAMMED.x + JAMMED.w / 2, y, JAMMED.z - 0.1, { rz });
+    // the Security computer Byte hacks, and the clue notes on little stands
+    put(toon, G.rbox(1.0, 0.1, 0.6, 0.03), 0x2a3150, TERMINAL.x, 1.0, TERMINAL.z - 0.75);
+    put(glow, G.box(0.8, 0.5, 0.03), 0x3fe0ff, TERMINAL.x, 1.35, TERMINAL.z - 1.0, { rx: -0.3 });
+    for (const c of CLUE_SPOTS) {
+      put(toon, G.cyl(0.06, 0.08, 1.0, 8), 0x6a4a3a, c.x, 0.5, c.z - 0.7);
+      put(toon, G.box(0.55, 0.42, 0.04), 0xfff8e0, c.x, 1.12, c.z - 0.68, { rx: -0.35 });
+    }
+    // the gem camera on the gallery's south wall
+    put(toon, G.rbox(0.5, 0.36, 0.7, 0.08), 0xf2f2fa, GALLERY_CAM.x, GALLERY_CAM.y, GALLERY_CAM.z, { rx: 0.35 });
+    put(toon, G.cyl(0.14, 0.14, 0.2, 12), 0x2a2240, GALLERY_CAM.x, GALLERY_CAM.y - 0.1, GALLERY_CAM.z - 0.42, { rx: Math.PI / 2 + 0.35 });
     const museum = new THREE.Mesh(mergeGeometries(toon), this.toonMat);
     museum.castShadow = true; museum.receiveShadow = true;
     this.scene.add(museum);
@@ -345,27 +359,53 @@ export class View {
       this.scene.add(s);
     }
 
-    // animated pieces
-    this.bigGem = new THREE.Mesh(G.oct(0.75), new THREE.MeshToonMaterial({ color: 0x5ff0ff, gradientMap, emissive: 0x2a8fb0 }));
-    this.bigGem.position.set(9, 1.9, 8);
-    this.bigGem.castShadow = true;
-    this.scene.add(this.bigGem);
-    const gemHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0x7ff6ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
-    gemHalo.scale.set(3.4, 3.4, 1);
-    gemHalo.position.copy(this.bigGem.position);
-    this.scene.add(gemHalo);
-    const bell = [];
-    put(bell, G.cyl(0.18, 0.55, 0.7, 20), 0xffc93a, 0, 0.35, 0);
-    put(bell, G.sph(0.22, 14, 10), 0xffd95a, 0, 0.72, 0);
-    put(bell, G.sph(0.1, 10, 8), 0xb87a10, 0, -0.02, 0);
-    this.bell = new THREE.Mesh(mergeGeometries(bell), this.toonMat);
-    this.bell.position.set(BELL.x, 1.0, BELL.z);
-    this.bell.castShadow = true;
-    this.scene.add(this.bell);
-    this.bellRing = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.75, 40), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.6, depthWrite: false }));
-    this.bellRing.rotation.x = -Math.PI / 2;
-    this.bellRing.position.set(BELL.x, 0.03, BELL.z);
-    this.scene.add(this.bellRing);
+    // the four gems and their stands (colours change every heist)
+    this.gems = GEM_SPOTS.map((g, i) => {
+      const stand = new THREE.Mesh(G.rbox(0.82, 1.0, 0.82, 0.08), addFade(new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap })));
+      stand.position.set(g.sx, 0.5, g.sz);
+      stand.castShadow = true; stand.receiveShadow = true;
+      const mat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap, emissive: 0x000000 });
+      const gem = new THREE.Mesh(G.oct(0.32), mat);
+      gem.position.set(g.sx, 1.42, g.sz);
+      gem.castShadow = true;
+      const num = labelSprite(String(i + 1), '#ffffff', 0.9);
+      num.scale.multiplyScalar(0.7);
+      num.position.set(g.sx, 0.5, g.sz + 0.47);
+      this.scene.add(stand, gem, num);
+      return { stand, gem, mat };
+    });
+    this.carried = new THREE.Mesh(G.oct(0.3), new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap, emissive: 0x333333 }));
+    this.carried.visible = false;
+    this.scene.add(this.carried);
+    // doors (hidden once Pip picks them)
+    this.doors = {};
+    for (const d of DOORS) {
+      const parts = [];
+      const cx = d.x + d.w / 2, cz = d.z + d.h / 2;
+      put(parts, G.rbox(d.w - 0.05, 2.6, 0.3, 0.05), 0xe0503a, cx, 1.3, cz);
+      put(parts, G.rbox(d.w * 0.8, 0.12, 0.34, 0.03), 0xffc93a, cx, 1.9, cz);
+      put(parts, G.rbox(d.w * 0.8, 0.12, 0.34, 0.03), 0xffc93a, cx, 0.7, cz);
+      put(parts, G.rbox(0.5, 0.6, 0.4, 0.1), 0xffd23f, cx, 1.25, cz);
+      put(parts, G.torus(0.16, 0.06), 0xffd23f, cx, 1.62, cz, { rx: 0 });
+      const m = new THREE.Mesh(mergeGeometries(parts), this.toonMat);
+      m.castShadow = true;
+      this.scene.add(m);
+      this.doors[d.id] = m;
+    }
+    // the laser gate across the hallway
+    const lz = [], lg = [];
+    for (const side of [LASERS.z + 0.15, LASERS.z + LASERS.h - 0.15]) {
+      put(lz, G.rbox(0.5, 2.2, 0.3, 0.06), 0x3a3a5a, LASERS.x + 1, 1.1, side);
+    }
+    for (let i = 0; i < 4; i++) put(lg, G.box(0.06, 0.06, LASERS.h - 0.4), 0xff2a40, LASERS.x + 1, 0.4 + i * 0.5, LASERS.z + LASERS.h / 2);
+    this.scene.add(new THREE.Mesh(mergeGeometries(lz), this.toonMat));
+    this.lasers = new THREE.Mesh(mergeGeometries(lg), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.scene.add(this.lasers);
+    // the gem camera's view cone
+    this.camCone = new THREE.Mesh(new THREE.ConeGeometry(3.2, 8.2, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xff5a6a, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    this.camCone.position.set(GALLERY_CAM.x, 1.9, GALLERY_CAM.z - 4.0);
+    this.camCone.rotation.x = Math.PI / 2 + 0.18;
+    this.scene.add(this.camCone);
     // getaway van (its own mesh so the ending can drive it away)
     const van = [];
     put(van, G.rbox(4.6, 1.9, 2.4, 0.35), 0x2fd0c8, 0, 1.25, 0);
@@ -389,10 +429,7 @@ export class View {
   addProp(p, toon, glow, art) {
     const cx = p.x + p.w / 2, cz = p.z + p.h / 2;
     switch (p.type) {
-      case 'pedestal':
-        put(toon, G.rbox(0.8, 1.0, 0.8, 0.06), 0xfdf6ff, cx, 0.5, cz);
-        put(glow, G.oct(0.22), [0xff5fd0, 0x5ff0ff, 0x9dff6a, 0xffd24a][(p.x + p.z) % 4], cx, 1.3, cz);
-        break;
+      case 'stand': break; // drawn on their own (their colours change every heist)
       case 'bigGem':
         put(toon, G.cyl(0.95, 1.05, 0.9, 24), 0xfdf6ff, cx, 0.45, cz);
         put(toon, G.cyl(0.98, 0.98, 0.1, 24), 0xffd23f, cx, 0.92, cz);
@@ -523,32 +560,27 @@ export class View {
     this.fxLife = new Float32Array(N);
     this.fxBase = new Float32Array(N * 3);
     this.fxNext = 0;
-    // task markers
+    // objective markers
     this.markers = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 8; i++) {
       const s = labelSprite('!', '#ffd23f', 1.3);
       s.scale.set(1.1, 1.1, 1);
       s.visible = false;
       this.scene.add(s);
       this.markers.push(s);
     }
-    this.panelMarker = labelSprite('FIX!', '#ff5a6a', 1.1);
-    this.panelMarker.position.set(PANEL.x, 3.2, PANEL.z);
-    this.panelMarker.visible = false;
-    this.scene.add(this.panelMarker);
-    // bubbles
-    this.bubbles = [];
-    const bgeo = new THREE.SphereGeometry(1.05, 24, 16);
-    for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(bgeo, new THREE.MeshToonMaterial({ color: 0xff8ad8, gradientMap, transparent: true, opacity: 0.45, depthWrite: false }));
-      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
-      shine.position.set(-0.45, 0.5, 0.6);
-      m.add(shine);
-      m.visible = false;
-      m.renderOrder = 2;
+    this.clueMarks = CLUE_SPOTS.map((c) => {
+      const m = labelSprite('?', '#7fe7ff', 1.3);
+      m.scale.set(1.1, 1.1, 1);
+      m.position.set(c.x, 2.4, c.z - 0.6);
       this.scene.add(m);
-      this.bubbles.push(m);
-    }
+      return m;
+    });
+    // a ring under the kid you control
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 32), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.8, depthWrite: false }));
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.visible = false;
+    this.scene.add(this.ring);
   }
 
   spark(x, y, z, hex, count = 16, speed = 2.5, life = 0.9) {
@@ -676,9 +708,10 @@ export class View {
     group.add(outline);
     mesh.castShadow = true;
     mesh.frustumCulled = outline.frustumCulled = false;
-    const tag = labelSprite(c.isPlayer ? 'YOU' : c.name, hexCss(c.color), 0.8);
+    const tag = labelSprite(c.name, hexCss(c.color), 0.8);
     tag.position.y = 2.75;
     group.add(tag);
+    if (c.small) { group.scale.setScalar(0.74); tag.scale.multiplyScalar(1 / 0.74); }
     group.position.set(c.x, 0, c.z);
     this.scene.add(group);
     return { group, mesh, outline, tag, bones: { root, armL, armR, legL, legR, head, eyes }, phase: Math.random() * 6, heading: c.heading, blink: 2 + Math.random() * 3, wave: 0, mood: 0 };
@@ -733,33 +766,46 @@ export class View {
     this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   }
 
-  // h: the Heist (or null on the title), opts: {myTasks, focus}
+  // Colour the gems and stands for a new heist.
+  setHeist(h) {
+    this.gems.forEach((v, i) => {
+      const g = h ? h.gems[i] : null;
+      v.stand.material.color.setHex(g ? g.stand.hex : 0xfdf6ff);
+      v.mat.color.setHex(g ? g.color.hex : 0x7ff6ff);
+      v.mat.emissive.setHex(new THREE.Color(g ? g.color.hex : 0x7ff6ff).multiplyScalar(0.35).getHex());
+    });
+    if (h) this.carried.material.color.setHex(h.gems[h.realGem].color.hex);
+  }
+
+  // h: the Heist (or null on the title), opts: {marks}
   draw(h, dt, opts = {}) {
     this.time += dt;
     const t = this.time;
     if (h) this.drawCrew(h, dt, opts);
-    this.bigGem.rotation.y += dt * 0.8;
-    this.bigGem.position.y = 1.9 + Math.sin(t * 1.6) * 0.12;
-    const near = opts.nearBell ? 1 : 0;
-    this.bell.rotation.z = (opts.bellShake || 0) * Math.sin(t * 30) * 0.25;
-    this.bellRing.material.opacity = 0.25 + near * 0.4 + Math.sin(t * 3) * 0.1;
-    this.bellRing.visible = !!h;
-    // alarm and escape lights
-    const alarm = h && h.alarm.on;
+    this.gems.forEach((v, i) => {
+      const gone = h ? h.gems[i].gone : false;
+      v.gem.visible = !gone;
+      v.gem.rotation.y = t * 0.9 + i;
+      v.gem.position.y = 1.42 + Math.sin(t * 1.7 + i) * 0.07;
+    });
+    for (const d of DOORS) this.doors[d.id].visible = !h || !h.doors[d.id];
+    this.lasers.visible = !h || h.lasersOn;
+    if (this.lasers.visible) this.lasers.material.opacity = 0.65 + Math.sin(t * 9) * 0.25;
+    this.camCone.visible = !h || h.cameraOn;
+    if (this.camCone.visible) { this.camCone.rotation.z = Math.sin(t * 0.7) * 0.25; this.camCone.material.opacity = 0.1 + Math.sin(t * 3) * 0.03; }
+    this.clueMarks.forEach((m, i) => { m.visible = !!h && !h.found[i]; m.position.y = 2.4 + Math.sin(t * 3 + i) * 0.15; });
+    // guards on alert after a fake gem: red lights
+    const alarm = h && h.alertT > 0;
     this.beacons.visible = !!alarm;
     if (alarm) {
       const p = (Math.sin(t * 8) + 1) / 2;
-      this.hemi.color.copy(this.hemiSky).lerp(new THREE.Color(0xff5060), 0.35 + p * 0.35);
-      this.beacons.rotation.y = 0;
+      this.hemi.color.copy(this.hemiSky).lerp(new THREE.Color(0xff5060), 0.2 + p * 0.25);
     } else this.hemi.color.copy(this.hemiSky);
-    this.panelMarker.visible = !!alarm;
-    if (alarm) this.panelMarker.position.y = 3.2 + Math.sin(t * 6) * 0.15;
-    this.vanBeam.visible = !!(h && h.escape);
+    this.vanBeam.visible = !!(h && h.carrier);
     if (this.vanBeam.visible) this.vanBeam.material.opacity = 0.2 + Math.sin(t * 5) * 0.08;
-    // task markers
-    const tasks = opts.myTasks || [];
+    const marks = opts.marks || [];
     this.markers.forEach((m, i) => {
-      const tk = tasks[i];
+      const tk = marks[i];
       m.visible = !!tk;
       if (tk) m.position.set(tk.x, 2.6 + Math.sin(t * 3 + i) * 0.18, tk.z);
     });
@@ -769,95 +815,84 @@ export class View {
   }
 
   drawCrew(h, dt, opts) {
-    let bi = 0;
     h.chars.forEach((c, i) => {
       const v = this.chars[i];
       if (!v) return;
       const g = v.group;
-      const home = c.status === 'home';
-      g.visible = (!home || opts.showAll) && !(opts.hideCrew && !c.mole);
+      g.visible = !opts.hideCrew;
       if (!g.visible) return;
-      const bubbled = c.status === 'bubbled';
-      let tx = c.x, tz = c.z;
-      g.position.x = tx; g.position.z = tz;
-      let target = c.heading;
-      const diff = Math.atan2(Math.sin(target - v.heading), Math.cos(target - v.heading));
+      g.position.set(c.x, 0, c.z);
+      const diff = Math.atan2(Math.sin(c.heading - v.heading), Math.cos(c.heading - v.heading));
       v.heading += diff * Math.min(1, dt * 12);
       g.rotation.y = v.heading;
       const b = v.bones;
       const reduce = this.reducedMotion;
-      if (bubbled) {
-        g.position.y = 0.6 + Math.sin(this.time * 2 + i) * 0.15;
-        g.rotation.y = this.time * 0.6 + i;
-        b.armL.rotation.set(0, 0, -2.4); b.armR.rotation.set(0, 0, 2.4);
-        b.legL.rotation.x = 0.3; b.legR.rotation.x = -0.3;
-        const bub = this.bubbles[bi++];
-        if (bub) { bub.visible = true; bub.position.set(tx, 1.55 + Math.sin(this.time * 2 + i) * 0.15, tz); }
+      if (c.moving) {
+        v.phase += dt * (c.small ? 14 : 11);
+        const sn = Math.sin(v.phase);
+        b.legL.rotation.x = sn * 0.75; b.legR.rotation.x = -sn * 0.75;
+        b.armL.rotation.set(-sn * 0.8, 0, 0.12); b.armR.rotation.set(sn * 0.8, 0, -0.12);
+        b.root.position.y = Math.abs(Math.cos(v.phase)) * 0.08;
+        b.root.rotation.x = 0.08;
+        b.head.rotation.z = sn * 0.05;
+      } else if (v.work > 0) {
+        v.phase += dt * 14;
+        b.legL.rotation.x = b.legR.rotation.x = 0;
+        b.armL.rotation.set(-1.3 + Math.sin(v.phase) * 0.25, 0, 0.2);
+        b.armR.rotation.set(-1.3 - Math.sin(v.phase) * 0.25, 0, -0.2);
+        b.root.position.y = 0; b.root.rotation.x = 0;
+        b.head.rotation.x = 0.25;
       } else {
-        g.position.y = 0;
-        if (c.moving) {
-          v.phase += dt * 11;
-          const s = Math.sin(v.phase);
-          b.legL.rotation.x = s * 0.75; b.legR.rotation.x = -s * 0.75;
-          b.armL.rotation.set(-s * 0.8, 0, 0.12); b.armR.rotation.set(s * 0.8, 0, -0.12);
-          b.root.position.y = Math.abs(Math.cos(v.phase)) * 0.08;
-          b.root.rotation.x = 0.08;
-          b.head.rotation.z = s * 0.05;
-        } else if (c.working) {
-          v.phase += dt * 14;
-          b.legL.rotation.x = b.legR.rotation.x = 0;
-          b.armL.rotation.set(-1.3 + Math.sin(v.phase) * 0.25, 0, 0.2);
-          b.armR.rotation.set(-1.3 - Math.sin(v.phase) * 0.25, 0, -0.2);
-          b.root.position.y = 0; b.root.rotation.x = 0;
-          b.head.rotation.x = 0.25;
-        } else {
-          v.phase += dt * 2;
-          b.legL.rotation.x = b.legR.rotation.x = 0;
-          const wave = v.wave > 0 ? Math.sin(this.time * 14) : 0;
-          b.armL.rotation.set(0, 0, 0.12 + Math.sin(v.phase) * 0.04);
-          b.armR.rotation.set(wave ? -2.6 : 0, 0, wave ? -0.4 + wave * 0.3 : -0.12 - Math.sin(v.phase) * 0.04);
-          b.root.position.y = reduce ? 0 : Math.sin(v.phase) * 0.02;
-          b.root.rotation.x = 0;
-          b.head.rotation.x = 0; b.head.rotation.z = 0;
-        }
-        v.wave = Math.max(0, v.wave - dt);
+        v.phase += dt * 2;
+        b.legL.rotation.x = b.legR.rotation.x = 0;
+        const wave = v.wave > 0 ? Math.sin(this.time * 14) : 0;
+        b.armL.rotation.set(c.carrying ? -2.7 : 0, 0, 0.12 + Math.sin(v.phase) * 0.04);
+        b.armR.rotation.set(wave || c.carrying ? -2.6 : 0, 0, wave ? -0.4 + wave * 0.3 : -0.12 - Math.sin(v.phase) * 0.04);
+        b.root.position.y = reduce ? 0 : Math.sin(v.phase) * 0.02;
+        b.root.rotation.x = 0;
+        b.head.rotation.x = 0; b.head.rotation.z = 0;
       }
-      // blink
+      v.wave = Math.max(0, v.wave - dt);
+      v.work = Math.max(0, (v.work || 0) - dt);
       v.blink -= dt;
       const closed = v.blink < 0.12 && v.blink > 0;
       if (v.blink <= 0) v.blink = 2 + Math.random() * 3.5;
       b.eyes.scale.y = closed ? 0.1 : 1;
-      v.tag.visible = !c.isPlayer || opts.showYou;
-      const ghost = c.isPlayer && c.status === 'bubbled';
-      v.mesh.material.opacity = 1;
-      v.outline.visible = !ghost;
+      v.tag.visible = i !== h.active || !!opts.showYou;
+      if (c.carrying) {
+        const s = c.small ? 0.74 : 1;
+        this.carried.position.set(c.x, 2.35 * s + 0.35 + Math.sin(this.time * 4) * 0.06, c.z);
+        this.carried.rotation.y = this.time * 2;
+      }
     });
-    for (; bi < this.bubbles.length; bi++) this.bubbles[bi].visible = false;
-    // guards
+    this.carried.visible = !!h.carrier && !opts.hideCrew;
+    const me = h.chars[h.active];
+    this.ring.visible = !opts.hideCrew && !opts.showYou;
+    this.ring.position.set(me.x, 0.03, me.z);
+    this.ring.material.opacity = 0.55 + Math.sin(this.time * 5) * 0.25;
     h.guards.forEach((gd, i) => {
       const v = this.guards[i];
       if (!v) return;
       v.group.position.set(gd.x, Math.sin(this.time * 4 + i) * 0.05, gd.z);
       v.group.rotation.y = gd.heading;
       const chasing = gd.state === 'chase';
+      const alert = h.alertT > 0;
       v.eye.material.color.setHex(chasing ? 0xff3048 : 0x3fe0ff);
-      v.siren.material.color.setHex(chasing || h.alarm.on ? (Math.sin(this.time * 14) > 0 ? 0xff3048 : 0x3d8bff) : 0x3fe0ff);
-      v.cone.material.color.setHex(chasing ? 0xff6a6a : 0xfff2a0);
+      v.siren.material.color.setHex(chasing || alert ? (Math.sin(this.time * 14) > 0 ? 0xff3048 : 0x3d8bff) : 0x3fe0ff);
+      v.cone.material.color.setHex(chasing ? 0xff6a6a : alert ? 0xffb070 : 0xfff2a0);
+      const k = h.sight();
+      v.cone.scale.set(k / 6.5, k / 6.5, k / 6.5);
+      v.cone.position.z = 3.35 * (k / 6.5);
       v.alert.visible = gd.alert > 0 || chasing;
       if (v.alert.visible) v.alert.position.y = 2.6 + Math.sin(this.time * 10) * 0.1;
     });
-    // glitter footprints from a loot swipe
-    if (h.footprints.length && Math.random() < 0.5) {
-      const f = h.footprints[Math.floor(Math.random() * h.footprints.length)];
-      this.spark(f.x, 0.1, f.z, 0xd28cff, 2, 0.6, 0.8);
-    }
   }
 
   updateCamera(h, dt, opts) {
     const want = new THREE.Vector3(), look = new THREE.Vector3();
     let fov = 55, rate = 6;
     const mode = this.cut ? 'cut' : this.camMode;
-    const player = h && h.chars[opts.focus ?? 0];
+    const player = h && h.chars[opts.focus ?? h.active];
     if (mode === 'cut') {
       want.copy(this.cut.pos); look.copy(this.cut.look); fov = this.cut.fov || 50; rate = this.cut.rate || 2.2;
     } else if (mode === 'chase' && player) {
@@ -865,8 +900,6 @@ export class View {
       want.set(player.x + Math.sin(this.yaw) * d * Math.cos(pitch), 1.2 + d * Math.sin(pitch), player.z + Math.cos(this.yaw) * d * Math.cos(pitch));
       look.set(player.x - Math.sin(this.yaw) * 1.6, 1.3, player.z - Math.cos(this.yaw) * 1.6);
       rate = 9;
-    } else if (mode === 'meeting') {
-      want.set(BELL.x, 9.5, BELL.z + 8.5); look.set(BELL.x, 0.8, BELL.z); fov = 50; rate = 3;
     } else {
       const a = this.time * 0.05;
       want.set(26 + Math.sin(a) * 46, 30, 20 + Math.cos(a) * 46); look.set(26, 0, 19); fov = 50; rate = 2;

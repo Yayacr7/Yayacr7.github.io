@@ -24,16 +24,23 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 4px s
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 #hud.hidden { display: none; }
-#meter-box { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: min(420px, 56vw); text-align: center; }
-#meter-label { font-weight: 900; font-size: 13px; letter-spacing: 0.12em; color: #fff; text-shadow: 0 2px 0 var(--ink); margin-bottom: 4px; }
-#meter { position: relative; height: 24px; border-radius: 14px; background: rgba(36, 26, 62, 0.55); border: 3px solid var(--ink); overflow: hidden; }
-#meter-fill { position: absolute; inset: 0 auto 0 0; width: 0%; background: linear-gradient(180deg, #8ff0a0, var(--green)); transition: width 0.4s ease; }
-#meter-fill.full { background: linear-gradient(180deg, #ffe98a, var(--gold)); }
-#meter-num { position: relative; font-weight: 900; font-size: 14px; line-height: 18px; color: #fff; text-shadow: 0 1px 0 var(--ink), 0 -1px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink); }
+#crew-bar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
+.crew-card { position: relative; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 12px 4px 6px; border-radius: 16px; border: 3px solid var(--ink); background: rgba(255, 248, 239, 0.92); font-weight: 900; font-size: 15px; box-shadow: 0 3px 0 var(--ink); cursor: pointer; color: var(--ink); }
+.crew-card .dot { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--ink); background: var(--c); flex: none; display: grid; place-items: center; font-size: 13px; color: #fff; text-shadow: 0 1px 0 var(--ink); }
+.crew-card small { display: block; font-weight: 700; font-size: 11px; color: var(--muted); }
+.crew-card.on { background: var(--gold); transform: translateY(-2px); }
+.crew-card.on small { color: var(--ink); }
+.crew-card.gem::after { content: "GEM"; position: absolute; top: -10px; right: -6px; font-size: 10px; padding: 1px 5px; border-radius: 8px; background: #7fe7ff; border: 2px solid var(--ink); }
+#btn-follow { position: absolute; left: 14px; bottom: 16px; min-height: 48px; padding: 6px 14px; border-radius: 24px; border: 3px solid var(--ink); background: #fff; font-weight: 900; font-size: 15px; box-shadow: 0 3px 0 var(--ink); display: flex; gap: 8px; align-items: center; cursor: pointer; pointer-events: auto; color: var(--ink); }
+#btn-follow.on { background: var(--green); color: #fff; }
+#btn-follow .key, #action-key { font-size: 13px; background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 8px; padding: 1px 7px; }
+body.touch #btn-follow { left: auto; right: 16px; bottom: 104px; }
 #tasks {
   position: absolute; top: 14px; left: 14px; background: rgba(255, 248, 239, 0.94); border: 3px solid var(--ink);
   border-radius: 16px; padding: 10px 14px; min-width: 200px; box-shadow: 0 4px 0 var(--ink); font-size: 15px;
 }
+#tasks { max-width: 300px; }
+#goal-text { display: block; font-size: 14px; line-height: 1.3; }
 #tasks ul { list-style: none; margin: 6px 0 0; padding: 0; }
 #tasks li { padding: 2px 0; display: flex; gap: 8px; align-items: center; }
 #tasks li::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--ink); background: #fff; flex: none; }
@@ -51,6 +58,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 4px s
   padding: 8px 18px; border-radius: 14px; border: 3px solid var(--ink); font-weight: 800; box-shadow: 0 4px 0 var(--ink); white-space: nowrap;
 }
 #alarm-box:not([hidden]) ~ #status-box { top: 128px; }
+#tasks li.fits { color: var(--ink); font-weight: 900; }
+#tasks li.fits::before { background: #7fe7ff; }
+#tasks li.clue::before { border-radius: 4px; }
 @keyframes pulse { to { transform: translateX(-50%) scale(1.05); } }
 #action {
   pointer-events: auto; position: absolute; right: 22px; bottom: 26px; min-width: 150px; min-height: 76px;
@@ -152,26 +162,6 @@ button.primary { background: var(--gold); }
 .load-bar { width: min(320px, 70vw); height: 16px; margin: 0 auto; border-radius: 10px; border: 3px solid var(--ink); background: #fff; overflow: hidden; }
 .load-bar i { display: block; height: 100%; width: 5%; background: var(--teal); transition: width 0.2s; }
 
-/* ---------- meeting ---------- */
-#meeting { position: fixed; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px 24px; pointer-events: none; }
-.m-card { pointer-events: auto; width: min(640px, 100%); max-height: 72vh; overflow: auto; background: var(--panel); border: 4px solid var(--ink); border-radius: 24px; box-shadow: 0 8px 0 var(--ink); padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
-#m-title { margin: 0; font-size: 26px; }
-#m-chat { display: flex; flex-direction: column; gap: 6px; }
-.line { display: flex; gap: 10px; align-items: flex-start; animation: pop 0.25s ease; }
-.line .dot { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--ink); background: var(--c); flex: none; }
-.line .who { font-weight: 900; }
-.line.sys { color: var(--muted); font-style: italic; }
-.line.clue .txt { background: #fff1b8; border-radius: 8px; padding: 0 6px; }
-@keyframes pop { from { transform: scale(0.9); opacity: 0; } }
-.m-ask { margin: 0; font-weight: 900; }
-#m-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-.vote { min-height: 56px; border-radius: 16px; border: 4px solid var(--ink); background: #fff; display: flex; gap: 8px; align-items: center; padding: 6px 10px; font-weight: 900; box-shadow: 0 4px 0 var(--ink); }
-.vote .dot { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--ink); background: var(--c); flex: none; }
-.vote small { display: block; font-weight: 700; color: var(--muted); font-size: 11px; }
-#m-skip, #m-next { min-height: 52px; border-radius: 26px; border: 4px solid var(--ink); background: #fff; font-weight: 900; font-size: 18px; box-shadow: 0 4px 0 var(--ink); }
-#m-next.primary { background: var(--gold); }
-#m-result { font-size: 20px; font-weight: 900; text-align: center; }
-#m-result .tally { font-size: 14px; color: var(--muted); font-weight: 700; margin-top: 4px; }
 
 /* ---------- mini-games ---------- */
 #mg { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; background: rgba(36, 26, 62, 0.5); padding: 16px; }
@@ -217,7 +207,12 @@ button.primary { background: var(--gold); }
 @media (max-width: 760px), (max-height: 520px) {
   #tasks { font-size: 13px; min-width: 0; padding: 6px 10px; top: 64px; }
   #minimap { width: 140px; height: 108px; }
-  #meter-box { top: 10px; width: 46vw; }
+  #crew-bar { top: 8px; left: 8px; transform: none; gap: 4px; }
+  #tasks { max-width: 56vw; }
+  #minimap { width: 120px; height: 92px; }
+  .crew-card { padding: 3px 7px 3px 4px; font-size: 12px; min-height: 44px; gap: 5px; }
+  .crew-card .dot { width: 26px; height: 26px; }
+  .crew-card small { display: none; }
   #action { min-width: 120px; min-height: 70px; font-size: 19px; right: 16px; bottom: 18px; }
   .panel { padding: 16px; }
   .logo-text { font-size: 56px; }

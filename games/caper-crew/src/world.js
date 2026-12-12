@@ -1,4 +1,4 @@
-// Caper Crew world: the museum map, collision, line of sight and paths.
+// Caper Crew world: the museum map, doors, vents, collision, sight and paths.
 // Pure data and maths (no drawing), so the logic tests can run it in Node.
 // 1 grid cell = 1 metre. x grows east, z grows south.
 
@@ -16,25 +16,32 @@ export const ROOMS = [
 ];
 export const HALL_NAME = 'Hallway';
 
-// Halls and doorways joining the rooms.
+// Halls and doorways joining the rooms. The Art Wing's hall door is jammed
+// (only Mini gets in, through the vent), and Security has no back door to the
+// dock any more: Mini's vent goes there instead.
 export const LINKS = [
   { x: 2, z: 15, w: 48, h: 3 }, // the long hallway
-  { x: 8, z: 14, w: 3, h: 1 }, // gallery door
-  { x: 24, z: 12, w: 4, h: 3 }, // vault door
+  { x: 8, z: 14, w: 3, h: 1 }, // gallery door (locked)
+  { x: 24, z: 12, w: 4, h: 3 }, // vault door (locked)
   { x: 41, z: 14, w: 3, h: 1 }, // dino door
-  { x: 5, z: 18, w: 3, h: 1 }, // security door
-  { x: 43, z: 18, w: 3, h: 1 }, // art door
+  { x: 9, z: 18, w: 2, h: 1 }, // security door (locked)
   { x: 24, z: 18, w: 4, h: 4 }, // lobby door
-  { x: 5, z: 27, w: 3, h: 4 }, // security to dock
   { x: 16, z: 32, w: 2, h: 3 }, // dock to lobby
 ];
 
+// Doors and the laser gate block walking (and doors block sight) until opened.
+export const DOORS = [
+  { id: 'gallery', name: 'Gem Gallery door', x: 8, z: 14, w: 3, h: 1, by: 'lock', spot: { x: 9.5, z: 15.9 } },
+  { id: 'vault', name: 'Vault door', x: 24, z: 13, w: 4, h: 1, by: 'lock', spot: { x: 26.0, z: 15.4 } },
+  { id: 'security', name: 'Security door', x: 9, z: 18, w: 2, h: 1, by: 'lock', spot: { x: 10.0, z: 16.9 } },
+];
+export const LASERS = { x: 34, z: 15, w: 2, h: 3 }; // across the hallway, east of the lobby door
+export const JAMMED = { x: 43, z: 18, w: 3 }; // the Art Wing's stuck door (a wall now)
+
 // Furniture that blocks walking. Cells are x, z, w, h.
 export const PROPS = [
-  { type: 'bigGem', x: 8, z: 7, w: 2, h: 2 },
-  { type: 'pedestal', x: 4, z: 4, w: 1, h: 1 }, { type: 'pedestal', x: 8, z: 3, w: 1, h: 1 },
-  { type: 'pedestal', x: 13, z: 4, w: 1, h: 1 }, { type: 'pedestal', x: 4, z: 10, w: 1, h: 1 },
-  { type: 'pedestal', x: 13, z: 10, w: 1, h: 1 },
+  { type: 'stand', x: 4, z: 4, w: 1, h: 1 }, { type: 'stand', x: 7, z: 4, w: 1, h: 1 },
+  { type: 'stand', x: 10, z: 4, w: 1, h: 1 }, { type: 'stand', x: 13, z: 4, w: 1, h: 1 },
   { type: 'vaultDoor', x: 24, z: 2, w: 4, h: 1 },
   { type: 'gold', x: 20, z: 3, w: 2, h: 2 }, { type: 'gold', x: 30, z: 3, w: 2, h: 2 },
   { type: 'bags', x: 20, z: 8, w: 1, h: 1 }, { type: 'bags', x: 31, z: 8, w: 1, h: 1 },
@@ -43,7 +50,7 @@ export const PROPS = [
   { type: 'plant', x: 36, z: 13, w: 1, h: 1 }, { type: 'plant', x: 49, z: 13, w: 1, h: 1 },
   { type: 'monitors', x: 3, z: 19, w: 6, h: 1 },
   { type: 'desk', x: 4, z: 20, w: 4, h: 1 },
-  { type: 'panel', x: 10, z: 19, w: 1, h: 1 },
+  { type: 'panel', x: 11, z: 22, w: 1, h: 1 },
   { type: 'statue', x: 44, z: 23, w: 2, h: 2 },
   { type: 'bench', x: 41, z: 27, w: 3, h: 1 },
   { type: 'easel', x: 49, z: 21, w: 1, h: 2 },
@@ -54,42 +61,42 @@ export const PROPS = [
   { type: 'plant', x: 33, z: 33, w: 1, h: 1 },
   { type: 'van', x: 3, z: 32, w: 5, h: 3 },
   { type: 'crates', x: 12, z: 32, w: 2, h: 2 }, { type: 'crates', x: 14, z: 36, w: 1, h: 1 },
-  { type: 'laserBox', x: 30, z: 15, w: 1, h: 1 },
 ];
 
-// Task spots: where a crewmate stands to do the job (metres).
-export const TASKS = [
-  { id: 'gem', room: 'gallery', x: 9.0, z: 10.0, game: 'claw', name: 'Grab the giant gem' },
-  { id: 'safe', room: 'vault', x: 26.0, z: 4.2, game: 'dial', name: 'Crack the vault safe' },
-  { id: 'bag', room: 'vault', x: 22.0, z: 9.0, game: 'claw', name: 'Fill the loot bag' },
-  { id: 'bones', room: 'dino', x: 43.0, z: 9.2, game: 'simon', name: 'Unlock the T-Rex case' },
-  { id: 'wires', room: 'security', x: 6.0, z: 21.6, game: 'wires', name: 'Cut the camera wires' },
-  { id: 'paint', room: 'art', x: 48.0, z: 22.0, game: 'simon', name: 'Swap the painting' },
-  { id: 'blueprint', room: 'lobby', x: 22.8, z: 27.0, game: 'wires', name: 'Check the blueprint' },
-  { id: 'load', room: 'dock', x: 9.2, z: 36.2, game: 'claw', name: 'Load the getaway van' },
-  { id: 'lasers', room: null, x: 30.5, z: 16.6, game: 'dial', name: 'Turn off the hall lasers' },
+// The four gems (one is real) sit on the stands; you grab from in front.
+export const GEM_SPOTS = [4, 7, 10, 13].map((x) => ({ x: x + 0.5, z: 5.9, sx: x + 0.5, sz: 4.5 }));
+export const GEM_COLORS = [
+  { id: 'red', name: 'red', hex: 0xff4b6a }, { id: 'blue', name: 'blue', hex: 0x4b9bff },
+  { id: 'green', name: 'green', hex: 0x3fe08a }, { id: 'purple', name: 'purple', hex: 0xb06bff },
+];
+export const STANDS = [
+  { id: 'gold', name: 'gold', hex: 0xffc93a }, { id: 'silver', name: 'silver', hex: 0xd6dce8 },
+  { id: 'wood', name: 'wooden', hex: 0xa8754a }, { id: 'stone', name: 'stone', hex: 0x8d93a3 },
+];
+export const GALLERY_CAM = { x: 8.5, y: 3.3, z: 12.4 }; // looks north at the gems
+
+// Clue notes, one per gadget-gated room.
+export const CLUE_SPOTS = [
+  { room: 'vault', x: 22.0, z: 9.2 },
+  { room: 'art', x: 47.6, z: 22.0 },
+  { room: 'dino', x: 43.0, z: 9.2 },
+];
+export const TERMINAL = { x: 6.0, z: 21.6 }; // Byte hacks this in the Security Room
+
+// Vents: only Mini fits. Each pair links two rooms.
+export const VENTS = [
+  { id: 'dock', x: 10.5, z: 31.6, to: 'security' }, { id: 'security', x: 10.5, z: 25.4, to: 'dock' },
+  { id: 'lobby', x: 33.3, z: 25.5, to: 'art' }, { id: 'art', x: 40.7, z: 25.5, to: 'lobby' },
 ];
 
-export const ALARM_BOXES = [
-  { x: 14.5, z: 3.0 }, { x: 48.5, z: 28.5 }, { x: 37.0, z: 8.0 },
-];
-export const PANEL = { x: 10.5, z: 20.6 }; // fix the alarm here
-export const BELL = { x: 26.0, z: 28.0 }; // Huddle Bell on the lobby table
-export const VAN = { x: 8.8, z: 33.4 }; // getaway spot
-export const CAUGHT_SPOT = { x: 10.5, z: 35.5 };
-
-export const SPAWNS = (() => {
-  const out = [];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.3;
-    out.push({ x: BELL.x + Math.cos(a) * 2.6, z: BELL.z + Math.sin(a) * 2.6 });
-  }
-  return out;
-})();
+export const VAN = { x: 8.8, z: 33.6 }; // getaway spot
+export const SPAWNS = [{ x: 9.4, z: 35.4 }, { x: 10.9, z: 35.8 }, { x: 8.0, z: 36.1 }];
 
 export const GUARD_ROUTES = [
-  [{ x: 4, z: 16.5 }, { x: 48, z: 16.5 }],
-  [{ x: 19.2, z: 23.5 }, { x: 32.5, z: 23.5 }, { x: 32.5, z: 30.5 }, { x: 19.2, z: 30.5 }],
+  [{ x: 4, z: 16.5 }, { x: 32.5, z: 16.5 }],
+  [{ x: 19.2, z: 23.5 }, { x: 31.8, z: 23.5 }, { x: 31.8, z: 30.5 }, { x: 19.2, z: 30.5 }],
+  [{ x: 3.2, z: 11.2 }, { x: 14.8, z: 11.2 }],
+  [{ x: 37, z: 16.5 }, { x: 48.5, z: 16.5 }],
 ];
 
 // ---------------- Grids ----------------
@@ -104,6 +111,21 @@ ROOMS.forEach((r, i) => fill(r, (c) => { walk[c] = 1; roomOf[c] = i; }));
 LINKS.forEach((r) => fill(r, (c) => { walk[c] = 1; }));
 open.set(walk);
 PROPS.forEach((p) => fill(p, (c) => { open[c] = 0; }));
+const baseOpen = open.slice();
+export const shut = new Uint8Array(GW * GH); // 1 = a closed door here (blocks sight too)
+
+// Put every door and the lasers back to closed (start of a heist).
+export function resetWorld() {
+  open.set(baseOpen);
+  shut.fill(0);
+  for (const d of DOORS) setDoor(d.id, false);
+  setLasers(true);
+}
+export function setDoor(id, isOpen) {
+  const d = DOORS.find((x) => x.id === id);
+  fill(d, (c) => { open[c] = isOpen ? baseOpen[c] : 0; shut[c] = isOpen ? 0 : 1; });
+}
+export function setLasers(on) { fill(LASERS, (c) => { open[c] = on ? 0 : baseOpen[c]; }); }
 
 export const cellAt = (x, z) => Math.floor(z) * GW + Math.floor(x);
 export function inGrid(x, z) { return x >= 0 && z >= 0 && x < GW && z < GH; }
@@ -127,13 +149,14 @@ export function moveBody(b, dx, dz) {
   else if (dz) { const s = Math.sign(dz) * 0.02; for (let i = 0; i < 12 && free(b.x, b.z + s); i++) b.z += s; }
 }
 
-// Line of sight: walls block it, furniture does not.
+// Line of sight: walls and closed doors block it, furniture does not.
 export function sees(ax, az, bx, bz) {
   const d = Math.hypot(bx - ax, bz - az);
   const n = Math.ceil(d / 0.25);
   for (let i = 1; i < n; i++) {
     const t = i / n;
-    if (!isWalk(ax + (bx - ax) * t, az + (bz - az) * t)) return false;
+    const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+    if (!isWalk(x, z) || shut[cellAt(x, z)]) return false;
   }
   return true;
 }
