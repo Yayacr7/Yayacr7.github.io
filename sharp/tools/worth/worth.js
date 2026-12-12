@@ -5,7 +5,7 @@
    Visitor text (the item's name): textContent only. */
 (function(){
 "use strict";
-var R = window.SharpRich, $ = R.$, el = R.el, money = R.money, KEY = 'sharp-worth', G = 7, WAIT = 48 * 36e5, CARD = 24;
+var R = window.SharpRich, $ = R.$, el = R.el, money = R.money, KEY = 'sharp-worth', G = 7, WAIT = 48 * 36e5, CARD = 24, HALAL = !!(window.SharpHalal && window.SharpHalal.on());
 var ADULT = !!(window.SharpWho && window.SharpWho.isAdult());
 var BIZ = window.SharpBiz ? window.SharpBiz.all(window.SharpBiz.who()) : {};
 var PER = { once: 0, week: 52, month: 12 }, UNIT = { week: 'week', month: 'month' };
@@ -118,7 +118,7 @@ function moves(c, v){
   if(v.st !== 'good') out.push(['Wait 48 hours', 'Add it to your wait list below. If you still want it on ' + ready + ', it\'s probably a real want, not an impulse.']);
   if(c.rec){
     out.push(['Use it or cancel it', 'If you haven\'t used it in the last 2 weeks, cancel it today. You can always sign up again later.']);
-    out.push(['Invest it instead', 'Putting ' + money(s.price) + ' a ' + UNIT[s.often] + ' into an index fund instead could be about ' + money(c.g.end) + ' in ' + R.plural(s.years, 'year') + ', if it grows ' + G + '% a year. Not a promise: some years it falls.']);
+    out.push(['Invest it instead', 'Putting ' + money(s.price) + ' a ' + UNIT[s.often] + ' into ' + (HALAL ? 'a halal (Shariah-screened) fund' : 'an index fund') + ' instead could be about ' + money(c.g.end) + ' in ' + R.plural(s.years, 'year') + ', if it grows ' + G + '% a year. Not a promise: some years it falls.']);
   } else {
     if(s.price >= 30){
       var w = Math.max(5, Math.ceil(s.price / 8 / 5) * 5), n = Math.ceil(s.price / w - 1e-9);
@@ -126,7 +126,7 @@ function moves(c, v){
     }
     if(ADULT && s.price >= 200){
       var p = Math.max(25, Math.ceil(s.price * .05 / 5) * 5), k = card(s.price, p);
-      if(k) out.push(['Not on a card you can\'t clear', 'On a credit card at ' + CARD + '% a year (a common rate), paying ' + money(p) + ' a month, it would take about ' + R.plural(k.months, 'month') + ' and cost about ' + money(k.extra) + ' extra in interest.']);
+      if(k) out.push(['Not on a card you can\'t clear', 'On a credit card at ' + CARD + '% a year (a common rate), paying ' + money(p) + ' a month, it would take about ' + R.plural(k.months, 'month') + ' and cost about ' + money(k.extra) + ' extra in interest.' + (HALAL ? ' That extra is interest (riba), which Islam forbids: pay in cash, or wait until you have it.' : '')]);
     } else if(!ADULT && s.price >= 50){
       out.push(['Careful with "pay later"', '"Buy now, pay later" splits it into smaller payments, but it\'s still ' + money(s.price) + ', and a missed payment can add late fees. Save first, then buy.']);
     }

@@ -8,6 +8,12 @@ function get(){ try{ var w = localStorage.getItem('sharp-who'); return w === 'ad
 function set(w){ try{ if(w === 'adult' || w === 'teen') localStorage.setItem('sharp-who', w); }catch(e){} document.documentElement.setAttribute('data-who', w); }
 window.SharpWho = { get: get, set: set, isAdult: function(){ return get() === 'adult'; } };
 var who = get(); if(who) document.documentElement.setAttribute('data-who', who);
+// Halal mode (owner chose it 2026-12-12): an optional setting for Muslims, saved on this device only ('sharp-halal' = 'on').
+// Sets <html data-halal="on">; pages show .halal-on lines and hide .halal-off ones. Never sent anywhere (not to the AI).
+function halal(){ try{ return localStorage.getItem('sharp-halal') === 'on'; }catch(e){ return false; } }
+window.SharpHalal = { on: halal, set: function(v){ try{ if(v) localStorage.setItem('sharp-halal', 'on'); else localStorage.removeItem('sharp-halal'); }catch(e){}
+  if(v) document.documentElement.setAttribute('data-halal', 'on'); else document.documentElement.removeAttribute('data-halal'); } };
+if(halal()) document.documentElement.setAttribute('data-halal', 'on');
 // Home Spending check: a teen's month (money from jobs and allowance; no rent), before tools.js draws it.
 if(who === 'teen' && document.getElementById('s-income')){
   // One big overspend (eating out) and two small ones, like the adult example, so Rome's plan stays short and clear.

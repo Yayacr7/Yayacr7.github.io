@@ -110,6 +110,18 @@ ready(function(){
     row.appendChild(b);
   });
   foot.appendChild(row);
+  // Halal mode (assets/who.js): money tips without interest (riba) and halal investing. This device only. Reloads the page.
+  if(window.SharpHalal){
+    var hon = window.SharpHalal.on(), r3 = document.createElement('div'); r3.className = 'who-switch'; r3.setAttribute('role', 'group'); r3.setAttribute('aria-label', 'Halal mode');
+    var l3 = document.createElement('span'); l3.textContent = 'Halal mode:'; r3.appendChild(l3);
+    [[false, 'Off'], [true, 'On']].forEach(function(o){
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = o[1]; b.setAttribute('aria-pressed', hon === o[0] ? 'true' : 'false');
+      b.addEventListener('click', function(){ if(window.SharpHalal.on() === o[0]) return; window.SharpHalal.set(o[0]); location.reload(); });
+      r3.appendChild(b);
+    });
+    var a3 = document.createElement('a'); a3.href = (document.querySelector('link[rel="manifest"]') ? new URL('about/index.html#halal', document.querySelector('link[rel="manifest"]').href).href : '/about/#halal'); a3.textContent = 'What it changes'; r3.appendChild(a3);
+    foot.appendChild(r3);
+  }
   // How often the intro tour plays by itself (assets/intro.js): every visit, sometimes (about once a week) or never (the default). This device only.
   var ip = 'never'; try{ ip = localStorage.getItem('sharp-intro-pref') || 'never'; }catch(e){}
   var r2 = document.createElement('div'); r2.className = 'who-switch'; r2.setAttribute('role', 'group'); r2.setAttribute('aria-label', 'How often to show the intro video');

@@ -74,9 +74,9 @@ function maths(q){
     if(spend) out.push('My take: cut it in half this month. That\'s money you could keep instead. Invested at 7% a year (not guaranteed), ' + usd(yr) + ' a year grows to about ' + usd(fv(pm, .07, 10)) + ' in 10 years.');
     else {
       if(years) out.push('In ' + years + ' year' + (years === 1 ? '' : 's') + ' you put in ' + usd(pm * 12 * years) + '.');
-      out.push((rate ? 'At ' + Math.round(rate * 1000) / 10 + '% a year' : 'If you invest it and it grows 7% a year (not guaranteed, it can go down too)') +
+      out.push((rate ? 'At ' + Math.round(rate * 1000) / 10 + '% a year' : (HALAL() ? 'If you invest it in a halal fund and it grows 7% a year (not guaranteed, it can go down too)' : 'If you invest it and it grows 7% a year (not guaranteed, it can go down too)')) +
         ', after ' + y + ' years you\'d have about ' + usd(fv(pm, r, y)) + ' (you put in ' + usd(pm * 12 * y) + ').');
-      out.push('That extra is compound interest: your money earning money.');
+      out.push(HALAL() ? 'That extra is growth on growth: your money earning money, with no interest.' : 'That extra is compound interest: your money earning money.');
     }
     return { say: out, links: [['/learn/#money', 'Lesson 1: Your money'], ['/tools/money-plan/', 'Money plan']], next: ['What is compound interest?', 'Where should I keep my savings?'] };
   }
@@ -144,6 +144,8 @@ function best(text, q, n){
    USED remembers what he already said in this chat, so he never repeats the same words: he picks a fresh answer,
    then a new passage from the lessons. All in our own words, firm (owner asked), matched to the lessons. */
 var USED = {};
+// Halal mode (who.js, device only): topics with an 'h' answer set use it instead (no interest, halal investing).
+function HALAL(){ return !!(window.SharpHalal && window.SharpHalal.on()); }
 function T(id, re, links, next, a){ return { id: id, re: re, links: links, next: next, a: a }; }
 var L = { money: ['/learn/#money', 'Lesson 1: Your money'], invest: ['/learn/#investing', 'Lesson 2: Investing'], fund: ['/learn/#funding', 'Lesson 3: Funding'],
   biz: ['/learn/#business', 'Lesson 4: How a business makes money'], ai: ['/learn/#ai-at-work', 'Lesson 8: AI at work'], mkt: ['/learn/#mkt-basics', 'Lesson 10: Marketing basics'],
@@ -155,6 +157,25 @@ var L = { money: ['/learn/#money', 'Lesson 1: Your money'], invest: ['/learn/#in
   worth: ['/tools/worth/', 'Is it worth it?'], scamc: ['/tools/scam/', 'Scam check'], match: ['/tools/match/', 'Side hustle match'],
   guides: ['/start/', 'Start a business: 9 guides'], parents: ['/parents/', 'For parents'] };
 var TOPICS = [
+  T('zakat', /\b(zakat|zakah|nisab)\b/i, [L.road, L.match, ['/about/#halal', 'Halal mode']], ['Is investing in stocks halal?', 'What is a halal side hustle?', 'What is riba?'], {
+    any: [["Zakat is 2.5% of the savings you've held for a full lunar year, once they're above the nisab (a minimum set by the price of gold or silver).", "Ask your local mosque or a scholar you trust which nisab to use. Sharp doesn't work out zakat for you."]] }),
+  T('riba', /\b(riba|interest[- ]free|no interest|is interest (haram|halal|allowed|ok))\b/i, [L.road, L.match, ['/about/#halal', 'Halal mode']], ['Is investing in stocks halal?', 'What is a halal side hustle?', 'What is riba?'], {
+    any: [["Riba is interest: extra money paid just for lending money. Islam forbids paying it and earning it.", "Profit from real work and real trade is fine. In Halal mode my money tips skip interest savings, loans and card debt."],
+          ["Avoid riba three ways: pay in cash, keep savings in an account with no interest, and if you use a card, clear it in full every month."]] }),
+  T('halalcrypto', /\b(halal|haram|shariah?|sharia|islamic|muslims?)\b.*\b(crypto|bitcoin|btc|ethereum|nft|coins?)\b|\b(crypto|bitcoin|btc|ethereum|nft)\b.*\b(halal|haram|shariah?|sharia|islamic)\b/i, [L.invest, ['/about/#halal', 'Halal mode']], ['Is investing in stocks halal?'], {
+    any: [["Scholars disagree on crypto: some allow some coins, many say avoid it because its swings are so close to gambling. My take: skip it, and use a halal fund for long-term money.", "Ask a scholar you trust before you put money in."]] }),
+  T('halalsave', /\b(halal|haram|shariah?|sharia|islamic|muslims?)\b.*\b(savings?|bank|account|emergency fund|mortgage|loan|credit card)\b|\b(savings?|bank|account|mortgage|loan|credit card)\b.*\b(halal|haram|shariah?|sharia|islamic)\b/i, [L.budget, ['/about/#halal', 'Halal mode']], ['What is riba?', 'Is investing in stocks halal?'], {
+    any: [["Keep savings in an account that pays no interest, or in an Islamic savings account that shares profit instead of paying interest. Having the account is fine; the interest is the problem.", "Under 18, a parent or guardian helps you open one."],
+          ["For a loan, card or home: interest is riba. Pay in cash, clear any card in full every month, and for big things like a home ask an Islamic finance provider (no interest) and a scholar you trust."]] }),
+  T('halalinv', /\b(halal|haram|shariah?|sharia|islamic|muslims?)\b.*\b(invest\w*|stocks?|shares|funds?|etf)\b|\b(invest\w*|stocks?|shares|funds?|etf)\b.*\b(halal|haram|shariah?|sharia|islamic)\b/i, [L.road, L.match, ['/about/#halal', 'Halal mode']], ['Is investing in stocks halal?', 'What is a halal side hustle?', 'What is riba?'], {
+    any: [["Yes, investing can be halal. A Shariah-screened (halal) stock fund owns parts of real companies and skips banks, alcohol, gambling and companies with a lot of debt, so the growth isn't interest.", "Build an emergency fund first. Under 18, a parent or guardian opens the account. Scholars differ on details, so ask one you trust."],
+          ["The halal way to invest: an emergency fund first, then a set amount every month into a Shariah-screened fund, left alone for years. One fund beats picking single stocks for almost everyone.", "Not guaranteed: some years it falls. Some funds also give away a tiny part of income from things that aren't halal (\"purification\")."]] }),
+  T('halalbiz', /\b(halal|haram|muslims?|islamic)\b.*\b(side hustle|business|jobs?|earn|money|work|sell)\b|\b(side hustle|business|jobs?|earn|money|work|sell)\b.*\b(halal|haram)\b/i, [L.match, L.guides, ['/about/#halal', 'Halal mode']], ['Is investing in stocks halal?', 'What is a halal side hustle?', 'What is riba?'], {
+    any: [["Almost every service is a halal side hustle: lawn care, tutoring, baking, tech help, car washing, babysitting. Sell real work at a fair, clear price.", "Stay away from alcohol, gambling, pork, and selling things you don't own yet. Try the Side hustle match to pick one."],
+          ["Halal business is honest business: tell the customer the real price, no hidden fees, deliver what you promised. That's also how you get repeat customers."]] }),
+  T('halal', /\b(halal|haram|islam\w*|muslims?|shariah?|sharia|sukuk)\b/i, [L.road, L.match, ['/about/#halal', 'Halal mode']], ['Is investing in stocks halal?', 'What is a halal side hustle?', 'What is riba?'], {
+    any: [["Halal money means no interest (riba): you don't pay it on loans and cards, and you don't earn it from savings. It also means staying out of haram businesses like alcohol, gambling and pork.", "Turn on Halal mode at the bottom of any page and my money tips follow it."],
+          ["Halal or not, the path is the same: earn more, keep more, grow it. Halal just changes where you keep it and how you grow it: no interest, and only halal businesses."]] }),
   T('parents', /\b(is (sharp|this app) (safe|ok|okay)|safe for (my )?(kids?|teens?|children|students|son|daughter)|poster)\b/i, [L.parents], ['How do I make money as a teen?'], {
     any: [["It's built for it: no sign-up, no card, no ads, and numbers typed into the money tools stay on the device.", "Teens are told to ask a parent before starting a business. The parents page has the details and a poster to print."],
           ["Typed questions to Rome go to an AI provider to be answered, with only the word teen or adult added: no name, no account. Card numbers, emails and passwords are stopped before they're sent."]] }),
@@ -167,6 +188,7 @@ var TOPICS = [
     any: [["Stay away. Most \"make money online fast\" offers make money for the person selling them, not for you.", "A boring service business beats every get-rich scheme: someone pays you, you do the job, you keep the profit."],
           ["Here's my test: can you explain who pays you and why? If the only answer is \"other people who join\", it's a pyramid. Skip it."]] }),
   T('crypto', /\b(crypto|bitcoin|btc|ethereum|eth|nft|meme ?coin|dogecoin|solana)\b/i, [L.invest], ['What is a stock?', 'How do I start investing?'], {
+    h: { any: [["Scholars disagree on crypto: some allow some coins, many say avoid it because its swings are so close to gambling. My take: skip it, and use a halal fund for long-term money."]] },
     should: [["No, not with money you need. Crypto can drop 50% or more in weeks, and many coins go to zero.", "If you ever try it, use only money you could lose completely, and only after you have savings and an emergency fund."]],
     what: [["Crypto is digital money with no bank or government behind it. Its price moves on what people will pay, which is why it swings so wildly.", "My view: it's the riskiest kind of investing. Learn it, but don't bet on it."]],
     why: [["Because nothing holds the price up except demand. When people get scared, it can fall 50% fast, and there's no company profit underneath it like a stock has."]],
@@ -246,20 +268,35 @@ var TOPICS = [
     any: [["You need one. Even a simple list of what comes in and what goes out shows you where your money really goes."],
           ["Keep it simple: one savings number, one fun-money number, everything else is needs. Check it every Sunday."]] }),
   T('compound', /compound|interest|rule of 72/i, [L.money], ['If I save $50 a month for 10 years?'], {
+    h: { what: [["Compound growth means your money grows, then that growth grows too. In halal mode I mean growth from owning real businesses, not interest."]],
+         why: [["Because growth stacks: each year your halal fund can grow on everything so far, not just what you put in. That's why starting at 15 beats starting at 25. Not guaranteed: some years it falls."]],
+         any: [["Interest (riba) is forbidden in Islam, so don't earn it or pay it. Growth from owning parts of companies in a halal fund is the halal way to grow money over time."],
+               ["Rule of 72: divide 72 by the growth rate to see how many years money takes to double. It works against you on interest debt too, which is one more reason to avoid it."]] },
     what: [["Compound interest means your money earns money, then that money earns money too. It starts slow and speeds up."]],
     why: [["Because growth stacks: each year you earn on everything so far, not just what you put in. That's why starting at 15 beats starting at 25."]],
     any: [["Start now: time matters more than how much you put in. $10,000 at 7% for 30 years becomes about $76,000."],
           ["Rule of 72: divide 72 by the rate to see how many years it takes to double. At 8%, about 9 years. It works against you on debt too."]] }),
   T('invest', /\b(invest|investing|stocks?|shares|index fund|etf|stock market)\b/i, [L.invest, L.road], ['What is compound interest?'], {
+    h: { what: [["A stock is a tiny piece of one company. A Shariah-screened fund holds pieces of many companies and skips banks, alcohol, gambling and companies with a lot of debt."]],
+         how: [["Build an emergency fund first. Then, with a parent if you're under 18, open an account and put a little into a halal (Shariah-screened) fund every month. Don't touch it for years."]],
+         should: [["Yes, invest the halal way, but only after you have an emergency fund, and only money you won't need for 5+ years. Scholars differ on details, so ask one you trust."]],
+         why: [["Because cash loses value to prices going up. Owning parts of real, halal companies has grown over the long run, though it can drop along the way."]],
+         any: [["Spread it out. One Shariah-screened fund beats picking single stocks for almost everyone.", "Under 18 you need a parent to open the account."]] },
     what: [["A stock is a tiny piece of one company. An index fund holds small pieces of hundreds of companies, so one bad company can't sink you."]],
     how: [["Build an emergency fund first. Then, with a parent, open an account and put a little into a low-cost index fund every month. Don't touch it for years."]],
     should: [["Yes, invest, but only after you have an emergency fund, and only money you won't need for 5+ years."]],
     why: [["Because cash loses value to inflation. Long-term, owning pieces of companies has grown faster than a savings account, though it can drop along the way."]],
     any: [["Spread it out. One index fund beats picking single stocks for almost everyone.", "Under 18 you need a parent to open the account."]] }),
   T('bank', /emergency fund|rainy day|where (should|do) i (keep|put)|savings account|bank account|open an account/i, [L.money], ['How do I save money?'], {
+    h: { any: [["Keep savings somewhere safe that pays no interest, or in an Islamic savings account that shares profit instead. A parent can help you open one."],
+               ["Build an emergency fund first: enough to cover a few months of your costs. Its only job is to stop a surprise from turning into debt."]] },
     any: [["Not under your bed. Keep savings in an insured savings account that pays interest. A parent can help you open one."],
           ["Build an emergency fund first: enough to cover a few months of your costs. Its only job is to stop a surprise from turning into debt."]] }),
   T('debt', /\b(debt|loan|credit card|credit score|borrow|owe)\b/i, [L.money], ['What is compound interest?'], {
+    h: { should: [["No. Interest loans and card debt are riba, which Islam forbids. Save up and pay in cash instead."]],
+         what: [["Debt is borrowed money you pay back. With interest, it's riba. A loan with no interest from family, or an Islamic finance provider, is the halal way if you must borrow."]],
+         any: [["Already owe interest? Pay it off as fast as you can, most expensive first, and don't take on more."],
+               ["If you use a card, clear it in full every month so you never pay interest. Better: pay in cash."]] },
     should: [["No, avoid credit card debt. Borrow only if what you buy earns or saves more than the interest costs."]],
     what: [["Debt is borrowed money you pay back with interest. Credit cards often charge 20–30% a year, which is brutal."]],
     any: [["Pay the most expensive debt first. Paying off a 24% card is like a guaranteed 24% return."],
@@ -309,7 +346,7 @@ function qtype(q){
 function fresh(t, kind){
   var order = [kind, 'any', 'how', 'what', 'should'];
   for(var i = 0; i < order.length; i++){
-    var list = t.a[order[i]] || [];
+    var list = ((HALAL() && t.a.h) || t.a)[order[i]] || [];
     for(var j = 0; j < list.length; j++){ var k = t.id + ':' + order[i] + j; if(!USED[k]){ USED[k] = 1; return list[j]; } }
   }
   return null;
@@ -373,7 +410,7 @@ function freshLesson(q, intro, urls){
   return null;
 }
 // Specific topics win over broad ones ("should I get investors" is about investors, not shopping).
-var FIRST = /^(parents|scam|drop|crypto|investors|debt|comp|objection|partner|tax|neg|web|name|cash|compound|inflation|sharp)$/;
+var FIRST = /^(zakat|riba|halalcrypto|halalsave|halalinv|halalbiz|halal|parents|scam|drop|crypto|investors|debt|comp|objection|partner|tax|neg|web|name|cash|compound|inflation|sharp)$/;
 function topicOf(q){
   var i;
   for(i = 0; i < TOPICS.length; i++) if(FIRST.test(TOPICS[i].id) && TOPICS[i].re.test(q)) return TOPICS[i];

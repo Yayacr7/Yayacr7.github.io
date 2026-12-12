@@ -25,7 +25,7 @@ var RUNGS = [
     ADULT ? 'Put money aside for tax (many people save 25 to 30% of profit), and check your local rules.' : 'Put money aside for tax, and check the rules with a trusted adult.'] },
   { t: 0, name: 'Invest the profit', goal: 'Make your money earn money. Start any time, not just at $10,000.', link: ['../million/index.html', 'Open Road to $1 million'], steps: [
     'Build an emergency fund first: about 3 months of what you spend.',
-    ADULT ? 'Invest a set amount every month in a broad index fund, in a low-cost account.' : 'Invest a set amount every month in a broad index fund. Under 18, a parent or guardian opens the account.',
+    (window.SharpHalal && window.SharpHalal.on() ? 'Invest a set amount every month in a halal (Shariah-screened) fund, not a savings account that pays interest.' : 'Invest a set amount every month in a broad index fund' + (ADULT ? ', in a low-cost account.' : '.')) + (ADULT ? '' : ' Under 18, a parent or guardian opens the account.'),
     'Never invest money you\'ll need this year, and walk away from anything that promises sure returns.',
     'See how far it can go on your Road to $1 million.'] }
 ];
