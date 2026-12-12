@@ -229,8 +229,9 @@ async function solveMinigame(page) {
 
   // 1. Byte can't pick the Security lock: the button says so and nothing opens
   check('2 switches to Byte', await as('Digit2', 'Byte'));
-  await reach(DOORS[2].spot);
+  const rb = await reach(DOORS[2].spot);
   const nb = await cc(page, 'near');
+  if (!rb) console.log('  (Byte did not reach the door:', JSON.stringify(await cc(page, 'player')), JSON.stringify((await state()).stats), ')');
   check('Byte at a locked door: the button says it is Pip\'s job', nb && nb.kind === 'lock' && !nb.ok && (await page.textContent('#action-text')).includes('Pip'), JSON.stringify(nb));
   await page.keyboard.press('KeyE'); await sleep(150);
   check('pressing E as Byte explains who can do it, and the door stays shut', (await page.textContent('#toast')).includes('Only Pip') && !(await state()).doors.security);
