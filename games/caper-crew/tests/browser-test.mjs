@@ -73,7 +73,7 @@ async function walkTo(page, x, z, near = 1.0, timeout = 90000) {
     lastP = p;
     if (!path) { await setKeys(page, new Set()); return 'nopath'; }
     while (pi < path.length - 1 && Math.hypot(path[pi].x - p.x, path[pi].z - p.z) < 0.35) pi++;
-    const w = path[pi];
+    const w = path[pi] || { x, z }; // an empty path: already in the target's square
     const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz) || 1;
     const yaw = await cc(page, 'yaw');
     // invert the game's camera-relative mapping
