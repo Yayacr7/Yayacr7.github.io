@@ -80,7 +80,9 @@ async function walkTo(page, x, z, near = 1.0, timeout = 90000) {
     const ix = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d;
     const iy = (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d;
     // like a careful player: wait while a patrolling guard's light would reach the next step
-    const gs = await cc(page, 'guards');
+    // (no need to wait while the guards are calmed for the whole-heist walk)
+    const g0 = await cc(page, 'guards');
+    const gs = g0 && !g0.calm ? g0 : null;
     const ahead = { x: p.x + (dx / d) * 1.2, z: p.z + (dz / d) * 1.2 };
     const lit = gs && gs.list.some((g) => {
       if (g.state !== 'patrol') return false;

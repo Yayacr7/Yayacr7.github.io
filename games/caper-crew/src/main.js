@@ -929,7 +929,7 @@ window.__capercrew = {
   openMinigameForTest(game) { app.mgTest = null; openMinigame({ name: 'Test', game }, { sound, reduced: reduced() }).then((ok) => { app.mgTest = ok; }); },
   get mgTest() { return app.mgTest; },
   calmGuards(on = true) { if (app.h) app.h.testCalm = !!on; },
-  get guards() { return app.h ? { sight: app.h.sight(), list: app.h.guards.map((g) => ({ x: g.x, z: g.z, heading: g.heading, state: g.state })) } : null; },
+  get guards() { return app.h ? { calm: !!app.h.testCalm, sight: app.h.sight(), list: app.h.guards.map((g) => ({ x: g.x, z: g.z, heading: g.heading, state: g.state })) } : null; },
   get goal() { return app.goal ? app.goal.text : ''; },
   get yaw() { return view.yaw; },
   get result() { return app.h ? app.h.result : null; },
