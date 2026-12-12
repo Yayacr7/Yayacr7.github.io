@@ -895,7 +895,10 @@ function frame(now) {
     view.van.position.x = view.vanHome.x - k * k * 5;
   }
   const t1 = performance.now();
-  view.draw(h, dt, {
+  // while a mini-game is open the 3D scene behind it is drawn only every 4th
+  // frame, so the mini-game itself stays smooth on a weak laptop
+  app.mgSkip = app.mode === 'minigame' ? ((app.mgSkip || 0) + 1) % 4 : 0;
+  if (app.mgSkip === 0) view.draw(h, dt, {
     marks: h && app.mode === 'play' && app.goal ? app.goal.marks : [],
     showYou: app.mode === 'cut' || app.mode === 'ending',
     hideCrew: app.vanDrive !== undefined && app.vanDrive > 0.3,

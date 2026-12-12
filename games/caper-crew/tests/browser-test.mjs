@@ -141,7 +141,8 @@ async function solveMinigame(page) {
   if (kind === 'dial') {
     // watch every frame (slow software rendering moves the needle in big jumps),
     // and press Space as soon as a frame shows the needle inside the green zone
-    while (!(await page.$eval('#mg', (e) => e.hidden).catch(() => true)) && Date.now() - t0 < 60000) {
+    // (software rendering runs the game clock far slower than real time, so allow minutes)
+    while (!(await page.$eval('#mg', (e) => e.hidden).catch(() => true)) && Date.now() - t0 < 300000) {
       const ok = await page.waitForFunction(() => {
         const n = document.querySelector('.dial-needle'), z = document.querySelector('.dial-zone');
         if (!n || !z || document.getElementById('mg').hidden) return 'closed';
@@ -150,11 +151,11 @@ async function solveMinigame(page) {
         const w = parseFloat((z.style.background.match(/0deg ([\d.]+)deg/) || [])[1] || 60);
         const mid = parseFloat(m[1]) + w / 2;
         return Math.abs(((ang - mid + 540) % 360) - 180) < w / 2 - 2 ? 'in' : false;
-      }, null, { polling: 'raf', timeout: 8000 }).then((h) => h.jsonValue()).catch(() => false);
+      }, null, { polling: 'raf', timeout: 90000 }).then((h) => h.jsonValue()).catch(() => false);
       if (ok === 'in') { await page.keyboard.press('Space'); await sleep(450); }
     }
   } else if (kind === 'claw') {
-    while (!(await page.$eval('#mg', (e) => e.hidden).catch(() => true)) && Date.now() - t0 < 40000) {
+    while (!(await page.$eval('#mg', (e) => e.hidden).catch(() => true)) && Date.now() - t0 < 300000) {
       const ok = await page.evaluate(() => {
         const a = document.querySelector('.claw-arm');
         const items = [...document.querySelectorAll('.claw-item')];
@@ -180,13 +181,13 @@ async function solveMinigame(page) {
       const seq = await page.waitForFunction(() => {
         if (document.querySelector('.mg-status')?.textContent !== 'Your turn!' || !window.__seq.length) return null;
         const s = window.__seq; window.__seq = []; return s;
-      }, null, { timeout: 20000, polling: 20 }).then((h) => h.jsonValue()).catch(() => []);
+      }, null, { timeout: 120000, polling: 20 }).then((h) => h.jsonValue()).catch(() => []);
       console.log('  simon round', round + 1, 'saw', seq.join(''));
       for (const i of seq) { await page.keyboard.press(String(i + 1)); await sleep(90); }
       await page.waitForFunction(() => document.querySelector('.mg-status')?.textContent !== 'Your turn!' || document.getElementById('mg').hidden, null, { timeout: 5000 }).catch(() => {});
     }
   }
-  const closed = await page.waitForFunction(() => document.getElementById('mg').hidden, null, { timeout: 15000 }).then(() => true).catch(() => false);
+  const closed = await page.waitForFunction(() => document.getElementById('mg').hidden, null, { timeout: 60000 }).then(() => true).catch(() => false);
   if (!closed) await page.keyboard.press('Escape'); // give up like a player would
   return kind;
 }
