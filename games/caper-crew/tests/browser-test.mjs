@@ -273,6 +273,7 @@ async function solveMinigame(page) {
   await reach(DOORS[2].spot);
   const r1 = await act('lock');
   check('Pip picks the Security lock with the dial', r1 === 'mg:dial' && (await state()).doors.security, r1);
+  check('regression: picking Security leaves the Gem Gallery locked', !(await state()).doors.gallery);
 
   // 3. Byte hacks the computer (wires)
   await as('Digit2', 'Byte');
@@ -289,9 +290,9 @@ async function solveMinigame(page) {
   await reach(CLUE_SPOTS[0]);
   await act('clue');
   check('reading a clue adds it to the list', (await state()).found[0] && (await page.textContent('#task-list')).includes('NOT'));
-  await reach(CLUE_SPOTS[2]);
-  await act('clue');
-  check('the Dino Hall clue is reachable once the lasers are off', (await state()).found[2]);
+  const rd = await reach(CLUE_SPOTS[2]);
+  const rdc = await act('clue');
+  check('the Dino Hall clue is reachable once the lasers are off', (await state()).found[2], `reach ${rd} act ${rdc} at ${JSON.stringify(await cc(page, 'player'))}`);
 
   // 5. Mini: through the Lobby vent into the Art Wing
   check('3 switches to Mini', await as('Digit3', 'Mini'));
