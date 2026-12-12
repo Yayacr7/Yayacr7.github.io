@@ -383,6 +383,10 @@ async function solveMinigame(page) {
   check('heist 1 stars and the solved case are saved', sv.campaign[1] >= 1 && sv.solved === 1, JSON.stringify(sv.campaign));
   check('level up shows with its unlocks', (await page.isVisible('.lvup')) && (await page.textContent('.lvup')).includes('Unlocked'));
   await page.screenshot({ path: SHOTS + 'over.png' });
+  // regression: on a 1280x720 screen the long results list pushed the buttons off the bottom
+  const ob = await page.evaluate(() => { const b = document.getElementById('btn-menu').getBoundingClientRect(); const pn = document.getElementById('over').getBoundingClientRect(); return { bottom: b.bottom, inner: pn.bottom - 4, vh: innerHeight }; });
+  check('regression: the results buttons are not cut off by the panel', ob.bottom <= ob.inner && ob.bottom <= ob.vh, JSON.stringify(ob));
+  check('found clues are ticked in the list', (await page.$$('#task-list li.done-clue')).length === 0 || (await page.$eval('#task-list li.done-clue', (e) => getComputedStyle(e, '::before').backgroundColor)) !== 'rgb(255, 255, 255)');
   check('no new shaders were built during play', (await cc(page, 'programs')) === programsAtStart, `${programsAtStart} -> ${await cc(page, 'programs')}`);
 
   // after a reload the level and look are kept
