@@ -1,7 +1,7 @@
 // Caper Crew progression: XP, levels, unlocks and badges. Saved on this
 // device only (localStorage), versioned, and safe if storage is blocked.
 
-export const XP = { play: 15, clue: 10, gadget: 10, escape: 50, firstTry: 25, noCatch: 20 };
+export const XP = { play: 15, clue: 10, gadget: 10, escape: 50, firstTry: 25, noCatch: 20, solved: 40, challenge: 30 };
 
 // XP needed to go from level n to n+1 grows slowly so early levels come fast.
 export function xpForLevel(n) { return 80 + (n - 1) * 40; }
@@ -23,7 +23,8 @@ export const UNLOCKS = [
 ];
 export const TITLES = [
   { level: 1, name: 'Rookie' }, { level: 3, name: 'Sneaky' }, { level: 5, name: 'Detective' },
-  { level: 7, name: 'Mastermind' }, { level: 10, name: 'Legend' },
+  { level: 7, name: 'Mastermind' }, { level: 10, name: 'Legend' }, { level: 14, name: 'Gem Whisperer' },
+  { level: 18, name: 'Grand Legend' },
 ];
 export function titleFor(level) { let t = TITLES[0].name; for (const x of TITLES) if (level >= x.level) t = x.name; return t; }
 export function unlockedAt(level) {
@@ -53,7 +54,7 @@ export function roundXp(h) {
 }
 
 const KEY = 'capercrew.save.v1';
-const DEFAULT = { v: 1, xp: 0, wins: 0, plays: 0, escapes: 0, best: null, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy' } };
+const DEFAULT = { v: 1, xp: 0, wins: 0, plays: 0, escapes: 0, best: null, campaign: {}, beat: false, solved: 0, bestScore: 0, daily: { key: '', done: [], played: false }, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy' } };
 
 export function load(storage = safeStorage()) {
   try {
@@ -63,6 +64,8 @@ export function load(storage = safeStorage()) {
     if (!d || typeof d !== 'object' || typeof d.xp !== 'number') return clone(DEFAULT);
     const out = { ...clone(DEFAULT), ...d, settings: { ...DEFAULT.settings, ...(d.settings || {}) } };
     out.xp = Math.max(0, Math.min(1e7, Math.floor(out.xp)));
+    if (!out.campaign || typeof out.campaign !== 'object') out.campaign = {};
+    if (!out.daily || typeof out.daily !== 'object' || !Array.isArray(out.daily.done)) out.daily = clone(DEFAULT.daily);
     return out;
   } catch { return clone(DEFAULT); }
 }

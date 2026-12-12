@@ -65,6 +65,9 @@ export const PROPS = [
 
 // The four gems (one is real) sit on the stands; you grab from in front.
 export const GEM_SPOTS = [4, 7, 10, 13].map((x) => ({ x: x + 0.5, z: 5.9, sx: x + 0.5, sz: 4.5 }));
+// In the final heist the gems sit in the Vault instead.
+export const VAULT_GEM_SPOTS = [21, 24, 27, 30].map((x) => ({ x: x + 0.5, z: 7.9, sx: x + 0.5, sz: 6.5 }));
+export const VAULT_STANDS = [21, 24, 27, 30].map((x) => ({ x, z: 6, w: 1, h: 1 }));
 export const GEM_COLORS = [
   { id: 'red', name: 'red', hex: 0xff4b6a }, { id: 'blue', name: 'blue', hex: 0x4b9bff },
   { id: 'green', name: 'green', hex: 0x3fe08a }, { id: 'purple', name: 'purple', hex: 0xb06bff },
@@ -73,7 +76,9 @@ export const STANDS = [
   { id: 'gold', name: 'gold', hex: 0xffc93a }, { id: 'silver', name: 'silver', hex: 0xd6dce8 },
   { id: 'wood', name: 'wooden', hex: 0xa8754a }, { id: 'stone', name: 'stone', hex: 0x8d93a3 },
 ];
-export const GALLERY_CAM = { x: 8.5, y: 3.3, z: 12.4 }; // looks north at the gems
+export const GALLERY_CAM = { x: 8.5, y: 3.3, z: 12.4, room: 'gallery' }; // looks north at the gems
+export const VAULT_CAM = { x: 25.0, y: 3.3, z: 11.4, room: 'vault' };
+export const KEYPAD = { x: 28.6, z: 15.4 }; // the Vault's second lock (double-lock heists)
 
 // Clue notes, one per gadget-gated room.
 export const CLUE_SPOTS = [
@@ -97,7 +102,10 @@ export const GUARD_ROUTES = [
   [{ x: 19.2, z: 23.5 }, { x: 31.8, z: 23.5 }, { x: 31.8, z: 30.5 }, { x: 19.2, z: 30.5 }],
   [{ x: 3.2, z: 11.2 }, { x: 14.8, z: 11.2 }],
   [{ x: 37, z: 16.5 }, { x: 48.5, z: 16.5 }],
+  [{ x: 20.6, z: 10.2 }, { x: 31.2, z: 10.2 }], // inside the Vault (final heist)
 ];
+// In the final heist the Vault clue note moves to the Gem Gallery.
+export const GALLERY_CLUE = { room: 'gallery', x: 9.0, z: 9.5 };
 
 // ---------------- Grids ----------------
 export const walk = new Uint8Array(GW * GH); // floor (rooms and halls)
@@ -115,9 +123,11 @@ const baseOpen = open.slice();
 export const shut = new Uint8Array(GW * GH); // 1 = a closed door here (blocks sight too)
 
 // Put every door and the lasers back to closed (start of a heist).
-export function resetWorld() {
+export function resetWorld(gemsInVault = false) {
   open.set(baseOpen);
   shut.fill(0);
+  // the gem stands are furniture: four in the gallery, or four in the vault
+  if (gemsInVault) { for (const p of PROPS) if (p.type === 'stand') fill(p, (c) => { open[c] = 1; }); for (const p of VAULT_STANDS) fill(p, (c) => { open[c] = 0; }); }
   for (const d of DOORS) setDoor(d.id, false);
   setLasers(true);
 }
@@ -143,10 +153,13 @@ export function free(x, z, r = R) {
 
 // Move with sliding along walls (each axis on its own).
 export function moveBody(b, dx, dz) {
-  if (dx && free(b.x + dx, b.z)) b.x += dx;
-  else if (dx) { const s = Math.sign(dx) * 0.02; for (let i = 0; i < 12 && free(b.x + s, b.z); i++) b.x += s; }
-  if (dz && free(b.x, b.z + dz)) b.z += dz;
-  else if (dz) { const s = Math.sign(dz) * 0.02; for (let i = 0; i < 12 && free(b.x, b.z + s); i++) b.z += s; }
+  // a body already pressed a little into a wall (path steps allow a small
+  // overlap) is checked with that same small allowance, so it can step out
+  const r = free(b.x, b.z) ? R : R - 0.1;
+  if (dx && free(b.x + dx, b.z, r)) b.x += dx;
+  else if (dx) { const s = Math.sign(dx) * 0.02; for (let i = 0; i < 12 && free(b.x + s, b.z, r); i++) b.x += s; }
+  if (dz && free(b.x, b.z + dz, r)) b.z += dz;
+  else if (dz) { const s = Math.sign(dz) * 0.02; for (let i = 0; i < 12 && free(b.x, b.z + s, r); i++) b.z += s; }
 }
 
 // Line of sight: walls and closed doors block it, furniture does not.

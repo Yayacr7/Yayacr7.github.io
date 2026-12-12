@@ -9,6 +9,8 @@ import {
   DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, SPAWNS, GEM_SPOTS, findPath, free, sees, resetWorld, setDoor, setLasers, rng,
 } from '../src/world.js';
 import * as P from '../src/progress.js';
+import { LEVELS, SUSPECTS, liars, dayKey, dailySeed, dailyLevel, challengesFor, CHALLENGES, heistScore } from '../src/levels.js';
+import { moveBody, R } from '../src/world.js';
 import { bot } from './bot.mjs';
 
 let pass = 0, fail = 0;
@@ -163,7 +165,8 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
     const N = 60;
     for (let s = 1; s <= N; s++) {
       // Arrange
-      const h = new Heist({ seed: 1000 + s, difficulty: diff });
+      // 12 heists on each of the 5 story heists
+      const h = new Heist({ seed: 1000 + s, difficulty: diff, level: 1 + (s % 5) });
       const think = bot(h);
       // Act
       for (let i = 0; i < 30 * 900 && h.phase === 'play'; i++) {
@@ -222,6 +225,118 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
     check(`${name}: no Mole, meeting or vote left`, !/\bMole\b|\bmeeting|\bvote/i.test(text), (text.match(/.{20}(\bMole\b|\bmeeting|\bvote).{20}/i) || [''])[0]);
   }
   check('no outside URLs in the game code', !/https?:\/\//.test(main + crew));
+}
+
+// ---------- 11. The five heists and the "who swapped the gems?" case ----------
+{
+  let oneLiar = 0, noEarlyBlame = 0, distinctRooms = 0, honest = 0;
+  const N = 1000;
+  for (let s = 1; s <= N; s++) {
+    // Arrange
+    const h = new Heist({ seed: s, level: 1 + (s % 5) });
+    // Act / Assert: nothing is proven before you ask anyone or find a page
+    if (liars(h.case, [false, false, false, false], h.pagesFound.map(() => false)).length === 0) noEarlyBlame++;
+    const all = liars(h.case, [true, true, true, true], h.pagesFound.map(() => true));
+    if (all.length === 1 && all[0] === h.case.culprit) oneLiar++;
+    if (new Set(h.case.claims.map((c) => c.room)).size === 4) distinctRooms++;
+    // everyone except the swapper was in a room the log shows as busy
+    const empty = new Set(h.case.pages.flat().filter((e) => e.empty).map((e) => e.room));
+    if (h.case.claims.every((c) => (c.who === h.case.culprit) === empty.has(c.room))) honest++;
+  }
+  check('case: with every statement and log page, exactly the swapper is proven to have lied', oneLiar === N, `${oneLiar}/${N}`);
+  check('case: nobody is blamed before you ask or find a log page', noEarlyBlame === N);
+  check('case: the four staff claim four different rooms', distinctRooms === N);
+  check('case: only the swapper says a room the log shows was empty', honest === N);
+  const culprits = new Set(); for (let s = 1; s < 200; s++) culprits.add(new Heist({ seed: s }).case.culprit);
+  check('case: any of the four staff can be the swapper', culprits.size === SUSPECTS.length);
+  // the case is solvable inside each heist: one page from the hack, the others with the clues
+  for (const L of LEVELS) {
+    const h = new Heist({ seed: 31, level: L.n });
+    const pagesNeeded = h.case.pages.length;
+    check(`heist ${L.n}: log pages come from the hack and the clue notes (${pagesNeeded})`, pagesNeeded === (L.logAll ? 1 : 1 + h.clueSpots.length));
+  }
+  // accusing works only after the getaway, once, and records the result
+  const h = new Heist({ seed: 8 });
+  check('accuse: refused while the heist is still on', h.accuse(0) === null);
+  h.end();
+  const wrong = (h.case.culprit + 1) % 4;
+  check('accuse: a wrong guess is not solved', h.accuse(wrong) === false && h.result.solved === false);
+  check('accuse: only one guess', h.accuse(h.case.culprit) === null);
+  const h2 = new Heist({ seed: 8 }); h2.end();
+  check('accuse: the right guess solves the case', h2.accuse(h2.case.culprit) === true && h2.result.solved === true);
+  // double lock (heists 4-5): picking alone does not open the Vault
+  const d = new Heist({ seed: 3, level: 4 });
+  d.unlock('vault');
+  check('double lock: Pip\'s pick alone leaves the Vault shut', d.vaultPicked && !d.doors.vault);
+  check('double lock: only Byte can hack the keypad', d.keypad() === false);
+  d.switchTo(1);
+  check('double lock: Byte\'s keypad hack opens the Vault', d.keypad() === true && d.doors.vault);
+  const one = new Heist({ seed: 3, level: 1 }); one.unlock('vault');
+  check('heist 1: the Vault has a single lock (control)', one.doors.vault);
+  // heist 5: gems in the Vault, sweeping camera, its own guard
+  const f = new Heist({ seed: 3, level: 5 });
+  check('heist 5: the gems are in the Vault', f.gemSpots.every((g) => g.z < 13) && f.gemSpots.every((g) => g.x > 20));
+  check('heist 5: five guards (one inside the Vault)', f.guards.length === 5);
+  check('heists get harder: guards never go down from 1 to 5', LEVELS.every((L, i) => i === 0 || L.guards.length >= LEVELS[i - 1].guards.length));
+  // sweeping camera: a kid standing in the gallery in front of it is caught while it is on
+  const c = new Heist({ seed: 3, level: 3 });
+  c.guards.length = 0;
+  setDoor('gallery', true); c.doors.gallery = true;
+  const kid = c.chars[0]; kid.x = c.cam.x; kid.z = c.cam.z - 3;
+  c.t = 0;
+  check('sweep camera: sees a kid straight in front of it', c.camSees(kid));
+  c.update(1 / 30, { mx: 0, mz: 0 });
+  check('sweep camera: that kid is sent back', c.stats.caught === 1 && dist(kid, SPAWNS[0]) < 0.1);
+  const c1 = new Heist({ seed: 3, level: 1 }); c1.guards.length = 0;
+  setDoor('gallery', true); c1.doors.gallery = true;
+  c1.chars[0].x = c1.cam.x; c1.chars[0].z = c1.cam.z - 3;
+  c1.update(1 / 30, { mx: 0, mz: 0 });
+  check('heist 1: the camera does not sweep (control)', c1.stats.caught === 0);
+}
+
+// ---------- 12. Daily heist, challenges and the score ----------
+{
+  const k = '2026-12-12';
+  check('daily: the same day gives the same seed, heist and challenges', dailySeed(k) === dailySeed(k) && dailyLevel(k) === dailyLevel(k) && challengesFor(k).map((c) => c.id).join() === challengesFor(k).map((c) => c.id).join());
+  const days = []; for (let i = 0; i < 60; i++) days.push(dayKey(new Date(Date.UTC(2026, 11, 1 + i))));
+  check('daily: the seed changes from day to day', new Set(days.map(dailySeed)).size === 60);
+  check('daily: heists 2-5 all come up', new Set(days.map((d) => dailyLevel(d).n)).size === 4 && days.every((d) => dailyLevel(d).n >= 2));
+  check('daily: three different challenges every day', days.every((d) => new Set(challengesFor(d).map((c) => c.id)).size === 3));
+  check('daily: every challenge comes up some day', new Set(days.flatMap((d) => challengesFor(d).map((c) => c.id))).size === CHALLENGES.length);
+  check('daily: two runs of the daily heist are the same heist', (() => { const a = new Heist({ seed: dailySeed(k), level: dailyLevel(k).n, daily: true }), b = new Heist({ seed: dailySeed(k), level: dailyLevel(k).n, daily: true }); return a.realGem === b.realGem && a.case.culprit === b.case.culprit; })());
+  const best = heistScore({ stars: 3, solved: true, time: 30 }), worst = heistScore({ stars: 1, solved: false, time: 9999 });
+  check('score: best possible is 5000 and worst is 1000', best === 5000 && worst === 1000, `${best} ${worst}`);
+  check('score: faster is never worse', heistScore({ stars: 2, solved: false, time: 200 }) >= heistScore({ stars: 2, solved: false, time: 201 }));
+  const man = JSON.parse(readFileSync(new URL('../opengame.json', import.meta.url)));
+  const lb = (man.leaderboards || []).find((b) => b.key === 'heist_best');
+  check('manifest: heist_best leaderboard covers 0-5000, higher is better', lb && lb.min === 0 && lb.max === 5000 && lb.order === 'desc');
+  const old = { getItem: () => JSON.stringify({ v: 1, xp: 50, campaign: 'bad', daily: 3 }), setItem() {} };
+  const ld = P.load(old);
+  check('save: an older or damaged save gets an empty story and daily record', ld.xp === 50 && typeof ld.campaign === 'object' && Array.isArray(ld.daily.done));
+}
+
+// ---------- 13. Regression tests for bugs found by the simulated player ----------
+{
+  // Bug: a kid pressed a little into a wall corner (path steps allow a small
+  // overlap) could never move again, so a follower froze there for good.
+  resetWorld();
+  const spot = { x: 24.18, z: 17.72 };
+  check('regression fixture: the kid overlaps the wall corner', !free(spot.x, spot.z) && free(spot.x, spot.z, R - 0.1));
+  const b = { ...spot };
+  moveBody(b, 0.05, -0.05);
+  check('regression: a wall-pressed kid can step out of the corner', dist(b, spot) > 0.02);
+  // Bug: at the van, the third kid waited in her spot behind the leader,
+  // 4.2 m from the van, just outside the getaway zone, so the heist never ended.
+  const h = new Heist({ seed: 1, difficulty: 'easy', level: 1 });
+  h.guards.length = 0;
+  h.chars[0].carrying = true;
+  Object.assign(h.chars[0], { x: 9.9, z: 34.8, heading: -1.5 });
+  Object.assign(h.chars[1], { x: 11.2, z: 34.7 });
+  Object.assign(h.chars[2], { x: 12.98, z: 34.5 }); // 4.28 m from the van, in the cell of her spot behind the leader
+  h.followOn = true;
+  check('regression fixture: the third kid starts outside the van zone', dist(h.chars[2], VAN) > 4.2);
+  for (let i = 0; i < 30 * 15 && h.phase === 'play'; i++) h.update(1 / 30, { mx: 0, mz: 0 });
+  check('regression: with the leader at the van, the whole crew climbs in and the heist ends', h.phase === 'over', h.chars.map((c) => dist(c, VAN).toFixed(1)).join());
 }
 
 console.log(`${pass} passed, ${fail} failed`);

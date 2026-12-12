@@ -12,6 +12,7 @@ import { join, extname } from 'node:path';
 // Note: only world.js is imported (never crew.js), so this file's map keeps
 // every door open and the walker can plan routes the game has unlocked.
 import { findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS } from '../src/world.js';
+import { SUSPECT_SPOTS } from '../src/levels.js';
 
 const req = createRequire(import.meta.url);
 let pw;
@@ -187,7 +188,11 @@ async function solveMinigame(page) {
 
   // start: intro cutscene plays, then can be skipped with Escape
   await page.click('#btn-play');
-  await page.click('.choice[data-diff=easy]');
+  check('the heist list shows 5 heists, only heist 1 open', (await page.$$('#heist-list .heist')).length === 5 && (await page.$$('#heist-list .heist:disabled')).length === 4);
+  check('the daily heist shows 3 challenges', (await page.$$('#daily-box li')).length === 3);
+  await page.click('.diff[data-diff=easy]');
+  check('Easy is picked', (await page.getAttribute('.diff[data-diff=easy]', 'aria-pressed')) === 'true');
+  await page.click('.heist[data-level="1"]');
   await sleep(1200);
   check('intro cutscene plays', (await cc(page, 'mode')) === 'cut' && (await page.isVisible('#caption')));
   await page.screenshot({ path: SHOTS + 'intro.png' });
@@ -271,6 +276,18 @@ async function solveMinigame(page) {
   await reach(VENTS[3], 0.6);
   await act('vent');
 
+  // 5b. Ask the four museum staff in the Lobby where they were (E)
+  for (let i = 0; i < 4; i++) {
+    const sp = SUSPECT_SPOTS[i];
+    await reach({ x: sp.x, z: sp.z + (sp.z < 27 ? 1.0 : -1.0) }, 0.5);
+    const n = await cc(page, 'near');
+    if (n && n.kind === 'talk') { await page.keyboard.press('KeyE'); await sleep(200); }
+  }
+  const tk = await state();
+  check('E asks each of the four staff where they were', tk.talked.every(Boolean), JSON.stringify(tk.talked));
+  check('what they said shows up in a message', /I was in the/.test(await page.textContent('#toast')));
+  check('the case line counts the staff asked', (await page.textContent('#task-list')).includes('4 of 4 staff asked'));
+
   // 6. Pip: the Gem Gallery, then the real gem (claw)
   await as('Digit1', 'Pip');
   await reach(DOORS[0].spot);
@@ -302,8 +319,25 @@ async function solveMinigame(page) {
   await page.waitForFunction(() => ['cut', 'ending', 'over'].includes(window.__capercrew.mode), null, { timeout: 40000 }).catch(() => {});
   check('the getaway cutscene plays', ['cut', 'ending', 'over'].includes(await cc(page, 'mode')), await cc(page, 'mode'));
   if ((await cc(page, 'mode')) === 'cut') { await sleep(1300); await page.screenshot({ path: SHOTS + 'getaway.png' }); }
-  await page.waitForFunction(() => window.__capercrew.mode === 'over', null, { timeout: 30000 }).catch(() => {});
+  // the accusation: work it out from the notes on the screen, like a player
+  await page.waitForFunction(() => window.__capercrew.mode === 'accuse', null, { timeout: 30000 }).catch(() => {});
+  check('after the getaway: "Who swapped the gems?"', (await cc(page, 'mode')) === 'accuse' && (await page.isVisible('#accuse')));
+  const notesText = await page.textContent('#case-notes');
+  const emptyRoom = (notesText.match(/the ([A-Za-z ]+?) was EMPTY/) || [])[1];
+  const claimRe = /([A-Z][a-z]+) \([a-z ]+\): "I was in the ([A-Za-z ]+?)\."/g;
+  let liar = null;
+  for (const m of notesText.matchAll(claimRe)) if (m[2] === emptyRoom) liar = m[1];
+  check('the notes list every statement and an EMPTY room', !!emptyRoom && !!liar, notesText.slice(0, 200));
+  await page.screenshot({ path: SHOTS + 'accuse.png' });
+  const btns = await page.$$('#suspect-list .suspect');
+  for (const b of btns) if ((await b.textContent()).startsWith(liar)) { await b.click(); break; }
+  await sleep(200);
+  check('naming the one who lied closes the case', (await page.textContent('#accuse-result')).includes('Case closed') && (await cc(page, 'result')).solved === true);
+  await page.click('#btn-accuse-next');
+  await page.waitForFunction(() => window.__capercrew.mode === 'over', null, { timeout: 10000 }).catch(() => {});
   check('heist ends', (await cc(page, 'mode')) === 'over');
+  check('the end screen offers the next heist', (await page.textContent('#btn-again')).includes('Next heist (2)'));
+  check('the end screen shows the score (leaderboard on OpenGame only)', /Score \d+/.test(await page.textContent('#over-board')) && (await page.textContent('#over-board')).includes('OpenGame'));
   const res = await cc(page, 'result');
   check('the crew got away with the gem', res && res.crewWins && res.gadgets === 3, JSON.stringify(res));
   check('end screen shows stars and the time', /★/.test(await page.textContent('#over-title')) && /Time \d+:\d\d/.test(await page.textContent('#over-text')));
@@ -311,6 +345,7 @@ async function solveMinigame(page) {
   check('end screen lists the XP earned', xpLines >= 4, String(xpLines));
   const sv = await cc(page, 'save');
   check('XP, the win and the best time are saved', sv.xp >= 150 && sv.wins === 1 && sv.best && sv.best.stars >= 1, JSON.stringify({ xp: sv.xp, wins: sv.wins, best: sv.best }));
+  check('heist 1 stars and the solved case are saved', sv.campaign[1] >= 1 && sv.solved === 1, JSON.stringify(sv.campaign));
   check('level up shows with its unlocks', (await page.isVisible('.lvup')) && (await page.textContent('.lvup')).includes('Unlocked'));
   await page.screenshot({ path: SHOTS + 'over.png' });
   check('no new shaders were built during play', (await cc(page, 'programs')) === programsAtStart, `${programsAtStart} -> ${await cc(page, 'programs')}`);
@@ -323,11 +358,13 @@ async function solveMinigame(page) {
   check('a colour unlocked by levelling up is open', (await page.$$('#sw-colors .sw.locked')).length < 4);
   await page.click('#style .back');
 
-  // play again (Tricky), swap with Tab, then leave from the pause menu
-  await page.click('#btn-play'); await page.click('.choice[data-diff=normal]');
+  // play again (Tricky, heist 2, now open), swap with Tab, then leave from the pause menu
+  await page.click('#btn-play');
+  check('finishing heist 1 opens heist 2 (heist 3 still locked)', !(await page.isDisabled('.heist[data-level="2"]')) && (await page.isDisabled('.heist[data-level="3"]')));
+  await page.click('.diff[data-diff=normal]'); await page.click('.heist[data-level="2"]');
   await sleep(600);
   for (let i = 0; i < 10 && (await cc(page, 'mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(200); }
-  check('second heist (Tricky) starts with a short intro', (await cc(page, 'mode')) === 'play');
+  check('second heist (Tricky) starts with a short intro', (await cc(page, 'mode')) === 'play' && (await state()).level === 2);
   await page.keyboard.press('Tab'); await sleep(100);
   check('Tab swaps to the next kid', (await cc(page, 'active')) === 1);
   await page.click('#crew-bar .crew-card:nth-child(3)'); await sleep(100);
@@ -344,7 +381,7 @@ async function solveMinigame(page) {
 // ================= 2. Frame cost in play =================
 {
   const { page, ctx } = await open();
-  await page.click('#btn-play'); await page.click('.choice[data-diff=easy]');
+  await page.click('#btn-play'); await page.click('.diff[data-diff=easy]'); await page.click('.heist[data-level="1"]');
   await sleep(400);
   for (let i = 0; i < 10 && (await cc(page, 'mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(150); }
   await page.keyboard.down('KeyW'); await sleep(2500); await page.keyboard.up('KeyW');
@@ -372,7 +409,7 @@ for (const [w, h] of [[1920, 1080], [1536, 864], [1366, 768], [1280, 720], [2560
 // ================= 4. Phone with touch =================
 {
   const { page, ctx, errors } = await open({ ...devices['iPhone 13 landscape'] });
-  await page.tap('#btn-play'); await page.tap('.choice[data-diff=easy]');
+  await page.tap('#btn-play'); await page.tap('.diff[data-diff=easy]'); await page.tap('.heist[data-level="1"]');
   await sleep(400);
   for (let i = 0; i < 10 && (await cc(page, 'mode')) === 'cut'; i++) { await page.tap('#skip').catch(() => {}); await sleep(250); }
   check('phone: play starts by tapping', (await cc(page, 'mode')) === 'play');

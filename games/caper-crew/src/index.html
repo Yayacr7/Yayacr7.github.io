@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Caper Crew: The Real Gem</title>
-<meta name="claude:search" content="A kid-friendly 3D cartoon heist game. Switch between three kids with different gadgets (Pip picks locks, Byte hacks the security computer, little Mini crawls through vents) to sneak past robot guards in a museum, find three clue notes, work out which of four gems is the real one and get the whole crew back to the van. No violence and no way to lose.">
+<meta name="claude:search" content="A kid-friendly 3D cartoon heist game. Switch between three kids with different gadgets (Pip picks locks, Byte hacks the security computer, little Mini crawls through vents) to sneak past robot guards in a museum, find three clue notes, work out which of four gems is the real one, ask the museum staff where they were, name who swapped the gems, and get the whole crew back to the van. Five heists with an ending, a daily heist with challenges and a score. No violence and no way to lose.">
 <meta name="description" content="A cartoon museum heist. Swap between three kids with different gadgets, sneak past robot guards, use the clues to find the real gem and get to the van.">
 <link rel="stylesheet" href="./style.css">
 </head>
@@ -53,13 +53,37 @@
     </div>
   </section>
 
-  <section id="play" class="panel" hidden>
+  <section id="play" class="panel wide" hidden>
     <h2>Pick your heist</h2>
-    <div class="choices">
-      <button class="choice" data-diff="easy" type="button"><b>Easy</b><span>Slower guards that see less. Crewmates who stand still are hidden.</span></button>
-      <button class="choice" data-diff="normal" type="button"><b>Tricky</b><span>Faster guards that see further, and they spot anyone in their light, even crewmates waiting.</span></button>
+    <div class="diff-row" role="group" aria-label="Difficulty">
+      <button class="diff" data-diff="easy" type="button">Easy</button>
+      <button class="diff" data-diff="normal" type="button">Tricky</button>
     </div>
+    <p id="diff-note" class="muted small"></p>
+    <div id="heist-list" class="heist-list"></div>
+    <div id="daily-box" class="daily-box"></div>
     <div class="buttons row"><button class="back" type="button">Back</button></div>
+  </section>
+
+  <section id="accuse" class="panel wide" hidden>
+    <h2>Who swapped the gems?</h2>
+    <p class="muted small">One of the museum staff swapped the real gems for candy fakes. Whoever said they were in a room the camera log shows was EMPTY is not telling the truth.</p>
+    <div id="case-notes" class="case-notes"></div>
+    <div id="suspect-list" class="suspect-list"></div>
+    <p id="accuse-result" class="accuse-result" aria-live="polite"></p>
+    <div class="buttons row"><button id="btn-accuse-skip" type="button">I'm not sure (skip)</button><button id="btn-accuse-next" class="primary" type="button" hidden>Continue</button></div>
+  </section>
+
+  <section id="ending" class="panel wide" hidden>
+    <h2>You beat Caper Crew!</h2>
+    <p>All five heists done. Pip, Byte and Mini handed every real gem back to the museums, and the gem swappers were found out. The museums are throwing a party in the Lobby.</p>
+    <div class="credits">
+      <p><b>Caper Crew: The Real Gem</b></p>
+      <p>Made by Yaya's game studio with Claude</p>
+      <p>Built with three.js (MIT licence)</p>
+      <p>Thanks for playing! Try the daily heist for new challenges every day.</p>
+    </div>
+    <div class="buttons row"><button id="btn-ending-ok" class="primary" type="button">Continue</button></div>
   </section>
 
   <section id="style" class="panel" hidden>
@@ -82,6 +106,8 @@
       <li>Find the three <b>clue notes</b> (blue <b>?</b>). Only one of the four gems fits all three clues. Grab a fake one and the guards go on alert.</li>
       <li>Robot <b>guards</b> only see in front of them. If one catches a kid, that kid goes back to the van.</li>
       <li>Press <b>F</b> to make the crew follow you. Win by getting the real gem and all three kids to the <b>van</b>.</li>
+      <li>One of the <b>museum staff</b> in the Lobby swapped the gems. Ask all four where they were (E), and collect the <b>camera log pages</b> (from Byte's hack and with the clue notes). After the getaway, name the one whose room the log shows was <b>EMPTY</b>.</li>
+      <li>Five heists, each with a new trick, and an ending after the fifth. The <b>daily heist</b> is the same for everyone each day, with 3 challenges for extra XP.</li>
     </ol>
     <div class="buttons row"><button class="back primary" type="button">Got it</button></div>
   </section>
@@ -111,7 +137,9 @@
   <section id="over" class="panel" hidden>
     <h2 id="over-title">Crew wins!</h2>
     <p id="over-text"></p>
+    <p id="over-case" class="small"></p>
     <ul id="over-xp" class="xp-lines"></ul>
+    <div id="over-board" class="board"></div>
     <div id="over-level"></div>
     <div class="buttons row">
       <button id="btn-again" class="primary" type="button">Play again</button>

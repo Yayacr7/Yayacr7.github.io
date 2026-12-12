@@ -139,6 +139,37 @@ button.primary { background: var(--gold); }
 .xpbar { height: 12px; border-radius: 8px; background: #e8ddd0; border: 2px solid var(--ink); overflow: hidden; }
 .xpbar i { display: block; height: 100%; background: var(--teal); width: 0%; transition: width 0.8s ease; }
 .choices { display: grid; gap: 12px; }
+.panel.wide { width: min(720px, 100%); }
+.small { font-size: 14px; }
+.diff-row { display: flex; gap: 8px; margin-bottom: 4px; }
+.diff { flex: 1; border: 4px solid var(--ink); border-radius: 14px; background: #fff; font-weight: 900; font-size: 18px; min-height: 48px; box-shadow: 0 4px 0 var(--ink); }
+.diff[aria-pressed="true"] { background: var(--gold); }
+.heist-list { display: grid; gap: 8px; margin: 10px 0; }
+.heist { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; text-align: left; border: 4px solid var(--ink); border-radius: 16px; background: #fff; padding: 8px 12px; box-shadow: 0 4px 0 var(--ink); min-height: 56px; }
+.heist:hover:not(:disabled) { background: #fff3d8; }
+.heist:disabled { opacity: 0.55; cursor: not-allowed; }
+.heist .num { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 18px; }
+.heist b { display: block; font-size: 17px; }
+.heist small { color: var(--muted); display: block; line-height: 1.3; }
+.heist .stars { font-size: 20px; color: #e0a000; letter-spacing: 1px; white-space: nowrap; }
+.daily-box { border: 4px dashed var(--ink); border-radius: 18px; padding: 10px 14px; background: #fff7e0; }
+.daily-box h3 { margin: 0 0 4px; }
+.daily-box ul { margin: 6px 0 8px; padding-left: 20px; }
+.daily-box li.done { text-decoration: line-through; color: var(--muted); }
+.daily-box .primary { width: 100%; }
+.case-notes { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 8px 12px; font-size: 15px; }
+.case-notes ul { margin: 4px 0; padding-left: 20px; }
+.case-notes .empty-room { color: #c0283a; font-weight: 900; }
+.suspect-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+.suspect { border: 4px solid var(--ink); border-radius: 14px; background: #fff; padding: 8px 6px; font-weight: 900; box-shadow: 0 4px 0 var(--ink); min-height: 60px; }
+.suspect small { display: block; font-weight: 600; color: var(--muted); }
+.suspect.right { background: #c8f7d4; }
+.suspect.wrong { background: #ffd0d6; }
+.accuse-result { font-weight: 800; min-height: 1.2em; }
+.board { margin-top: 8px; font-size: 15px; }
+.board ol { margin: 4px 0; padding-left: 24px; }
+.credits { text-align: center; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 8px; }
+.credits p { margin: 6px 0; }
 .choice { text-align: left; border: 4px solid var(--ink); border-radius: 18px; background: #fff; padding: 14px 18px; box-shadow: 0 5px 0 var(--ink); display: flex; flex-direction: column; gap: 4px; min-height: 52px; }
 .choice b { font-size: 22px; }
 .choice span { color: var(--muted); }
@@ -215,6 +246,8 @@ button.primary { background: var(--gold); }
   .crew-card small { display: none; }
   #action { min-width: 120px; min-height: 70px; font-size: 19px; right: 16px; bottom: 18px; }
   .panel { padding: 16px; }
+  .suspect-list { grid-template-columns: repeat(2, 1fr); }
+  .heist { grid-template-columns: 36px 1fr auto; padding: 6px 8px; }
   .logo-text { font-size: 56px; }
 }
 @media (prefers-reduced-motion: reduce) {

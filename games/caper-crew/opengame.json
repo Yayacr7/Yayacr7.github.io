@@ -1,7 +1,7 @@
 {
   "title": "Caper Crew: The Real Gem",
   "tagline": "Swap between three kid gadgeteers to pull off a cartoon museum heist.",
-  "description": "A kid-friendly 3D heist. Switch between three kids with different gadgets: Pip picks locks, Byte hacks the Security computer to shut off lasers and the gem camera, and little Mini crawls through vents. Sneak past robot guards, find three clue notes and work out which of four gems is real (the rest are candy). Then get the whole crew to the van. No violence and no way to lose. Level up to unlock suits and hats.",
+  "description": "A kid-friendly 3D cartoon heist. Switch between three kids with different gadgets: Pip picks locks, Byte hacks computers and keypads, little Mini crawls through vents. Sneak past robot guards, find clues to pick the one real gem, ask the museum staff where they were, and name who swapped the gems. Five heists with an ending, a daily heist with challenges, and a leaderboard. No violence: a caught kid just goes back to the van.",
   "genre": "auto",
   "kind": "game",
   "controls": [
@@ -39,6 +39,30 @@
       "id": "level_five",
       "title": "Detective",
       "description": "Reach level 5."
+    },
+    {
+      "id": "case_closed",
+      "title": "Case closed",
+      "description": "Name the gem swapper correctly."
+    },
+    {
+      "id": "beat_game",
+      "title": "The Golden Vault",
+      "description": "Finish all five heists and see the ending."
+    },
+    {
+      "id": "daily_done",
+      "title": "Daily caper",
+      "description": "Finish a daily heist."
+    }
+  ],
+  "leaderboards": [
+    {
+      "key": "heist_best",
+      "order": "desc",
+      "label": "Best heist score",
+      "min": 0,
+      "max": 5000
     }
   ]
 }

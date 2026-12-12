@@ -2,9 +2,10 @@
 // guards, locked doors, vents, lasers, a gem camera and the "which gem is
 // real?" clue puzzle. No drawing here, so tests can play whole heists in Node.
 import {
-  DOORS, GEM_SPOTS, GEM_COLORS, STANDS, CLUE_SPOTS, TERMINAL, VENTS, VAN, SPAWNS, GUARD_ROUTES,
-  resetWorld, setDoor, setLasers, moveBody, sees, findPath, free, rng, R,
+  DOORS, GEM_SPOTS, VAULT_GEM_SPOTS, GEM_COLORS, STANDS, CLUE_SPOTS, GALLERY_CLUE, TERMINAL, VENTS, VAN, SPAWNS, GUARD_ROUTES,
+  GALLERY_CAM, VAULT_CAM, KEYPAD, resetWorld, setDoor, setLasers, moveBody, sees, findPath, free, rng, R, roomIndexAt, ROOMS,
 } from './world.js';
+import { LEVELS, SUSPECTS, SUSPECT_SPOTS, makeCase } from './levels.js';
 
 export const COLORS = [
   { id: 'red', name: 'Red', hex: 0xff4b4b },
@@ -46,10 +47,10 @@ const CLUE_KINDS = [
     { text: 'The real gem\'s stand number is 2 or less.', test: (y) => y.num <= 2, about: 'small' },
   ],
 ];
-export function makeGems(r) {
+export function makeGems(r, spots = GEM_SPOTS) {
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const cols = shuffle(GEM_COLORS.slice()), stands = shuffle(STANDS.slice());
-  const gems = GEM_SPOTS.map((s, i) => ({ i, num: i + 1, color: cols[i], stand: stands[i], x: s.x, z: s.z, sx: s.sx, sz: s.sz, gone: false }));
+  const gems = spots.map((s, i) => ({ i, num: i + 1, color: cols[i], stand: stands[i], x: s.x, z: s.z, sx: s.sx, sz: s.sz, gone: false }));
   const real = Math.floor(r() * 4);
   const pool = [];
   for (const k of CLUE_KINDS) for (const c of k(gems)) if (c.test(gems[real])) pool.push(c);
@@ -77,11 +78,19 @@ export class Heist {
     this.seed = opts.seed ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
     this.r = rng(this.seed);
     this.easy = opts.difficulty === 'easy';
+    this.level = LEVELS.find((l) => l.n === opts.level) || LEVELS[0];
+    this.daily = !!opts.daily;
     this.t = 0;
     this.phase = 'play'; // play | over
     this.events = [];
     this.result = null;
-    resetWorld();
+    const L = this.level;
+    resetWorld(L.gemRoom === 'vault');
+    this.gemSpots = L.gemRoom === 'vault' ? VAULT_GEM_SPOTS : GEM_SPOTS;
+    this.clueSpots = L.gemRoom === 'vault' ? [GALLERY_CLUE, CLUE_SPOTS[1], CLUE_SPOTS[2]] : CLUE_SPOTS;
+    this.cam = L.gemRoom === 'vault' ? VAULT_CAM : GALLERY_CAM;
+    this.camRoom = ROOMS.findIndex((r) => r.id === this.cam.room);
+    this.vaultPicked = false; // double lock: Pip picked it, Byte still has to hack the keypad
     this.doors = Object.fromEntries(DOORS.map((d) => [d.id, false]));
     this.lasersOn = true;
     this.cameraOn = true;
@@ -106,12 +115,19 @@ export class Heist {
         x: s.x, z: s.z, heading: Math.PI, moving: false, working: false, path: null, pi: 0, repath: 0,
       };
     });
-    const g = makeGems(this.r);
+    const g = makeGems(this.r, this.gemSpots);
     this.gems = g.gems; this.realGem = g.real; this.clues = g.clues;
     this.found = [false, false, false];
+    // the case: who swapped the gems?
+    this.case = makeCase(this.r, L);
+    this.suspects = SUSPECTS.map((sp, i) => ({ ...sp, i, x: SUSPECT_SPOTS[i].x, z: SUSPECT_SPOTS[i].z, heading: Math.atan2(26 - SUSPECT_SPOTS[i].x, 27 - SUSPECT_SPOTS[i].z) }));
+    this.talked = [false, false, false, false];
+    this.pagesFound = this.case.pages.map(() => false);
+    this.accused = -1;
+    this.vents = 0;
     this.gadgetsUsed = new Set();
     this.stats = { caught: 0, wrongGrabs: 0, swaps: 0 };
-    this.guards = GUARD_ROUTES.map((route) => ({
+    this.guards = L.guards.map((gi) => GUARD_ROUTES[gi]).map((route) => ({
       x: route[0].x, z: route[0].z, route, wi: 1, heading: Math.atan2(route[1].x - route[0].x, route[1].z - route[0].z),
       state: 'patrol', target: -1, chaseT: 0, lostT: 0, cool: 0, path: null, pi: 0, repath: 0, alert: 0,
     }));
@@ -141,6 +157,7 @@ export class Heist {
     if (this.followOn) this.updateFollowers(dt);
     else for (const c of this.chars) if (c !== p) c.moving = false;
     this.updateGuards(dt);
+    if (this.level.sweep && this.cameraOn) for (const c of this.chars) if (this.camSees(c)) { this.catchKid(c, 'camera'); break; }
     if (this.carrier && this.chars.every((c) => Math.hypot(c.x - VAN.x, c.z - VAN.z) < VAN_R)) this.end();
   }
 
@@ -150,13 +167,18 @@ export class Heist {
     for (const c of this.chars) {
       if (c === lead) continue;
       slot++;
-      const d = Math.hypot(lead.x - c.x, lead.z - c.z);
-      if (d < 1.2 + slot * 0.3) { c.path = null; c.moving = false; continue; }
+      // when the leader is at the van, everyone climbs in at the van door
+      // (a spot behind the leader can be just outside the getaway zone)
+      const atVan = Math.hypot(lead.x - VAN.x, lead.z - VAN.z) < VAN_R;
+      const seat = SPAWNS[c.id];
+      const d = atVan ? Math.hypot(seat.x - c.x, seat.z - c.z) : Math.hypot(lead.x - c.x, lead.z - c.z);
+      if (d < (atVan ? 0.4 : 1.2 + slot * 0.3)) { c.path = null; c.moving = false; continue; }
       c.repath -= dt;
-      if (c.repath <= 0 || !c.path) {
-        c.repath = 0.45;
+      if (c.repath <= 0 || !c.path || c.atVan !== atVan) {
+        c.repath = 0.45; c.atVan = atVan;
         const bx = lead.x - Math.sin(lead.heading) * 1.2 * slot, bz = lead.z - Math.cos(lead.heading) * 1.2 * slot;
-        c.path = (free(bx, bz) && findPath(c.x, c.z, bx, bz)) || findPath(c.x, c.z, lead.x, lead.z);
+        c.path = atVan ? findPath(c.x, c.z, seat.x, seat.z)
+          : (free(bx, bz) && findPath(c.x, c.z, bx, bz)) || findPath(c.x, c.z, lead.x, lead.z);
         c.pi = 0;
       }
       if (!c.path || !c.path.length) { c.path = null; c.moving = false; continue; }
@@ -217,9 +239,19 @@ export class Heist {
     c.path = null;
   }
 
+  // The sweeping gem camera (heists 3-5): where it points, and who it sees.
+  camAngle() { return Math.PI + Math.sin(this.t * 0.7) * 0.3; }
+  camSees(c) {
+    if (roomIndexAt(c.x, c.z) !== this.camRoom) return false;
+    const dx = c.x - this.cam.x, dz = c.z - this.cam.z, d = Math.hypot(dx, dz);
+    if (d > 9.5) return false;
+    const a = Math.atan2(dx, dz) - this.camAngle();
+    return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.36;
+  }
+
   // How far a guard's light reaches right now.
   sight() { return (this.easy ? 4.5 : 6.5) + (this.alertT > 0 ? 1.6 : 0); }
-  patrolSpeed() { return (this.easy ? 1.8 : 2.1) * (this.alertT > 0 ? 1.15 : 1); }
+  patrolSpeed() { return (this.easy ? 1.8 : 2.1) * (this.alertT > 0 ? 1.15 : 1) * (this.level.fastGuards ? 1.12 : 1); }
 
   // Can this guard see this kid right now?
   spots(g, c) {
@@ -319,11 +351,14 @@ export class Heist {
     const d = (o) => Math.hypot(o.x - p.x, o.z - p.z);
     for (const door of DOORS) {
       if (this.doors[door.id]) continue;
+      if (door.id === 'vault' && this.vaultPicked) continue;
       if (d(door.spot) < 1.9) return { kind: 'lock', door, ok: p.gadget === 'lock' };
     }
+    if (this.vaultPicked && !this.doors.vault && d(KEYPAD) < 1.5) return { kind: 'keypad', ok: p.gadget === 'hack' };
     if (this.lasersOn || this.cameraOn) if (d(TERMINAL) < 1.7) return { kind: 'hack', ok: p.gadget === 'hack' };
     for (const v of VENTS) if (d(v) < 1.3) return { kind: 'vent', vent: v, ok: p.gadget === 'vent' };
-    for (let i = 0; i < CLUE_SPOTS.length; i++) if (!this.found[i] && d(CLUE_SPOTS[i]) < 1.7) return { kind: 'clue', i, ok: true };
+    for (let i = 0; i < this.clueSpots.length; i++) if (!this.found[i] && d(this.clueSpots[i]) < 1.7) return { kind: 'clue', i, ok: true };
+    for (const sp of this.suspects) if (d(sp) < 1.8) return { kind: 'talk', who: sp.i, ok: true, again: this.talked[sp.i] };
     if (!this.carrier) {
       let best = null;
       for (const g of this.gems) if (!g.gone && d(g) < 1.25 && (!best || d(g) < d(best))) best = g;
@@ -335,10 +370,25 @@ export class Heist {
   unlock(id) {
     const p = this.player;
     if (p.gadget !== 'lock' || this.doors[id] === undefined || this.doors[id]) return false;
+    this.gadgetsUsed.add('lock');
+    if (id === 'vault' && this.level.vaultHack) {
+      if (this.vaultPicked) return false;
+      this.vaultPicked = true;
+      this.emit('picked', { id });
+      return true;
+    }
     this.doors[id] = true;
     setDoor(id, true);
-    this.gadgetsUsed.add('lock');
     this.emit('unlocked', { id });
+    return true;
+  }
+  // Double lock: Byte hacks the Vault keypad after Pip picks the lock.
+  keypad() {
+    if (this.player.gadget !== 'hack' || !this.vaultPicked || this.doors.vault) return false;
+    this.doors.vault = true;
+    setDoor('vault', true);
+    this.gadgetsUsed.add('hack');
+    this.emit('unlocked', { id: 'vault' });
     return true;
   }
   hack() {
@@ -346,7 +396,8 @@ export class Heist {
     this.lasersOn = false; this.cameraOn = false;
     setLasers(false);
     this.gadgetsUsed.add('hack');
-    this.emit('hacked');
+    this.pagesFound[0] = true;
+    this.emit('hacked', { page: this.case.pages[0] });
     return true;
   }
   crawl(ventId) {
@@ -356,14 +407,34 @@ export class Heist {
     const to = VENTS.find((x) => x.id === v.to);
     p.x = to.x; p.z = to.z; p.path = null;
     this.gadgetsUsed.add('vent');
+    this.vents++;
     this.emit('vent', { from: v.id, to: to.id });
     return true;
   }
   readClue(i) {
     if (this.found[i] === undefined || this.found[i]) return false;
     this.found[i] = true;
-    this.emit('clue', { i, text: this.clues[i].text });
+    // the other camera log pages are tucked in with the clue notes
+    const page = this.case.pages[i + 1];
+    if (page) this.pagesFound[i + 1] = true;
+    this.emit('clue', { i, text: this.clues[i].text, page });
     return true;
+  }
+  talk(i) {
+    if (!this.suspects[i]) return false;
+    const first = !this.talked[i];
+    this.talked[i] = true;
+    this.emit('talk', { who: i, text: this.case.claims[i].text, first });
+    return true;
+  }
+  // After the getaway: name the gem swapper (no penalty for a wrong guess).
+  accuse(i) {
+    if (this.phase !== 'over' || this.accused >= 0 || !this.suspects[i]) return null;
+    this.accused = i;
+    const solved = i === this.case.culprit;
+    this.result.solved = solved;
+    this.emit('accused', { who: i, solved });
+    return solved;
   }
   // Grab a gem. Returns 'camera' (spotted and sent back), 'fake' or 'real'.
   grab(i) {
@@ -387,7 +458,10 @@ export class Heist {
   end() {
     this.phase = 'over';
     const stars = 1 + (this.stats.caught === 0 ? 1 : 0) + (this.stats.wrongGrabs === 0 ? 1 : 0);
-    this.result = { crewWins: true, kind: 'escaped', time: this.t, stars, caught: this.stats.caught, wrongGrabs: this.stats.wrongGrabs, gadgets: this.gadgetsUsed.size };
+    this.result = {
+      crewWins: true, kind: 'escaped', time: this.t, stars, caught: this.stats.caught, wrongGrabs: this.stats.wrongGrabs,
+      gadgets: this.gadgetsUsed.size, level: this.level.n, daily: this.daily, tricky: !this.easy, vents: this.vents, solved: false,
+    };
     this.emit('over', this.result);
   }
 }

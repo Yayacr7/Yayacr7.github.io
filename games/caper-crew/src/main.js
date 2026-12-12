@@ -3,7 +3,8 @@
 import { og } from '@opengamehq/sdk';
 import manifest from '../opengame.json';
 import { Heist, COLORS, HATS, HAT_NAMES, VAN_R } from './crew.js';
-import { GW, GH, walk, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS } from './world.js';
+import { GW, GH, walk, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, KEYPAD } from './world.js';
+import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, heistScore } from './levels.js';
 import { View } from './view.js';
 import { Sound } from './audio.js';
 import { openMinigame } from './minigames.js';
@@ -50,7 +51,7 @@ try {
 view.reducedMotion = reduced();
 
 // ---------------- UI helpers ----------------
-const PANELS = ['loading', 'title', 'play', 'style', 'howto', 'settings', 'pause', 'over'];
+const PANELS = ['loading', 'title', 'play', 'accuse', 'ending', 'style', 'howto', 'settings', 'pause', 'over'];
 let backTo = 'title';
 function show(id) {
   for (const p of PANELS) $(p).hidden = p !== id;
@@ -127,12 +128,53 @@ function toTitle() {
 }
 
 // ---------------- Starting a heist ----------------
-function startHeist(diff) {
+// Heist N opens once heist N-1 has been finished (any stars).
+const unlocked = (n) => n === 1 || !!save.campaign[n - 1];
+function renderPlay() {
+  const diff = save.settings.difficulty || 'easy';
+  for (const b of document.querySelectorAll('.diff')) b.setAttribute('aria-pressed', b.dataset.diff === diff);
+  $('diff-note').textContent = diff === 'easy'
+    ? 'Easy: slower guards that see less. Crewmates who stand still are hidden.'
+    : 'Tricky: faster guards that see further, and they spot anyone in their light, even crewmates waiting.';
+  const list = $('heist-list'); list.innerHTML = '';
+  for (const L of LEVELS) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'heist'; b.dataset.level = L.n;
+    const st = save.campaign[L.n] || 0;
+    const open = unlocked(L.n);
+    b.disabled = !open;
+    b.innerHTML = `<span class="num">${L.n}</span><span><b></b><small></small></span><span class="stars">${open ? '★'.repeat(st) + '☆'.repeat(3 - st) : 'Locked'}</span>`;
+    b.querySelector('b').textContent = L.name;
+    b.querySelector('small').textContent = open ? L.trick : `Finish heist ${L.n - 1} to open this one.`;
+    b.setAttribute('aria-label', `Heist ${L.n}: ${L.name}. ${open ? st + ' of 3 stars.' : 'Locked.'}`);
+    b.onclick = () => { sound.unlock(); sound.play('click'); startHeist(diff, L.n, false); };
+    list.append(b);
+  }
+  const key = dayKey();
+  if (save.daily.key !== key) save.daily = { key, done: [], played: false };
+  const dl = dailyLevel(key);
+  const box = $('daily-box');
+  box.innerHTML = `<h3>Daily heist · ${key}</h3><p class="muted small">Everyone gets the same heist today: <b></b>, with the same gems, clues and swapper. New one tomorrow (UTC).</p><ul></ul><button id="btn-daily" class="primary" type="button">Play the daily heist</button>`;
+  box.querySelector('b').textContent = `${dl.name}`;
+  const ul = box.querySelector('ul');
+  for (const c of challengesFor(key)) {
+    const li = document.createElement('li');
+    const done = save.daily.done.includes(c.id);
+    li.className = done ? 'done' : '';
+    li.textContent = `${c.text} (+${P.XP.challenge} XP)${done ? ' ✓' : ''}`;
+    ul.append(li);
+  }
+  $('btn-daily').onclick = () => { sound.unlock(); sound.play('click'); startHeist(diff, dl.n, true); };
+}
+
+function startHeist(diff, level = 1, daily = false) {
   save.settings.difficulty = diff;
   P.save(save);
   // ?seed=N replays the same heist (same gems and clues) for sharing and testing
   const qs = new URLSearchParams(location.search).get('seed');
-  const h = new Heist({ difficulty: diff, color: save.color, hat: save.hat, seed: qs && /^\d{1,9}$/.test(qs) ? +qs : undefined });
+  const seed = daily ? dailySeed(dayKey()) : qs && /^\d{1,9}$/.test(qs) ? +qs : undefined;
+  const h = new Heist({ difficulty: diff, color: save.color, hat: save.hat, seed, level, daily });
+  app.last = { diff, level, daily };
   app.h = h;
   view.setCrew(h.chars);
   view.setGuards(h.guards);
@@ -141,7 +183,7 @@ function startHeist(diff) {
   buildCrewBar();
   renderGoal();
   setFollowButton();
-  track('heist_start', { difficulty: diff });
+  track('heist_start', { difficulty: diff, level });
   playIntro(!save.seenIntro2);
 }
 
@@ -177,19 +219,28 @@ function setFollowButton() {
 
 // The next step, in plain words, and where it is (for the ! markers).
 function nextGoal(h) {
-  const left = CLUE_SPOTS.map((c, i) => (h.found[i] ? null : c.room)).filter(Boolean);
+  const left = h.clueSpots.map((c, i) => (h.found[i] ? null : c.room)).filter(Boolean);
   if (h.carrier) return { text: `${h.carrier.name} has the real gem! Get all three kids to the van. Press F so the crew follows you.`, marks: [VAN] };
   if (!h.doors.security) return { text: 'Pip (1): pick the lock on the Security door, at the west end of the hallway.', marks: [DOORS[2].spot] };
-  if (h.lasersOn) return { text: 'Byte (2): hack the Security computer. It turns off the lasers and the gem camera.', marks: [TERMINAL] };
+  if (h.lasersOn) return { text: 'Byte (2): hack the Security computer. It turns off the lasers and the gem camera, and prints a camera log page.', marks: [TERMINAL] };
+  const vaultIn = h.level.gemRoom === 'vault';
+  const needVault = left.includes('vault') || vaultIn;
+  if (needVault && !h.doors.vault) {
+    if (h.vaultPicked) return { text: 'Double lock! Byte (2): hack the Vault keypad next to the door.', marks: [KEYPAD] };
+    return { text: 'Pip (1): pick the Vault door lock.' + (h.level.vaultHack ? ' It has a second lock: Byte hacks its keypad.' : ''), marks: [DOORS[1].spot] };
+  }
   if (left.length) {
-    const tips = { vault: 'the Vault (Pip opens it)', dino: 'the Dino Hall', art: 'the Art Wing (only Mini, through the Lobby vent)' };
+    const tips = { vault: 'the Vault', dino: 'the Dino Hall', art: 'the Art Wing (only Mini, through the Lobby vent)', gallery: 'the Gem Gallery (Pip opens it)' };
     const marks = [];
-    if (left.includes('vault') && !h.doors.vault) marks.push(DOORS[1].spot);
+    if (left.includes('gallery') && !h.doors.gallery) marks.push(DOORS[0].spot);
     if (left.includes('art')) marks.push(VENTS[2]);
+    h.clueSpots.forEach((c, i) => { if (!h.found[i] && c.room !== 'art' && (c.room !== 'gallery' || h.doors.gallery)) marks.push(c); });
     return { text: `Find the blue ? clue notes: ${left.map((r) => tips[r]).join(', ')}.`, marks };
   }
-  if (!h.doors.gallery) return { text: 'Pip (1): pick the Gem Gallery door. Then grab the gem that fits every clue.', marks: [DOORS[0].spot] };
-  return { text: 'Grab the gem that fits all three clues!', marks: h.candidates.map((i) => GEM_SPOTS[i]) };
+  const notAsked = h.suspects.filter((sp) => !h.talked[sp.i]);
+  if (notAsked.length) return { text: `Ask the museum staff in the Lobby where they were at 9 pm (${4 - notAsked.length} of 4 asked). One of them swapped the gems!`, marks: notAsked.map((sp) => SUSPECT_SPOTS[sp.i]) };
+  if (!vaultIn && !h.doors.gallery) return { text: 'Pip (1): pick the Gem Gallery door. Then grab the gem that fits every clue.', marks: [DOORS[0].spot] };
+  return { text: `Grab the gem that fits all three clues${vaultIn ? ' (in the Vault)' : ''}!`, marks: h.candidates.map((i) => h.gemSpots[i]) };
 }
 function renderGoal() {
   const h = app.h;
@@ -197,7 +248,7 @@ function renderGoal() {
   app.goal = g;
   $('goal-text').textContent = g.text;
   const ul = $('task-list');
-  const key = JSON.stringify([g.text, h.found, h.candidates]);
+  const key = JSON.stringify([g.text, h.found, h.candidates, h.talked, h.pagesFound]);
   if (ul.dataset.key === key) return;
   ul.dataset.key = key;
   ul.innerHTML = '';
@@ -216,6 +267,10 @@ function renderGoal() {
   li.className = 'fits';
   li.textContent = `Gems that still fit: ${fits.join(', ')}`;
   ul.append(li);
+  const cs = document.createElement('li');
+  cs.className = 'fits';
+  cs.textContent = `Case: ${h.talked.filter(Boolean).length} of 4 staff asked · ${h.pagesFound.filter(Boolean).length} of ${h.pagesFound.length} camera log page${h.pagesFound.length > 1 ? 's' : ''} found`;
+  ul.append(cs);
 }
 
 // ---------------- Cutscenes ----------------
@@ -258,15 +313,19 @@ function playIntro(long) {
   const h = app.h;
   const p = h.player;
   const behind = [p.x + Math.sin(view.yaw) * 7, 4.6, p.z + Math.cos(view.yaw) * 7];
-  const shots = long ? [
+  const L = h.level;
+  const gemShot = L.gemRoom === 'vault' ? { pos: [25, 3.2, 12.2], look: [25.5, 1.3, 6.5] } : { pos: [8.5, 3.2, 10.5], look: [8.5, 1.3, 4.5] };
+  const shots = long && L.n === 1 ? [
     { pos: [26, 34, 66], look: [26, 0, 20], text: 'Tonight: the Sunny Hills Museum. Closed for the night...', dur: 3.4, snap: true, rate: 1 },
     { pos: [8.5, 3.2, 10.5], look: [8.5, 1.3, 4.5], text: '...with FOUR shiny gems. Only one is real. The others are candy!', dur: 3.4, snap: true, rate: 1.2 },
     { pos: [12, 4, 19.5], look: [10, 1.2, 16.5], text: 'Pip picks locks. Byte hacks computers. Little Mini fits through vents.', dur: 3.4, snap: true, rate: 1.4 },
     { pos: [30, 3.2, 20], look: [35, 1, 16.5], text: 'Lasers block the hall and a camera watches the gems. Byte can switch them off.', dur: 3.4, snap: true },
     { pos: [24, 5, 12.5], look: [30, 1, 16.5], text: 'Robot guards only see what is in their light. Stay out of it!', dur: 3.0, snap: true },
+    { pos: [26, 3.6, 33], look: [26, 1.3, 27], text: 'And someone on the museum staff swapped the gems. Ask them where they were!', dur: 3.2, snap: true },
     { pos: behind, look: [p.x, 1.3, p.z], text: 'Find the clues, take the real gem, and get everyone to the van. Go, crew!', dur: 2.8, rate: 2.5 },
   ] : [
-    { pos: [8.5, 3.2, 10.5], look: [8.5, 1.3, 4.5], text: 'Four gems. One is real. Find the clues!', dur: 2.4, snap: true, rate: 1.5 },
+    { pos: [26, 30, 62], look: [26, 0, 20], text: `${h.daily ? 'Daily heist' : 'Heist ' + L.n}: ${L.name}.`, dur: 2.2, snap: true, rate: 1.2 },
+    { ...gemShot, text: L.trick, dur: 3.0, snap: true, rate: 1.4 },
     { pos: behind, look: [p.x, 1.3, p.z], text: '', dur: 0.9, rate: 3 },
   ];
   shots.forEach((s) => { s.pos = shotPos({ x: s.pos[0], y: s.pos[1], z: s.pos[2] }); });
@@ -289,8 +348,73 @@ function gameOver(res) {
     { pos: [VAN.x + 7, 3.2, VAN.z - 3], look: [VAN.x - 2, 1.2, VAN.z], text: 'Everyone into the van!', dur: 2.2, snap: true, on: () => { sound.play('van'); for (const v of view.chars) v.wave = 2; } },
     { pos: [VAN.x + 9, 5, VAN.z + 6], look: [VAN.x - 10, 1, VAN.z], text: 'The crew got away with the real gem!', dur: 2.6, on: () => { app.vanDrive = 0; } },
   ];
-  runCut(shots.map((s) => ({ ...s, pos: shotPos({ x: s.pos[0], y: s.pos[1], z: s.pos[2] }) })), () => showOver(res));
+  runCut(shots.map((s) => ({ ...s, pos: shotPos({ x: s.pos[0], y: s.pos[1], z: s.pos[2] }) })), () => showAccuse(res));
 }
+
+// After the getaway: name the gem swapper from the case notes.
+function showAccuse(res) {
+  const h = app.h;
+  app.mode = 'accuse';
+  app.vanDrive = undefined;
+  view.van.position.copy(view.vanHome);
+  const notes = $('case-notes'); notes.innerHTML = '';
+  const said = document.createElement('div');
+  said.innerHTML = '<b>What the staff said</b><ul></ul>';
+  h.suspects.forEach((sp, i) => {
+    const li = document.createElement('li');
+    li.textContent = h.talked[i] ? `${sp.name} (${sp.job}): "I was in the ${h.case.claims[i].room}."` : `${sp.name} (${sp.job}): you did not ask.`;
+    said.querySelector('ul').append(li);
+  });
+  const log = document.createElement('div');
+  log.innerHTML = '<b>Camera log pages you found</b><ul></ul>';
+  let any = false;
+  h.case.pages.forEach((page, i) => {
+    if (!h.pagesFound[i]) return;
+    for (const e of page) {
+      any = true;
+      const li = document.createElement('li');
+      li.textContent = logLine(e);
+      if (e.empty) li.className = 'empty-room';
+      log.querySelector('ul').append(li);
+    }
+  });
+  if (!any) log.querySelector('ul').innerHTML = '<li>None found. (Byte prints one when hacking the Security computer; others are with the clue notes.)</li>';
+  const missing = h.pagesFound.filter((x) => !x).length;
+  if (any && missing) { const li = document.createElement('li'); li.className = 'muted'; li.textContent = `${missing} page${missing > 1 ? 's' : ''} not found.`; log.querySelector('ul').append(li); }
+  notes.append(said, log);
+  const list = $('suspect-list'); list.innerHTML = '';
+  h.suspects.forEach((sp, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'suspect';
+    b.innerHTML = '<span></span><small></small>';
+    b.firstChild.textContent = sp.name; b.lastChild.textContent = sp.job;
+    b.onclick = () => accuse(i);
+    list.append(b);
+  });
+  $('accuse-result').textContent = '';
+  $('btn-accuse-next').hidden = true;
+  $('btn-accuse-skip').hidden = false;
+  show('accuse');
+}
+function accuse(i) {
+  const h = app.h;
+  if (h.accused >= 0) return;
+  const solved = h.accuse(i);
+  const c = h.case.culprit, who = h.suspects[c];
+  const room = h.case.claims[c].room;
+  for (const [k, b] of [...$('suspect-list').children].entries()) { b.disabled = true; if (k === c) b.classList.add('right'); else if (k === i) b.classList.add('wrong'); }
+  $('accuse-result').textContent = solved
+    ? `Case closed! ${who.name} said they were in the ${room}, but the camera log shows it was empty. ${who.name} hands back the real gems.`
+    : `Not this time. It was ${who.name}: they said they were in the ${room}, but the camera log shows it was empty. ${h.suspects[i].name} was telling the truth.`;
+  sound.play(solved ? 'escape' : 'click');
+  if (solved) flash(0.3);
+  handleEvents();
+  $('btn-accuse-skip').hidden = true;
+  $('btn-accuse-next').hidden = false;
+  $('btn-accuse-next').focus({ preventScroll: true });
+}
+$('btn-accuse-skip').onclick = () => { sound.play('click'); showOver(app.h.result); };
+$('btn-accuse-next').onclick = () => { sound.play('click'); showOver(app.h.result); };
 
 function showOver(res) {
   const h = app.h;
@@ -298,7 +422,22 @@ function showOver(res) {
   app.vanDrive = undefined;
   view.van.position.copy(view.vanHome);
   const beforeLv = P.levelFromXp(save.xp).level;
-  const { lines, total } = P.roundXp(h);
+  const { lines, total: base } = P.roundXp(h);
+  let total = base;
+  if (res.solved) { lines.push(['Named the gem swapper', P.XP.solved]); total += P.XP.solved; save.solved = (save.solved || 0) + 1; }
+  // daily challenges (each counts once per day)
+  const key = dayKey();
+  if (save.daily.key !== key) save.daily = { key, done: [], played: false };
+  if (res.daily) save.daily.played = true;
+  for (const c of challengesFor(key)) {
+    if (!save.daily.done.includes(c.id) && c.test(res)) { save.daily.done.push(c.id); lines.push([`Daily challenge: ${c.text}`, P.XP.challenge]); total += P.XP.challenge; }
+  }
+  // the story: stars per heist, and the ending after heist 5
+  const firstBeat = res.level === 5 && !save.beat;
+  save.campaign[res.level] = Math.max(save.campaign[res.level] || 0, res.stars);
+  if (firstBeat) save.beat = true;
+  const score = heistScore(res);
+  save.bestScore = Math.max(save.bestScore || 0, score);
   save.xp += total;
   save.plays++;
   save.wins++;
@@ -315,7 +454,12 @@ function showOver(res) {
   const notes = [];
   notes.push(res.wrongGrabs ? `${res.wrongGrabs} candy gem${res.wrongGrabs > 1 ? 's' : ''} grabbed by mistake` : 'Real gem on the first try');
   notes.push(res.caught ? `${res.caught} catch${res.caught > 1 ? 'es' : ''} by guards or the camera` : 'nobody got caught');
-  $('over-text').textContent = `Time ${m}:${sec}. ${notes.join(', ')}.${newBest ? ' New best!' : ''}`;
+  $('over-text').textContent = `${res.daily ? 'Daily heist' : 'Heist ' + res.level}: ${h.level.name}. Time ${m}:${sec}. ${notes.join(', ')}.${newBest ? ' New best!' : ''}`;
+  $('over-case').textContent = h.accused < 0 ? 'Case: you did not name the swapper.' : res.solved ? 'Case: closed! You named the gem swapper.' : 'Case: wrong person named this time.';
+  const nextOpen = res.level < 5 && !res.daily;
+  $('btn-again').textContent = nextOpen ? `Next heist (${res.level + 1})` : 'Play again';
+  app.next = nextOpen ? { ...app.last, level: res.level + 1, daily: false } : { ...app.last };
+  showBoard(score);
   const ul = $('over-xp'); ul.innerHTML = '';
   for (const [label, xp] of lines) { const li = document.createElement('li'); li.innerHTML = `<span></span><b>+${xp} XP</b>`; li.firstChild.textContent = label; ul.append(li); }
   const lvBox = $('over-level');
@@ -332,13 +476,49 @@ function showOver(res) {
     setTimeout(() => sound.play('levelup'), 600);
     if (after.level >= 5) achieve('level_five');
   }
-  show('over');
+  if (firstBeat) { app.afterEnding = true; playEnding(); } else show('over');
   achieve('first_heist');
+  if (res.solved) achieve('case_closed');
+  if (firstBeat) achieve('beat_game');
+  if (res.daily) achieve('daily_done');
   if (!res.wrongGrabs) achieve('sharp_eyes');
   if (!res.caught) achieve('ghost_crew');
   if (res.gadgets >= 3) achieve('full_toolkit');
-  track('heist_end', { result: 'escaped', score: res.stars, duration_ms: Math.round(res.time * 1000) });
+  track('heist_end', { result: 'escaped', score, level: res.level, duration_ms: Math.round(res.time * 1000) });
 }
+
+// The leaderboard: your best heist score (stars, the case and speed), on OpenGame only.
+async function showBoard(score) {
+  const box = $('over-board');
+  const mine = `<p><b>Score ${score}</b> of 5000 (stars x 1000, the case 1000, speed up to 1000). Your best: ${save.bestScore}.</p>`;
+  if (!sdkOk) { box.innerHTML = mine + '<p class="muted small">The global leaderboard shows when you play Caper Crew on OpenGame. Your scores stay on this device.</p>'; return; }
+  box.innerHTML = mine + '<p class="muted small">Loading the leaderboard...</p>';
+  try {
+    const b = og.leaderboard('heist_best');
+    await b.submit(score).catch(() => {});
+    const top = await b.top({ limit: 5 });
+    if (!top.ok) { box.innerHTML = mine + '<p class="muted small">' + (top.error === 'unavailable' ? 'The global leaderboard shows when you play Caper Crew on OpenGame.' : 'The leaderboard could not load just now.') + '</p>'; return; }
+    const rows = (top.value.entries || top.value || []).slice(0, 5);
+    const ol = document.createElement('ol');
+    for (const r of rows) { const li = document.createElement('li'); li.textContent = `${r.name || r.displayName || 'Player'}: ${r.score}`; ol.append(li); }
+    box.innerHTML = mine + '<b>Top crews</b>';
+    box.append(ol);
+  } catch { box.innerHTML = mine + '<p class="muted small">The leaderboard could not load just now.</p>'; }
+}
+
+// The ending (first time heist 5 is done): a party in the Lobby, then the credits.
+function playEnding() {
+  app.mode = 'ending';
+  const h = app.h;
+  h.chars.forEach((c, i) => { c.x = 24.6 + i * 1.4; c.z = 27.2; c.heading = 0; c.moving = false; });
+  const shots = [
+    { pos: [26, 3.4, 33.5], look: [26, 1.3, 27], text: 'The museums threw a party for the crew in the Lobby...', dur: 3.0, snap: true, on: () => { for (const v of view.chars) v.wave = 3; sound.play('levelup'); } },
+    { pos: [25.5, 2.2, 30.2], look: [25.5, 1.5, 27.2], text: 'Five heists. Five real gems found. Every gem swapper caught out.', dur: 3.2, snap: true, on: () => { view.spark(26, 2, 27, 0xffd23f, 60, 4, 1.6); } },
+    { pos: [26, 40, 70], look: [26, 0, 20], text: 'Pip, Byte and Mini: the best caper crew in the city!', dur: 3.2, snap: true },
+  ];
+  runCut(shots.map((s) => ({ ...s, pos: shotPos({ x: s.pos[0], y: s.pos[1], z: s.pos[2] }) })), () => { app.mode = 'over'; show('ending'); });
+}
+$('btn-ending-ok').onclick = () => { sound.play('click'); show('over'); };
 
 // ---------------- Events from the heist ----------------
 function handleEvents() {
@@ -357,18 +537,26 @@ function handleEvents() {
       }
       case 'follow': setFollowButton(); toast(e.on ? 'Crew: follow me!' : 'Crew: wait here.', '', 1.6); sound.play('click'); break;
       case 'unlocked': sound.play('fixed'); view.addShake(0.15); toast(`Click! The ${DOORS.find((d) => d.id === e.id).name.replace(' door', '')} door is open.`, 'green'); { const d = DOORS.find((x) => x.id === e.id); view.spark(d.x + d.w / 2, 1.4, d.z + 0.5, 0xffd23f, 26, 3, 1); } break;
-      case 'hacked': sound.play('fixed'); flash(0.25); toast('Hacked! The lasers and the gem camera are off.', 'green', 3); view.spark(TERMINAL.x, 1.5, TERMINAL.z - 1, 0x3fe0ff, 30, 3, 1); break;
+      case 'hacked': sound.play('fixed'); flash(0.25); toast('Hacked! The lasers and the gem camera are off. A camera log page printed out: ' + e.page.map(logLine).join(' '), 'green', 5); view.spark(TERMINAL.x, 1.5, TERMINAL.z - 1, 0x3fe0ff, 30, 3, 1); break;
+      case 'picked': sound.play('fixed'); toast('Pip picked the first lock. Double lock! Byte (2) must hack the keypad next to the door.', 'gold', 3.6); break;
+      case 'talk': {
+        const sp = h.suspects[e.who];
+        sound.play('pop');
+        toast(`${sp.name} the ${sp.job}: "${e.text}"`, '', 4);
+        break;
+      }
+      case 'accused': break;
       case 'vent': sound.play('pop'); toast('Mini crawls through the vent...', '', 1.6); view.camSnap = true; break;
-      case 'clue': sound.play('task'); view.spark(h.player.x, 1.6, h.player.z, 0x7fe7ff, 24, 2.6, 1); toast('Clue: ' + e.text, 'gold', 4.5); break;
+      case 'clue': sound.play('task'); view.spark(h.player.x, 1.6, h.player.z, 0x7fe7ff, 24, 2.6, 1); toast('Clue: ' + e.text + (e.page ? ' Tucked in with it, a camera log page: ' + e.page.map(logLine).join(' ') : ''), 'gold', e.page ? 6 : 4.5); break;
       case 'fake': {
-        const g = GEM_SPOTS[e.i];
+        const g = h.gemSpots[e.i];
         sound.play('swipe'); flash(0.35); view.addShake(0.35);
         view.spark(g.sx, 1.4, g.sz, 0xff8ad8, 40, 3.5, 1.2);
         toast('Oops! That gem was candy. The guards are on alert!', 'red', 3.6);
         break;
       }
       case 'real': {
-        const g = GEM_SPOTS[e.i];
+        const g = h.gemSpots[e.i];
         sound.play('escape'); flash(0.4); view.addShake(0.25);
         view.spark(g.sx, 1.5, g.sz, 0xffd23f, 50, 4, 1.4);
         toast('That\'s the REAL gem! Now get the whole crew to the van!', 'gold', 4);
@@ -401,13 +589,13 @@ async function doAction() {
   near = h.nearby();
   if (!near) return;
   if (!near.ok) {
-    const g = near.kind === 'lock' ? 'lock' : near.kind === 'hack' ? 'hack' : 'vent';
+    const g = near.kind === 'lock' ? 'lock' : near.kind === 'hack' || near.kind === 'keypad' ? 'hack' : 'vent';
     const what = { lock: 'can pick this lock', hack: 'can hack this computer', vent: 'is small enough for vents' }[g];
     toast(`Only ${WHO[g]} ${what}. Press ${KEYOF[g]} to switch.`, '', 2.6);
     sound.play('click');
     return;
   }
-  const mg = { lock: { name: 'Pick the lock', game: 'dial' }, hack: { name: 'Hack the computer', game: 'wires' }, gem: { name: 'Grab the gem', game: 'claw' } }[near.kind];
+  const mg = { lock: { name: 'Pick the lock', game: 'dial' }, hack: { name: 'Hack the computer', game: 'wires' }, keypad: { name: 'Hack the keypad', game: 'simon' }, gem: { name: 'Grab the gem', game: 'claw' } }[near.kind];
   if (mg && !(near.kind === 'gem' && near.camera)) {
     app.busy = true;
     app.mode = 'minigame';
@@ -422,6 +610,8 @@ async function doAction() {
   }
   if (near.kind === 'lock') h.unlock(near.door.id);
   else if (near.kind === 'hack') h.hack();
+  else if (near.kind === 'keypad') h.keypad();
+  else if (near.kind === 'talk') h.talk(near.who);
   else if (near.kind === 'vent') h.crawl(near.vent.id);
   else if (near.kind === 'clue') h.readClue(near.i);
   else if (near.kind === 'gem') h.grab(near.gem.i);
@@ -445,8 +635,8 @@ function updateHud(dt) {
   if (near) {
     const k = near.kind;
     let label;
-    if (!near.ok) label = { lock: 'Locked: Pip', hack: 'Byte\'s job', vent: 'Only Mini fits' }[k];
-    else label = { lock: 'Pick lock', hack: 'Hack', vent: 'Crawl in', clue: 'Read clue', gem: near.camera ? `Grab ${near.gem.num} (camera ON!)` : `Grab gem ${near.gem.num}` }[k];
+    if (!near.ok) label = { lock: 'Locked: Pip', hack: 'Byte\'s job', keypad: 'Byte\'s job', vent: 'Only Mini fits' }[k];
+    else label = { lock: 'Pick lock', hack: 'Hack', keypad: 'Hack keypad', vent: 'Crawl in', clue: 'Read clue', talk: near.again ? `Ask ${h.suspects[near.who].name} again` : `Ask ${h.suspects[near.who].name}`, gem: near.camera ? `Grab ${near.gem.num} (camera ON!)` : `Grab gem ${near.gem.num}` }[k];
     $('action-text').textContent = label;
     a.className = !near.ok ? 'off' : k === 'gem' && near.camera ? 'fix' : '';
   }
@@ -474,7 +664,8 @@ function drawMinimap() {
   const dot = (px, pz, r, col, ring) => { x.beginPath(); x.arc(ox + px * s, oz + pz * s, r, 0, 7); x.fillStyle = col; x.fill(); if (ring) { x.lineWidth = 2; x.strokeStyle = '#241a3e'; x.stroke(); } };
   for (const d of DOORS) if (!h.doors[d.id]) { x.fillStyle = '#e0503a'; x.fillRect(ox + d.x * s, oz + d.z * s, d.w * s, Math.max(2, d.h * s)); }
   if (h.lasersOn) { x.fillStyle = '#ff2a40'; x.fillRect(ox + 34.6 * s, oz + 15 * s, 2, 3 * s); }
-  CLUE_SPOTS.forEach((c, i) => { if (!h.found[i]) dot(c.x, c.z, 3.5, '#7fe7ff', true); });
+  h.clueSpots.forEach((c, i) => { if (!h.found[i]) dot(c.x, c.z, 3.5, '#7fe7ff', true); });
+  h.suspects.forEach((sp, i) => { if (!h.talked[i]) dot(sp.x, sp.z, 2.5, '#ffffff', true); });
   for (const m of (app.goal && app.goal.marks) || []) dot(m.x, m.z, 4, '#ffcf3a', true);
   if (h.carrier) dot(VAN.x, VAN.z, 6, '#2fbf62', true);
   h.chars.forEach((c, i) => {
@@ -626,17 +817,17 @@ $('set-reduced').onchange = (e) => { save.settings.reduced = e.target.checked; v
 $('set-fps').onchange = (e) => { save.settings.fps = e.target.checked; $('fps').hidden = !e.target.checked; P.save(save); };
 
 for (const b of document.querySelectorAll('.back')) b.onclick = () => { sound.play('click'); show(backTo); if (backTo === 'title') renderProfile(); };
-$('btn-play').onclick = () => { sound.unlock(); sound.play('click'); backTo = 'title'; show('play'); };
+$('btn-play').onclick = () => { sound.unlock(); sound.play('click'); backTo = 'title'; renderPlay(); show('play'); };
+for (const b of document.querySelectorAll('.diff')) b.onclick = () => { sound.play('click'); save.settings.difficulty = b.dataset.diff; P.save(save); renderPlay(); b.focus({ preventScroll: true }); };
 $('btn-style').onclick = () => { sound.play('click'); backTo = 'title'; renderStyle(); show('style'); };
 $('btn-howto').onclick = () => { sound.play('click'); backTo = 'title'; show('howto'); };
 $('btn-settings').onclick = () => { sound.play('click'); openSettings('title'); };
-for (const b of document.querySelectorAll('.choice')) b.onclick = () => { sound.unlock(); sound.play('click'); startHeist(b.dataset.diff); };
 $('btn-resume').onclick = resume;
 $('btn-pause').onclick = () => openPause();
 $('btn-pause-howto').onclick = () => { backTo = 'pause'; show('howto'); };
 $('btn-pause-settings').onclick = () => openSettings('pause');
 $('btn-quit').onclick = () => { track('heist_quit', {}); toTitle(); };
-$('btn-again').onclick = () => { sound.play('click'); startHeist(save.settings.difficulty || 'easy'); };
+$('btn-again').onclick = () => { sound.play('click'); const n = app.next || { diff: save.settings.difficulty || 'easy', level: 1, daily: false }; startHeist(n.diff, n.level, n.daily); };
 $('btn-menu').onclick = () => toTitle();
 $('skip').onclick = () => endCut();
 
@@ -720,11 +911,11 @@ window.__capercrew = {
   get active() { return app.h ? app.h.active : -1; },
   get crew() { return app.h ? app.h.chars.map((c) => ({ name: c.name, gadget: c.gadget, x: c.x, z: c.z, carrying: c.carrying })) : []; },
   get player() { const p = app.h && app.h.player; return p ? { x: p.x, z: p.z, name: p.name } : null; },
-  get near() { const n = app.h ? app.h.nearby() : null; return n ? { kind: n.kind, ok: n.ok, gem: n.gem ? n.gem.i : undefined, camera: n.camera } : null; },
+  get near() { const n = app.h ? app.h.nearby() : null; return n ? { kind: n.kind, ok: n.ok, gem: n.gem ? n.gem.i : undefined, camera: n.camera, who: n.who } : null; },
   get state() {
     const h = app.h;
     if (!h) return null;
-    return { doors: { ...h.doors }, lasersOn: h.lasersOn, cameraOn: h.cameraOn, found: h.found.slice(), candidates: h.candidates, real: h.realGem, alertT: h.alertT, followOn: h.followOn, stats: { ...h.stats }, gems: h.gems.map((g) => ({ gone: g.gone })) };
+    return { doors: { ...h.doors }, lasersOn: h.lasersOn, cameraOn: h.cameraOn, found: h.found.slice(), candidates: h.candidates, real: h.realGem, alertT: h.alertT, followOn: h.followOn, stats: { ...h.stats }, gems: h.gems.map((g) => ({ gone: g.gone })), level: h.level.n, daily: h.daily, talked: h.talked.slice(), pagesFound: h.pagesFound.slice(), vaultPicked: h.vaultPicked };
   },
   get goal() { return app.goal ? app.goal.text : ''; },
   get yaw() { return view.yaw; },

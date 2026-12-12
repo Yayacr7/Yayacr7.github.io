@@ -6,8 +6,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { GW, GH, ROOMS, PROPS, DOORS, LASERS, JAMMED, GEM_SPOTS, GALLERY_CAM, CLUE_SPOTS, TERMINAL, VENTS, VAN, walk, roomOf } from './world.js';
+import { GW, GH, ROOMS, PROPS, DOORS, LASERS, JAMMED, GEM_SPOTS, GALLERY_CAM, VAULT_CAM, CLUE_SPOTS, GALLERY_CLUE, KEYPAD, TERMINAL, VENTS, VAN, walk, roomOf } from './world.js';
+import { SUSPECTS } from './levels.js';
 
+const SKY_LOOKS = {
+  sunset: { tint: 0xffffff, fog: 0xffb592, hemi: 0xfff0e0, ground: 0x7a6a9a, hemiI: 1.25, sun: 0xffd7a8, sunI: 1.9, disc: 0xfff0b0 },
+  night: { tint: 0x5a64a8, fog: 0x4a4f8a, hemi: 0xc8d0ff, ground: 0x4a4070, hemiI: 1.05, sun: 0xb8c8ff, sunI: 1.25, disc: 0xe8f0ff },
+  dawn: { tint: 0xd8e8ff, fog: 0xf3d2c8, hemi: 0xffffff, ground: 0x8a8aa8, hemiI: 1.3, sun: 0xfff0d0, sunI: 1.7, disc: 0xffffe0 },
+  storm: { tint: 0x8890a8, fog: 0x7a7f98, hemi: 0xd8dcf0, ground: 0x5a5a72, hemiI: 1.15, sun: 0xd0d8ff, sunI: 1.35, disc: 0xc0c8e0 },
+};
+const SUSPECT_SKIN = [0xf1c27d, 0x8d5524, 0xffd9b8, 0xc68642];
 const SKY_FOG = 0xffb592;
 const WALL_H = 3;
 
@@ -199,6 +207,7 @@ export class View {
     sunDisc.position.set(-250, 40, 120);
     sunDisc.renderOrder = -1;
     this.sunDisc = sunDisc;
+    this.sunDisc = sunDisc;
     this.scene.add(sunDisc);
   }
 
@@ -321,13 +330,37 @@ export class View {
     // the Security computer Byte hacks, and the clue notes on little stands
     put(toon, G.rbox(1.0, 0.1, 0.6, 0.03), 0x2a3150, TERMINAL.x, 1.0, TERMINAL.z - 0.75);
     put(glow, G.box(0.8, 0.5, 0.03), 0x3fe0ff, TERMINAL.x, 1.35, TERMINAL.z - 1.0, { rx: -0.3 });
-    for (const c of CLUE_SPOTS) {
-      put(toon, G.cyl(0.06, 0.08, 1.0, 8), 0x6a4a3a, c.x, 0.5, c.z - 0.7);
-      put(toon, G.box(0.55, 0.42, 0.04), 0xfff8e0, c.x, 1.12, c.z - 0.68, { rx: -0.35 });
-    }
-    // the gem camera on the gallery's south wall
-    put(toon, G.rbox(0.5, 0.36, 0.7, 0.08), 0xf2f2fa, GALLERY_CAM.x, GALLERY_CAM.y, GALLERY_CAM.z, { rx: 0.35 });
-    put(toon, G.cyl(0.14, 0.14, 0.2, 12), 0x2a2240, GALLERY_CAM.x, GALLERY_CAM.y - 0.1, GALLERY_CAM.z - 0.42, { rx: Math.PI / 2 + 0.35 });
+    const vc = [];
+    CLUE_SPOTS.forEach((c, i) => {
+      const list = i === 0 ? vc : toon; // the Vault's note stand is hidden when the gems move into the Vault
+      put(list, G.cyl(0.06, 0.08, 1.0, 8), 0x6a4a3a, c.x, 0.5, c.z - 0.7);
+      put(list, G.box(0.55, 0.42, 0.04), 0xfff8e0, c.x, 1.12, c.z - 0.68, { rx: -0.35 });
+    });
+    this.vaultClue = new THREE.Mesh(mergeGeometries(vc), this.toonMat);
+    this.scene.add(this.vaultClue);
+    // the gem camera (on the gallery's south wall, or the vault's in heist 5)
+    const camParts = [];
+    put(camParts, G.rbox(0.5, 0.36, 0.7, 0.08), 0xf2f2fa, 0, 0, 0, { rx: 0.35 });
+    put(camParts, G.cyl(0.14, 0.14, 0.2, 12), 0x2a2240, 0, -0.1, -0.42, { rx: Math.PI / 2 + 0.35 });
+    this.camBody = new THREE.Mesh(mergeGeometries(camParts), this.toonMat);
+    this.camBody.position.set(GALLERY_CAM.x, GALLERY_CAM.y, GALLERY_CAM.z);
+    this.scene.add(this.camBody);
+    // the Vault keypad (double-lock heists) and the extra clue stand in the gallery (heist 5)
+    const kp = [];
+    put(kp, G.rbox(0.42, 0.6, 0.1, 0.04), 0x2a3150, 0, 0, 0);
+    put(kp, G.box(0.3, 0.2, 0.02), 0x3fe0ff, 0, 0.12, 0.06);
+    for (let i = 0; i < 6; i++) put(kp, G.box(0.07, 0.05, 0.02), 0xffd23f, -0.08 + (i % 3) * 0.08, -0.07 - Math.floor(i / 3) * 0.08, 0.06);
+    this.keypad = new THREE.Mesh(mergeGeometries(kp), this.toonMat);
+    this.keypad.position.set(KEYPAD.x + 0.7, 1.4, 14.08);
+    this.keypad.visible = false;
+    this.scene.add(this.keypad);
+    const gc = [];
+    put(gc, G.cyl(0.06, 0.08, 1.0, 8), 0x6a4a3a, 0, 0.5, -0.7);
+    put(gc, G.box(0.55, 0.42, 0.04), 0xfff8e0, 0, 1.12, -0.68, { rx: -0.35 });
+    this.galleryClue = new THREE.Mesh(mergeGeometries(gc), this.toonMat);
+    this.galleryClue.position.set(GALLERY_CLUE.x, 0, GALLERY_CLUE.z);
+    this.galleryClue.visible = false;
+    this.scene.add(this.galleryClue);
     const museum = new THREE.Mesh(mergeGeometries(toon), this.toonMat);
     museum.castShadow = true; museum.receiveShadow = true;
     this.scene.add(museum);
@@ -372,7 +405,7 @@ export class View {
       num.scale.multiplyScalar(0.7);
       num.position.set(g.sx, 0.5, g.sz + 0.47);
       this.scene.add(stand, gem, num);
-      return { stand, gem, mat };
+      return { stand, gem, mat, num };
     });
     this.carried = new THREE.Mesh(G.oct(0.3), new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap, emissive: 0x333333 }));
     this.carried.visible = false;
@@ -573,6 +606,7 @@ export class View {
       const m = labelSprite('?', '#7fe7ff', 1.3);
       m.scale.set(1.1, 1.1, 1);
       m.position.set(c.x, 2.4, c.z - 0.6);
+      m.userData.home = c;
       this.scene.add(m);
       return m;
     });
@@ -642,9 +676,14 @@ export class View {
     const face = [];
     put(parts, G.sph(0.44, 24, 18), c.skin, 0, 1.68, 0, { bone: B.head });
     // the mask hugs the head (a band of a sphere, no flat ends) and ties at the back
-    put(face, new THREE.SphereGeometry(0.452, 32, 6, 0, Math.PI * 2, 1.2, 0.47), MASK, 0, 1.68, 0, { bone: B.head });
-    put(parts, G.sph(0.07, 10, 8), MASK, 0, 1.75, -0.45, { bone: B.head, sx: 1.3 });
-    for (const s of [-1, 1]) put(parts, G.cap(0.035, 0.12), MASK, s * 0.07, 1.62, -0.46, { bone: B.head, rz: s * 0.5, rx: 0.3 });
+    if (!c.noMask) {
+      put(face, new THREE.SphereGeometry(0.452, 32, 6, 0, Math.PI * 2, 1.2, 0.47), MASK, 0, 1.68, 0, { bone: B.head });
+      put(parts, G.sph(0.07, 10, 8), MASK, 0, 1.75, -0.45, { bone: B.head, sx: 1.3 });
+      for (const s of [-1, 1]) put(parts, G.cap(0.035, 0.12), MASK, s * 0.07, 1.62, -0.46, { bone: B.head, rz: s * 0.5, rx: 0.3 });
+    } else {
+      // no mask: little eyebrows instead, so the face still reads from far away
+      for (const s of [-1, 1]) put(face, G.cap(0.02, 0.09), 0x3a2a24, s * 0.16, 1.86, 0.39, { bone: B.head, rz: Math.PI / 2 + s * 0.15, ry: s * 0.36 });
+    }
     for (const s of [-1, 1]) {
       // eyes sit in the mask: white, pupil looking a little inward, one shine
       put(face, G.sph(0.105, 18, 14), 0xffffff, s * 0.16, 1.74, 0.405, { bone: B.eyes, sz: 0.3, ry: s * 0.36 });
@@ -768,13 +807,54 @@ export class View {
 
   // Colour the gems and stands for a new heist.
   setHeist(h) {
+    const spots = h ? h.gemSpots : GEM_SPOTS;
     this.gems.forEach((v, i) => {
+      const sp = spots[i];
+      v.stand.position.set(sp.sx, 0.5, sp.sz);
+      v.gem.position.set(sp.sx, 1.42, sp.sz);
+      v.num.position.set(sp.sx, 0.5, sp.sz + 0.47);
       const g = h ? h.gems[i] : null;
       v.stand.material.color.setHex(g ? g.stand.hex : 0xfdf6ff);
       v.mat.color.setHex(g ? g.color.hex : 0x7ff6ff);
       v.mat.emissive.setHex(new THREE.Color(g ? g.color.hex : 0x7ff6ff).multiplyScalar(0.35).getHex());
     });
     if (h) this.carried.material.color.setHex(h.gems[h.realGem].color.hex);
+    const cam = h ? h.cam : GALLERY_CAM;
+    this.camBody.position.set(cam.x, cam.y, cam.z);
+    this.keypad.visible = !!(h && h.level.vaultHack);
+    const clues = h ? h.clueSpots : CLUE_SPOTS;
+    this.clueMarks.forEach((m, i) => { m.userData.home = clues[i]; m.position.set(clues[i].x, 2.4, clues[i].z - 0.6); });
+    this.galleryClue.visible = !!(h && h.clueSpots[0] === GALLERY_CLUE);
+    this.vaultClue.visible = !this.galleryClue.visible;
+    this.setSky(h ? h.level.sky : 'sunset');
+    this.setSuspects(h ? h.suspects : []);
+  }
+
+  // Each heist has its own time of day. Only colours change: no extra lights or passes.
+  setSky(kind) {
+    if (this.skyKind === kind) return;
+    this.skyKind = kind;
+    const K = SKY_LOOKS[kind] || SKY_LOOKS.sunset;
+    this.sky.material.color.setHex(K.tint);
+    this.scene.background.setHex(K.fog);
+    this.scene.fog.color.setHex(K.fog);
+    this.hemi.color.setHex(K.hemi); this.hemi.groundColor.setHex(K.ground);
+    this.hemi.intensity = K.hemiI;
+    this.sun.color.setHex(K.sun); this.sun.intensity = K.sunI;
+    this.hemiSky = this.hemi.color.clone();
+    if (this.sunDisc) this.sunDisc.material.color.setHex(K.disc);
+  }
+
+  // The four museum suspects wait in the Lobby (drawn with the same character kit).
+  setSuspects(list) {
+    for (const v of this.suspects || []) { this.scene.remove(v.group); v.mesh.geometry.dispose(); v.outline.geometry.dispose(); }
+    this.suspects = list.map((sp) => {
+      const v = this.makeChar({ ...sp, skin: SUSPECT_SKIN[sp.i % SUSPECT_SKIN.length] });
+      v.group.rotation.y = sp.heading;
+      v.heading = sp.heading;
+      v.tag.visible = true;
+      return v;
+    });
   }
 
   // h: the Heist (or null on the title), opts: {marks}
@@ -792,8 +872,39 @@ export class View {
     this.lasers.visible = !h || h.lasersOn;
     if (this.lasers.visible) this.lasers.material.opacity = 0.65 + Math.sin(t * 9) * 0.25;
     this.camCone.visible = !h || h.cameraOn;
-    if (this.camCone.visible) { this.camCone.rotation.z = Math.sin(t * 0.7) * 0.25; this.camCone.material.opacity = 0.1 + Math.sin(t * 3) * 0.03; }
+    if (this.camCone.visible) {
+      // the cone points where the game's camera looks (it sweeps in heists 3-5)
+      const cam = h ? h.cam : GALLERY_CAM;
+      const a = h ? h.camAngle() : Math.PI + Math.sin(t * 0.7) * 0.3;
+      const sweep = !!(h && h.level.sweep);
+      const yaw = sweep ? a : Math.PI + Math.sin(t * 0.7) * 0.25;
+      this.camCone.position.set(cam.x + Math.sin(yaw) * 4.0, 1.9, cam.z + Math.cos(yaw) * 4.0);
+      this.camCone.rotation.set(0, 0, 0);
+      this.camCone.rotateY(yaw);
+      this.camCone.rotateX(-Math.PI / 2 - 0.18);
+      this.camBody.rotation.y = yaw - Math.PI;
+      this.camCone.material.color.setHex(sweep ? 0xff3a50 : 0xff5a6a);
+      this.camCone.material.opacity = (sweep ? 0.17 : 0.1) + Math.sin(t * 3) * 0.03;
+    }
     this.clueMarks.forEach((m, i) => { m.visible = !!h && !h.found[i]; m.position.y = 2.4 + Math.sin(t * 3 + i) * 0.15; });
+    // suspects: a gentle idle bob, and they turn to face a kid who comes close
+    if (this.suspects) this.suspects.forEach((v, i) => {
+      const sp = h && h.suspects[i];
+      if (!sp) return;
+      const b = v.bones;
+      let face = sp.heading;
+      if (h) { const p = h.player; if (Math.hypot(p.x - sp.x, p.z - sp.z) < 3) face = Math.atan2(p.x - sp.x, p.z - sp.z); }
+      const d = Math.atan2(Math.sin(face - v.heading), Math.cos(face - v.heading));
+      v.heading += d * Math.min(1, dt * 6);
+      v.group.rotation.y = v.heading;
+      b.root.position.y = this.reducedMotion ? 0 : Math.abs(Math.sin(t * 1.6 + i)) * 0.03;
+      b.head.rotation.z = this.reducedMotion ? 0 : Math.sin(t * 0.9 + i * 2) * 0.06;
+      b.armL.rotation.x = Math.sin(t * 1.2 + i) * 0.08; b.armR.rotation.x = -b.armL.rotation.x;
+      v.blink -= dt;
+      b.eyes.scale.y = v.blink < 0.12 ? 0.15 : 1;
+      if (v.blink < 0) v.blink = 2.5 + ((i * 1.7) % 2);
+      v.tag.visible = !!h && Math.hypot(h.player.x - sp.x, h.player.z - sp.z) < 9;
+    });
     // guards on alert after a fake gem: red lights
     const alarm = h && h.alertT > 0;
     this.beacons.visible = !!alarm;
