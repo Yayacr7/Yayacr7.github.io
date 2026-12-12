@@ -635,8 +635,12 @@ function updateHud(dt) {
   if (near) {
     const k = near.kind;
     let label;
+    // each label is worked out only for the kind that is near (a gem label
+    // needs near.gem, a talk label needs near.who)
     if (!near.ok) label = { lock: 'Locked: Pip', hack: 'Byte\'s job', keypad: 'Byte\'s job', vent: 'Only Mini fits' }[k];
-    else label = { lock: 'Pick lock', hack: 'Hack', keypad: 'Hack keypad', vent: 'Crawl in', clue: 'Read clue', talk: near.again ? `Ask ${h.suspects[near.who].name} again` : `Ask ${h.suspects[near.who].name}`, gem: near.camera ? `Grab ${near.gem.num} (camera ON!)` : `Grab gem ${near.gem.num}` }[k];
+    else if (k === 'talk') label = `Ask ${h.suspects[near.who].name}${near.again ? ' again' : ''}`;
+    else if (k === 'gem') label = near.camera ? `Grab ${near.gem.num} (camera ON!)` : `Grab gem ${near.gem.num}`;
+    else label = { lock: 'Pick lock', hack: 'Hack', keypad: 'Hack keypad', vent: 'Crawl in', clue: 'Read clue' }[k];
     $('action-text').textContent = label;
     a.className = !near.ok ? 'off' : k === 'gem' && near.camera ? 'fix' : '';
   }

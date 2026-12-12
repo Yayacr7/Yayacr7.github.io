@@ -257,6 +257,9 @@ async function solveMinigame(page) {
   if (!rb) console.log('  (Byte did not reach the door:', JSON.stringify(await cc(page, 'player')), JSON.stringify((await state()).stats), ')');
   check('Byte at a locked door: the button says it is Pip\'s job', nb && nb.kind === 'lock' && !nb.ok && (await page.textContent('#action-text')).includes('Pip'), JSON.stringify(nb));
   await page.keyboard.press('KeyE'); await sleep(150);
+  // regression: the action button's labels were all worked out at once, so
+  // standing next to anything but a gem threw an error on every frame
+  check('regression: no page errors while standing at a door', errors.length === 0, errors.slice(0, 2).join(' | '));
   check('pressing E as Byte explains who can do it, and the door stays shut', (await page.textContent('#toast')).includes('Only Pip') && !(await state()).doors.security);
   await page.screenshot({ path: SHOTS + 'locked-door.png' });
 
