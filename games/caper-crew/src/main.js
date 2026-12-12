@@ -924,7 +924,7 @@ function frame(now) {
   if (app.mode === 'play' && h && !app.hostPaused) {
     // the camera turn eases in and out instead of starting and stopping dead
     const turnWant = (keys.has('KeyQ') ? 2.4 : 0) - (keys.has('KeyR') ? 2.4 : 0);
-    app.yawV = (app.yawV || 0) + (turnWant - (app.yawV || 0)) * Math.min(1, dt * 10);
+    app.yawV = (app.yawV || 0) + (turnWant - (app.yawV || 0)) * Math.min(1, dt * 18);
     if (Math.abs(app.yawV) < 0.01) app.yawV = 0;
     view.yaw += app.yawV * dt;
     const inp = moveInput();
