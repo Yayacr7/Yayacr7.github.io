@@ -4,13 +4,13 @@
 // Every heist happens in the same museum building; each one adds a new trick.
 export const LEVELS = [
   {
-    n: 1, name: 'Sunny Hills Museum', sky: 'sunset', guards: [0, 1, 2],
-    trick: 'Learn the ropes: three guards, one gem camera that only looks when you grab.',
+    n: 1, name: 'Sunny Hills Museum', sky: 'sunset', guards: [0, 2],
+    trick: 'Learn the ropes: two guards, and a gem camera that only looks when you grab.',
     gemRoom: 'gallery', sweep: false, vaultHack: false, logAll: true,
   },
   {
     n: 2, name: 'Moonlight Museum', sky: 'night', guards: [0, 1, 2, 3],
-    trick: 'Night shift: a fourth guard patrols the east hall.',
+    trick: 'Night shift: more guards, in the Lobby and the east hall.',
     gemRoom: 'gallery', sweep: false, vaultHack: false, logAll: true,
   },
   {
