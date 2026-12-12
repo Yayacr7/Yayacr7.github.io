@@ -680,7 +680,26 @@ export class View {
     put(parts, G.rbox(0.8, 0.66, 0.54, 0.2), suit, 0, 0.94, 0, { bone: B.root });
     put(parts, G.rbox(0.82, 0.09, 0.56, 0.04), 0x2a2240, 0, 0.66, 0, { bone: B.root });
     put(parts, G.rbox(0.2, 0.08, 0.04, 0.02), 0xffd23f, 0, 0.66, 0.28, { bone: B.root });
-    put(parts, G.rbox(0.52, 0.52, 0.24, 0.1), dark, 0, 0.98, -0.36, { bone: B.root });
+    // backpack: a soft pack shaped to the back (not a box stuck on), with a front
+    // pocket, zips, a grab handle and straps that go over the shoulders to the chest.
+    // Thin parts go in `gear`, which (like the face) gets no ink outline.
+    const gear = [], strap = 0x2a2240, pocket = new THREE.Color(dark).multiplyScalar(0.85).getHex();
+    put(parts, G.rbox(0.52, 0.56, 0.16, 0.07), dark, 0, 0.97, -0.33, { bone: B.root });
+    put(parts, G.rbox(0.38, 0.22, 0.07, 0.03), pocket, 0, 0.86, -0.43, { bone: B.root });
+    put(gear, G.box(0.4, 0.014, 0.01), strap, 0, 1.13, -0.411, { bone: B.root });
+    put(gear, G.box(0.3, 0.012, 0.01), strap, 0, 0.945, -0.466, { bone: B.root });
+    put(gear, G.rbox(0.035, 0.06, 0.02, 0.008), 0xffd23f, 0.14, 1.11, -0.418, { bone: B.root });
+    put(gear, G.rbox(0.035, 0.06, 0.02, 0.008), 0xffd23f, 0.1, 0.925, -0.473, { bone: B.root });
+    put(gear, G.torus(0.07, 0.018, Math.PI), strap, 0, 1.25, -0.33, { bone: B.root });
+    for (const s of [-1, 1]) {
+      const x = s * 0.17;
+      put(gear, G.rbox(0.088, 0.29, 0.044, 0.015), strap, x, 0.925, 0.282, { bone: B.root });
+      put(gear, G.torus(0.212, 0.022, Math.PI / 2), strap, x, 1.07, 0.07, { bone: B.root, ry: -Math.PI / 2, sz: 2 });
+      put(gear, G.rbox(0.088, 0.044, 0.16, 0.015), strap, x, 1.282, 0, { bone: B.root });
+      put(gear, G.torus(0.212, 0.022, Math.PI / 2), strap, x, 1.07, -0.07, { bone: B.root, ry: Math.PI / 2, sz: 2 });
+    }
+    put(gear, G.rbox(0.3, 0.035, 0.025, 0.01), strap, 0, 1.0, 0.296, { bone: B.root });
+    put(gear, G.rbox(0.07, 0.06, 0.03, 0.01), 0xffd23f, 0, 1.0, 0.304, { bone: B.root });
     // arms and gloves (hang from the shoulders)
     for (const [s, b] of [[-1, B.armL], [1, B.armR]]) {
       put(parts, G.cap(0.12, 0.3), suit, s * 0.52, 0.92, 0, { bone: b });
@@ -695,7 +714,8 @@ export class View {
     if (!c.noMask) {
       put(face, new THREE.SphereGeometry(0.452, 32, 6, 0, Math.PI * 2, 1.2, 0.47), MASK, 0, 1.68, 0, { bone: B.head });
       put(parts, G.sph(0.07, 10, 8), MASK, 0, 1.75, -0.45, { bone: B.head, sx: 1.3 });
-      for (const s of [-1, 1]) put(parts, G.cap(0.035, 0.12), MASK, s * 0.07, 1.62, -0.46, { bone: B.head, rz: s * 0.5, rx: 0.3 });
+      // two flat ribbon tails that hang down from the knot (they used to stick out sideways)
+      for (const s of [-1, 1]) put(face, G.rbox(0.075, 0.2, 0.02, 0.009), MASK, s * 0.045, 1.64, -0.468, { bone: B.head, rz: s * 0.22, rx: 0.12 });
     } else {
       // no mask: little eyebrows instead, so the face still reads from far away
       for (const s of [-1, 1]) put(face, G.cap(0.02, 0.09), 0x3a2a24, s * 0.16, 1.86, 0.39, { bone: B.head, rz: Math.PI / 2 + s * 0.15, ry: s * 0.36 });
@@ -738,7 +758,7 @@ export class View {
       put(parts, G.box(0.7, 0.03, 0.12), 0xffd23f, 0, 2.36, 0, { bone: B.head, ry: 0.4 });
       put(parts, G.sph(0.05, 8, 6), 0xff4b4b, 0, 2.38, 0, { bone: B.head });
     }
-    const geo = mergeGeometries([...parts, ...face]);
+    const geo = mergeGeometries([...parts, ...gear, ...face]);
     const outlineGeo = mergeGeometries(parts);
     // bones
     const root = new THREE.Bone();
