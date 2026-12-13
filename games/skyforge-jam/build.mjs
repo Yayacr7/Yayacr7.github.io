@@ -1,12 +1,13 @@
-/* Builds Skyforge Champions: Jam Edition into games/skyforge-jam/dist from
+/* Builds Skyforge Supers (for OpenGame) into games/skyforge-jam/dist from
    the main game at the repo root (index.html + vendor/three). The main game
    is not changed. Run from the repo root:  node games/skyforge-jam/build.mjs
    What it does:
    - swaps the 332-champion roster for the original roster in roster.mjs
      (base-game ids reused only for move code are renamed);
-   - swaps the story for the original story, removes the owner movie,
-     online play (it needs an outside server) and every arena, menu or news
-     line that names someone else's character, brand or a real person;
+   - swaps the story for the original story, removes the owner movie (its
+     script is the old cast) and every arena, menu or news line that names
+     someone else's character, brand or a real person; everything else the
+     main game has stays, online play and the leaderboard included;
    - then scans the result for every base-game champion name and real name,
      and fails if any is still there. */
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'fs';
@@ -15,8 +16,8 @@ import { createRequire } from 'module';
 const esbuild = createRequire(import.meta.url)(process.env.ESBUILD || 'esbuild');
 
 const ROOT = new URL('../../', import.meta.url).pathname;
-/* two editions: the OpenGame jam copy (dist/) and, with --site, Skyforge Supers
-   on the website at /supers/ (all modes kept, including online play) */
+/* two copies: dist/ for OpenGame (the only real home of Skyforge Supers) and, with --site, the older website copy
+   at /supers/. They differ only in the 3D file path and tap-twice confirms on OpenGame. */
 const SITE = process.argv.includes('--site');
 const HERE = new URL('./', import.meta.url).pathname;
 const OUT = SITE ? ROOT + 'supers/' : HERE + 'dist/';
@@ -109,7 +110,7 @@ for (const [from, [id, name]] of Object.entries(ARENA)) {
 {
   const [a, b] = between('<div class="wngrid">', '\n      </div>\n');
   s = s.slice(0, a) + '<div class="wngrid">\n' +
-    '        <div class="wn"><span class="wi">⚒️</span><div><b class="wt">' + (SITE ? 'Skyforge Supers' : 'Jam Edition') + '</b><p>' + ROSTER.length + ' <b>original champions</b> made for this game, each with their own trait, super move and three looks, plus an original <b>eight-chapter story</b> on the Skyforge.</p><button class="btn ghost" data-go="fight">Fight</button></div></div>\n' +
+    '        <div class="wn"><span class="wi">⚒️</span><div><b class="wt">' + 'Skyforge Supers' + '</b><p>' + ROSTER.length + ' <b>original champions</b> made for this game, each with their own trait, super move and three looks, plus an original <b>eight-chapter story</b> on the Skyforge.</p><button class="btn ghost" data-go="fight">Fight</button></div></div>\n' +
     '        <div class="wn"><span class="wi">🧑</span><div><b class="wt">3D champions</b><p>Faces and hair modelled in Blender, expressions that react to the fight, film-style lighting, and a camera director with a face-off, hero shots for supers and a slow-motion knockout replay.</p></div></div>\n' +
     '        <div class="wn"><span class="wi">🎮</span><div><b class="wt">Four buttons</b><p><b>Punch, Kick, Jump</b> and <b>Power</b>. Your champion blocks on their own. Keyboard, touch and gamepad all work.</p></div></div>\n' +
     s.slice(b);
@@ -145,17 +146,12 @@ function tapTwice(btn) {
   s = s.replace(re1, tapTwice('bMaxAll')).replace(re2, tapTwice('bWipe'));
   if (/window\.(confirm|alert|prompt)\(/.test(s)) throw new Error('a browser dialog is still called');
 }
-/* the online leaderboard (never set up) and online play are not in this edition: no outside addresses */
-s = s.replace("'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='", "''");
-s = s.replace("s.src='https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';", "s.src='';");
-/* online play needs an outside matchmaking server: not in this edition */
-rep('<section class="sec" id="onlineSec">', '<section class="sec" id="onlineSec" hidden style="display:none">');
-} else {
-  /* same website as the main game: its own save slot and its own online rooms */
-  s = s.replace(/skyforge\.(forgeVoice|gfx|lb|owner|seenNew|sort|tab|v1)\b/g, 'skysupers.$1');
-  rep("NET_PREFIX='skyforge-v1-'", "NET_PREFIX='skysupers-v1-'");
-  rep("'vendor/three/three-skyforge.min.js?v=3'", "'../vendor/three/three-skyforge.min.js?v=3'");
 }
+/* everything the main game has (online play, leaderboard...): only the champions differ.
+   Its own save slot and its own online rooms, so it never mixes with the main game. */
+s = s.replace(/skyforge\.(forgeVoice|gfx|lb|owner|seenNew|sort|tab|v1)\b/g, 'skysupers.$1');
+rep("NET_PREFIX='skyforge-v1-'", "NET_PREFIX='skysupers-v1-'");
+if (SITE) rep("'vendor/three/three-skyforge.min.js?v=3'", "'../vendor/three/three-skyforge.min.js?v=3'");
 
 /* ---------- tables keyed by base-game champions: drop the ones not in this roster ---------- */
 const keptIds = new Set(ROSTER.map(r => r.id));
@@ -190,7 +186,7 @@ for (const [from, to] of Object.entries(RENAME)) {
 /* jam-only page details: title, no celebrity filter, plainer search hint */
 s = s.replace(',{k:"celeb",n:"\\u2B50 Icons",c:"#FFD46B"}', '');
 s = s.replace('Search — name, real name or type', 'Search — name or type');
-s = s.replace(/<title>[^<]*<\/title>/, '<title>' + (SITE ? 'Skyforge Supers' : 'Skyforge Champions') + '</title>');
+s = s.replace(/<title>[^<]*<\/title>/, '<title>' + 'Skyforge Supers' + '</title>');
 writeFileSync(HERE + '.jam-stage.html', s);
 
 /* ---------- the scan: no base-game champion, real name or franchise word left ---------- */
