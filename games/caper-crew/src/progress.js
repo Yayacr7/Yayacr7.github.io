@@ -83,7 +83,7 @@ export function roundXp(h) {
 }
 
 const KEY = 'capercrew.save.v1';
-const DEFAULT = { v: 1, coins: 0, gear: {}, loadout: [], xp: 0, wins: 0, plays: 0, escapes: 0, best: null, campaign: {}, beat: false, solved: 0, bestScore: 0, daily: { key: '', done: [], played: false }, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy' } };
+const DEFAULT = { v: 1, coins: 0, gear: {}, loadout: [], xp: 0, wins: 0, plays: 0, escapes: 0, best: null, campaign: {}, beat: false, solved: 0, bestScore: 0, daily: { key: '', done: [], played: false }, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy', music: true } };
 
 export function load(storage = safeStorage()) {
   try {

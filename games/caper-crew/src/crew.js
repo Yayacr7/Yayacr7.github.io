@@ -7,6 +7,9 @@ import {
 } from './world.js';
 import { LEVELS, SUSPECTS, SUSPECT_SPOTS, makeCase, makeLoot, GADGETS, MAX_SLOTS, DUCK, SMOKE, socksCut } from './levels.js';
 
+export const SHOOK_COINS = 10;
+export const SHOOK_MAX = 3;
+
 export const COLORS = [
   { id: 'red', name: 'Red', hex: 0xff4b4b },
   { id: 'blue', name: 'Blue', hex: 0x3d8bff },
@@ -140,6 +143,7 @@ export class Heist {
     this.uses = {};
     for (const g of GADGETS) if (g.active && this.gear[g.id]) this.uses[g.id] = this.gear[g.id];
     this.ducks = []; // { x, z, t }
+    this.shook = 0; // chases escaped (pays SHOOK_COINS each, at most SHOOK_MAX a heist)
     this.smokes = []; // { x, z, r, t }
     this.guards = L.guards.map((gi) => GUARD_ROUTES[gi]).map((route) => ({
       x: route[0].x, z: route[0].z, route, wi: 1, heading: Math.atan2(route[1].x - route[0].x, route[1].z - route[0].z),
@@ -380,7 +384,13 @@ export class Heist {
         const d = Math.hypot(c.x - g.x, c.z - g.z);
         g.chaseT += dt;
         g.lostT = this.spots(g, c) || (d < 6 && sees(g.x, g.z, c.x, c.z)) ? 0 : g.lostT + dt;
-        if (g.lostT > 1.2 || g.chaseT > 5.5) { g.state = 'return'; g.path = null; }
+        if (g.lostT > 1.2 || g.chaseT > 5.5) {
+          g.state = 'return'; g.path = null;
+          // A chase you get away from is a moment worth paying for (capped, so it can't be farmed).
+          const pay = this.shook < SHOOK_MAX ? SHOOK_COINS : 0;
+          this.shook++;
+          this.emit('shook', { who: c.id, coins: pay });
+        }
         else {
           g.repath -= dt;
           if (g.repath <= 0 || !g.path) { g.repath = 0.4; g.path = findPath(g.x, g.z, c.x, c.z); g.pi = 0; }
@@ -586,13 +596,16 @@ export class Heist {
     return 'real';
   }
 
+  shookCoins() { return Math.min(this.shook, SHOOK_MAX) * SHOOK_COINS; }
+
   end() {
     this.phase = 'over';
     const stars = 1 + (this.stats.caught === 0 ? 1 : 0) + (this.stats.wrongGrabs === 0 ? 1 : 0);
     this.result = {
       crewWins: true, kind: 'escaped', time: this.t, stars, caught: this.stats.caught, wrongGrabs: this.stats.wrongGrabs,
       loot: this.chars.reduce((s, c) => s + this.bag(c), 0), lootFound: this.loot.filter((l) => l.gone).length,
-      coins: this.chars.reduce((s, c) => s + this.bag(c), 0) + stars * 10, // loot + 10 coins a star
+      coins: this.chars.reduce((s, c) => s + this.bag(c), 0) + stars * 10 + this.shookCoins(), // loot + 10 a star + chases shaken off
+      shook: this.shook,
       gadgets: this.gadgetsUsed.size, level: this.level.n, daily: this.daily, tricky: !this.easy, vents: this.vents, solved: false,
     };
     this.emit('over', this.result);

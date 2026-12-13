@@ -553,7 +553,7 @@ function showOver(res) {
   notes.push(res.wrongGrabs ? `${res.wrongGrabs} candy gem${res.wrongGrabs > 1 ? 's' : ''} grabbed by mistake` : 'Real gem on the first try');
   notes.push(res.caught ? `${res.caught} catch${res.caught > 1 ? 'es' : ''} by guards or the camera` : 'nobody got caught');
   $('over-text').textContent = `${res.daily ? 'Daily heist' : 'Heist ' + res.level}: ${h.level.name}. Time ${m}:${sec}. ${notes.join(', ')}.${newBest ? ' New best!' : ''}`;
-  $('over-coins').textContent = `Coins: +${res.coins || 0} (loot ${res.loot || 0} from ${res.lootFound || 0} of ${h.loot.length} pieces, plus ${res.stars * 10} for your stars). You have ${save.coins}. Spend them in the Crew Shop.`;
+  $('over-coins').textContent = `Coins: +${res.coins || 0} (loot ${res.loot || 0} from ${res.lootFound || 0} of ${h.loot.length} pieces, plus ${res.stars * 10} for your stars${res.shook ? `, plus ${Math.min(res.shook, 3) * 10} for shaking off ${res.shook === 1 ? 'a chase' : res.shook + ' chases'}` : ''}). You have ${save.coins}. Spend them in the Crew Shop.`;
   $('over-case').textContent = h.accused < 0 ? 'Case: you did not name the swapper.' : res.solved ? 'Case: closed! You named the gem swapper.' : 'Case: wrong person named this time.';
   const nextOpen = res.level < 5 && !res.daily;
   $('btn-again').textContent = nextOpen ? `Next heist (${res.level + 1})` : 'Play again';
@@ -677,9 +677,16 @@ function handleEvents() {
         else { sound.play('swipe'); view.addSmoke(e.x, e.z); toast('Poof! Guards cannot see into or through the smoke.', 'green', 2); }
         break;
       }
-      case 'spotted': sound.play('spotted'); toast(`A guard spotted ${nameOf(e.who)}! Run!`, 'red', 1.8); break;
+      case 'spotted': sound.play('spotted'); view.addShake(0.3); flash(0.2); toast(`A guard spotted ${nameOf(e.who)}! Run! Break their line of sight to shake them off.`, 'red', 2.2); break;
+      case 'shook': {
+        sound.play('shook');
+        const c = h.chars[e.who];
+        view.spark(c.x, 1.2, c.z, 0x6ee7ff, 24, 3, 1);
+        toast(e.coins ? `Shook them off! ${nameOf(e.who)} got away. +${e.coins} coins` : `Shook them off! ${nameOf(e.who)} got away.`, 'green', 2.2);
+        break;
+      }
       case 'caught': {
-        sound.play('caught'); flash(0.45);
+        sound.play('caught'); flash(0.45); view.addShake(0.55);
         const who = nameOf(e.who);
         const why = e.by === 'camera' ? `The gem camera saw ${who}! Byte should hack the Security computer first.` : `Caught! ${who} was sent back to the van.`;
         toast(why + (e.dropped ? ' The gem went back on its stand.' : '') + (e.lost ? ` They dropped ${e.lost} coins of loot.` : ''), 'red', 3.6);
@@ -969,11 +976,13 @@ function openSettings(from) {
   $('set-vol').value = save.settings.volume;
   $('set-gfx').value = save.settings.gfx;
   $('set-reduced').checked = reduced();
+  $('set-music').checked = save.settings.music !== false;
   $('set-fps').checked = !!save.settings.fps;
   show('settings');
 }
 $('set-vol').oninput = (e) => { save.settings.volume = +e.target.value; sound.setVolume(save.settings.volume); P.save(save); };
 $('set-gfx').onchange = (e) => { save.settings.gfx = e.target.value; applyGfx(); P.save(save); };
+$('set-music').onchange = (e) => { save.settings.music = e.target.checked; sound.setMusic(save.settings.music); P.save(save); };
 $('set-reduced').onchange = (e) => { save.settings.reduced = e.target.checked; view.reducedMotion = reduced(); P.save(save); };
 $('set-fps').onchange = (e) => { save.settings.fps = e.target.checked; $('fps').hidden = !e.target.checked; P.save(save); };
 
@@ -1043,6 +1052,9 @@ function frame(now) {
     handleEvents();
     if (app.mode === 'play') updateHud(dt);
   }
+  // heist music: tiptoe while sneaking, a chase beat the moment any guard is running after you
+  const inHeist = h && h.phase === 'play' && (app.mode === 'play' || app.mode === 'minigame') && !app.hostPaused;
+  sound.music(!inHeist ? 'off' : h.guards.some((g) => g.state === 'chase') ? 'chase' : 'sneak');
   if (app.mode === 'cut' && app.cut) {
     const c = app.cut;
     c.t += dt;
@@ -1077,6 +1089,7 @@ function frame(now) {
 window.__capercrew = {
   get mode() { return app.mode; },
   get phase() { return app.h ? app.h.phase : null; },
+  get music() { return sound.mode; },
   get active() { return app.h ? app.h.active : -1; },
   get crew() { return app.h ? app.h.chars.map((c) => ({ name: c.name, gadget: c.gadget, x: c.x, z: c.z, carrying: c.carrying })) : []; },
   get player() { const p = app.h && app.h.player; return p ? { x: p.x, z: p.z, name: p.name } : null; },
@@ -1092,6 +1105,7 @@ window.__capercrew = {
   get mgTest() { return app.mgTest; },
   get depth() { const h = app.h; return { coins: save.coins, gear: { ...save.gear }, loadout: save.loadout.slice(), uses: h ? { ...h.uses } : {}, loot: h ? h.loot.map((l) => ({ i: l.i, x: l.x, z: l.z, value: l.value, gone: l.gone })) : [], bag: h ? h.chars.reduce((s, c) => s + h.bag(c), 0) : 0, ducks: h ? h.ducks.length : 0, smokes: h ? h.smokes.length : 0, lastCoins: app.lastCoins }; },
   calmGuards(on = true) { if (app.h) app.h.testCalm = !!on; },
+  testChase() { const h = app.h; if (!h) return; const g = h.guards[0]; g.state = 'chase'; g.target = h.active; g.chaseT = 0; g.lostT = 0; g.cool = 0; g.path = null; },
   get guards() { return app.h ? { calm: !!app.h.testCalm, sight: app.h.sight(), list: app.h.guards.map((g) => ({ x: g.x, z: g.z, heading: g.heading, state: g.state })) } : null; },
   get goal() { return app.goal ? app.goal.text : ''; },
   get goalWho() { return app.goal ? app.goal.who : undefined; },
@@ -1123,6 +1137,7 @@ window.__capercrew = {
 function boot() {
   $('fps').hidden = !save.settings.fps;
   sound.setVolume(save.settings.volume);
+  sound.setMusic(save.settings.music !== false);
   resize();
   applyGfx();
   $('load-fill').style.width = '60%';

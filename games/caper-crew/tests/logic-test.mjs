@@ -259,7 +259,36 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
     const h = new Heist({ seed: 9, level: 1 });
     const think = bot(h);
     for (let i = 0; i < 30 * 900 && h.phase === 'play'; i++) h.update(1 / 30, think());
-    check('an escape pays loot plus 10 coins a star', h.result && h.result.coins === h.result.loot + h.result.stars * 10);
+    check('an escape pays loot plus 10 coins a star plus chase bonuses', h.result && h.result.coins === h.result.loot + h.result.stars * 10 + Math.min(h.result.shook, 3) * 10, JSON.stringify(h.result && { c: h.result.coins, l: h.result.loot, s: h.result.stars, k: h.result.shook }));
+  }
+
+  // shaking off a chase: pays 10 coins, at most 3 times a heist; a caught kid never 'shakes them off'
+  {
+    const h = new Heist({ seed: 9, level: 1 });
+    const g = h.guards[0], c = h.chars[0];
+    const pays = [];
+    for (let k = 0; k < 4; k++) {
+      g.state = 'chase'; g.target = c.id; g.chaseT = 0; g.lostT = 0; g.cool = 0; g.path = null;
+      for (let i = 0; i < 30 * 8 && g.state === 'chase'; i++) {
+        // keep the kid parked far away and out of sight, so the guard loses them
+        c.x = c.homeX ?? c.x; c.z = c.homeZ ?? c.z; c.caught = 0;
+        h.update(1 / 30);
+        if (g.state !== 'chase') break;
+      }
+      for (const e of h.takeEvents()) if (e.type === 'shook') pays.push(e.coins);
+      g.state = 'patrol'; g.cool = 99;
+    }
+    check('shaking off a chase pays 10, 10, 10, then 0 (capped at 3)', pays.join() === '10,10,10,0', pays.join());
+    check('chase bonus coins are capped at 30', h.shookCoins() === 30);
+  }
+  {
+    const h = new Heist({ seed: 9, level: 1 });
+    const g = h.guards[0], c = h.chars[0];
+    g.state = 'chase'; g.target = c.id; g.chaseT = 0; g.lostT = 0; g.cool = 0; g.path = null;
+    c.x = g.x + 0.3; c.z = g.z;
+    let ev = [];
+    for (let i = 0; i < 30 * 2; i++) { h.update(1 / 30); ev = ev.concat(h.takeEvents()); }
+    check('a kid caught in a chase does not count as shaking them off', ev.some((e) => e.type === 'caught') && !ev.some((e) => e.type === 'shook'), ev.map((e) => e.type).join());
   }
 
   // whole heists: the gadgets change how a heist goes (fewer catches), and greed is a risk
