@@ -732,7 +732,7 @@ function makeKartModel(r, number) {
 const G = window.__rallyG = {
   mode: 'menu', demo: true, paused: false, time: 0, raceTime: 0, count: 0, laps: 3, diff: 1, driver: store.get('driver', 0),
   karts: [], player: null, bolts: [], oils: [], camMode: 0, timeScale: 1, autopilot: false, finishOrder: [], finishWait: 0,
-  shake: 0, msgT: 0, camTarget: null, camYaw: 0, demoSwitch: 0, results: false
+  shake: 0, msgT: 0, camTarget: null, camYaw: 0, demoSwitch: 0, results: false, help: store.get('help', true), autoResets: 0
 };
 const DIFF_SPEED = [32.5, 36.5, 39.2];
 const PLAYER_MAX = 40;
@@ -799,26 +799,63 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (G.mode === 'race' && !G.demo && !G.paused) togglePause(); });
-const touch = { left: false, right: false, drift: false, item: false, brake: false };
+const touch = { steer: 0, drift: false, item: false, brake: false };
 function bindTouch(id, key) {
   const el = $(id);
   const on = e => { e.preventDefault(); touch[key] = true; el.classList.add('on'); SND.init(); try { el.setPointerCapture(e.pointerId); } catch (_) {} };
   const off = e => { touch[key] = false; el.classList.remove('on'); };
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
 }
-[['tLeft', 'left'], ['tRight', 'right'], ['tDrift', 'drift'], ['tItem', 'item'], ['tBrake', 'brake']].forEach(a => bindTouch(a[0], a[1]));
+[['tDrift', 'drift'], ['tItem', 'item'], ['tBrake', 'brake']].forEach(a => bindTouch(a[0], a[1]));
+// steering pad: put your thumb anywhere on it and slide; how far from the middle = how hard you turn
+(function steerPad() {
+  const pad = $('tSteer'), knob = $('tKnob'); let id = null;
+  const read = e => {
+    const r = pad.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), full = r.width * 0.3, dead = r.width * 0.04;
+    const a = Math.abs(dx) <= dead ? 0 : Math.min(1, (Math.abs(dx) - dead) / (full - dead));
+    touch.steer = Math.sign(dx) * a;
+    knob.style.transform = `translateX(${clamp(dx, -r.width * 0.36, r.width * 0.36).toFixed(0)}px)`;
+    pad.classList.toggle('l', touch.steer < -0.05); pad.classList.toggle('r', touch.steer > 0.05);
+  };
+  const end = e => { if (e.pointerId !== id) return; id = null; touch.steer = 0; knob.style.transform = ''; pad.classList.remove('l', 'r', 'on'); };
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); if (id !== null) return; id = e.pointerId; SND.init(); pad.classList.add('on'); try { pad.setPointerCapture(id); } catch (_) {} read(e); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === id) read(e); });
+  pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end); pad.addEventListener('lostpointercapture', end);
+})();
 G.touch = matchMedia('(pointer: coarse)').matches;
 addEventListener('touchstart', () => { if (!G.touch) { G.touch = true; document.body.classList.add('touch'); if (!G.demo) $('touch').classList.remove('hide'); } }, { passive: true });
 if (G.touch) document.body.classList.add('touch');
 
-function playerControls(k) {
+// gamepad (standard layout): left stick or d-pad steers, A / right trigger gas, B / left trigger brake,
+// X / right bumper drift, Y / left bumper item, Start pause, Back camera
+const pad = { steer: 0, gas: 0, brake: 0, drift: false, item: false, on: false, prev: [] };
+function readPad() {
+  pad.on = false; pad.steer = 0; pad.gas = 0; pad.brake = 0; pad.drift = false; pad.item = false;
+  const list = navigator.getGamepads ? navigator.getGamepads() : [];
+  let gp = null; for (const g of list || []) if (g && g.connected && g.buttons.length >= 10) { gp = g; break; }
+  if (!gp) return;
+  const b = i => gp.buttons[i] ? gp.buttons[i].value || (gp.buttons[i].pressed ? 1 : 0) : 0, press = i => b(i) > 0.5 && !(pad.prev[i] > 0.5);
+  const x = gp.axes[0] || 0, dead = 0.15, ax = Math.abs(x);
+  pad.steer = ax <= dead ? 0 : Math.sign(x) * Math.pow(Math.min(1, (ax - dead) / (1 - dead)), 1.4);
+  if (b(14) > 0.5) pad.steer = -1; if (b(15) > 0.5) pad.steer = 1;
+  pad.gas = Math.max(b(0), b(7)); pad.brake = Math.max(b(1), b(6)); pad.drift = b(2) > 0.5 || b(5) > 0.5; pad.item = b(3) > 0.5 || b(4) > 0.5;
+  pad.on = true;
+  if (press(9)) { if (G.demo) startFromMenu(); else togglePause(); }
+  if (press(0) && (G.demo || G.results) && !G.paused) startFromMenu();
+  if (press(8) && !G.demo) G.camMode = (G.camMode + 1) % 2;
+  for (let i = 0; i < gp.buttons.length; i++) pad.prev[i] = b(i);
+}
+
+function playerControls(k, dt) {
   const c = k.ctl;
-  const left = keys.ArrowLeft || keys.KeyA || touch.left, right = keys.ArrowRight || keys.KeyD || touch.right;
-  const gas = keys.ArrowUp || keys.KeyW || (G.touch && !touch.brake), brake = keys.ArrowDown || keys.KeyS || touch.brake;
-  c.throttle = gas && !brake ? 1 : brake ? -1 : 0;
-  c.steer = (right ? 1 : 0) - (left ? 1 : 0);
-  c.drift = !!(keys.Space || keys.ShiftLeft || keys.ShiftRight || touch.drift);
-  c.item = !!(keys.KeyE || keys.KeyX || keys.ControlLeft || touch.item);
+  const kl = keys.ArrowLeft || keys.KeyA, kr = keys.ArrowRight || keys.KeyD, keyAim = (kr ? 1 : 0) - (kl ? 1 : 0);
+  const gas = keys.ArrowUp || keys.KeyW || (G.touch && !touch.brake) || pad.gas > 0.3, brake = keys.ArrowDown || keys.KeyS || touch.brake || pad.brake > 0.3;
+  c.throttle = gas && !brake ? Math.max(pad.gas > 0.3 ? pad.gas : 0, keys.ArrowUp || keys.KeyW || G.touch ? 1 : 0) : brake ? -1 : 0;
+  const ks = keyAim; // keys act at once: easing them in was tested and made beginners swing wider
+  const analog = Math.abs(touch.steer) > Math.abs(pad.steer) ? touch.steer : pad.steer; // touch pad and stick are already smooth
+  c.steer = clamp(Math.abs(analog) > Math.abs(ks) ? analog : ks, -1, 1);
+  c.drift = !!(keys.Space || keys.ShiftLeft || keys.ShiftRight || touch.drift || pad.drift);
+  c.item = !!(keys.KeyE || keys.KeyX || keys.ControlLeft || touch.item || pad.item);
 }
 
 // ------------------------------------------------------------------ AI
@@ -878,6 +915,25 @@ function spinOut(k, by) {
   if (k.isPlayer) { G.shake = Math.min(1, G.shake + 0.7); SND.noise(0.4, 0.3, 600); showMsg(by ? 'Hit by ' + by.name + '!' : 'Spun out!', 1.2, true); }
   if (by && by.isPlayer) { SND.blip(660, 0.12, 'square', 0.1, 990); showMsg('Hit ' + k.name + '!', 1, true); }
 }
+// steering help (player only, can be switched off in the menu)
+const HF = {};
+function steerHelp(k, steer, dt) {
+  const ti = k.ti, roadYaw = Math.atan2(ti.tx, ti.tz), hd = wrapA(roadYaw - k.moveYaw);
+  if (Math.abs(hd) > 1.3) return; // facing the wrong way: leave it to the player (or back on track)
+  // 1) heading off the road: pull the slide and the nose back toward the road direction
+  const latV = Math.sin(k.moveYaw) * ti.rx + Math.cos(k.moveYaw) * ti.rz, out = Math.sign(latV) === Math.sign(ti.lat) ? Math.abs(latV) : 0;
+  const dr = k.driftDir ? 1 : 0, e = smooth(HALF - 2.5 - dr, HALF + 3, Math.abs(ti.lat));
+  if (e > 0 && out > 0.02) {
+    const amt = clamp(e * (2 + out * 4) * dt * (dr ? 2.2 : 1), 0, 0.25); // firmer while sliding: drifts were what carried beginners off the road
+    k.moveYaw = wrapA(k.moveYaw + hd * amt); k.yaw = wrapA(k.yaw + wrapA(roadYaw - k.yaw) * amt * 0.7);
+  }
+  // 2) not steering: follow the road ahead (gentle, the player still steers the real bends)
+  if (Math.abs(steer) < 0.08 && !k.driftDir && k.grounded) {
+    const f = frameAt(ti.s + 7 + k.speed * 0.25, HF), lat = clamp(ti.lat, -(HALF - 2), HALF - 2);
+    const want = Math.atan2(f.x + f.rx * lat - k.pos.x, f.z + f.rz * lat - k.pos.z), d = wrapA(want - k.yaw);
+    k.yaw = wrapA(k.yaw + clamp(d * 3 * dt, -0.6 * dt, 0.6 * dt));
+  }
+}
 function updateKart(k, dt) {
   const c = k.ctl, ti = k.ti, racing = G.mode === 'race';
   k.immune = Math.max(0, k.immune - dt);
@@ -886,7 +942,8 @@ function updateKart(k, dt) {
   let throttle = racing && k.spin <= 0 ? c.throttle : 0, steer = k.spin > 0 ? 0 : c.steer;
   if (k.stall > 0) { k.stall -= dt; throttle = 0; }
   k.offroad = ti.ok && Math.abs(ti.lat) > HALF + 1.4 && k.grounded;
-  let maxS = k.maxSpeed * (k.offroad && k.boost <= 0 ? 0.55 : 1);
+  const help = k.isPlayer && G.help && !G.autopilot;
+  let maxS = k.maxSpeed * (k.offroad && k.boost <= 0 ? (help ? 0.7 : 0.55) : 1);
   if (k.boost > 0) { maxS = k.maxSpeed * 1.3; k.boost -= dt; }
   if (k.boost > 0 && racing) { if (k.speed < maxS) k.speed = Math.min(maxS, k.speed + 70 * dt); }
   else if (throttle > 0) { if (k.speed < maxS) k.speed += throttle * k.accel * (1 - 0.55 * Math.max(0, k.speed) / maxS) * dt; }
@@ -911,7 +968,7 @@ function updateKart(k, dt) {
   }
   let yawRate;
   if (k.driftDir) {
-    const s = steer * k.driftDir; yawRate = k.driftDir * (1.5 + 0.85 * s) * clamp(k.speed / 20, 0.6, 1);
+    const s = steer * k.driftDir; yawRate = k.driftDir * (k.isPlayer ? 1.4 + 1.05 * s : 1.5 + 0.85 * s) * clamp(k.speed / 20, 0.6, 1);
     if (k.grounded) { k.driftT += dt * (0.75 + 0.5 * Math.max(0, s)); const tier = k.driftT > 2.9 ? 3 : k.driftT > 1.9 ? 2 : k.driftT > 0.9 ? 1 : 0;
       if (tier > k.driftTier) { k.driftTier = tier; if (k.isPlayer) SND.blip(500 + tier * 200, 0.12, 'triangle', 0.09); } }
   } else {
@@ -920,8 +977,9 @@ function updateKart(k, dt) {
   }
   if (!k.grounded) yawRate *= 0.65;
   k.yaw = wrapA(k.yaw - yawRate * dt);
-  const grip = k.driftDir ? 3.3 : (k.grounded ? 15 : 1.5);
+  const grip = k.driftDir ? (k.isPlayer ? 4.4 : 3.3) : (k.grounded ? 15 : 1.5);
   k.moveYaw = wrapA(k.moveYaw + wrapA(k.yaw - k.moveYaw) * (1 - Math.exp(-grip * dt)));
+  if (help && racing && ti.ok && k.spin <= 0 && k.speed > 2) steerHelp(k, steer, dt);
   k.pos.x += Math.sin(k.moveYaw) * k.speed * dt; k.pos.z += Math.cos(k.moveYaw) * k.speed * dt;
   // ground
   const wasRamp = k.onRamp;
@@ -946,8 +1004,8 @@ function updateKart(k, dt) {
     const sg = Math.sign(ti.lat), push = Math.abs(ti.lat) - lim; k.pos.x -= ti.rx * push * sg; k.pos.z -= ti.rz * push * sg;
     const into = (Math.sin(k.moveYaw) * ti.rx + Math.cos(k.moveYaw) * ti.rz) * sg * Math.sign(k.speed || 1);
     if (into > 0.05) {
-      const ty = Math.atan2(ti.tx, ti.tz) + (k.speed < 0 ? Math.PI : 0), d = wrapA(ty - k.moveYaw) * Math.min(1, into * 1.4);
-      k.moveYaw = wrapA(k.moveYaw + d); k.yaw = wrapA(k.yaw + d * 0.8); k.speed *= 1 - 0.55 * into;
+      const ty = Math.atan2(ti.tx, ti.tz) + (k.speed < 0 ? Math.PI : 0), d = wrapA(ty - k.moveYaw) * Math.min(1, into * (help ? 2.4 : 1.4));
+      k.moveYaw = wrapA(k.moveYaw + d); k.yaw = wrapA(k.yaw + d * (help ? 0.95 : 0.8)); k.speed *= 1 - (help ? 0.3 : 0.55) * into;
       if (into > 0.25) { burst(k.pos.x + ti.rx * sg * 1.2, k.pos.y + 0.6, k.pos.z + ti.rz * sg * 1.2, 12, [1, 0.8, 0.4]); if (k.isPlayer) { G.shake = Math.min(1, G.shake + into * 0.5); SND.noise(0.15, 0.2, 1200); } }
     }
   }
@@ -960,6 +1018,10 @@ function updateKart(k, dt) {
   if (k.isPlayer && racing) {
     const fw = Math.sin(k.yaw) * ti.tx + Math.cos(k.yaw) * ti.tz;
     k.wrongT = fw < -0.25 && Math.abs(k.speed) > 4 ? k.wrongT + dt : 0;
+    if (help && !k.finished) {
+      k.stuckT = k.spin <= 0 && Math.abs(k.speed) < 3 && c.throttle > 0 ? (k.stuckT || 0) + dt : 0;
+      if (k.stuckT > 2 || k.wrongT > 2.5) { respawn(k); k.stuckT = 0; k.wrongT = 0; G.autoResets++; showMsg('Back on track', 1.1, true); }
+    }
   }
   const lap = Math.floor(k.progress / L);
   if (lap > k.lapDone && !k.finished) {
@@ -1102,7 +1164,7 @@ function step(dt) {
   G.time += dt;
   if (G.mode === 'countdown') {
     G.count -= dt;
-    if (G.player) { const p = G.player; const gas = keys.ArrowUp || keys.KeyW || G.touch; if (gas && p.firstGas < 0) p.firstGas = G.count; if (!gas && !G.touch) p.firstGas = -1; }
+    if (G.player) { const p = G.player; const gas = keys.ArrowUp || keys.KeyW || G.touch || pad.gas > 0.3; if (gas && p.firstGas < 0) p.firstGas = G.count; if (!gas && !G.touch) p.firstGas = -1; }
     const n = Math.ceil(G.count);
     if (n !== G.lastCount && n > 0 && !G.demo) { G.lastCount = n; showMsg(String(n), 1); SND.blip(440, 0.18, 'square', 0.12); }
     if (G.count <= 0) {
@@ -1118,7 +1180,7 @@ function step(dt) {
   } else if (G.mode === 'race') G.raceTime += dt;
   for (const k of G.karts) {
     const auto = !k.isPlayer || G.autopilot || k.finished;
-    if (auto) aiControls(k, dt); else playerControls(k);
+    if (auto) aiControls(k, dt); else playerControls(k, dt);
     // gentle catch-up for rivals in a real race (never for the player)
     if (!k.isPlayer && G.player && !G.demo && !k.finished) {
       const gap = G.player.progress - k.progress; k.maxSpeedNow = k.maxSpeed * (1 + clamp(gap / 500, -0.07, 0.09));
@@ -1336,11 +1398,13 @@ function buildMenu() {
   $('diffs').querySelectorAll('button').forEach(b => b.onclick = () => { G.diff = +b.dataset.d; store.set('diff', G.diff); syncMenu(); });
   $('lapsSel').querySelectorAll('button').forEach(b => b.onclick = () => { G.menuLaps = +b.dataset.l; store.set('laps', G.menuLaps); syncMenu(); });
   $('gfxSel').querySelectorAll('button').forEach(b => b.onclick = () => { if ((b.dataset.g === 'high') === HIGH) return; store.set('gfx', b.dataset.g); location.reload(); });
+  $('helpSel').querySelectorAll('button').forEach(b => b.onclick = () => { G.help = b.dataset.h === '1'; store.set('help', G.help); syncMenu(); });
   G.diff = store.get('diff', 1); G.menuLaps = store.get('laps', 3);
   $('startBtn').onclick = startFromMenu;
   $('resumeBtn').onclick = togglePause; $('restartBtn').onclick = () => { G.laps = G.menuLaps; startRace(false); };
   $('quitBtn').onclick = toMenu; $('menuBtn').onclick = toMenu; $('againBtn').onclick = () => { G.laps = G.menuLaps; startRace(false); };
   $('bPause').onclick = togglePause; $('bCam').onclick = () => G.camMode = (G.camMode + 1) % 2; $('bMute').onclick = toggleMute;
+  $('bBack').onclick = () => { if (G.player && !G.paused && !G.results && G.mode === 'race') respawn(G.player); };
   syncMenu();
 }
 function syncMenu() {
@@ -1348,6 +1412,7 @@ function syncMenu() {
   $('diffs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.d === G.diff));
   $('lapsSel').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.l === G.menuLaps));
   $('gfxSel').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.g === 'high') === HIGH));
+  $('helpSel').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.h === '1') === G.help));
   const best = store.get('best', null), bl = store.get('bestLap', null);
   $('best').textContent = best != null || bl != null ? 'Your best on this device: ' + (best != null ? '3-lap race ' + fmt(best) : '') + (bl != null ? (best != null ? ' · ' : '') + 'lap ' + fmt(bl) : '') : '';
   $('bMute').textContent = SND.muted ? 'OFF' : 'SND';
@@ -1397,6 +1462,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const realDt = (now - lastT) / 1000; let dt = Math.min(0.05, realDt); lastT = now;
   fpsAcc += realDt; fpsN++; if (fpsAcc > 2) { G.perf.fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; adaptQuality(G.perf.fps); }
+  readPad();
   if (G.paused || document.hidden) { return; }
   const t0 = performance.now();
   dt *= G.timeScale;
@@ -1424,6 +1490,9 @@ $('loading').remove();
 // small hooks for automated tests (harmless for players)
 window.__rally = {
   G, dbg: { sunLight, renderer, camera, scene }, L: () => L, N: () => N,
+  input: { keys, touch }, HALF, WALL, frameAt: s => frameAt(s, {}), respawn: () => respawn(G.player), readPad, curv: i => CURV[((i % N) + N) % N],
+  // run the race without drawing (fast tests): cb(dt) runs before every 1/60 s step
+  sim(sec, cb) { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { if (cb && cb(1 / 60) === false) return i / 60; step(1 / 60); } return sec; },
   start(opts = {}) { if (opts.driver != null) G.driver = opts.driver; if (opts.diff != null) G.diff = opts.diff; G.menuLaps = opts.laps || 3; startFromMenu(); },
   minSeparation() { // smallest distance between two parts of the track that are far apart along the loop
     let best = 1e9; for (let i = 0; i < N; i += 2) for (let j = i + 60; j < N; j += 2) { if (N - (j - i) < 60) continue; const d = Math.hypot(X[i] - X[j], Z[i] - Z[j]); if (d < best) best = d; } return best; }
