@@ -11,7 +11,7 @@ import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, extname } from 'node:path';
 // Note: only world.js is imported (never crew.js), so this file's map keeps
 // every door open and the walker can plan routes the game has unlocked.
-import { findPath, sees, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS } from '../src/world.js';
+import { findPath, sees, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, resetWorld } from '../src/world.js';
 import { SUSPECT_SPOTS } from '../src/levels.js';
 
 const req = createRequire(import.meta.url);
@@ -334,6 +334,7 @@ async function solveMinigame(page) {
     await reach({ x: sp.x, z: sp.z + (sp.z < 27 ? 1.0 : -1.0) }, 0.5);
     const n = await cc(page, 'near');
     if (n && n.kind === 'talk') { await page.keyboard.press('KeyE'); await sleep(200); }
+    else console.log(`  (staff ${i}: not next to them:`, JSON.stringify(n), JSON.stringify(await cc(page, 'player')), ')');
   }
   const tk = await state();
   check('E asks each of the four staff where they were', tk.talked.every(Boolean), JSON.stringify(tk.talked));
@@ -534,7 +535,10 @@ for (const [w, h] of [[1920, 1080], [1536, 864], [1366, 768], [1280, 720], [2560
   await page.click('#shop-list .buy[data-id="smoke"]');
   const d1 = await cc(page, 'depth');
   check('shop: buying takes the coins and fills both slots', d1.coins === 140 && d1.loadout.join() === 'duck,smoke', JSON.stringify(d1));
-  check('shop: Sneaky Socks is too dear for 140 coins', await page.isDisabled('#shop-list .buy[data-id="socks"]'));
+  check('shop: with 140 coins left, Sneaky Socks (140) can still be bought', !(await page.isDisabled('#shop-list .buy[data-id="socks"]')));
+  await page.click('#shop-list .buy[data-id="socks"]');
+  check('shop: a third gadget waits at home when both slots are full', (await cc(page, 'depth')).loadout.join() === 'duck,smoke' && (await cc(page, 'depth')).coins === 0);
+  check('shop: with 0 coins the upgrades cannot be bought', await page.isDisabled('#shop-list .buy[data-id="duck"]'));
   await page.screenshot({ path: SHOTS + 'shop.png' });
   await page.click('#btn-shop-back');
   check('shop: the heist list shows the loadout', (await page.textContent('#loadout-text')).includes('Decoy Duck + Smoke Puff'));
@@ -545,6 +549,7 @@ for (const [w, h] of [[1920, 1080], [1536, 864], [1366, 768], [1280, 720], [2560
   // walk to the nearest loot piece (guards calmed: stealth is checked in the rules tests)
   await cc(page, 'calmGuards(true)');
   const p0 = await cc(page, 'player');
+  resetWorld(false); // the doors are shut at the start of a heist (this file's copy of the map)
   const piece = (await cc(page, 'depth')).loot.filter((l) => findPath(p0.x, p0.z, l.x, l.z)).sort((a, b) => Math.hypot(a.x - p0.x, a.z - p0.z) - Math.hypot(b.x - p0.x, b.z - p0.z))[0];
   const got = await walkTo(page, piece.x, piece.z, 0.4);
   await sleep(300);
