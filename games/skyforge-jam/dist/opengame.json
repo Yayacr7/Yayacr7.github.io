@@ -4,7 +4,8 @@
   "tagline": "auto",
   "description": "auto",
   "genre": "auto",
-  "kind": "game",
+  "kind": "mod",
   "controls": "auto",
-  "players": "auto"
+  "players": "auto",
+  "basedOn": "Skyforge Champions"
 }
