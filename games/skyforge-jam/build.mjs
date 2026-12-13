@@ -21,6 +21,11 @@ const SITE = process.argv.includes('--site');
 const HERE = new URL('./', import.meta.url).pathname;
 const OUT = SITE ? ROOT + 'supers/' : HERE + 'dist/';
 let s = readFileSync(ROOT + 'index.html', 'utf8');
+/* the main game dropped the Skyforge name (Dec 13); these editions keep it */
+for (const [a, b] of [["<h1>Champions</h1>", "<h1>Skyforge Champions</h1>"], ["new in Champions", "new in Skyforge Champions"],
+  ["added to Champions.", "added to Skyforge Champions."], ["Champions goes 3D", "Skyforge goes 3D"],
+  ["Yes! Champions is free", "Yes! Skyforge Champions is free"], ["built Champions,", "built Skyforge Champions,"],
+  ["'THE SKY ARENA IS YOURS'", "'THE SKYFORGE IS YOURS'"]]) s = s.split(a).join(b);
 const original = s;
 
 function rep(a, b, n = 1) {
@@ -115,7 +120,7 @@ const TEXT = [
   ["'Warsuit Plating'", "'Sentry Plating'"], ["'Lexcorp plating turns most of a hit aside'", "'Forge plating turns most of a hit aside'"],
   ["'Lexcorp Green'", "'Sentry Green'"], ["m.h.name='Lexcorp Trooper '", "m.h.name='Forge Sentry '"],
   ["guardEntrance(m,'LEXCORP SECURITY')", "guardEntrance(m,'FORGE SENTRIES')"],
-  ["['Filmed on location','Gotham · Metropolis · Themyscira'],['','The Watchtower · Apokolips · The Skyforge'],", "['Filmed on location','The Skyforge'],"],
+  ["['Filmed on location','Gotham · Metropolis · Themyscira'],['','The Watchtower · Apokolips · The Sky Arena'],", "['Filmed on location','The Skyforge'],"],
   ["Try Superman or Batman, or pick", "Try Grimsby Holt or Rook Tannery, or pick"],
   ["'All ten chapters are beaten.", "'All eight chapters are beaten."], ["+'your first day and chapter ten is not.", "+'your first day and chapter eight is not."],
   ["'shazam'", "'bolt2'"], ["'spider'", "'web8'"], ["'Warsuit Volley'", "'Sentry Volley'"],
