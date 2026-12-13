@@ -245,7 +245,31 @@ button.primary { background: var(--gold); }
 .pad { height: 100px; border-radius: 22px; border: 5px solid var(--ink); background: var(--c); filter: saturate(0.6) brightness(0.85); font-weight: 900; font-size: 22px; color: #fff; text-shadow: 0 1px 0 var(--ink); box-shadow: 0 5px 0 var(--ink); }
 .pad.lit { filter: saturate(1.3) brightness(1.25); transform: scale(1.05); box-shadow: 0 0 22px var(--c), 0 5px 0 var(--ink); }
 
+/* depth: loot, gadgets and the Crew Shop */
+.loadout-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 3px solid var(--ink); border-radius: 14px; background: #eefcff; padding: 6px 8px 6px 12px; font-weight: 700; font-size: 15px; }
+.loadout-row button { border: 3px solid var(--ink); border-radius: 12px; background: var(--gold); font-weight: 900; padding: 6px 14px; box-shadow: 0 3px 0 var(--ink); min-height: 44px; white-space: nowrap; }
+.coins-line b { font-size: 20px; }
+.shop-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0 12px; }
+.gadget { border: 4px solid var(--ink); border-radius: 16px; background: #fff; padding: 10px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 4px 0 var(--ink); }
+.gadget.on { background: #eafff2; }
+.gadget b { font-size: 16px; }
+.gadget p { margin: 0; font-size: 13px; line-height: 1.35; color: var(--muted); flex: 1; }
+.gadget .lv { font-size: 12px; font-weight: 800; }
+.gadget button { border: 3px solid var(--ink); border-radius: 12px; background: #fff; font-weight: 900; min-height: 44px; }
+.gadget button.buy { background: var(--gold); }
+.gadget button[disabled] { opacity: 0.5; }
+#gear-bar { position: absolute; right: 196px; bottom: 30px; display: flex; gap: 8px; pointer-events: auto; }
+#gear-bar button { border: 3px solid var(--ink); border-radius: 16px; background: #fff; font-weight: 900; font-size: 15px; min-height: 56px; padding: 4px 12px; box-shadow: 0 4px 0 var(--ink); display: flex; align-items: center; gap: 7px; }
+#gear-bar button[disabled] { opacity: 0.45; }
+#gear-bar .key { font-size: 12px; background: var(--ink); color: #fff; border-radius: 6px; padding: 1px 6px; }
+#gear-bar .pas { background: #eafff2; font-size: 13px; }
+#loot-box { position: absolute; right: 22px; bottom: 112px; background: var(--gold); border: 3px solid var(--ink); border-radius: 12px; padding: 4px 12px; font-weight: 900; box-shadow: 0 3px 0 var(--ink); }
 @media (max-width: 760px), (max-height: 520px) {
+  .shop-list { grid-template-columns: 1fr; }
+  #gear-bar { right: 146px; bottom: 20px; }
+  #gear-bar button { min-height: 48px; font-size: 13px; padding: 2px 8px; }
+  #gear-bar .name { display: none; }
+  #loot-box { bottom: 96px; right: 16px; font-size: 14px; }
   #over .buttons { bottom: -16px; }
   #tasks { font-size: 13px; min-width: 0; padding: 6px 10px; top: 64px; }
   #minimap { width: 140px; height: 108px; }

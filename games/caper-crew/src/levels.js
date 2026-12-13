@@ -96,3 +96,58 @@ export function heistScore(r) {
   const speed = Math.round(Math.max(0, Math.min(1, (600 - r.time) / 540)) * 1000);
   return r.stars * 1000 + (r.solved ? 1000 : 0) + speed;
 }
+
+// ---------------- Loot and gadgets (the depth layer) ----------------
+// Bonus loot: 6 pieces a heist, picked by the heist's seed from these spots.
+// A piece pays more the riskier it is: 25 near a guard's route in this heist,
+// 15 behind a lock or a vent, 10 anywhere else. A caught kid drops what they
+// carry (it goes back to its spot); loot counts only when the crew escapes.
+export const LOOT_SPOTS = [
+  { x: 6.0, z: 16.5, kind: 'coins' }, { x: 21.0, z: 16.8, kind: 'pearl' }, { x: 45.5, z: 16.5, kind: 'coins' },
+  { x: 21.0, z: 25.0, kind: 'statue' }, { x: 30.5, z: 29.2, kind: 'coins' }, { x: 13.5, z: 34.6, kind: 'coins' },
+  { x: 8.5, z: 24.6, kind: 'pearl' }, { x: 38.0, z: 10.5, kind: 'statue' }, { x: 47.5, z: 10.0, kind: 'coins' },
+  { x: 42.0, z: 21.0, kind: 'pearl' }, { x: 47.0, z: 28.5, kind: 'statue' }, { x: 3.5, z: 9.5, kind: 'coins' },
+  { x: 14.5, z: 8.5, kind: 'pearl' }, { x: 28.5, z: 9.5, kind: 'statue' },
+];
+export const LOOT_NAMES = { coins: 'gold coins', pearl: 'a giant pearl', statue: 'a tiny gold statue' };
+const LOCKED_ROOMS = ['gallery', 'vault', 'security', 'art'];
+function segDist(px, pz, a, b) {
+  const vx = b.x - a.x, vz = b.z - a.z, l2 = vx * vx + vz * vz || 1;
+  const t = Math.max(0, Math.min(1, ((px - a.x) * vx + (pz - a.z) * vz) / l2));
+  return Math.hypot(px - (a.x + vx * t), pz - (a.z + vz * t));
+}
+// routes: the guard routes active in this heist; roomIdAt(x, z): the room id there (or null)
+export function lootValue(s, routes, roomIdAt) {
+  for (const r of routes) for (let i = 0; i < r.length; i++) {
+    if (r.length === 2 && i === 1) break;
+    if (segDist(s.x, s.z, r[i], r[(i + 1) % r.length]) < 2.6) return 25;
+  }
+  return LOCKED_ROOMS.includes(roomIdAt(s.x, s.z)) ? 15 : 10;
+}
+export function makeLoot(r, routes, roomIdAt) {
+  const spots = LOOT_SPOTS.map((s, i) => ({ ...s, i, value: lootValue(s, routes, roomIdAt) }));
+  for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
+  // always at least 2 risky pieces when the heist has them
+  const risky = spots.filter((s) => s.value === 25), rest = spots.filter((s) => s.value !== 25);
+  const pick = [...risky.slice(0, 2), ...rest.slice(0, 4)];
+  while (pick.length < 6 && risky.length > pick.filter((s) => s.value === 25).length) pick.push(risky[pick.filter((s) => s.value === 25).length]);
+  return pick.slice(0, 6).map((s) => ({ ...s, gone: false, by: -1 }));
+}
+
+// Gadgets bought in the Crew Shop with loot coins. You bring at most 2.
+// Level 2 is the upgrade. Prices are in coins (a careful heist earns 40-70).
+export const GADGETS = [
+  { id: 'duck', name: 'Decoy Duck', price: 50, up: 150, active: true,
+    what: 'Throw a squeaky duck. Guards who hear it walk over and stare at it for a few seconds.',
+    lv2: 'Two ducks per heist.' },
+  { id: 'smoke', name: 'Smoke Puff', price: 110, up: 150, active: true,
+    what: 'Pop a cloud of purple smoke. Guards cannot see into it or through it, so a chase loses you.',
+    lv2: 'Two puffs per heist.' },
+  { id: 'socks', name: 'Sneaky Socks', price: 140, up: 150, active: false,
+    what: 'Always on: guards spot the whole crew from 1 m closer.',
+    lv2: 'Even quieter: 1.6 m closer.' },
+];
+export const MAX_SLOTS = 2;
+export const DUCK = { range: 7, hear: 10, time: 7 }; // throw distance, hearing radius, seconds it squeaks
+export const SMOKE = { r: 2.6, time: 6 };
+export function socksCut(level) { return level >= 2 ? 1.6 : level >= 1 ? 1.0 : 0; }

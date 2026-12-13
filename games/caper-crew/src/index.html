@@ -21,6 +21,8 @@
   <div id="alarm-box" hidden><b>GUARDS ON ALERT!</b> They see further for <span id="alarm-time">12</span>s</div>
   <div id="status-box" hidden></div>
   <button id="btn-follow" type="button"><span id="follow-text">Crew: wait here</span><span class="key">F</span></button>
+  <div id="gear-bar" aria-label="Gadgets"></div>
+  <div id="loot-box" hidden></div>
   <button id="action" type="button" hidden><span id="action-key">E</span><span id="action-text">Use</span></button>
   <button id="btn-pause" type="button" aria-label="Pause">II</button>
 </div>
@@ -60,9 +62,18 @@
       <button class="diff" data-diff="normal" type="button">Tricky</button>
     </div>
     <p id="diff-note" class="muted small"></p>
+    <div id="loadout-row" class="loadout-row"><span id="loadout-text"></span><button id="btn-shop" type="button">Crew Shop</button></div>
     <div id="heist-list" class="heist-list"></div>
     <div id="daily-box" class="daily-box"></div>
     <div class="buttons row"><button class="back" type="button">Back</button></div>
+  </section>
+
+  <section id="shop" class="panel wide" hidden>
+    <h2>Crew Shop</h2>
+    <p class="muted small">Grab bonus loot in a heist and get away to earn coins (plus 10 coins a star). A caught kid drops the loot they carry. Bring up to 2 gadgets.</p>
+    <p class="coins-line">Coins: <b id="shop-coins">0</b></p>
+    <div id="shop-list" class="shop-list"></div>
+    <div class="buttons row"><button id="btn-shop-back" class="primary" type="button">Done</button></div>
   </section>
 
   <section id="accuse" class="panel wide" hidden>
@@ -104,8 +115,9 @@
       <li><b>Stay out of the guards' light.</b> A caught kid goes back to the van. Nobody gets hurt.</li>
       <li><b>Read the 3 blue ? clues</b>, grab the one gem that fits them all, and run to the van. That's it!</li>
     </ol>
-    <details class="more-help"><summary>More (keys, bonus case, daily heist)</summary>
+    <details class="more-help"><summary>More (keys, loot and gadgets, bonus case, daily heist)</summary>
       <ul class="small">
+        <li>Loot and gadgets: walk over gold loot to grab it (risky spots near guards pay more). Get away to keep it; a caught kid drops theirs. Spend coins in the Crew Shop on a Decoy Duck (lures guards to stare at it), Smoke Puff (guards cannot see through it) or Sneaky Socks. Bring 2 and use them with G and H.</li>
         <li>Move: WASD or arrows (left side of the screen on touch, the stick on a gamepad). Turn the camera: Q and R, or drag.</li>
         <li>Switch kids yourself: 1, 2, 3 or Tab. F: crew waits here / follows you.</li>
         <li>A fake gem sets the guards on alert. Grabbing while the gem camera is on sends you back to the van, so Byte hacks it first.</li>
@@ -142,6 +154,7 @@
     <h2 id="over-title">Crew wins!</h2>
     <p id="over-text"></p>
     <p id="over-case" class="small"></p>
+    <p id="over-coins" class="small coins-line"></p>
     <ul id="over-xp" class="xp-lines"></ul>
     <div id="over-board" class="board"></div>
     <div id="over-level"></div>

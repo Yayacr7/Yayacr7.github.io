@@ -5,7 +5,7 @@ import {
   DOORS, GEM_SPOTS, VAULT_GEM_SPOTS, GEM_COLORS, STANDS, CLUE_SPOTS, GALLERY_CLUE, TERMINAL, VENTS, VAN, SPAWNS, GUARD_ROUTES,
   GALLERY_CAM, VAULT_CAM, KEYPAD, resetWorld, setDoor, setLasers, moveBody, sees, findPath, free, rng, R, roomIndexAt, ROOMS,
 } from './world.js';
-import { LEVELS, SUSPECTS, SUSPECT_SPOTS, makeCase } from './levels.js';
+import { LEVELS, SUSPECTS, SUSPECT_SPOTS, makeCase, makeLoot, GADGETS, MAX_SLOTS, DUCK, SMOKE, socksCut } from './levels.js';
 
 export const COLORS = [
   { id: 'red', name: 'Red', hex: 0xff4b4b },
@@ -129,6 +129,18 @@ export class Heist {
     this.vents = 0;
     this.gadgetsUsed = new Set();
     this.stats = { caught: 0, wrongGrabs: 0, swaps: 0 };
+    // Bonus loot (seeded, so the daily heist has the same loot for everyone)
+    this.loot = makeLoot(this.r, L.guards.map((gi) => GUARD_ROUTES[gi]), (x, z) => { const i = roomIndexAt(x, z); return i >= 0 ? ROOMS[i].id : null; });
+    // Gadgets brought from the Crew Shop: { id: level }, at most 2
+    this.gear = {};
+    for (const [id, lv] of Object.entries(opts.gear || {})) {
+      if (Object.keys(this.gear).length >= MAX_SLOTS) break;
+      if (GADGETS.some((g) => g.id === id) && lv >= 1) this.gear[id] = Math.min(2, Math.floor(lv));
+    }
+    this.uses = {};
+    for (const g of GADGETS) if (g.active && this.gear[g.id]) this.uses[g.id] = this.gear[g.id];
+    this.ducks = []; // { x, z, t }
+    this.smokes = []; // { x, z, r, t }
     this.guards = L.guards.map((gi) => GUARD_ROUTES[gi]).map((route) => ({
       x: route[0].x, z: route[0].z, route, wi: 1, heading: Math.atan2(route[1].x - route[0].x, route[1].z - route[0].z),
       state: 'patrol', target: -1, chaseT: 0, lostT: 0, cool: 0, path: null, pi: 0, repath: 0, alert: 0,
@@ -178,6 +190,11 @@ export class Heist {
     p.path = null;
     if (this.followOn) this.updateFollowers(dt);
     else for (const c of this.chars) if (c !== p) c.moving = false;
+    for (const d of this.ducks) d.t -= dt;
+    for (const m of this.smokes) m.t -= dt;
+    this.ducks = this.ducks.filter((d) => d.t > 0);
+    this.smokes = this.smokes.filter((m) => m.t > 0);
+    this.pickLoot();
     this.updateGuards(dt);
     if (this.level.sweep && this.cameraOn) for (const c of this.chars) if (this.camSees(c)) { this.catchKid(c, 'camera'); break; }
     if (this.carrier && this.chars.every((c) => Math.hypot(c.x - VAN.x, c.z - VAN.z) < VAN_R)) this.end();
@@ -272,7 +289,7 @@ export class Heist {
   }
 
   // How far a guard's light reaches right now.
-  sight() { return (this.easy ? 4.5 : 6.5) + (this.alertT > 0 ? 1.6 : 0); }
+  sight() { return (this.easy ? 4.5 : 6.5) + (this.alertT > 0 ? 1.6 : 0) - socksCut(this.gear.socks || 0); }
   patrolSpeed() { return (this.easy ? 1.8 : 2.1) * (this.alertT > 0 ? 1.15 : 1) * (this.level.fastGuards ? 1.12 : 1); }
 
   // Can this guard see this kid right now?
@@ -285,21 +302,77 @@ export class Heist {
     if (d > range) return false;
     const ang = Math.atan2(dx, dz) - g.heading;
     const diff = Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang)));
-    return (diff < 0.75 || d < 1.4) && sees(g.x, g.z, c.x, c.z);
+    return (diff < 0.75 || d < 1.4) && sees(g.x, g.z, c.x, c.z) && !this.smoked(g, c);
+  }
+
+  // Is the kid inside a smoke cloud, or is a cloud between the guard and the kid?
+  smoked(g, c) {
+    for (const m of this.smokes) {
+      if (Math.hypot(c.x - m.x, c.z - m.z) < m.r) return true;
+      const vx = c.x - g.x, vz = c.z - g.z, l2 = vx * vx + vz * vz || 1;
+      const t = Math.max(0, Math.min(1, ((m.x - g.x) * vx + (m.z - g.z) * vz) / l2));
+      if (Math.hypot(m.x - (g.x + vx * t), m.z - (g.z + vz * t)) < m.r * 0.85) return true;
+    }
+    return false;
+  }
+
+  // Bonus loot: any kid who walks over a piece picks it up and carries it.
+  pickLoot() {
+    for (const l of this.loot) {
+      if (l.gone) continue;
+      for (const c of this.chars) {
+        if (Math.hypot(c.x - l.x, c.z - l.z) < 0.85) {
+          l.gone = true; l.by = c.id;
+          this.emit('loot', { who: c.id, value: l.value, kind: l.kind, i: l.i });
+          break;
+        }
+      }
+    }
+  }
+  bag(c) { return this.loot.reduce((s, l) => s + (l.gone && l.by === c.id ? l.value : 0), 0); }
+
+  // Use a gadget (G or H). Returns true if it was used.
+  useGadget(id) {
+    if (this.phase !== 'play' || !(this.uses[id] > 0)) return false;
+    const p = this.player;
+    if (id === 'duck') {
+      // the duck flies forward until it would hit a wall
+      let x = p.x, z = p.z;
+      const sx = Math.sin(p.heading), sz = Math.cos(p.heading);
+      for (let d = 0.25; d <= DUCK.range; d += 0.25) {
+        const nx = p.x + sx * d, nz = p.z + sz * d;
+        if (!free(nx, nz, 0.2)) break;
+        x = nx; z = nz;
+      }
+      this.ducks.push({ x, z, t: DUCK.time });
+      let lured = 0;
+      for (const g of this.guards) {
+        if (g.state === 'chase' || Math.hypot(g.x - x, g.z - z) > DUCK.hear) continue;
+        g.state = 'investigate'; g.duck = this.ducks[this.ducks.length - 1]; g.path = null; g.repath = 0; g.arrived = false;
+        lured++;
+      }
+      this.emit('gadget', { id, x, z, lured });
+    } else if (id === 'smoke') {
+      this.smokes.push({ x: p.x, z: p.z, r: SMOKE.r, t: SMOKE.time });
+      this.emit('gadget', { id, x: p.x, z: p.z });
+    } else return false;
+    this.uses[id]--;
+    this.gadgetsUsed.add(id);
+    return true;
   }
 
   updateGuards(dt) {
     for (const g of this.guards) {
       g.cool = Math.max(0, g.cool - dt);
       g.alert = Math.max(0, g.alert - dt);
-      if (g.state === 'patrol' && g.cool <= 0) {
+      if ((g.state === 'patrol' || g.state === 'investigate') && g.cool <= 0) {
         let best = -1, bd = 99;
         for (const c of this.chars) {
           if (!this.spots(g, c)) continue;
           const d = Math.hypot(c.x - g.x, c.z - g.z);
           if (d < bd) { bd = d; best = c.id; }
         }
-        if (best >= 0) { g.state = 'chase'; g.target = best; g.chaseT = 0; g.lostT = 0; g.alert = 1.2; this.emit('spotted', { who: best }); }
+        if (best >= 0) { g.duck = null; g.state = 'chase'; g.target = best; g.chaseT = 0; g.lostT = 0; g.alert = 1.2; this.emit('spotted', { who: best }); }
       }
       const fast = this.alertT > 0 ? 1.15 : 1;
       if (g.state === 'chase') {
@@ -313,6 +386,23 @@ export class Heist {
           if (g.repath <= 0 || !g.path) { g.repath = 0.4; g.path = findPath(g.x, g.z, c.x, c.z); g.pi = 0; }
           this.followPath(g, dt, (this.easy ? 3.9 : 4.4) * fast);
           if (d < 0.85) { this.catchKid(c, 'guard'); g.state = 'return'; g.path = null; g.cool = 3; }
+        }
+      }
+      if (g.state === 'investigate') {
+        const dk = g.duck;
+        if (!dk || dk.t <= 0) { g.state = 'return'; g.path = null; g.duck = null; }
+        else {
+          const dd = Math.hypot(dk.x - g.x, dk.z - g.z);
+          if (dd > 1.5 && !g.arrived) {
+            if (!g.path) { g.path = findPath(g.x, g.z, dk.x, dk.z); g.pi = 0; }
+            if (!g.path) { g.state = 'return'; g.duck = null; }
+            else if (this.followPath(g, dt, this.patrolSpeed() * 1.3)) { g.path = null; g.arrived = true; }
+          } else {
+            // stare at the duck (its light points at the duck, away from your path)
+            const target = Math.atan2(dk.x - g.x, dk.z - g.z);
+            const da = Math.atan2(Math.sin(target - g.heading), Math.cos(target - g.heading));
+            g.heading += da * Math.min(1, dt * 6);
+          }
         }
       }
       if (g.state === 'return') {
@@ -346,7 +436,9 @@ export class Heist {
     const dropped = c.carrying;
     c.carrying = false;
     if (dropped) this.gems[this.realGem].gone = false;
-    this.emit('caught', { who: c.id, by, dropped });
+    let lost = 0;
+    for (const l of this.loot) if (l.gone && l.by === c.id) { l.gone = false; l.by = -1; lost += l.value; }
+    this.emit('caught', { who: c.id, by, dropped, lost });
   }
 
   // ---------------- Crew controls ----------------
@@ -499,6 +591,8 @@ export class Heist {
     const stars = 1 + (this.stats.caught === 0 ? 1 : 0) + (this.stats.wrongGrabs === 0 ? 1 : 0);
     this.result = {
       crewWins: true, kind: 'escaped', time: this.t, stars, caught: this.stats.caught, wrongGrabs: this.stats.wrongGrabs,
+      loot: this.chars.reduce((s, c) => s + this.bag(c), 0), lootFound: this.loot.filter((l) => l.gone).length,
+      coins: this.chars.reduce((s, c) => s + this.bag(c), 0) + stars * 10, // loot + 10 coins a star
       gadgets: this.gadgetsUsed.size, level: this.level.n, daily: this.daily, tricky: !this.easy, vents: this.vents, solved: false,
     };
     this.emit('over', this.result);

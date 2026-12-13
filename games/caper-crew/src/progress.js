@@ -1,6 +1,35 @@
 // Caper Crew progression: XP, levels, unlocks and badges. Saved on this
 // device only (localStorage), versioned, and safe if storage is blocked.
 
+import { GADGETS, MAX_SLOTS } from './levels.js';
+
+// ---------------- The Crew Shop ----------------
+// What the next step for a gadget costs: buy (level 0 -> 1) or upgrade (1 -> 2).
+export function nextCost(save, id) {
+  const g = GADGETS.find((x) => x.id === id);
+  const lv = save.gear[id] || 0;
+  return !g || lv >= 2 ? null : lv === 0 ? g.price : g.up;
+}
+// Buy or upgrade. A gadget you buy goes into a free slot by itself.
+export function buy(save, id) {
+  const cost = nextCost(save, id);
+  if (cost === null || save.coins < cost) return false;
+  save.coins -= cost;
+  save.gear[id] = (save.gear[id] || 0) + 1;
+  if (save.gear[id] === 1 && save.loadout.length < MAX_SLOTS) save.loadout.push(id);
+  return true;
+}
+// Bring it or leave it at home (at most 2). Returns false if both slots are full.
+export function toggleLoadout(save, id) {
+  if (!save.gear[id]) return false;
+  const i = save.loadout.indexOf(id);
+  if (i >= 0) { save.loadout.splice(i, 1); return true; }
+  if (save.loadout.length >= MAX_SLOTS) return false;
+  save.loadout.push(id);
+  return true;
+}
+export function gearFor(save) { return Object.fromEntries(save.loadout.filter((id) => save.gear[id]).map((id) => [id, save.gear[id]])); }
+
 export const XP = { play: 15, clue: 10, gadget: 10, escape: 50, firstTry: 25, noCatch: 20, solved: 40, challenge: 30 };
 
 // XP needed to go from level n to n+1 grows slowly so early levels come fast.
@@ -54,7 +83,7 @@ export function roundXp(h) {
 }
 
 const KEY = 'capercrew.save.v1';
-const DEFAULT = { v: 1, xp: 0, wins: 0, plays: 0, escapes: 0, best: null, campaign: {}, beat: false, solved: 0, bestScore: 0, daily: { key: '', done: [], played: false }, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy' } };
+const DEFAULT = { v: 1, coins: 0, gear: {}, loadout: [], xp: 0, wins: 0, plays: 0, escapes: 0, best: null, campaign: {}, beat: false, solved: 0, bestScore: 0, daily: { key: '', done: [], played: false }, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy' } };
 
 export function load(storage = safeStorage()) {
   try {
@@ -66,6 +95,11 @@ export function load(storage = safeStorage()) {
     out.xp = Math.max(0, Math.min(1e7, Math.floor(out.xp)));
     if (!out.campaign || typeof out.campaign !== 'object') out.campaign = {};
     if (!out.daily || typeof out.daily !== 'object' || !Array.isArray(out.daily.done)) out.daily = clone(DEFAULT.daily);
+    out.coins = Number.isFinite(out.coins) ? Math.max(0, Math.min(1e6, Math.floor(out.coins))) : 0;
+    const gear = {};
+    if (out.gear && typeof out.gear === 'object') for (const g of GADGETS) { const lv = Math.floor(out.gear[g.id]); if (lv >= 1) gear[g.id] = Math.min(2, lv); }
+    out.gear = gear;
+    out.loadout = Array.isArray(out.loadout) ? [...new Set(out.loadout)].filter((id) => gear[id]).slice(0, MAX_SLOTS) : [];
     return out;
   } catch { return clone(DEFAULT); }
 }

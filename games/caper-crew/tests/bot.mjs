@@ -3,8 +3,8 @@
 // keypad on double-lock heists), talks to the suspects, reads the clues
 // before grabbing, uses the follow command, and (when careful) backs away
 // from or waits for a patrolling guard instead of stepping into its light.
-import { DOORS, TERMINAL, VENTS, VAN, KEYPAD, findPath, sees } from '../src/world.js';
-import { SUSPECT_SPOTS } from '../src/levels.js';
+import { DOORS, TERMINAL, VENTS, VAN, KEYPAD, findPath, sees, free } from '../src/world.js';
+import { SUSPECT_SPOTS, DUCK } from '../src/levels.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -15,8 +15,19 @@ function wary(h, g, c) {
   const ang = Math.atan2(dx, dz) - g.heading;
   return (Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) < 0.9 || d < 2) && sees(g.x, g.z, c.x, c.z);
 }
+// Where a duck thrown this way would land (the same wall check as the game).
+function landing(p, heading) {
+  let x = p.x, z = p.z;
+  for (let d = 0.25; d <= DUCK.range; d += 0.25) {
+    const nx = p.x + Math.sin(heading) * d, nz = p.z + Math.cos(heading) * d;
+    if (!free(nx, nz, 0.2)) break;
+    x = nx; z = nz;
+  }
+  return { x, z };
+}
 function threatTo(h, c, secs) {
   for (const g of h.guards) {
+    if (g.state === 'investigate' && wary(h, g, c)) return g;
     if (g.state !== 'patrol') continue;
     const w = g.route[g.wi];
     const wx = w.x - g.x, wz = w.z - g.z, wd = Math.hypot(wx, wz) || 1;
@@ -28,7 +39,9 @@ function threatTo(h, c, secs) {
   return null;
 }
 
-export function bot(h, careful = true) {
+// opts.gadgets: use the gadgets the heist brought (smoke when chased, the duck
+// thrown over a guard that blocks the way); opts.greedy: detour for every loot piece.
+export function bot(h, careful = true, opts = {}) {
   let path = null, pi = 0, goal = null, step = 0;
   const go = (x, z, near = 0.6) => {
     const p = h.player;
@@ -52,6 +65,14 @@ export function bot(h, careful = true) {
     () => { as(2); if (dist(h.player, VENTS[3]) < 0.5 || dist(h.player, C[1]) < 4) return true; return go(VENTS[2].x, VENTS[2].z, 0.5) && h.crawl('lobby'); },
     () => go(C[1].x, C[1].z) && h.readClue(1),
     () => go(VENTS[3].x, VENTS[3].z, 0.5) && h.crawl('art'),
+    () => {
+      if (!opts.greedy) return true;
+      const left = h.loot.filter((l) => !l.gone && findPath(h.player.x, h.player.z, l.x, l.z));
+      if (!left.length) return true;
+      left.sort((a, b) => dist(a, h.player) - dist(b, h.player));
+      go(left[0].x, left[0].z, 0.3);
+      return false;
+    },
     () => { as(0); const c = h.candidates[0]; return go(G[c].x, G[c].z, 0.5) && h.grab(c) === 'real'; },
     () => { if (!h.followOn) h.toggleFollow(); return go(VAN.x + 0.6, VAN.z + 1.2, 0.5); },
     () => false,
@@ -70,15 +91,29 @@ export function bot(h, careful = true) {
     const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz);
     if (d < 0.25) { pi++; return { mx: 0, mz: 0 }; }
     const chased = h.guards.some((g) => g.state === 'chase' && g.target === p.id);
+    if (opts.gadgets && chased && h.uses.smoke > 0) h.useGadget('smoke');
     if (careful && !chased) {
       const threat = threatTo(h, p, 1.6);
+      if (threat && threat.state === 'patrol' && opts.gadgets && h.uses.duck > 0 && dist(threat, p) < 6.5) {
+        // like a person aiming: throw it where the guard can hear it but far from
+        // the rest of my route, so the guard walks off and stares away from me
+        const route = path.slice(pi, pi + 10);
+        let best = null, bs = -1;
+        for (let k = 0; k < 16; k++) {
+          const hd = (k / 16) * Math.PI * 2, l = landing(p, hd);
+          if (dist(l, threat) > DUCK.hear - 1) continue;
+          const sc = Math.min(dist(l, p), ...route.map((q) => dist(l, q)));
+          if (sc > bs) { bs = sc; best = hd; }
+        }
+        if (best !== null && bs > 3) { p.heading = best; h.useGadget('duck'); }
+      }
       if (threat) {
         const ax = p.x - threat.x, az = p.z - threat.z, ad = Math.hypot(ax, az) || 1;
         path = null;
         return { mx: ax / ad, mz: az / ad };
       }
       const ahead = { ...p, x: p.x + (dx / d) * 1.2, z: p.z + (dz / d) * 1.2, moving: true };
-      if (h.guards.some((g) => g.state === 'patrol' && wary(h, g, ahead))) return { mx: 0, mz: 0 };
+      if (h.guards.some((g) => (g.state === 'patrol' || g.state === 'investigate') && wary(h, g, ahead))) return { mx: 0, mz: 0 };
       // and never walk into the sweeping camera
       if (h.level.sweep && h.cameraOn && h.camSees(ahead)) return { mx: 0, mz: 0 };
     }

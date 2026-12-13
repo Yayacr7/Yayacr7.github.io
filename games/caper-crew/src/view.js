@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { GW, GH, ROOMS, PROPS, DOORS, LASERS, JAMMED, GEM_SPOTS, GALLERY_CAM, VAULT_CAM, CLUE_SPOTS, GALLERY_CLUE, KEYPAD, TERMINAL, VENTS, VAN, walk, roomOf } from './world.js';
-import { SUSPECTS } from './levels.js';
+import { SUSPECTS, LOOT_SPOTS, SMOKE } from './levels.js';
 
 const SKY_LOOKS = {
   sunset: { tint: 0xffffff, fog: 0xffb592, hemi: 0xfff0e0, ground: 0x7a6a9a, hemiI: 1.25, sun: 0xffd7a8, sunI: 1.9, disc: 0xfff0b0 },
@@ -410,6 +410,7 @@ export class View {
     this.carried = new THREE.Mesh(G.oct(0.3), new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap, emissive: 0x333333 }));
     this.carried.visible = false;
     this.scene.add(this.carried);
+    this.buildLoot(gradientMap);
     // doors (hidden once Pip picks them)
     this.doors = {};
     for (const d of DOORS) {
@@ -816,10 +817,89 @@ export class View {
       alert.scale.set(1.2, 1.2, 1);
       alert.position.y = 2.6;
       alert.visible = false;
-      group.add(body, eye, siren, cone, alert);
+      const ask = labelSprite('?', '#ffd23f', 1.4);
+      ask.scale.set(1.1, 1.1, 1);
+      ask.position.y = 2.6;
+      ask.visible = false;
+      group.add(body, eye, siren, cone, alert, ask);
       this.scene.add(group);
-      return { group, eye, siren, cone, alert };
+      return { group, eye, siren, cone, alert, ask };
     });
+  }
+
+  // ---------- loot, ducks and smoke (the depth layer) ----------
+  buildLoot(gradientMap) {
+    const shapes = {
+      coins: () => { const p = []; for (let i = 0; i < 3; i++) put(p, G.cyl(0.2, 0.2, 0.07, 18), 0xffc93a, (i - 1) * 0.12, 0.05 + i * 0.075, 0); put(p, G.cyl(0.2, 0.2, 0.07, 18), 0xffe27a, 0.05, 0.28, 0.02); return p; },
+      pearl: () => { const p = []; put(p, G.rbox(0.5, 0.12, 0.5, 0.05), 0xff6fa8, 0, 0.06, 0); put(p, G.sph(0.19, 18, 12), 0xfdf6ff, 0, 0.3, 0); return p; },
+      statue: () => { const p = []; put(p, G.rbox(0.36, 0.12, 0.36, 0.04), 0xa8754a, 0, 0.06, 0); put(p, G.cyl(0.1, 0.14, 0.32, 12), 0xffc93a, 0, 0.28, 0); put(p, G.sph(0.11, 14, 10), 0xffc93a, 0, 0.52, 0); return p; },
+    };
+    const mats = {};
+    this.lootMeshes = LOOT_SPOTS.map((sp) => {
+      const m = new THREE.Mesh(mergeGeometries(shapes[sp.kind]()), mats.toon || (mats.toon = addFade(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap, emissive: 0x3a2a00 }))));
+      m.position.set(sp.x, 0, sp.z);
+      m.castShadow = true;
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex || (this.glowTex = glowTexture()), color: 0xffd23f, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+      glow.scale.set(1.3, 1.3, 1);
+      glow.position.y = 0.35;
+      m.add(glow);
+      m.visible = false;
+      this.scene.add(m);
+      return m;
+    });
+    // ducks and smoke clouds come from small pools
+    const dk = [];
+    put(dk, G.sph(0.26, 16, 12), 0xffd23f, 0, 0.26, 0);
+    put(dk, G.sph(0.17, 14, 10), 0xffd23f, 0, 0.55, 0.15);
+    put(dk, G.cone(0.08, 0.18, 10), 0xff8a3d, 0, 0.53, 0.34, { rx: Math.PI / 2 });
+    put(dk, G.sph(0.035, 8, 6), 0x241a36, 0.08, 0.6, 0.27); put(dk, G.sph(0.035, 8, 6), 0x241a36, -0.08, 0.6, 0.27);
+    const duckGeo = mergeGeometries(dk);
+    this.ducks = [0, 1].map(() => { const m = new THREE.Mesh(duckGeo, this.toonMat); m.castShadow = true; m.visible = false; this.scene.add(m); return m; });
+    const puffGeo = new THREE.SphereGeometry(1, 14, 10);
+    this.smokes = [0, 1].map(() => {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshToonMaterial({ color: 0xb98cff, gradientMap, transparent: true, opacity: 0.8, depthWrite: false });
+      for (let i = 0; i < 7; i++) {
+        const b = new THREE.Mesh(puffGeo, mat);
+        const a = (i / 7) * Math.PI * 2, r = i ? 1.3 : 0;
+        b.position.set(Math.sin(a) * r, 0.9 + (i % 3) * 0.35, Math.cos(a) * r);
+        b.userData.base = 0.9 + (i % 2) * 0.35;
+        g.add(b);
+      }
+      g.userData.mat = mat;
+      g.visible = false;
+      this.scene.add(g);
+      return g;
+    });
+  }
+  // the heist's 6 loot pieces (the rest of the spots stay hidden)
+  showLoot(loot) {
+    const on = new Set(loot.filter((l) => !l.gone).map((l) => l.i));
+    this.lootMeshes.forEach((m, i) => { m.visible = on.has(i); });
+  }
+  lootTaken(i) { if (this.lootMeshes[i]) this.lootMeshes[i].visible = false; }
+  lootBack(loot) { this.showLoot(loot); }
+  addDuck(x, z) {}
+  addSmoke(x, z) {}
+  drawGadgets(h) {
+    const t = this.time;
+    this.ducks.forEach((m, i) => {
+      const d = h && h.ducks[i];
+      m.visible = !!d;
+      if (d) { m.position.set(d.x, Math.abs(Math.sin(t * 8)) * 0.12, d.z); m.rotation.y = t * 2; m.scale.setScalar(1 + Math.sin(t * 16) * 0.05); }
+    });
+    this.smokes.forEach((g, i) => {
+      const m = h && h.smokes[i];
+      g.visible = !!m;
+      if (!m) return;
+      g.position.set(m.x, 0, m.z);
+      const k = m.r / 2.6;
+      const life = m.t; // seconds left
+      g.scale.setScalar(k * Math.min(1, (SMOKE.time - life) * 4 + 0.3));
+      g.userData.mat.opacity = Math.min(0.82, life * 0.6);
+      g.children.forEach((b, j) => { b.position.y = b.userData.base + Math.sin(t * 1.3 + j) * 0.15; b.scale.setScalar(1.15 + Math.sin(t * 0.9 + j * 1.7) * 0.12); });
+    });
+    if (h) this.lootMeshes.forEach((m, i) => { if (m.visible) { m.rotation.y = t * 1.2 + i; m.position.y = 0.05 + Math.sin(t * 2.4 + i) * 0.05; } });
   }
 
   // ---------- frame ----------
@@ -863,6 +943,7 @@ export class View {
     this.galleryClue.visible = !!(h && h.clueSpots[0] === GALLERY_CLUE);
     this.vaultClue.visible = !this.galleryClue.visible;
     this.setSky(h ? h.level.sky : 'sunset');
+    this.showLoot(h ? h.loot : []);
     this.setSuspects(h ? h.suspects : []);
   }
 
@@ -898,6 +979,7 @@ export class View {
     this.time += dt;
     const t = this.time;
     if (h) this.drawCrew(h, dt, opts);
+    this.drawGadgets(h);
     this.gems.forEach((v, i) => {
       const gone = h ? h.gems[i].gone : false;
       v.gem.visible = !gone;
@@ -1065,7 +1147,9 @@ export class View {
       const k = h.sight();
       v.cone.scale.set(k / 6.5, k / 6.5, k / 6.5);
       v.cone.position.z = 3.35 * (k / 6.5);
-      v.alert.visible = gd.alert > 0 || chasing;
+      v.alert.visible = (gd.alert > 0 || chasing) && gd.state !== 'investigate';
+      v.ask.visible = gd.state === 'investigate';
+      if (v.ask.visible) v.ask.position.y = 2.6 + Math.sin(this.time * 6) * 0.12;
       if (v.alert.visible) v.alert.position.y = 2.6 + Math.sin(this.time * 10) * 0.1;
     });
   }

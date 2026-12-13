@@ -4,7 +4,7 @@ import { og } from '@opengamehq/sdk';
 import manifest from '../opengame.json';
 import { Heist, COLORS, HATS, HAT_NAMES, VAN_R } from './crew.js';
 import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, KEYPAD } from './world.js';
-import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, heistScore } from './levels.js';
+import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, heistScore, GADGETS, MAX_SLOTS, LOOT_NAMES } from './levels.js';
 import { View } from './view.js';
 import { Sound } from './audio.js';
 import { openMinigame } from './minigames.js';
@@ -136,6 +136,7 @@ function renderPlay() {
   $('diff-note').textContent = diff === 'easy'
     ? 'Easy: slower guards that see less. Crewmates who stand still are hidden.'
     : 'Tricky: faster guards that see further, and they spot anyone in their light, even crewmates waiting.';
+  renderLoadout();
   const list = $('heist-list'); list.innerHTML = '';
   for (const L of LEVELS) {
     const b = document.createElement('button');
@@ -167,13 +168,96 @@ function renderPlay() {
   $('btn-daily').onclick = () => { sound.unlock(); sound.play('click'); startHeist(diff, dl.n, true); };
 }
 
+// ---------------- Crew Shop and loadout ----------------
+const GNAME = Object.fromEntries(GADGETS.map((g) => [g.id, g.name]));
+function renderLoadout() {
+  const bring = save.loadout.map((id) => GNAME[id] + (save.gear[id] > 1 ? ' II' : ''));
+  $('loadout-text').textContent = `Gadgets: ${bring.length ? bring.join(' + ') : 'none yet'} · ${save.coins} coins`;
+}
+function renderShop() {
+  $('shop-coins').textContent = save.coins;
+  const list = $('shop-list'); list.innerHTML = '';
+  for (const g of GADGETS) {
+    const lv = save.gear[g.id] || 0, cost = P.nextCost(save, g.id), on = save.loadout.includes(g.id);
+    const d = document.createElement('div');
+    d.className = 'gadget' + (on ? ' on' : '');
+    d.innerHTML = `<b></b><p></p><span class="lv"></span><button class="buy" type="button"></button><button class="bring" type="button"></button>`;
+    d.querySelector('b').textContent = g.name + (g.active ? '' : ' (always on)');
+    d.querySelector('p').textContent = lv >= 1 ? `${g.what} Upgrade: ${g.lv2}` : g.what;
+    d.querySelector('.lv').textContent = lv === 0 ? 'Not owned yet' : lv === 1 ? 'Owned' : 'Owned · upgraded (max)';
+    const b = d.querySelector('.buy');
+    b.textContent = cost === null ? 'Maxed' : `${lv === 0 ? 'Buy' : 'Upgrade'} · ${cost} coins`;
+    b.disabled = cost === null || save.coins < cost;
+    b.dataset.id = g.id;
+    b.onclick = () => { if (P.buy(save, g.id)) { P.save(save); sound.play('levelup'); toast(`${lv === 0 ? 'Bought' : 'Upgraded'}: ${g.name}!`, 'green', 1.8); renderShop(); } };
+    const t = d.querySelector('.bring');
+    t.hidden = lv === 0;
+    t.dataset.id = g.id;
+    t.setAttribute('aria-pressed', on);
+    t.textContent = on ? 'Bringing it ✓' : 'Leave at home';
+    t.onclick = () => {
+      if (!P.toggleLoadout(save, g.id)) { toast(`You can bring ${MAX_SLOTS} gadgets. Leave one at home first.`, '', 2.2); return; }
+      P.save(save); sound.play('click'); renderShop();
+    };
+    list.append(d);
+  }
+}
+$('btn-shop').onclick = () => { sound.unlock(); sound.play('click'); renderShop(); show('shop'); };
+$('btn-shop-back').onclick = () => { sound.play('click'); renderPlay(); show('play'); };
+
+function buildGearBar() {
+  const h = app.h, bar = $('gear-bar');
+  bar.innerHTML = '';
+  let k = 0;
+  for (const id of Object.keys(h.gear)) {
+    const g = GADGETS.find((x) => x.id === id);
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.id = id;
+    if (g.active) {
+      const key = ['G', 'H'][k++];
+      b.dataset.key = key;
+      b.innerHTML = `<span class="key">${key}</span><span class="name"></span><span class="n"></span>`;
+      b.querySelector('.name').textContent = g.name;
+      b.onclick = () => useGadget(id);
+    } else {
+      b.className = 'pas'; b.disabled = false;
+      b.innerHTML = '<span class="name"></span>';
+      b.querySelector('.name').textContent = g.name + ' on';
+      b.tabIndex = -1;
+    }
+    bar.append(b);
+  }
+  updateGearBar();
+}
+function updateGearBar() {
+  const h = app.h;
+  if (!h) return;
+  for (const b of document.querySelectorAll('#gear-bar button[data-key]')) {
+    const n = h.uses[b.dataset.id] || 0;
+    b.querySelector('.n').textContent = `×${n}`;
+    b.disabled = n <= 0;
+    b.setAttribute('aria-label', `${GNAME[b.dataset.id]}: ${n} left, key ${b.dataset.key}`);
+  }
+}
+function useGadget(id) {
+  const h = app.h;
+  if (app.mode !== 'play' || !h) return;
+  sound.unlock();
+  if (!h.useGadget(id)) { toast(`No ${GNAME[id]} left this heist.`, '', 1.6); return; }
+  handleEvents();
+}
+function gadgetKey(key) {
+  const b = document.querySelector(`#gear-bar button[data-key="${key}"]`);
+  if (b) useGadget(b.dataset.id);
+}
+
 function startHeist(diff, level = 1, daily = false) {
   save.settings.difficulty = diff;
   P.save(save);
   // ?seed=N replays the same heist (same gems and clues) for sharing and testing
   const qs = new URLSearchParams(location.search).get('seed');
   const seed = daily ? dailySeed(dayKey()) : qs && /^\d{1,9}$/.test(qs) ? +qs : undefined;
-  const h = new Heist({ difficulty: diff, color: save.color, hat: save.hat, seed, level, daily });
+  const h = new Heist({ difficulty: diff, color: save.color, hat: save.hat, seed, level, daily, gear: P.gearFor(save) });
   app.last = { diff, level, daily };
   app.h = h;
   view.setCrew(h.chars);
@@ -181,6 +265,7 @@ function startHeist(diff, level = 1, daily = false) {
   view.setHeist(h);
   view.yaw = 0;
   buildCrewBar();
+  buildGearBar();
   renderGoal();
   setFollowButton();
   track('heist_start', { difficulty: diff, level });
@@ -447,6 +532,8 @@ function showOver(res) {
   const firstBeat = res.level === 5 && !save.beat;
   save.campaign[res.level] = Math.max(save.campaign[res.level] || 0, res.stars);
   if (firstBeat) save.beat = true;
+  save.coins = (save.coins || 0) + (res.coins || 0);
+  app.lastCoins = res.coins || 0;
   const score = heistScore(res);
   save.bestScore = Math.max(save.bestScore || 0, score);
   save.xp += total;
@@ -466,6 +553,7 @@ function showOver(res) {
   notes.push(res.wrongGrabs ? `${res.wrongGrabs} candy gem${res.wrongGrabs > 1 ? 's' : ''} grabbed by mistake` : 'Real gem on the first try');
   notes.push(res.caught ? `${res.caught} catch${res.caught > 1 ? 'es' : ''} by guards or the camera` : 'nobody got caught');
   $('over-text').textContent = `${res.daily ? 'Daily heist' : 'Heist ' + res.level}: ${h.level.name}. Time ${m}:${sec}. ${notes.join(', ')}.${newBest ? ' New best!' : ''}`;
+  $('over-coins').textContent = `Coins: +${res.coins || 0} (loot ${res.loot || 0} from ${res.lootFound || 0} of ${h.loot.length} pieces, plus ${res.stars * 10} for your stars). You have ${save.coins}. Spend them in the Crew Shop.`;
   $('over-case').textContent = h.accused < 0 ? 'Case: you did not name the swapper.' : res.solved ? 'Case: closed! You named the gem swapper.' : 'Case: wrong person named this time.';
   const nextOpen = res.level < 5 && !res.daily;
   $('btn-again').textContent = nextOpen ? `Next heist (${res.level + 1})` : 'Play again';
@@ -575,12 +663,27 @@ function handleEvents() {
         markCrew();
         break;
       }
+      case 'loot': {
+        const c = h.chars[e.who];
+        sound.play('pop');
+        view.spark(c.x, 1.0, c.z, 0xffd23f, 22, 2.6, 0.9);
+        view.lootTaken(e.i);
+        toast(`${c.name} grabbed ${LOOT_NAMES[e.kind]}: +${e.value} coins${e.value >= 25 ? ' (risky spot!)' : ''}. Get away to keep it.`, 'gold', 2.2);
+        break;
+      }
+      case 'gadget': {
+        updateGearBar();
+        if (e.id === 'duck') { sound.play('pop'); view.addDuck(e.x, e.z); toast(e.lured ? `Squeak! ${e.lured} guard${e.lured > 1 ? 's' : ''} went to stare at the duck.` : 'Squeak! No guard was close enough to hear it.', e.lured ? 'green' : '', 2); }
+        else { sound.play('swipe'); view.addSmoke(e.x, e.z); toast('Poof! Guards cannot see into or through the smoke.', 'green', 2); }
+        break;
+      }
       case 'spotted': sound.play('spotted'); toast(`A guard spotted ${nameOf(e.who)}! Run!`, 'red', 1.8); break;
       case 'caught': {
         sound.play('caught'); flash(0.45);
         const who = nameOf(e.who);
         const why = e.by === 'camera' ? `The gem camera saw ${who}! Byte should hack the Security computer first.` : `Caught! ${who} was sent back to the van.`;
-        toast(why + (e.dropped ? ' The gem went back on its stand.' : ''), 'red', 3.6);
+        toast(why + (e.dropped ? ' The gem went back on its stand.' : '') + (e.lost ? ` They dropped ${e.lost} coins of loot.` : ''), 'red', 3.6);
+        view.lootBack(h.loot);
         if (e.who === h.active) view.camSnap = true;
         markCrew();
         break;
@@ -647,6 +750,9 @@ function updateHud(dt) {
     const missing = h.chars.filter((c) => Math.hypot(c.x - VAN.x, c.z - VAN.z) >= VAN_R).map((c) => c.name);
     status = missing.length ? `To the van! Still missing: ${missing.join(', ')}` : '';
   }
+  const bag = h.chars.reduce((s, c) => s + h.bag(c), 0);
+  $('loot-box').hidden = !bag;
+  if (bag) $('loot-box').textContent = `Loot: ${bag} coins`;
   $('status-box').hidden = !status;
   $('status-box').textContent = status;
   near = h.nearby();
@@ -770,12 +876,15 @@ function pollPad(dt) {
   const edge = (i) => { const p = pressed(i), was = padPrev[i]; padPrev[i] = p; return p && !was; };
   if (edge(0)) { if (app.mode === 'play') doAction(); else if (app.mode === 'cut') endCut(); else { const f = document.activeElement; if (f && f.click && f !== document.body) f.click(); } }
   if (edge(9)) { if (app.mode === 'play') openPause(); else if (app.mode === 'paused') resume(); }
-  if (edge(1) && app.mode === 'paused') resume();
+  const b1 = edge(1); // read once: edge() remembers the button
+  if (b1 && app.mode === 'paused') resume();
   if (edge(12) || edge(13)) moveFocus(edge(13) || pressed(13) ? 1 : -1);
   if (app.mode === 'play' && app.h) {
     if (edge(4)) { app.h.cycle(-1); handleEvents(); }
     if (edge(5)) { app.h.cycle(1); handleEvents(); }
     if (edge(3)) { app.h.toggleFollow(); handleEvents(); }
+    if (edge(2)) gadgetKey('G');
+    if (b1) gadgetKey('H');
   }
 }
 function moveFocus(d) {
@@ -796,6 +905,7 @@ window.addEventListener('keydown', (e) => {
     if (!e.repeat && (k === 'Digit1' || k === 'Digit2' || k === 'Digit3')) { app.h.switchTo(+k.slice(5) - 1); handleEvents(); return; }
     if (!e.repeat && k === 'Tab') { app.h.cycle(e.shiftKey ? -1 : 1); handleEvents(); return; }
     if (!e.repeat && k === 'KeyF') { app.h.toggleFollow(); handleEvents(); return; }
+    if (!e.repeat && (k === 'KeyG' || k === 'KeyH')) { gadgetKey(k.slice(3)); return; }
     if (k === 'Escape' || k === 'KeyP') { openPause(); return; }
   } else if (app.mode === 'paused' && (k === 'Escape' || k === 'KeyP')) { resume(); return; }
   else if (app.mode === 'cut' && (k === 'Escape' || k === 'Enter' || k === 'Space')) { e.preventDefault(); endCut(); return; }
@@ -980,6 +1090,7 @@ window.__capercrew = {
   // for tests: open one mini-game on its own and report whether it was won
   openMinigameForTest(game) { app.mgTest = null; openMinigame({ name: 'Test', game }, { sound, reduced: reduced() }).then((ok) => { app.mgTest = ok; }); },
   get mgTest() { return app.mgTest; },
+  get depth() { const h = app.h; return { coins: save.coins, gear: { ...save.gear }, loadout: save.loadout.slice(), uses: h ? { ...h.uses } : {}, loot: h ? h.loot.map((l) => ({ i: l.i, x: l.x, z: l.z, value: l.value, gone: l.gone })) : [], bag: h ? h.chars.reduce((s, c) => s + h.bag(c), 0) : 0, ducks: h ? h.ducks.length : 0, smokes: h ? h.smokes.length : 0, lastCoins: app.lastCoins }; },
   calmGuards(on = true) { if (app.h) app.h.testCalm = !!on; },
   get guards() { return app.h ? { calm: !!app.h.testCalm, sight: app.h.sight(), list: app.h.guards.map((g) => ({ x: g.x, z: g.z, heading: g.heading, state: g.state })) } : null; },
   get goal() { return app.goal ? app.goal.text : ''; },

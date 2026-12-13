@@ -393,6 +393,11 @@ async function solveMinigame(page) {
   const res = await cc(page, 'result');
   check('the crew got away with the gem', res && res.crewWins && res.gadgets === 3, JSON.stringify(res));
   check('end screen shows stars and the time', /★/.test(await page.textContent('#over-title')) && /Time \d+:\d\d/.test(await page.textContent('#over-text')));
+  {
+    const coinsText = await page.textContent('#over-coins');
+    const dep = await cc(page, 'depth');
+    check('the end screen pays coins and they are saved', /Coins: \+\d+/.test(coinsText) && dep.lastCoins > 0 && dep.coins >= dep.lastCoins, coinsText);
+  }
   const xpLines = await page.$$eval('#over-xp li', (l) => l.length);
   check('end screen lists the XP earned', xpLines >= 4, String(xpLines));
   const sv = await cc(page, 'save');
@@ -508,6 +513,57 @@ for (const [w, h] of [[1920, 1080], [1536, 864], [1366, 768], [1280, 720], [2560
   const ok = await page.waitForFunction(() => window.__capercrew && window.__capercrew.mode === 'title', null, { timeout: 60000 }).then(() => true).catch(() => false);
   check('blocked storage: the game still opens', ok);
   check('blocked storage: no errors', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+// ================= 6. Loot, the Crew Shop and gadgets =================
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  await ctx.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('capercrew.save.v1', JSON.stringify({ v: 1, xp: 0, coins: 300, seenIntro: true, seenIntro2: true })); } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(BASE);
+  await page.waitForFunction(() => window.__capercrew && window.__capercrew.mode === 'title', null, { timeout: 60000 });
+  await page.click('#btn-play');
+  check('shop: the heist list says which gadgets you bring and your coins', (await page.textContent('#loadout-text')).includes('none yet · 300 coins'));
+  await page.click('#btn-shop');
+  check('shop: 3 gadgets for sale', (await page.$$('#shop-list .gadget')).length === 3);
+  await page.click('#shop-list .buy[data-id="duck"]');
+  await page.click('#shop-list .buy[data-id="smoke"]');
+  const d1 = await cc(page, 'depth');
+  check('shop: buying takes the coins and fills both slots', d1.coins === 140 && d1.loadout.join() === 'duck,smoke', JSON.stringify(d1));
+  check('shop: Sneaky Socks is too dear for 140 coins', await page.isDisabled('#shop-list .buy[data-id="socks"]'));
+  await page.screenshot({ path: SHOTS + 'shop.png' });
+  await page.click('#btn-shop-back');
+  check('shop: the heist list shows the loadout', (await page.textContent('#loadout-text')).includes('Decoy Duck + Smoke Puff'));
+  await page.click('.diff[data-diff=easy]'); await page.click('.heist[data-level="1"]');
+  await sleep(400);
+  for (let i = 0; i < 12 && (await cc(page, 'mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(150); }
+  check('gadgets: the heist starts with 2 gadget buttons (G and H)', (await page.$$eval('#gear-bar button[data-key]', (b) => b.map((x) => x.dataset.key).join())) === 'G,H');
+  // walk to the nearest loot piece (guards calmed: stealth is checked in the rules tests)
+  await cc(page, 'calmGuards(true)');
+  const p0 = await cc(page, 'player');
+  const piece = (await cc(page, 'depth')).loot.filter((l) => findPath(p0.x, p0.z, l.x, l.z)).sort((a, b) => Math.hypot(a.x - p0.x, a.z - p0.z) - Math.hypot(b.x - p0.x, b.z - p0.z))[0];
+  const got = await walkTo(page, piece.x, piece.z, 0.4);
+  await sleep(300);
+  const d2 = await cc(page, 'depth');
+  check('loot: walking over a piece picks it up and the HUD shows it', got === 'arrived' && d2.bag === piece.value && (await page.isVisible('#loot-box')), `${got} ${d2.bag}`);
+  await cc(page, 'calmGuards(false)');
+  await page.keyboard.press('KeyG');
+  await sleep(250);
+  const d3 = await cc(page, 'depth');
+  check('gadgets: G throws the duck and uses it up', d3.ducks === 1 && d3.uses.duck === 0 && (await page.isDisabled('#gear-bar button[data-key="G"]')));
+  await page.keyboard.press('KeyH');
+  await sleep(400);
+  const d4 = await cc(page, 'depth');
+  check('gadgets: H pops the smoke', d4.smokes === 1 && d4.uses.smoke === 0);
+  await page.screenshot({ path: SHOTS + 'gadgets.png' });
+  await page.keyboard.press('KeyG');
+  await sleep(200);
+  check('gadgets: pressing an empty gadget does nothing bad', (await cc(page, 'depth')).ducks === 1 && (await cc(page, 'mode')) === 'play');
+  check('shop and gadgets: no errors', errors.length === 0, errors.join(' | '));
   await ctx.close();
 }
 

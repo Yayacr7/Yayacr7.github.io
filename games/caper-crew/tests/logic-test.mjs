@@ -157,6 +157,131 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   }
 }
 
+
+// ---------- Depth: loot, gadgets and the Crew Shop ----------
+{
+  const { GADGETS, LOOT_SPOTS, makeLoot } = await import('../src/levels.js');
+  const W = await import('../src/world.js');
+  // every loot spot is open floor someone can stand on
+  check('every loot spot is open floor', LOOT_SPOTS.every((s) => W.free(s.x, s.z)));
+  // each heist has 6 pieces, at least 2 of them in risky spots (25 coins)
+  for (const L of LEVELS) {
+    const h = new Heist({ seed: 11, level: L.n });
+    check(`heist ${L.n}: 6 loot pieces with at least 2 risky ones`, h.loot.length === 6 && h.loot.filter((l) => l.value === 25).length >= 2);
+  }
+  check('the same seed gives the same loot (the daily heist is fair)', JSON.stringify(new Heist({ seed: 5, level: 2 }).loot) === JSON.stringify(new Heist({ seed: 5, level: 2 }).loot));
+
+  // walking over loot picks it up; being caught drops it back; escaping banks it
+  {
+    const h = new Heist({ seed: 3, level: 1 });
+    const l = h.loot[0], p = h.player;
+    p.x = l.x; p.z = l.z; h.update(1 / 60);
+    check('walking over loot picks it up', l.gone && h.bag(p) === l.value);
+    h.catchKid(p, 'guard');
+    check('a caught kid drops their loot back on its spot', !l.gone && h.bag(p) === 0);
+    const ev = h.takeEvents().find((e) => e.type === 'caught');
+    check('the catch message knows how much loot was dropped', ev && ev.lost === l.value);
+  }
+
+  // smoke: a guard looking straight at a kid stops seeing them
+  {
+    const h = new Heist({ seed: 3, level: 1, gear: { smoke: 1 } });
+    const g = h.guards[0], p = h.player;
+    g.x = 10; g.z = 16.5; g.heading = Math.PI / 2; // looking east along the hallway
+    p.x = 13; p.z = 16.5;
+    check('without smoke the guard sees the kid 3 m in front', h.spots(g, p));
+    check('smoke can be used once (level 1)', h.useGadget('smoke') && !h.useGadget('smoke'));
+    check('inside the smoke the kid is hidden', !h.spots(g, p));
+    p.x = 16.5; // behind the cloud
+    h.smokes[0].x = 13;
+    check('behind the smoke the kid is hidden too', !h.spots(g, p));
+    for (let i = 0; i < 7 * 30; i++) h.update(1 / 30); // the smoke fades after 6 s
+    g.x = 10; g.z = 16.5; g.heading = Math.PI / 2; g.state = 'patrol'; g.cool = 0;
+    p.x = 13; p.z = 16.5;
+    check('when the smoke fades the guard sees again', h.smokes.length === 0 && h.spots(g, p));
+  }
+
+  // duck: a guard who hears it walks over and stares at it, not at the kid behind it
+  {
+    const h = new Heist({ seed: 3, level: 1, gear: { duck: 2 } });
+    h.testCalm = false;
+    const g = h.guards[0], p = h.player;
+    g.x = 12; g.z = 16.5; g.heading = Math.PI / 2; g.state = 'patrol';
+    p.x = 8; p.z = 16.5; p.heading = Math.PI / 2; // facing the guard, throwing east past it
+    check('the duck is thrown and counts down (2 at level 2)', h.useGadget('duck') && h.uses.duck === 1);
+    check('a guard in earshot goes to look at the duck', g.state === 'investigate');
+    for (let i = 0; i < 120; i++) h.update(1 / 30); // 4 s
+    const d = h.ducks[0];
+    check('the guard ends up next to the duck', Math.hypot(g.x - d.x, g.z - d.z) < 2);
+    const away = Math.abs(Math.atan2(Math.sin(Math.atan2(d.x - g.x, d.z - g.z) - g.heading), Math.cos(Math.atan2(d.x - g.x, d.z - g.z) - g.heading)));
+    check('the guard stares at the duck', away < 0.3);
+    p.x = g.x - 3.5; p.z = g.z; // right behind the guard
+    check('a kid behind a duck-staring guard is not seen', !h.spots(g, p));
+    for (let i = 0; i < 150; i++) h.update(1 / 30); // the duck stops squeaking after 7 s
+    check('after the duck the guard goes back to its route', g.state === 'return' || g.state === 'patrol');
+  }
+
+  // socks: guards spot the crew from closer
+  {
+    const a = new Heist({ seed: 3, level: 1 }), b = new Heist({ seed: 3, level: 1, gear: { socks: 1 } }), c2 = new Heist({ seed: 3, level: 1, gear: { socks: 2 } });
+    check('socks cut the guards\' sight by 1 m, upgraded by 1.6 m', Math.abs(a.sight() - b.sight() - 1) < 1e-9 && Math.abs(a.sight() - c2.sight() - 1.6) < 1e-9);
+  }
+  check('at most 2 gadgets come into a heist', Object.keys(new Heist({ seed: 1, gear: { duck: 1, smoke: 1, socks: 1 } }).gear).length === 2);
+  check('a gadget you do not own does nothing', !new Heist({ seed: 1 }).useGadget('duck'));
+
+  // the shop: the first heist's coins buy the first gadget, and you cannot overspend
+  {
+    const s0 = P.load(null);
+    check('a new save has 0 coins and no gadgets', s0.coins === 0 && !Object.keys(s0.gear).length);
+    const cheapest = Math.min(...GADGETS.map((g) => g.price));
+    check('the cheapest gadget costs no more than a 3-star heist with 2 loot pieces (30 + 20)', cheapest <= 50);
+    s0.coins = 49;
+    check('you cannot buy with too few coins', !P.buy(s0, 'duck') && s0.coins === 49);
+    s0.coins = 400;
+    check('buying puts the gadget in a free slot', P.buy(s0, 'duck') && s0.loadout.includes('duck') && s0.coins === 350);
+    check('upgrade then maxed', P.buy(s0, 'duck') && s0.gear.duck === 2 && P.nextCost(s0, 'duck') === null && !P.buy(s0, 'duck'));
+    s0.coins += 600;
+    check('buying more gadgets', P.buy(s0, 'smoke') && P.buy(s0, 'socks'));
+    check('only 2 gadgets can be brought', s0.loadout.length === 2 && !P.toggleLoadout(s0, 'socks'));
+    P.toggleLoadout(s0, 'duck');
+    check('leave one at home, then bring another', P.toggleLoadout(s0, 'socks') && s0.loadout.join() === 'smoke,socks');
+    const mem = { v: null, getItem() { return this.v; }, setItem(k, v) { this.v = v; } };
+    P.save(s0, mem);
+    const back = P.load(mem);
+    check('coins, gadgets and loadout survive a reload', back.coins === s0.coins && back.gear.duck === 2 && back.loadout.join() === 'smoke,socks');
+    mem.v = JSON.stringify({ xp: 10, coins: -5, gear: { duck: 9, laser: 3 }, loadout: ['laser', 'duck', 'duck', 'smoke'] });
+    const bad = P.load(mem);
+    check('a damaged save is cleaned (no negative coins, unknown or unowned gadgets)', bad.coins === 0 && bad.gear.duck === 2 && !bad.gear.laser && bad.loadout.join() === 'duck');
+  }
+
+  // escaping pays loot + 10 coins a star
+  {
+    const h = new Heist({ seed: 9, level: 1 });
+    const think = bot(h);
+    for (let i = 0; i < 30 * 900 && h.phase === 'play'; i++) h.update(1 / 30, think());
+    check('an escape pays loot plus 10 coins a star', h.result && h.result.coins === h.result.loot + h.result.stars * 10);
+  }
+
+  // whole heists: the gadgets change how a heist goes (fewer catches), and greed is a risk
+  {
+    const run = (gear, bo) => {
+      let caught = 0, loot = 0;
+      for (let s = 1; s <= 16; s++) {
+        const h = new Heist({ seed: s * 7919, level: 2, difficulty: 'normal', gear });
+        const think = bot(h, true, bo);
+        for (let i = 0; i < 30 * 900 && h.phase === 'play'; i++) h.update(1 / 30, think());
+        caught += h.stats.caught; loot += h.result ? h.result.loot : 0;
+      }
+      return { caught, loot };
+    };
+    const none = run({}, {}), duck = run({ duck: 2 }, { gadgets: true }), smoke = run({ smoke: 2 }, { gadgets: true }), greedy = run({}, { greedy: true });
+    console.log(`   16 Tricky heists (bot): no gadgets ${none.caught} catches, duck ${duck.caught}, smoke ${smoke.caught}; greedy loot ${greedy.loot} coins with ${greedy.caught} catches vs ${none.loot} coins with ${none.caught}`);
+    check('the duck cuts catches in whole heists', duck.caught < none.caught);
+    check('the smoke cuts catches in whole heists', smoke.caught < none.caught);
+    check('going after all the loot earns more but gets you caught more', greedy.loot > none.loot && greedy.caught > none.caught);
+  }
+}
+
 // ---------- 7. Whole heists with a simulated player (tests/bot.mjs) ----------
 {
   const catchesBy = {};
