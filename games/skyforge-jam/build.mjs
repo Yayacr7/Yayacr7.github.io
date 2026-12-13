@@ -15,7 +15,11 @@ import { createRequire } from 'module';
 const esbuild = createRequire(import.meta.url)(process.env.ESBUILD || 'esbuild');
 
 const ROOT = new URL('../../', import.meta.url).pathname;
-const OUT = new URL('./dist/', import.meta.url).pathname;
+/* two editions: the OpenGame jam copy (dist/) and, with --site, Skyforge Supers
+   on the website at /supers/ (all modes kept, including online play) */
+const SITE = process.argv.includes('--site');
+const HERE = new URL('./', import.meta.url).pathname;
+const OUT = SITE ? ROOT + 'supers/' : HERE + 'dist/';
 let s = readFileSync(ROOT + 'index.html', 'utf8');
 const original = s;
 
@@ -54,7 +58,7 @@ function heroSrc(R) {
     const o = { name, suit, suitLo: dark(suit), trim, trimLo: dark(trim), boot: dark(acc), hair,
       skin: sk[0], skinLo: sk[1] };
     if (i) o.cost = COSTS[i];
-    if (R.as === 'superman' || R.as === 'batman') { o.cape = acc; o.capeLo = dark(acc); }
+    if (R.as === 'superman' || R.as === 'batman' || R.cape) { o.cape = acc; o.capeLo = dark(acc); }
     return 'SK(' + J(o) + ')';
   });
   const extra = R.bracers ? ',bracers:true' : '';
@@ -95,12 +99,12 @@ for (const [from, [id, name]] of Object.entries(ARENA)) {
 /* ---------- page text ---------- */
 {
   const [a, b] = between('<p class="sub">Three hundred and thirty-two characters', '</p>');
-  s = s.slice(0, a) + '<p class="sub">Twenty-five original champions battle on a platform four miles above the clouds, all in boxing gloves. Every win pays experience, every third win is a free level, and missions pay out credits on top. Spend them on training, new versions of your champion and forging their armour from plain steel to blazing gold. Climb the eight-chapter story to face the Forgemaster himself.' + s.slice(b);
+  s = s.slice(0, a) + '<p class="sub">' + ROSTER.length + ' original champions battle on a platform four miles above the clouds, all in boxing gloves. Every win pays experience, every third win is a free level, and missions pay out credits on top. Spend them on training, new versions of your champion and forging their armour from plain steel to blazing gold. Climb the eight-chapter story to face the Forgemaster himself.' + s.slice(b);
 }
 {
   const [a, b] = between('<div class="wngrid">', '\n      </div>\n');
   s = s.slice(0, a) + '<div class="wngrid">\n' +
-    '        <div class="wn"><span class="wi">⚒️</span><div><b class="wt">Jam Edition</b><p>Twenty-five <b>original champions</b> made for this game, each with their own trait, super move and three looks, plus an original <b>eight-chapter story</b> on the Skyforge.</p><button class="btn ghost" data-go="fight">Fight</button></div></div>\n' +
+    '        <div class="wn"><span class="wi">⚒️</span><div><b class="wt">' + (SITE ? 'Skyforge Supers' : 'Jam Edition') + '</b><p>' + ROSTER.length + ' <b>original champions</b> made for this game, each with their own trait, super move and three looks, plus an original <b>eight-chapter story</b> on the Skyforge.</p><button class="btn ghost" data-go="fight">Fight</button></div></div>\n' +
     '        <div class="wn"><span class="wi">🧑</span><div><b class="wt">3D champions</b><p>Faces and hair modelled in Blender, expressions that react to the fight, film-style lighting, and a camera director with a face-off, hero shots for supers and a slow-motion knockout replay.</p></div></div>\n' +
     '        <div class="wn"><span class="wi">🎮</span><div><b class="wt">Four buttons</b><p><b>Punch, Kick, Jump</b> and <b>Power</b>. Your champion blocks on their own. Keyboard, touch and gamepad all work.</p></div></div>\n' +
     s.slice(b);
@@ -123,6 +127,7 @@ s = s.replace(/(<p class="dname" id="dName">)[^<]*/, '$1' + firstName + ' ');
 s = s.replace(/(<span id="vName">)[^<]*/, '$1' + firstName);
 s = s.replace(/\|\| \(h\.pixar&&'pixar'\.indexOf\(q\)===0\)/, '');
 s = s.replace(/Everything the warsuit carries/i, 'Everything the sentry carries');
+if (!SITE) {
 /* the game frame allows no browser dialogs: confirm with a second tap instead */
 function tapTwice(btn) {
   return "var _b=$('" + btn + "');if(!_b._armed){_b._armed=1;_b._t=_b.textContent;_b.textContent='Tap again to confirm';" +
@@ -140,6 +145,12 @@ s = s.replace("'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='"
 s = s.replace("s.src='https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';", "s.src='';");
 /* online play needs an outside matchmaking server: not in this edition */
 rep('<section class="sec" id="onlineSec">', '<section class="sec" id="onlineSec" hidden style="display:none">');
+} else {
+  /* same website as the main game: its own save slot and its own online rooms */
+  s = s.replace(/skyforge\.(forgeVoice|gfx|lb|owner|seenNew|sort|tab|v1)\b/g, 'skysupers.$1');
+  rep("NET_PREFIX='skyforge-v1-'", "NET_PREFIX='skysupers-v1-'");
+  rep("'vendor/three/three-skyforge.min.js?v=3'", "'../vendor/three/three-skyforge.min.js?v=3'");
+}
 
 /* ---------- tables keyed by base-game champions: drop the ones not in this roster ---------- */
 const keptIds = new Set(ROSTER.map(r => r.id));
@@ -174,8 +185,8 @@ for (const [from, to] of Object.entries(RENAME)) {
 /* jam-only page details: title, no celebrity filter, plainer search hint */
 s = s.replace(',{k:"celeb",n:"\\u2B50 Icons",c:"#FFD46B"}', '');
 s = s.replace('Search — name, real name or type', 'Search — name or type');
-s = s.replace(/<title>[^<]*<\/title>/, '<title>Skyforge Champions</title>');
-writeFileSync(OUT + '../.jam-stage.html', s);
+s = s.replace(/<title>[^<]*<\/title>/, '<title>' + (SITE ? 'Skyforge Supers' : 'Skyforge Champions') + '</title>');
+writeFileSync(HERE + '.jam-stage.html', s);
 
 /* ---------- the scan: no base-game champion, real name or franchise word left ---------- */
 const keep = new Set(ROSTER.map(r => r.name.toLowerCase()));
@@ -194,12 +205,13 @@ for (const w of words) {
   const m = re.exec(lower);
   if (m) hits.push(w + ' @' + lower.slice(Math.max(0, m.index - 50), m.index + w.length + 40).replace(/\s+/g, ' '));
 }
-writeFileSync(OUT + '../.jam-hits.txt', hits.join('\n'));
+writeFileSync(HERE + '.jam-hits.txt', hits.join('\n'));
 console.log('roster', ROSTER.length, 'scan words', words.size, 'hits', hits.length);
 if (hits.length) { console.log(hits.slice(0, 40).join('\n')); process.exitCode = 1; }
 else {
-  mkdirSync(OUT + 'vendor/three', { recursive: true });
+  mkdirSync(OUT, { recursive: true });
   writeFileSync(OUT + 'index.html', s);
-  copyFileSync(ROOT + 'vendor/three/three-skyforge.min.js', OUT + 'vendor/three/three-skyforge.min.js');
+  if (!SITE) { mkdirSync(OUT + 'vendor/three', { recursive: true });
+    copyFileSync(ROOT + 'vendor/three/three-skyforge.min.js', OUT + 'vendor/three/three-skyforge.min.js'); }
   console.log('wrote', OUT);
 }
