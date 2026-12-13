@@ -121,7 +121,8 @@
   .findbar select{flex:none;font:inherit;font-size:.82rem;font-weight:700;color:var(--ice);background:#0D1622;
     border:2px solid #2B3E57;border-radius:9px;padding:8px}
   .pkright .roster{max-height:470px;overflow-y:auto;overscroll-behavior:contain;padding:2px 6px 2px 2px;
-    grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;align-content:start}
+    grid-template-columns:repeat(auto-fill,minmax(104px,1fr));grid-auto-rows:max-content;gap:8px;align-content:start}
+  .pkright .roster .card{flex:none}
   .pkright .roster .card{padding:6px;gap:4px}
   .pkright .roster .card .nm{font-size:.8rem}
   .pkright .roster .card .lv{font-size:.58rem}
@@ -286,7 +287,7 @@
   .roster{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
   .card{position:relative;display:flex;flex-direction:column;gap:6px;font:inherit;cursor:pointer;text-align:left;
     background:var(--panel);border:2px solid var(--edge);border-radius:13px;padding:9px;color:var(--ice);overflow:hidden}
-  .card canvas{width:100%;aspect-ratio:1/1;border-radius:9px;background:#7EC0EC;display:block}
+  .card canvas{width:100%;aspect-ratio:4/5;height:auto;flex:none;border-radius:9px;background:#7EC0EC;display:block}
   .card .nm{font-family:"Saira Condensed",sans-serif;font-weight:800;font-size:.95rem;line-height:1;text-transform:uppercase}
   .card .row{display:flex;align-items:center;justify-content:space-between;gap:6px}
   .card .lv{font-size:.66rem;font-weight:800;letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
@@ -11859,6 +11860,59 @@
     for(var li=0;li<R.lids.length;li++) R.lids[li].rotation.z=0.95-shut*2.45;
   }
 
+
+  /* ---------- 3D portraits for the champion picker ----------
+     Each picker card shows the champion as the same 3D model the fight uses
+     (skinned body, Blender face and hair, materials), head to boots, posed by
+     the same rig. It is drawn by a small camera into an off-screen target and
+     copied onto the card over its sky. Cards render only when visible, a few
+     at a time (see drawCards). */
+  var PT=null;
+  function r3PortraitInit(){
+    if(PT) return PT;
+    var sc=new T3.Scene();
+    sc.add(new T3.HemisphereLight(0xe4f0ff,0x5a4a3c,1.15));
+    sc.add(new T3.AmbientLight(0xffffff,0.2));
+    var key=new T3.DirectionalLight(0xfff4e6,2.0); key.position.set(700,1100,900); sc.add(key); sc.add(key.target);
+    var rim=new T3.DirectionalLight(0xa8d4ff,1.3); rim.position.set(-700,600,-800); sc.add(rim); sc.add(rim.target);
+    var cam=new T3.PerspectiveCamera(24,260/325,10,30000);
+    var rt=new T3.WebGLRenderTarget(260,325,{samples:4}); rt.texture.colorSpace=T3.SRGBColorSpace;
+    var R=r3MakeRig(false); sc.add(R.g);
+    var cv=document.createElement('canvas'); cv.width=260; cv.height=325;
+    var cx=cv.getContext('2d');
+    PT={sc:sc,cam:cam,rt:rt,R:R,J:r3NewJ(),buf:new Uint8Array(260*325*4),cv:cv,cx:cx,img:cx.createImageData(260,325),cc:new T3.Color()};
+    return PT;
+  }
+  function r3Portrait(g,f,t){
+    if(!R3.ok||!R3.rd||!JOINTS) return false;
+    var P=r3PortraitInit(), R=P.R, J=P.J, rd=R3.rd;
+    f.x=0;
+    r3Joints(f,2.45,J); r3PoseRig(R,f,2.45,t,J);
+    if(R.face&&R.face.visible) r3Expr(R,f);
+    /* frame the whole body, head to boots */
+    var y0=1e9,y1=-1e9,x0=1e9,x1=-1e9;
+    for(var i=0;i<JOINTS.length;i++){ var q=J[JOINTS[i]]; if(q.y<y0) y0=q.y; if(q.y>y1) y1=q.y; if(q.x<x0) x0=q.x; if(q.x>x1) x1=q.x; }
+    var hr=7.4*J.rs*((R.face&&R.face.visible)?1.32:1);
+    y1+=hr*2.6; y0-=hr*0.5;
+    var h=y1-y0, cy=(y0+y1)/2, cxw=(x0+x1)/2, cz=J.pelvis.z;
+    var d=Math.max(h*1.04,(x1-x0+hr*4)*1.25)/(2*Math.tan(12*Math.PI/180));
+    /* a three-quarter view from the front, slightly above */
+    var dx=0.86*(f.facing||1), dz=0.5, dy=0.08, n=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    P.cam.position.set(cxw+dx/n*d,cy+dy/n*d,cz+dz/n*d); P.cam.lookAt(cxw,cy,cz);
+    P.cam.updateMatrixWorld();
+    var oldRT=rd.getRenderTarget(), oa=rd.getClearAlpha(); rd.getClearColor(P.cc);
+    rd.setRenderTarget(P.rt); rd.setClearColor(0x000000,0); rd.clear(true,true,true);
+    rd.render(P.sc,P.cam);
+    rd.readRenderTargetPixels(P.rt,0,0,260,325,P.buf);
+    rd.setRenderTarget(oldRT); rd.setClearColor(P.cc,oa);
+    /* WebGL rows run bottom-up: flip them into the card */
+    var src=P.buf, dst=P.img.data, row=260*4;
+    for(var y=0;y<325;y++) dst.set(src.subarray((324-y)*row,(325-y)*row),y*row);
+    P.cx.putImageData(P.img,0,0);
+    g.save(); g.setTransform(1,0,0,1,0,0); g.drawImage(P.cv,0,0); g.restore();
+    return true;
+  }
+
   /* where every joint is in the world, from the same numbers the 2D rig uses */
   var J3=null;
   function r3NewJ(){ var o={rs:1}; for(var i=0;i<JOINTS.length;i++) o[JOINTS[i]]=new T3.Vector3(); return o; }
@@ -13881,7 +13935,7 @@
         lt.textContent=lock?'LEGENDARY':'LEGEND';
         b.appendChild(lt);
       }
-      var c=document.createElement('canvas'); c.width=260; c.height=260;
+      var c=document.createElement('canvas'); c.width=260; c.height=325;
       var nm=document.createElement('span'); nm.className='nm'; nm.textContent=h.name;
       var row=document.createElement('span'); row.className='row';
       var lv=document.createElement('span'); lv.className='lv';
@@ -14004,26 +14058,40 @@
 
   var cardDrawn={};
   function markCardsDirty(){ cardDrawn={}; skinDrawn={}; }
+  var cardMode3=null;
   function drawCards(){
+    /* in 3D each card shows the 3D champion: redraw them all when 3D turns on or off,
+       and draw only cards that are on screen, a few per call, so the picker stays smooth */
+    var use3=(typeof r3Portrait==='function')&&r3Active();
+    if(use3!==cardMode3){ cardMode3=use3; cardDrawn={}; }
+    var rbox=use3&&$('roster')?$('roster').getBoundingClientRect():null, made=0;
     for(var i=0;i<cards.length;i++){
       if(i!==save.sel&&cardDrawn[i]) continue;
+      if(use3){
+        var eb=cards[i].el.getBoundingClientRect();
+        if(!eb.height||!rbox||eb.bottom<rbox.top-40||eb.top>rbox.bottom+40||eb.bottom<-40||eb.top>innerHeight+40) continue;
+        if(i!==save.sel&&made>=4) continue;
+        made++;
+      }
       cardDrawn[i]=1;
       var C=cards[i], g=C.ctx, h=C.h, p=prog(h);
-      g.clearRect(0,0,130,130);
-      var sg=g.createLinearGradient(0,0,0,130);
+      g.clearRect(0,0,130,163);
+      var sg=g.createLinearGradient(0,0,0,163);
       sg.addColorStop(0,'#2F86D8'); sg.addColorStop(0.62,'#8FCBEF'); sg.addColorStop(1,'#E6F3FC');
-      g.fillStyle=sg; g.fillRect(0,0,130,130);
+      g.fillStyle=sg; g.fillRect(0,0,130,163);
       g.fillStyle='rgba(255,248,214,.55)';
       g.beginPath(); g.arc(104,20,26,0,6.283); g.fill();
       g.fillStyle='rgba(255,253,240,.95)';
       g.beginPath(); g.arc(104,20,9,0,6.283); g.fill();
       g.fillStyle='rgba(255,255,255,.8)';
-      g.beginPath(); g.ellipse(30,104,40,13,0,0,6.283); g.fill();
-      g.beginPath(); g.ellipse(96,112,34,11,0,0,6.283); g.fill();
+      g.beginPath(); g.ellipse(30,136,40,13,0,0,6.283); g.fill();
+      g.beginPath(); g.ellipse(96,146,34,11,0,0,6.283); g.fill();
       var ghost={base:h,h:look(h,p.skin),tier:p.tier,facing:1,x:0,lunge:0,dx:0,air:0,ph:i*1.3,
         pose:lerpPose(POSE.idle,POSE.breathe,(Math.sin(tick*0.045+i*1.3)+1)/2)};
-      var cfit=1.02/Math.max(1,buildOf(h).h);
-      g.save(); g.translate(65,124); g.scale(cfit,cfit); g.translate(-0,-GY);
+      if(use3&&r3Portrait(g,ghost,tick+i*30)) continue;
+      /* the whole body, head to boots, as big as the taller card allows */
+      var cfit=1.26/Math.max(1,buildOf(h).h);
+      g.save(); g.translate(65,156); g.scale(cfit,cfit); g.translate(-0,-GY);
       drawFighter(g,ghost,tick+i*30,1.0);
       g.restore();
     }
