@@ -51,7 +51,7 @@ try {
 view.reducedMotion = reduced();
 
 // ---------------- UI helpers ----------------
-const PANELS = ['loading', 'title', 'play', 'accuse', 'ending', 'style', 'howto', 'settings', 'pause', 'over'];
+const PANELS = ['shop', 'loading', 'title', 'play', 'accuse', 'ending', 'style', 'howto', 'settings', 'pause', 'over'];
 let backTo = 'title';
 function show(id) {
   for (const p of PANELS) $(p).hidden = p !== id;
