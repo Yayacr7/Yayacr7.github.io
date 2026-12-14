@@ -1101,10 +1101,15 @@ window.__capercrew = {
   },
   // for the browser test's long whole-heist walk only: guards stop seeing (stealth is checked in the rules tests)
   // for tests: open one mini-game on its own and report whether it was won
-  openMinigameForTest(game) { app.mgTest = null; openMinigame({ name: 'Test', game }, { sound, reduced: reduced() }).then((ok) => { app.mgTest = ok; }); },
+  openMinigameForTest(game) { app.mgTest = null; openMinigame({ name: { dial: 'Pick the lock', wires: 'Hack the computer', simon: 'Hack the keypad', claw: 'Grab the gem' }[game] || 'Test', game }, { sound, reduced: reduced() }).then((ok) => { app.mgTest = ok; }); },
   get mgTest() { return app.mgTest; },
   get depth() { const h = app.h; return { coins: save.coins, gear: { ...save.gear }, loadout: save.loadout.slice(), uses: h ? { ...h.uses } : {}, loot: h ? h.loot.map((l) => ({ i: l.i, x: l.x, z: l.z, value: l.value, gone: l.gone })) : [], bag: h ? h.chars.reduce((s, c) => s + h.bag(c), 0) : 0, ducks: h ? h.ducks.length : 0, smokes: h ? h.smokes.length : 0, lastCoins: app.lastCoins }; },
   calmGuards(on = true) { if (app.h) app.h.testCalm = !!on; },
+  // for screenshots and look checks: put the crew at a spot and face the camera a way
+  // for the game page's key art: a fixed camera, and the crew turned a way
+  testShot(pos, look, fov = 45) { view.keyArt = !!pos; view.ring.visible = false; view.cut = pos ? { pos: { x: pos[0], y: pos[1], z: pos[2] }, look: { x: look[0], y: look[1], z: look[2] }, fov, rate: 50 } : null; view.camSnap = true; },
+  testFace(heading) { const h = app.h; if (!h) return; h.chars.forEach((c) => { c.heading = heading; }); },
+  testPlace(x, z, yaw = 0) { const h = app.h; if (!h) return; h.chars.forEach((c, i) => { c.x = x + (i - 1) * 0.9; c.z = z + (i === 1 ? 0 : 0.6); c.vx = c.vz = 0; }); view.yaw = yaw; view.camSnap = true; },
   testChase() { const h = app.h; if (!h) return; const g = h.guards[0]; g.state = 'chase'; g.target = h.active; g.chaseT = 0; g.lostT = 0; g.cool = 0; g.path = null; },
   get guards() { return app.h ? { calm: !!app.h.testCalm, sight: app.h.sight(), list: app.h.guards.map((g) => ({ x: g.x, z: g.z, heading: g.heading, state: g.state })) } : null; },
   get goal() { return app.goal ? app.goal.text : ''; },

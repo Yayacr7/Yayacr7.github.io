@@ -36,31 +36,30 @@ const charGradient = (() => {
 })();
 const MASK = 0x2b2248, CHEEK = 0xff8fa6, SMILE = 0x3a2240;
 
-// Walls and props between the camera and you dissolve with a dither, so you
-// are never hidden and nothing needs transparency sorting.
+// Walls and tall props between the camera and you sink to waist height, like a
+// cutaway diorama: the vertices are lowered, so every block keeps a solid top
+// and nothing needs transparency sorting or a dotted dissolve.
 const fadeU = { uFadeOn: { value: 0 }, uFadeA: { value: new THREE.Vector3() }, uFadeB: { value: new THREE.Vector3() } };
+const SINK_GLSL = `
+  if (uFadeOn > 0.5) {
+    vec4 sw = modelMatrix * vec4(transformed, 1.0);
+    if (sw.y > 1.04) {
+      vec3 ab = uFadeB - uFadeA;
+      float t = clamp(dot(sw.xyz - uFadeA, ab) / dot(ab, ab), 0.0, 1.0);
+      float d = length((sw.xyz - (uFadeA + ab * t)).xz);
+      float r = mix(3.2, 1.6, t);
+      float keep = max(smoothstep(r, r + 0.9, d), smoothstep(0.9, 0.97, t));
+      transformed.y += (mix(1.04, sw.y, keep) - sw.y) / max(modelMatrix[1][1], 1e-3);
+    }
+  }`;
 function addFade(mat) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, fadeU);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nuniform float uFadeOn;\nuniform vec3 uFadeA;\nuniform vec3 uFadeB;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      if (uFadeOn > 0.5 && vWPos.y > 0.3) {
-        vec3 ab = uFadeB - uFadeA;
-        float t = clamp(dot(vWPos - uFadeA, ab) / dot(ab, ab), 0.0, 1.0);
-        float d = length(vWPos - (uFadeA + ab * t));
-        if (t < 0.94) {
-          float k = 1.0 - smoothstep(1.2, 2.3, d);
-          vec2 p = floor(gl_FragCoord.xy);
-          float b = mod(p.x, 2.0) * 0.5 + mod(p.y, 2.0) * 0.25 + mod(floor(p.x * 0.5) + floor(p.y * 0.5), 2.0) * 0.125;
-          if (k * 0.92 > b + 0.05) discard;
-        }
-      }`);
+      .replace('#include <common>', '#include <common>\nuniform float uFadeOn;\nuniform vec3 uFadeA;\nuniform vec3 uFadeB;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>' + SINK_GLSL);
   };
-  mat.customProgramCacheKey = () => 'fade';
+  mat.customProgramCacheKey = () => 'sink';
   return mat;
 }
 
@@ -173,7 +172,7 @@ export class View {
     this.hemiSky = this.hemi.color.clone();
 
     this.toonMat = addFade(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap }));
-    this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    this.glowMat = addFade(new THREE.MeshBasicMaterial({ vertexColors: true }));
     this.buildSky();
     this.buildCity();
     this.buildMuseum();
@@ -284,7 +283,7 @@ export class View {
       put(toon, G.box(1, 0.1, 1), pal[(x + z) & 1], x + 0.5, -0.05, z + 0.5);
     }
     // hall stripe
-    put(glow, G.box(46, 0.02, 0.12), 0xffd23f, 26, 0.012, 16.5);
+    put(glow, G.box(46, 0.02, 0.12), 0xffd23f, 26, 0.028, 16.5);
     // walls: every non-floor cell that touches floor, merged into runs
     const isWallCell = (x, z) => {
       if (W(x, z)) return false;
@@ -298,22 +297,18 @@ export class View {
       }
       return 0x7fb8ff;
     };
-    for (let z = -1; z <= GH; z++) {
-      let x = -1;
-      while (x <= GW) {
-        if (!isWallCell(x, z)) { x++; continue; }
-        const x0 = x;
-        const acc = accentFor(x, z);
-        while (x <= GW && isWallCell(x, z) && accentFor(x, z) === acc) x++;
-        const len = x - x0, cx = x0 + len / 2;
-        put(toon, G.box(len, 1.0, 1), 0xd9c3a5, cx, 0.5, z + 0.5);
-        put(toon, G.box(len, WALL_H - 1.0, 1), 0xfff3e2, cx, 1.0 + (WALL_H - 1) / 2, z + 0.5);
-        put(toon, G.box(len + 0.02, 0.18, 1.04), acc, cx, WALL_H + 0.09, z + 0.5);
-      }
+    // one block per cell, so a wall can sink smoothly where the camera looks through it
+    for (let z = -1; z <= GH; z++) for (let x = -1; x <= GW; x++) {
+      if (!isWallCell(x, z)) continue;
+      const acc = accentFor(x, z);
+      put(toon, G.box(1, 1.0, 1), 0xd9c3a5, x + 0.5, 0.5, z + 0.5);
+      put(toon, G.box(1, WALL_H - 1.0, 1), new THREE.Color(0xfff3e2).lerp(new THREE.Color(acc), 0.1).getHex(), x + 0.5, 1.0 + (WALL_H - 1) / 2, z + 0.5);
+      put(toon, G.box(1.02, 0.18, 1.04), acc, x + 0.5, WALL_H + 0.09, z + 0.5);
     }
     // furniture
     const art = [];
     for (const p of PROPS) this.addProp(p, toon, glow, art);
+    this.decorate(toon, glow, art, W, isWallCell);
     // alarm beacons on the wall tops (shown while the guards are on alert)
     const beacons = [];
     for (const b of [{ x: 12, z: 15 }, { x: 40, z: 15 }, { x: 18, z: 22 }, { x: 34, z: 34 }, { x: 15, z: 2 }, { x: 49, z: 29 }, { x: 37, z: 8 }]) {
@@ -383,13 +378,16 @@ export class View {
       g.rotateY(a.ry); g.translate(a.x, a.y, a.z);
       quads.push(g);
     }
-    if (quads.length) this.scene.add(new THREE.Mesh(mergeGeometries(quads), new THREE.MeshBasicMaterial({ map: atlas })));
+    if (quads.length) this.scene.add(new THREE.Mesh(mergeGeometries(quads), addFade(new THREE.MeshBasicMaterial({ map: atlas }))));
 
-    // room signs
+    // room signs: they fade out when the camera is close, so a name never
+    // fills the screen or gets cut off at the edge
+    this.roomSigns = [];
     for (const r of ROOMS) {
       const s = labelSprite(r.name.toUpperCase(), hexCss(r.accent), 1.1);
       s.position.set(r.x + r.w / 2, WALL_H + 1.4, r.z + r.h / 2);
       this.scene.add(s);
+      this.roomSigns.push(s);
     }
 
     // the four gems and their stands (colours change every heist)
@@ -458,6 +456,240 @@ export class View {
     this.vanBeam.position.set(VAN.x, 2, VAN.z);
     this.vanBeam.visible = false;
     this.scene.add(this.vanBeam);
+  }
+
+  // ---------- finishing touches (drawing only; nothing here blocks walking) ----------
+  // Roofs over the solid parts, wall trim, lamps, rugs, framed art, soft contact
+  // shadows, the museum front and a dressed street. Everything merges into the
+  // existing museum and glow meshes, plus one shadow mesh and one light mesh.
+  decorate(toon, glow, art, W, isWallCell) {
+    const shade = [], light = [];
+    let seed = 11;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const solid = (x, z) => x >= 0 && z >= 0 && x < GW && z < GH && !W(x, z) && !isWallCell(x, z);
+    // a flat quad from (x0,z0)-(x1,z1) at height y, v=0 at the first edge
+    const flat = (list, cx, cz, ux, uz, vx, vz, y, col = 0xffffff) => {
+      const p = [cx - ux, y, cz - uz, cx + ux, y, cz + uz, cx + ux + vx, y, cz + uz + vz, cx - ux + vx, y, cz - uz + vz];
+      const g = new THREE.BufferGeometry();
+      const idx = [0, 2, 1, 0, 3, 2];
+      const pos = [], uv = [], c = new THREE.Color(col), cl = [];
+      const U = [0, 1, 1, 0], V = [0, 0, 1, 1];
+      for (const i of idx) { pos.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); uv.push(U[i], V[i]); cl.push(c.r, c.g, c.b); }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
+      list.push(g);
+    };
+    // a glow card standing up (light on a wall), centred at x,y,z facing (nx,nz)
+    const card = (list, x, y, z, nx, nz, w, h, col) => {
+      const g = new THREE.PlaneGeometry(w, h);
+      g.rotateY(Math.atan2(nx, nz));
+      g.translate(x, y, z);
+      const c = new THREE.Color(col), n = g.attributes.position.count, cl = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) cl.set([c.r, c.g, c.b], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+      g.deleteAttribute('normal');
+      list.push(g.index ? g.toNonIndexed() : g);
+    };
+
+    // roofs: the solid parts of the building get a roof at wall height, so the
+    // museum reads as one building with cut-open rooms, not boxes on a slab
+    for (let z = 0; z < GH; z++) for (let x = 0; x < GW; x++) {
+      if (!solid(x, z)) continue;
+      put(toon, G.box(1, WALL_H, 1), 0xf3e4cc, x + 0.5, WALL_H / 2, z + 0.5);
+      put(toon, G.box(1, 0.06, 1), 0xa99cc0, x + 0.5, WALL_H + 0.03, z + 0.5);
+    }
+    // roof clutter: air units, vents and skylights where there is room
+    for (let z = 0; z < GH - 2; z += 2) for (let x = 0; x < GW - 2; x += 2) {
+      if (!(solid(x, z) && solid(x + 1, z) && solid(x, z + 1) && solid(x + 1, z + 1))) continue;
+      const r = rnd();
+      if (r < 0.16) {
+        put(toon, G.box(1.3, 0.7, 1.0), 0xd8dce8, x + 1, WALL_H + 0.41, z + 1, { ry: rnd() < 0.5 ? 0 : Math.PI / 2 });
+        put(toon, G.cyl(0.32, 0.32, 0.05, 16), 0x4a4e66, x + 1, WALL_H + 0.78, z + 1);
+      } else if (r < 0.28) {
+        put(toon, G.cyl(0.14, 0.14, 0.6, 8), 0xc4c8d6, x + 0.7, WALL_H + 0.36, z + 1.2);
+        put(toon, G.cyl(0.22, 0.14, 0.14, 8), 0xc4c8d6, x + 0.7, WALL_H + 0.7, z + 1.2);
+      } else if (r < 0.4) {
+        put(toon, G.box(1.5, 0.12, 1.1), 0xeef0f8, x + 1, WALL_H + 0.1, z + 1);
+        put(glow, G.box(1.3, 0.03, 0.9), 0x9fd8ff, x + 1, WALL_H + 0.16, z + 1);
+      }
+    }
+
+    // inside walls: skirting, dado rail, crown moulding, pilasters, lamps, and
+    // a soft shadow on the floor along every wall (cheap ambient occlusion)
+    for (let z = -1; z <= GH; z++) for (let x = -1; x <= GW; x++) {
+      if (!isWallCell(x, z)) continue;
+      for (const [dx, dz] of D4) {
+        const fx = x + dx, fz = z + dz;
+        if (!W(fx, fz)) continue;
+        const ry = dx !== 0 ? Math.PI / 2 : 0;
+        const ox = x + 0.5 + dx * 0.5, oz = z + 0.5 + dz * 0.5; // the face's middle
+        const at = (n) => [ox + dx * n, oz + dz * n];
+        let [bx, bz] = at(0.03);
+        put(toon, G.box(1.0, 0.2, 0.06), 0x6e4e3e, bx, 0.1, bz, { ry });
+        [bx, bz] = at(0.035);
+        put(toon, G.box(1.0, 0.07, 0.07), 0xc9a77a, bx, 1.0, bz, { ry });
+        [bx, bz] = at(0.05);
+        put(toon, G.box(1.0, 0.16, 0.1), 0xfffaf0, bx, WALL_H - 0.1, bz, { ry });
+        const along = dx !== 0 ? z : x;
+        if (along % 4 === 0) {
+          [bx, bz] = at(0.06);
+          put(toon, G.box(0.34, WALL_H - 0.28, 0.12), 0xfffdf6, bx, (WALL_H - 0.28) / 2 + 0.02, bz, { ry });
+        }
+        if (along % 6 === 3) {
+          // a brass wall lamp with its light on the wall and the floor
+          [bx, bz] = at(0.1);
+          put(toon, G.box(0.14, 0.36, 0.1), 0xc89b3c, bx, 2.05, bz, { ry });
+          [bx, bz] = at(0.24);
+          put(glow, G.sph(0.13, 10, 8), 0xffe6a8, bx, 2.3, bz);
+          [bx, bz] = at(0.02);
+          card(light, bx, 2.1, bz, dx, dz, 1.9, 1.9, 0x7a5a2c);
+          const px = ox + dx * 1.1, pz = oz + dz * 1.1;
+          const pool = new THREE.PlaneGeometry(2.6, 2.6); pool.rotateX(-Math.PI / 2); pool.translate(px, 0.035, pz);
+          const pc = new THREE.Color(0x5a4224), pn = pool.attributes.position.count, pcl = new Float32Array(pn * 3);
+          for (let i = 0; i < pn; i++) pcl.set([pc.r, pc.g, pc.b], i * 3);
+          pool.setAttribute('color', new THREE.BufferAttribute(pcl, 3)); pool.deleteAttribute('normal');
+          light.push(pool.toNonIndexed());
+        }
+        // contact shadow strip on the floor, dark at the wall
+        const ux = dz !== 0 ? 0.5 : 0, uz = dx !== 0 ? 0.5 : 0;
+        flat(shade, ox, oz, ux, uz, dx * 0.75, dz * 0.75, 0.024);
+      }
+    }
+
+    // rugs and runners (thin, under the arrows and the ring)
+    const rug = (x0, z0, w, h, edge, mid, inner) => {
+      put(toon, G.box(w, 0.02, h), edge, x0 + w / 2, 0.01, z0 + h / 2);
+      put(toon, G.box(w - 0.4, 0.022, h - 0.4), mid, x0 + w / 2, 0.011, z0 + h / 2);
+      if (inner) put(toon, G.box(w - 1.2, 0.024, h - 1.2), inner, x0 + w / 2, 0.012, z0 + h / 2);
+    };
+    rug(3, 15.45, 46.5, 2.1, 0x8a2840, 0xc8445c);
+    rug(21, 24.5, 10, 7.5, 0x2a8c84, 0xfff4dc, 0xf2a65a);
+    rug(4, 7, 10, 5.5, 0x5a2a8a, 0x7a3cb8, 0x9a5ad8);
+    rug(42, 25.4, 6.5, 3.6, 0xd8406a, 0xffe2ec);
+    rug(22, 4, 8, 5, 0x3a4a78, 0x5068a0);
+
+    // more framed art in the hall, gallery, lobby and dino hall
+    for (const x of [5, 16.5, 20.5, 31, 37.5, 47]) art.push({ i: (x | 0) % 4, x, y: 1.95, z: 15.04, w: 1.7, h: 1.25, ry: 0 });
+    for (const x of [5, 14.5, 20, 31.5, 39.5, 47]) art.push({ i: ((x | 0) + 1) % 4, x, y: 1.95, z: 17.96, w: 1.7, h: 1.25, ry: Math.PI });
+    art.push({ i: 0, x: 2.04, y: 1.9, z: 9, w: 2.0, h: 1.5, ry: Math.PI / 2 });
+    art.push({ i: 3, x: 15.96, y: 1.9, z: 9, w: 2.0, h: 1.5, ry: -Math.PI / 2 });
+    art.push({ i: 2, x: 21, y: 1.9, z: 22.04, w: 2.0, h: 1.5, ry: 0 });
+    art.push({ i: 1, x: 18.04, y: 1.9, z: 28.5, w: 2.0, h: 1.5, ry: Math.PI / 2 });
+    art.push({ i: 0, x: 46, y: 1.9, z: 13.96, w: 2.0, h: 1.5, ry: Math.PI });
+    // a frame, a little name plate and a gallery light for every painting
+    for (const a of art) {
+      if (a.flat) continue;
+      const nx = Math.sin(a.ry), nz = Math.cos(a.ry);
+      put(toon, G.box(a.w + 0.26, a.h + 0.26, 0.07), 0xb8862e, a.x - nx * 0.03, a.y, a.z - nz * 0.03, { ry: a.ry });
+      put(toon, G.box(0.46, 0.15, 0.03), 0xfff8e0, a.x, a.y - a.h / 2 - 0.32, a.z, { ry: a.ry });
+      put(toon, G.box(0.5, 0.06, 0.24), 0x3a3450, a.x + nx * 0.12, a.y + a.h / 2 + 0.34, a.z + nz * 0.12, { ry: a.ry });
+      card(light, a.x + nx * 0.015, a.y + 0.1, a.z + nz * 0.015, nx, nz, a.w + 1.0, a.h + 1.2, 0x6a5232);
+    }
+
+    // the museum's outside: plinth, cornice, pilasters and lit windows
+    const ring = (y, h, t, col) => {
+      put(toon, G.box(GW + t * 2, h, t), col, GW / 2, y, -t / 2);
+      put(toon, G.box(GW + t * 2, h, t), col, GW / 2, y, GH + t / 2);
+      put(toon, G.box(t, h, GH), col, -t / 2, y, GH / 2);
+      put(toon, G.box(t, h, GH), col, GW + t / 2, y, GH / 2);
+    };
+    ring(0.3, 0.6, 0.22, 0xcbb69a);
+    ring(WALL_H + 0.05, 0.32, 0.34, 0xfff4e2);
+    ring(WALL_H - 0.28, 0.12, 0.2, 0xe8d2b0);
+    const facade = (x, z, nx, nz) => {
+      const ry = Math.atan2(nx, nz);
+      put(toon, G.box(0.5, WALL_H - 0.4, 0.22), 0xfffaf0, x + nx * 0.1, (WALL_H - 0.4) / 2 + 0.2, z + nz * 0.1, { ry });
+    };
+    const windows = (x, z, nx, nz) => {
+      const ry = Math.atan2(nx, nz);
+      put(toon, G.box(1.1, 1.75, 0.08), 0x6e5a4a, x + nx * 0.03, 1.65, z + nz * 0.03, { ry });
+      put(glow, G.box(0.9, 1.55, 0.06), 0xffd68a, x + nx * 0.06, 1.65, z + nz * 0.06, { ry });
+      put(toon, G.box(0.9, 0.06, 0.1), 0x6e5a4a, x + nx * 0.08, 1.95, z + nz * 0.08, { ry });
+      put(toon, G.box(1.3, 0.1, 0.22), 0xfff4e2, x + nx * 0.1, 0.78, z + nz * 0.1, { ry });
+    };
+    const ENTRY0 = 20, ENTRY1 = 32;
+    for (let x = 0; x <= GW; x += 4) { facade(x, 0, 0, -1); facade(x, GH, 0, 1); }
+    for (let z = 4; z < GH; z += 4) { facade(0, z, -1, 0); facade(GW, z, 1, 0); }
+    for (let x = 2; x < GW; x += 4) { windows(x, 0, 0, -1); if (x < ENTRY0 || x > ENTRY1) windows(x, GH, 0, 1); }
+    for (let z = 2; z < GH; z += 4) { windows(0, z, -1, 0); windows(GW, z, 1, 0); }
+    // the grand entrance: steps, columns, a pediment and the museum's name
+    for (let i = 0; i < 3; i++) put(toon, G.box(ENTRY1 - ENTRY0 + 2 - i * 0.6, 0.18, 2.4 - i * 0.7), 0xf1e6d4, (ENTRY0 + ENTRY1) / 2, -0.46 + i * 0.18, GH + 1.2 - i * 0.35);
+    for (let x = ENTRY0 + 1; x <= ENTRY1 - 1; x += 2) {
+      put(toon, G.cyl(0.32, 0.36, WALL_H + 0.2, 16), 0xfffaf0, x, (WALL_H + 0.2) / 2 - 0.1, GH + 1.35);
+      put(toon, G.box(0.85, 0.18, 0.85), 0xf1e6d4, x, WALL_H + 0.08, GH + 1.35);
+      put(toon, G.box(0.85, 0.18, 0.85), 0xf1e6d4, x, 0.0, GH + 1.35);
+    }
+    put(toon, G.box(ENTRY1 - ENTRY0 + 1.2, 0.6, 2.2), 0xfff4e2, (ENTRY0 + ENTRY1) / 2, WALL_H + 0.45, GH + 1.0);
+    const ped = new THREE.CylinderGeometry(1, 1, 1, 3, 1);
+    ped.rotateZ(Math.PI / 2); ped.rotateX(Math.PI / 2); ped.rotateY(Math.PI / 2);
+    put(toon, ped, 0xfff4e2, (ENTRY0 + ENTRY1) / 2, WALL_H + 1.1, GH + 1.0, { sx: (ENTRY1 - ENTRY0) / 2 + 0.6, sy: 0.9, sz: 1.1 });
+    put(toon, G.rbox(3.2, 2.6, 0.2, 0.06), 0x6e4e3e, (ENTRY0 + ENTRY1) / 2, 1.3, GH + 0.08);
+    put(glow, G.box(2.8, 2.3, 0.05), 0xffd68a, (ENTRY0 + ENTRY1) / 2, 1.25, GH + 0.2);
+    const name = canvasTex(512, 96, (c, w, h) => {
+      c.fillStyle = '#fff4e2'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#3a2a4a'; c.font = '900 54px ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CITY MUSEUM', w / 2, h / 2 + 3);
+    });
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.2), new THREE.MeshBasicMaterial({ map: name }));
+    plate.position.set((ENTRY0 + ENTRY1) / 2, WALL_H + 0.45, GH + 2.12);
+    this.scene.add(plate);
+    // banners hanging on the front
+    for (const [x, col] of [[ENTRY0 - 1.2, 0xff6fa8], [ENTRY1 + 1.2, 0x3fb8ff], [8, 0xffc93a], [44, 0x6fdc8c]]) {
+      put(toon, G.box(0.06, 0.06, 0.5), 0x5a4a3a, x, WALL_H - 0.2, GH + 0.25);
+      put(toon, G.box(1.1, 2.2, 0.05), col, x, WALL_H - 1.35, GH + 0.45);
+      put(toon, G.box(0.6, 0.6, 0.06), 0xffffff, x, WALL_H - 1.1, GH + 0.48, { rz: Math.PI / 4 });
+    }
+
+    // the street: curbs, lamp posts with light pools, parked cars, crossings
+    const curb = (cx, cz, w, d) => put(toon, G.box(w, 0.18, d), 0xe8e0f0, cx, -0.54, cz);
+    curb(GW / 2, -7.6, GW + 16, 0.3); curb(GW / 2, GH + 7.6, GW + 16, 0.3);
+    curb(-7.6, GH / 2, 0.3, GH + 15.5); curb(GW + 7.6, GH / 2, 0.3, GH + 15.5);
+    const lamp = (x, z) => {
+      put(toon, G.cyl(0.08, 0.12, 3.6, 8), 0x3a3450, x, 1.2, z);
+      put(toon, G.cyl(0.2, 0.25, 0.2, 10), 0x3a3450, x, -0.5, z);
+      put(toon, G.cyl(0.26, 0.12, 0.3, 10), 0x3a3450, x, 3.1, z);
+      put(glow, G.sph(0.2, 10, 8), 0xffe6a8, x, 2.88, z);
+      const pool = new THREE.PlaneGeometry(4.2, 4.2); pool.rotateX(-Math.PI / 2); pool.translate(x, -0.43, z);
+      const pc = new THREE.Color(0x6a5030), pn = pool.attributes.position.count, pcl = new Float32Array(pn * 3);
+      for (let i = 0; i < pn; i++) pcl.set([pc.r, pc.g, pc.b], i * 3);
+      pool.setAttribute('color', new THREE.BufferAttribute(pcl, 3)); pool.deleteAttribute('normal');
+      light.push(pool.toNonIndexed());
+    };
+    for (let x = -4; x <= GW + 4; x += 9) { lamp(x + 2, -6.6); lamp(x + 2, GH + 6.6); }
+    for (let z = 4; z <= GH - 2; z += 9) { lamp(-6.6, z); lamp(GW + 6.6, z); }
+    const car = (x, z, ry, col) => {
+      const c = [];
+      put(c, G.rbox(3.6, 0.7, 1.7, 0.2), col, 0, 0.55, 0);
+      put(c, G.rbox(2.0, 0.6, 1.5, 0.2), col, -0.2, 1.1, 0);
+      put(c, G.box(2.04, 0.42, 1.36), 0x2a3150, -0.2, 1.12, 0);
+      for (const [wx, wz] of [[-1.15, -0.8], [1.15, -0.8], [-1.15, 0.8], [1.15, 0.8]]) put(c, G.cyl(0.34, 0.34, 0.26, 12), 0x22223a, wx, 0.34, wz, { rx: Math.PI / 2 });
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(x, -0.6, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(1, 1, 1));
+      for (const g of c) { g.applyMatrix4(m); toon.push(g); }
+    };
+    const CARS = [0xff5a5a, 0x3fb8ff, 0xffd23f, 0x6fdc8c, 0xffffff, 0xb07aff, 0xff9a3c];
+    let ci = 0;
+    for (const x of [-2, 9, 15, 37, 46, 55]) car(x, GH + 9.6, 0, CARS[ci++ % CARS.length]);
+    for (const x of [3, 18, 30, 41, 50]) car(x, -9.6, Math.PI, CARS[ci++ % CARS.length]);
+    for (let i = 0; i < 6; i++) put(toon, G.box(0.7, 0.02, 4.5), 0xfff6e8, 23.2 + i * 1.1, -0.58, GH + 12.6);
+
+    // one mesh of soft shadows, one of warm light
+    const shadeTex = canvasTex(4, 64, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, '#737373'); g.addColorStop(1, '#000000');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+    });
+    shadeTex.colorSpace = THREE.NoColorSpace;
+    const sm = new THREE.Mesh(mergeGeometries(shade), new THREE.MeshBasicMaterial({ color: 0x2a1e48, alphaMap: shadeTex, transparent: true, opacity: 0.42, depthWrite: false }));
+    sm.renderOrder = 1;
+    this.scene.add(sm);
+    if (light.length) {
+      const lm = new THREE.Mesh(mergeGeometries(light), addFade(new THREE.MeshBasicMaterial({ map: this.glowTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 })));
+      lm.renderOrder = 2;
+      this.lightCards = lm;
+      this.scene.add(lm);
+    }
   }
 
   addProp(p, toon, glow, art) {
@@ -989,7 +1221,7 @@ export class View {
     for (const d of DOORS) this.doors[d.id].visible = !h || !h.doors[d.id];
     this.lasers.visible = !h || h.lasersOn;
     if (this.lasers.visible) this.lasers.material.opacity = 0.65 + Math.sin(t * 9) * 0.25;
-    this.camCone.visible = !h || h.cameraOn;
+    this.camCone.visible = !this.keyArt && (!h || h.cameraOn);
     if (this.camCone.visible) {
       // the cone points where the game's camera looks (it sweeps in heists 3-5)
       const cam = h ? h.cam : GALLERY_CAM;
@@ -1004,7 +1236,7 @@ export class View {
       this.camCone.material.color.setHex(sweep ? 0xff3a50 : 0xff5a6a);
       this.camCone.material.opacity = (sweep ? 0.17 : 0.1) + Math.sin(t * 3) * 0.03;
     }
-    this.clueMarks.forEach((m, i) => { m.visible = !!h && !h.found[i]; m.position.y = 2.4 + Math.sin(t * 3 + i) * 0.15; });
+    this.clueMarks.forEach((m, i) => { m.visible = !this.keyArt && !!h && !h.found[i]; m.position.y = 2.4 + Math.sin(t * 3 + i) * 0.15; });
     // suspects: a gentle idle bob, and they turn to face a kid who comes close
     if (this.suspects) this.suspects.forEach((v, i) => {
       const sp = h && h.suspects[i];
@@ -1021,7 +1253,7 @@ export class View {
       v.blink -= dt;
       b.eyes.scale.y = v.blink < 0.12 ? 0.15 : 1;
       if (v.blink < 0) v.blink = 2.5 + ((i * 1.7) % 2);
-      v.tag.visible = !!h && Math.hypot(h.player.x - sp.x, h.player.z - sp.z) < 9;
+      v.tag.visible = !this.keyArt && !!h && Math.hypot(h.player.x - sp.x, h.player.z - sp.z) < 9;
     });
     // guards on alert after a fake gem: red lights
     const alarm = h && h.alertT > 0;
@@ -1070,7 +1302,7 @@ export class View {
       }
     }
     tr.count = n;
-    tr.visible = n > 0;
+    tr.visible = n > 0 && !this.keyArt;
     if (n) tr.instanceMatrix.needsUpdate = true;
   }
 
@@ -1122,7 +1354,7 @@ export class View {
       const closed = v.blink < 0.12 && v.blink > 0;
       if (v.blink <= 0) v.blink = 2 + Math.random() * 3.5;
       b.eyes.scale.y = closed ? 0.1 : 1;
-      v.tag.visible = i !== h.active || !!opts.showYou;
+      v.tag.visible = !this.keyArt && (i !== h.active || !!opts.showYou);
       if (c.carrying) {
         const s = c.small ? 0.74 : 1;
         this.carried.position.set(c.x, 2.35 * s + 0.35 + Math.sin(this.time * 4) * 0.06, c.z);
@@ -1131,7 +1363,7 @@ export class View {
     });
     this.carried.visible = !!h.carrier && !opts.hideCrew;
     const me = h.chars[h.active];
-    this.ring.visible = !opts.hideCrew && !opts.showYou;
+    this.ring.visible = !this.keyArt && !opts.hideCrew && !opts.showYou;
     this.ring.position.set(me.x, 0.03, me.z);
     this.ring.material.opacity = 0.55 + Math.sin(this.time * 5) * 0.25;
     h.guards.forEach((gd, i) => {
@@ -1195,6 +1427,12 @@ export class View {
     this.sun.target.position.set(tx, 0, tz);
     this.sun.position.set(tx - 26, 34, tz + 20);
     this.sky.position.copy(this.camera.position);
+    for (const sg of this.roomSigns) {
+      const d = this.camera.position.distanceTo(sg.position);
+      const o = THREE.MathUtils.clamp((d - 11) / 7, 0, 1);
+      sg.material.opacity = o;
+      sg.visible = o > 0.02;
+    }
   }
 
   addShake(a) { this.shake = Math.min(1, this.shake + a); }
