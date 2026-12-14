@@ -229,7 +229,11 @@ async function solveMinigame(page) {
   check('the goal box says what to do first', (await page.textContent('#goal-text')).includes('Security door'));
 
   const y0 = await cc(page, 'yaw');
-  await page.keyboard.down('KeyQ'); await sleep(400); await page.keyboard.up('KeyQ');
+  // hold Q until the camera has turned (up to 3 s): with software rendering a
+  // frame can take longer than a short tap, and the game caps a frame's step
+  await page.keyboard.down('KeyQ');
+  for (let i = 0; i < 30 && Math.abs((await cc(page, 'yaw')) - y0) <= 0.2; i++) await sleep(100);
+  await page.keyboard.up('KeyQ');
   check('Q turns the camera', Math.abs((await cc(page, 'yaw')) - y0) > 0.2);
   await page.keyboard.press('Escape');
   check('Escape pauses', (await cc(page, 'mode')) === 'paused' && (await page.isVisible('#pause')));
