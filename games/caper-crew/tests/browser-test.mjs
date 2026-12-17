@@ -333,7 +333,7 @@ async function solveMinigame(page) {
   await reach(VENTS[2], 0.6);
   const r4 = await act('vent');
   const pm = await cc(page, 'player');
-  check('Mini crawls through the vent into the Art Wing', r4 === 'done' && Math.hypot(pm.x - VENTS[3].x, pm.z - VENTS[3].z) < 0.2, JSON.stringify(pm));
+  check('Mini crawls through the vent (the dodge-the-dust-bunnies mini-game) into the Art Wing', r4 === 'mg:vent' && Math.hypot(pm.x - VENTS[3].x, pm.z - VENTS[3].z) < 0.2, JSON.stringify(pm));
   await reach(CLUE_SPOTS[1]);
   await act('clue');
   const s5 = await state();
