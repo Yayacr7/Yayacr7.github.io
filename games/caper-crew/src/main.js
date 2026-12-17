@@ -2,9 +2,11 @@
 // progression and the OpenGame connection. The rules live in crew.js.
 import { og } from '@opengamehq/sdk';
 import manifest from '../opengame.json';
-import { Heist, COLORS, HATS, HAT_NAMES, VAN_R } from './crew.js';
-import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, KEYPAD } from './world.js';
-import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, heistScore, GADGETS, MAX_SLOTS, LOOT_NAMES } from './levels.js';
+import { Heist, COLORS, HATS, HAT_NAMES, VAN_R, DASH } from './crew.js';
+import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, KEYPAD, S } from './world.js';
+// cutscene camera spots were placed on the first (smaller) layout
+const W3 = (a) => [a[0] * S, a[1] > 20 ? a[1] * S : a[1], a[2] * S]; // high overview shots also rise
+import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, heistScore, medalFor, nextMedal, GADGETS, MAX_SLOTS, LOOT_NAMES } from './levels.js';
 import { View } from './view.js';
 import { Sound } from './audio.js';
 import { openMinigame } from './minigames.js';
@@ -144,10 +146,11 @@ function renderPlay() {
     const st = save.campaign[L.n] || 0;
     const open = unlocked(L.n);
     b.disabled = !open;
-    b.innerHTML = `<span class="num">${L.n}</span><span><b></b><small></small></span><span class="stars">${open ? '★'.repeat(st) + '☆'.repeat(3 - st) : 'Locked'}</span>`;
+    const best = (save.heistBest || {})[L.n], med = best != null ? medalFor(best) : null;
+    b.innerHTML = `<span class="num">${L.n}</span><span><b></b><small></small></span><span class="stars">${open ? '★'.repeat(st) + '☆'.repeat(3 - st) : 'Locked'}${best != null ? `<em class="medal ${med ? med.id : 'none'}">${med ? med.name : 'Best'} · ${best}</em>` : ''}</span>`;
     b.querySelector('b').textContent = L.name;
     b.querySelector('small').textContent = open ? L.trick : `Finish heist ${L.n - 1} to open this one.`;
-    b.setAttribute('aria-label', `Heist ${L.n}: ${L.name}. ${open ? st + ' of 3 stars.' : 'Locked.'}`);
+    b.setAttribute('aria-label', `Heist ${L.n}: ${L.name}. ${open ? st + ' of 3 stars.' : 'Locked.'}${best != null ? ` Best score ${best}${med ? ', ' + med.name + ' medal' : ''}.` : ''}`);
     b.onclick = () => { sound.unlock(); sound.play('click'); startHeist(diff, L.n, false); };
     list.append(b);
   }
@@ -208,6 +211,12 @@ $('btn-shop-back').onclick = () => { sound.play('click'); renderPlay(); show('pl
 function buildGearBar() {
   const h = app.h, bar = $('gear-bar');
   bar.innerHTML = '';
+  const db = document.createElement('button');
+  db.type = 'button'; db.id = 'btn-dash'; db.className = 'dash';
+  db.innerHTML = '<span class="key">Shift</span><span class="name">Dash</span><i></i>';
+  db.setAttribute('aria-label', 'Dash: a quick burst of speed, key Shift');
+  db.onclick = () => doDash();
+  bar.append(db);
   let k = 0;
   for (const id of Object.keys(h.gear)) {
     const g = GADGETS.find((x) => x.id === id);
@@ -245,6 +254,20 @@ function useGadget(id) {
   sound.unlock();
   if (!h.useGadget(id)) { toast(`No ${GNAME[id]} left this heist.`, '', 1.6); return; }
   handleEvents();
+}
+function doDash() {
+  const h = app.h;
+  if (app.mode !== 'play' || !h) return;
+  sound.unlock();
+  if (h.dash()) handleEvents();
+}
+// the Dash button fills up again while it recharges
+function updateDash() {
+  const b = $('btn-dash'), h = app.h;
+  if (!b || !h) return;
+  const left = h.dashCool || 0;
+  b.classList.toggle('cool', left > 0);
+  b.querySelector('i').style.width = `${Math.round((1 - left / DASH.cool) * 100)}%`;
 }
 function gadgetKey(key) {
   const b = document.querySelector(`#gear-bar button[data-key="${key}"]`);
@@ -410,17 +433,17 @@ function playIntro(long) {
   const p = h.player;
   const behind = [p.x + Math.sin(view.yaw) * 7, 4.6, p.z + Math.cos(view.yaw) * 7];
   const L = h.level;
-  const gemShot = L.gemRoom === 'vault' ? { pos: [25, 3.2, 12.2], look: [25.5, 1.3, 6.5] } : { pos: [8.5, 3.2, 10.5], look: [8.5, 1.3, 4.5] };
+  const gemShot = L.gemRoom === 'vault' ? { pos: W3([25, 3.2, 12.2]), look: W3([25.5, 1.3, 6.5]) } : { pos: W3([8.5, 3.2, 10.5]), look: W3([8.5, 1.3, 4.5]) };
   const shots = long && L.n === 1 ? [
-    { pos: [26, 34, 66], look: [26, 0, 20], text: 'Tonight: the Sunny Hills Museum. Closed for the night...', dur: 3.4, snap: true, rate: 1 },
-    { pos: [8.5, 3.2, 10.5], look: [8.5, 1.3, 4.5], text: '...with FOUR shiny gems. Only one is real. The others are candy!', dur: 3.4, snap: true, rate: 1.2 },
-    { pos: [12, 4, 19.5], look: [10, 1.2, 16.5], text: 'Pip picks locks. Byte hacks computers. Little Mini fits through vents.', dur: 3.4, snap: true, rate: 1.4 },
-    { pos: [30, 3.2, 20], look: [35, 1, 16.5], text: 'Lasers block the hall and a camera watches the gems. Byte can switch them off.', dur: 3.4, snap: true },
-    { pos: [24, 5, 12.5], look: [30, 1, 16.5], text: 'Robot guards only see what is in their light. Stay out of it!', dur: 3.0, snap: true },
-    { pos: [26, 3.6, 33], look: [26, 1.3, 27], text: 'And someone on the museum staff swapped the gems. Ask them where they were!', dur: 3.2, snap: true },
+    { pos: W3([26, 34, 66]), look: W3([26, 0, 20]), text: 'Tonight: the Sunny Hills Museum. Closed for the night...', dur: 3.4, snap: true, rate: 1 },
+    { pos: W3([8.5, 3.2, 10.5]), look: W3([8.5, 1.3, 4.5]), text: '...with FOUR shiny gems. Only one is real. The others are candy!', dur: 3.4, snap: true, rate: 1.2 },
+    { pos: W3([12, 4, 19.5]), look: W3([10, 1.2, 16.5]), text: 'Pip picks locks. Byte hacks computers. Little Mini fits through vents.', dur: 3.4, snap: true, rate: 1.4 },
+    { pos: W3([30, 3.2, 20]), look: W3([35, 1, 16.5]), text: 'Lasers block the hall and a camera watches the gems. Byte can switch them off.', dur: 3.4, snap: true },
+    { pos: W3([24, 5, 12.5]), look: W3([30, 1, 16.5]), text: 'Robot guards only see what is in their light. Stay out of it!', dur: 3.0, snap: true },
+    { pos: W3([26, 3.6, 33]), look: W3([26, 1.3, 27]), text: 'And someone on the museum staff swapped the gems. Ask them where they were!', dur: 3.2, snap: true },
     { pos: behind, look: [p.x, 1.3, p.z], text: 'Find the clues, take the real gem, and get everyone to the van. Go, crew!', dur: 2.8, rate: 2.5 },
   ] : [
-    { pos: [26, 30, 62], look: [26, 0, 20], text: `${h.daily ? 'Daily heist' : 'Heist ' + L.n}: ${L.name}.`, dur: 2.2, snap: true, rate: 1.2 },
+    { pos: W3([26, 30, 62]), look: W3([26, 0, 20]), text: `${h.daily ? 'Daily heist' : 'Heist ' + L.n}: ${L.name}.`, dur: 2.2, snap: true, rate: 1.2 },
     { ...gemShot, text: L.trick, dur: 3.0, snap: true, rate: 1.4 },
     { pos: behind, look: [p.x, 1.3, p.z], text: '', dur: 0.9, rate: 3 },
   ];
@@ -431,6 +454,7 @@ function playIntro(long) {
 function beginPlay() {
   app.mode = 'play';
   view.camMode = 'chase';
+  view.camSnap = true; // a skipped intro would otherwise glide through the walls on the bigger map
   $('hud').classList.remove('hidden');
   show(null);
   minimapStatic = null;
@@ -536,6 +560,12 @@ function showOver(res) {
   app.lastCoins = res.coins || 0;
   const score = heistScore(res);
   save.bestScore = Math.max(save.bestScore || 0, score);
+  // medals: a best score for each story heist
+  save.heistBest = save.heistBest || {};
+  const prevBest = res.daily ? null : save.heistBest[res.level];
+  const heistNewBest = !res.daily && (prevBest == null || score > prevBest);
+  if (heistNewBest) save.heistBest[res.level] = score;
+  app.medal = { score, prev: prevBest, newBest: heistNewBest, daily: res.daily, best: res.daily ? score : save.heistBest[res.level] };
   save.xp += total;
   save.plays++;
   save.wins++;
@@ -589,7 +619,9 @@ function showOver(res) {
 // The leaderboard: your best heist score (stars, the case and speed), on OpenGame only.
 async function showBoard(score) {
   const box = $('over-board');
-  const mine = `<p><b>Score ${score}</b> of 5000 (stars x 1000, the case 1000, speed up to 1000). Your best: ${save.bestScore}.</p>`;
+  const md = app.medal || {}, won = medalFor(score), nx = nextMedal(md.best != null ? md.best : score);
+  const medalLine = md.daily ? '' : `<p class="medal-line">${won ? `<em class="medal ${won.id}">${won.name} medal</em> ` : ''}${md.newBest ? (md.prev == null ? 'First score on this heist!' : `New best on this heist (was ${md.prev})!`) : `Best on this heist: ${md.best}.`} ${nx ? `Next: <b>${nx.name}</b> at ${nx.at} (${nx.at - (md.best != null ? md.best : score)} more points).` : 'Top medal: Diamond!'}</p>`;
+  const mine = `<p><b>Score ${score}</b> of 5000 (stars x 1000, the case 1000, speed up to 1000). Your best: ${save.bestScore}.</p>` + medalLine;
   if (!sdkOk) { box.innerHTML = mine + '<p class="muted small">The global leaderboard shows when you play Caper Crew on OpenGame. Your scores stay on this device.</p>'; return; }
   box.innerHTML = mine + '<p class="muted small">Loading the leaderboard...</p>';
   try {
@@ -611,9 +643,9 @@ function playEnding() {
   const h = app.h;
   h.chars.forEach((c, i) => { c.x = 24.6 + i * 1.4; c.z = 27.2; c.heading = 0; c.moving = false; });
   const shots = [
-    { pos: [26, 3.4, 33.5], look: [26, 1.3, 27], text: 'The museums threw a party for the crew in the Lobby...', dur: 3.0, snap: true, on: () => { for (const v of view.chars) v.wave = 3; sound.play('levelup'); } },
-    { pos: [25.5, 2.2, 30.2], look: [25.5, 1.5, 27.2], text: 'Five heists. Five real gems found. Every gem swapper caught out.', dur: 3.2, snap: true, on: () => { view.spark(26, 2, 27, 0xffd23f, 60, 4, 1.6); } },
-    { pos: [26, 40, 70], look: [26, 0, 20], text: 'Pip, Byte and Mini: the best caper crew in the city!', dur: 3.2, snap: true },
+    { pos: W3([26, 3.4, 33.5]), look: W3([26, 1.3, 27]), text: 'The museums threw a party for the crew in the Lobby...', dur: 3.0, snap: true, on: () => { for (const v of view.chars) v.wave = 3; sound.play('levelup'); } },
+    { pos: W3([25.5, 2.2, 30.2]), look: W3([25.5, 1.5, 27.2]), text: 'Five heists. Five real gems found. Every gem swapper caught out.', dur: 3.2, snap: true, on: () => { view.spark(26 * S, 2, 27 * S, 0xffd23f, 60, 4, 1.6); } },
+    { pos: W3([26, 40, 70]), look: W3([26, 0, 20]), text: 'Pip, Byte and Mini: the best caper crew in the city!', dur: 3.2, snap: true },
   ];
   runCut(shots.map((s) => ({ ...s, pos: shotPos({ x: s.pos[0], y: s.pos[1], z: s.pos[2] }) })), () => { app.mode = 'over'; show('ending'); });
 }
@@ -678,6 +710,7 @@ function handleEvents() {
         break;
       }
       case 'spotted': sound.play('spotted'); view.addShake(0.3); flash(0.2); toast(`A guard spotted ${nameOf(e.who)}! Run! Break their line of sight to shake them off.`, 'red', 2.2); break;
+      case 'dash': { sound.play('click'); const c = h.chars[e.who]; view.spark(c.x, 0.3, c.z, 0xffffff, 10, 2, 0.5); view.addShake(0.05); break; }
       case 'shook': {
         sound.play('shook');
         const c = h.chars[e.who];
@@ -892,6 +925,7 @@ function pollPad(dt) {
     if (edge(3)) { app.h.toggleFollow(); handleEvents(); }
     if (edge(2)) gadgetKey('G');
     if (b1) gadgetKey('H');
+    if (edge(6) || edge(7)) doDash();
   }
 }
 function moveFocus(d) {
@@ -913,6 +947,7 @@ window.addEventListener('keydown', (e) => {
     if (!e.repeat && k === 'Tab') { app.h.cycle(e.shiftKey ? -1 : 1); handleEvents(); return; }
     if (!e.repeat && k === 'KeyF') { app.h.toggleFollow(); handleEvents(); return; }
     if (!e.repeat && (k === 'KeyG' || k === 'KeyH')) { gadgetKey(k.slice(3)); return; }
+    if (!e.repeat && (k === 'ShiftLeft' || k === 'ShiftRight')) { doDash(); return; }
     if (k === 'Escape' || k === 'KeyP') { openPause(); return; }
   } else if (app.mode === 'paused' && (k === 'Escape' || k === 'KeyP')) { resume(); return; }
   else if (app.mode === 'cut' && (k === 'Escape' || k === 'Enter' || k === 'Space')) { e.preventDefault(); endCut(); return; }
@@ -1050,7 +1085,7 @@ function frame(now) {
     let left = dt;
     while (left > 1e-6 && h.phase === 'play') { const s = Math.min(1 / 30, left); h.update(s, inp); left -= s; }
     handleEvents();
-    if (app.mode === 'play') updateHud(dt);
+    if (app.mode === 'play') { updateHud(dt); updateDash(); }
   }
   // heist music: tiptoe while sneaking, a chase beat the moment any guard is running after you
   const inHeist = h && h.phase === 'play' && (app.mode === 'play' || app.mode === 'minigame') && !app.hostPaused;

@@ -3,7 +3,7 @@
 // real?" clue puzzle. No drawing here, so tests can play whole heists in Node.
 import {
   DOORS, GEM_SPOTS, VAULT_GEM_SPOTS, GEM_COLORS, STANDS, CLUE_SPOTS, GALLERY_CLUE, TERMINAL, VENTS, VAN, SPAWNS, GUARD_ROUTES,
-  GALLERY_CAM, VAULT_CAM, KEYPAD, resetWorld, setDoor, setLasers, moveBody, sees, findPath, free, rng, R, roomIndexAt, ROOMS,
+  GALLERY_CAM, VAULT_CAM, CAM_RANGE, KEYPAD, resetWorld, setDoor, setLasers, moveBody, sees, findPath, free, rng, R, roomIndexAt, ROOMS,
 } from './world.js';
 import { LEVELS, SUSPECTS, SUSPECT_SPOTS, makeCase, makeLoot, GADGETS, MAX_SLOTS, DUCK, SMOKE, socksCut } from './levels.js';
 
@@ -31,11 +31,14 @@ export const CREW = [
   { name: 'Mini', gadget: 'vent', gadgetName: 'Small enough', can: 'crawls through vents', prefer: ['green', 'yellow', 'pink'] },
 ];
 
-export const SPEED = 5.0;
-const FOLLOW_SPEED = 4.6;
-const MINI_SPEED = 5.4;
+// the museum is 1.5x bigger than the first layout, so everyone moves a bit faster
+export const SPEED = 6.2;
+const FOLLOW_SPEED = 5.7;
+const MINI_SPEED = 6.6;
 const ACCEL = 48; // m/s each second: full speed in about 0.1 s
 const BRAKE = 140; // letting go or turning round brakes hard: you stop in 2 frames (about 9 cm), good for sneaking
+// Dash: a short burst of speed to get out of a guard's light. Then it recharges.
+export const DASH = { time: 0.28, cool: 2.2, mult: 2.2 };
 export const ALERT_TIME = 12;
 export const VAN_R = 4.2; // how close to the van counts as "in the van" // seconds guards stay extra alert after a fake gem
 
@@ -168,13 +171,16 @@ export class Heist {
     // brakes harder than speeding up). Speed comes from what really happened, so
     // walking into a wall stops the walk instead of running in place.
     const len = Math.hypot(input.mx, input.mz);
-    const sp = p.small ? MINI_SPEED : SPEED;
+    this.dashT = Math.max(0, (this.dashT || 0) - dt);
+    this.dashCool = Math.max(0, (this.dashCool || 0) - dt);
+    const dashing = this.dashT > 0;
+    const sp = (p.small ? MINI_SPEED : SPEED) * (dashing ? DASH.mult : 1);
     const k = len > 0.05 ? Math.min(1, len) : 0;
     const tx = k ? (input.mx / len) * k * sp : 0, tz = k ? (input.mz / len) * k * sp : 0;
     const vx0 = p.vx || 0, vz0 = p.vz || 0;
     const dvx = tx - vx0, dvz = tz - vz0, dv = Math.hypot(dvx, dvz);
     const braking = !k || tx * vx0 + tz * vz0 < 0;
-    const rate = (braking ? BRAKE : ACCEL) * dt;
+    const rate = (braking ? BRAKE : dashing ? ACCEL * 3 : ACCEL) * dt;
     const f = dv > rate ? rate / dv : 1;
     let vx = vx0 + dvx * f, vz = vz0 + dvz * f;
     if (Math.hypot(vx, vz) > 1e-3) {
@@ -202,6 +208,17 @@ export class Heist {
     this.updateGuards(dt);
     if (this.level.sweep && this.cameraOn) for (const c of this.chars) if (this.camSees(c)) { this.catchKid(c, 'camera'); break; }
     if (this.carrier && this.chars.every((c) => Math.hypot(c.x - VAN.x, c.z - VAN.z) < VAN_R)) this.end();
+  }
+
+  // Dash in the direction you are going (or facing). Returns false while it recharges.
+  dash() {
+    if (this.phase !== 'play' || (this.dashCool || 0) > 0) return false;
+    this.dashT = DASH.time; this.dashCool = DASH.cool;
+    const p = this.player;
+    if (Math.hypot(p.vx || 0, p.vz || 0) < 0.5) { p.vx = Math.sin(p.heading) * 2; p.vz = Math.cos(p.heading) * 2; }
+    this.dashes = (this.dashes || 0) + 1;
+    this.emit('dash', { who: p.id });
+    return true;
   }
 
   updateFollowers(dt) {
@@ -287,14 +304,14 @@ export class Heist {
   camSees(c) {
     if (roomIndexAt(c.x, c.z) !== this.camRoom) return false;
     const dx = c.x - this.cam.x, dz = c.z - this.cam.z, d = Math.hypot(dx, dz);
-    if (d > 9.5) return false;
+    if (d > CAM_RANGE) return false;
     const a = Math.atan2(dx, dz) - this.camAngle();
     return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.36;
   }
 
   // How far a guard's light reaches right now.
-  sight() { return (this.easy ? 4.5 : 6.5) + (this.alertT > 0 ? 1.6 : 0) - socksCut(this.gear.socks || 0); }
-  patrolSpeed() { return (this.easy ? 1.8 : 2.1) * (this.alertT > 0 ? 1.15 : 1) * (this.level.fastGuards ? 1.12 : 1); }
+  sight() { return (this.easy ? 5.2 : 7.5) + (this.alertT > 0 ? 1.6 : 0) - socksCut(this.gear.socks || 0); }
+  patrolSpeed() { return (this.easy ? 2.2 : 2.6) * (this.alertT > 0 ? 1.15 : 1) * (this.level.fastGuards ? 1.12 : 1); }
 
   // Can this guard see this kid right now?
   spots(g, c) {
@@ -376,16 +393,19 @@ export class Heist {
           const d = Math.hypot(c.x - g.x, c.z - g.z);
           if (d < bd) { bd = d; best = c.id; }
         }
-        if (best >= 0) { g.duck = null; g.state = 'chase'; g.target = best; g.chaseT = 0; g.lostT = 0; g.alert = 1.2; this.emit('spotted', { who: best }); }
+        if (best >= 0) { g.duck = null; g.state = 'chase'; g.target = best; g.chaseT = 0; g.lostT = 0; g.alert = 1.2; g.seenX = undefined; g.wasHid = false; this.emit('spotted', { who: best }); }
       }
       const fast = this.alertT > 0 ? 1.15 : 1;
       if (g.state === 'chase') {
         const c = this.chars[g.target];
         const d = Math.hypot(c.x - g.x, c.z - g.z);
         g.chaseT += dt;
-        g.lostT = this.spots(g, c) || (d < 6 && sees(g.x, g.z, c.x, c.z)) ? 0 : g.lostT + dt;
+        const hid = this.smoked(g, c);
+        g.lostT = this.spots(g, c) || (d < 6 && sees(g.x, g.z, c.x, c.z) && !hid) ? 0 : g.lostT + dt; // smoke hides you even mid-chase
+        // in smoke the guard no longer knows where you are: it heads for the last place it saw you
+        if (!hid || g.seenX === undefined) { g.seenX = c.x; g.seenZ = c.z; }
         if (g.lostT > 1.2 || g.chaseT > 5.5) {
-          g.state = 'return'; g.path = null;
+          g.state = 'return'; g.path = null; g.cool = 2; // it gives up for a moment, so getting away really counts
           // A chase you get away from is a moment worth paying for (capped, so it can't be farmed).
           const pay = this.shook < SHOOK_MAX ? SHOOK_COINS : 0;
           this.shook++;
@@ -393,9 +413,13 @@ export class Heist {
         }
         else {
           g.repath -= dt;
-          if (g.repath <= 0 || !g.path) { g.repath = 0.4; g.path = findPath(g.x, g.z, c.x, c.z); g.pi = 0; }
-          this.followPath(g, dt, (this.easy ? 3.9 : 4.4) * fast);
-          if (d < 0.85) { this.catchKid(c, 'guard'); g.state = 'return'; g.path = null; g.cool = 3; }
+          if (hid && !g.wasHid) g.path = null;
+          g.wasHid = hid;
+          if (g.repath <= 0 || !g.path) { g.repath = 0.4; g.path = hid ? findPath(g.x, g.z, g.seenX, g.seenZ) : findPath(g.x, g.z, c.x, c.z); g.pi = 0; }
+          // a guard inside the cloud coughs and gropes about at half speed
+          const cough = this.smokes.some((m) => Math.hypot(g.x - m.x, g.z - m.z) < m.r) ? 0.5 : 1;
+          this.followPath(g, dt, (this.easy ? 4.0 : 4.9) * fast * cough); // slower than a kid (6.2), so you can get away
+          if (d < 0.85 && !hid) { this.catchKid(c, 'guard'); g.state = 'return'; g.path = null; g.cool = 3; }
         }
       }
       if (g.state === 'investigate') {

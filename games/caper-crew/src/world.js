@@ -1,11 +1,20 @@
 // Caper Crew world: the museum map, doors, vents, collision, sight and paths.
 // Pure data and maths (no drawing), so the logic tests can run it in Node.
 // 1 grid cell = 1 metre. x grows east, z grows south.
+// The museum was first laid out on a 52 x 40 grid; S scales that layout up
+// (players asked for more room to move). Rooms, halls and doors grow; furniture
+// keeps its size and moves with its room; spots next to things keep their offset.
+export const S = 1.5;
+const sc = (v) => Math.round(v * S);
+const rect = (r) => ({ ...r, x: sc(r.x), z: sc(r.z), w: sc(r.x + r.w) - sc(r.x), h: sc(r.z + r.h) - sc(r.z) });
+const prop = (p) => ({ ...p, x: Math.round((p.x + p.w / 2) * S - p.w / 2), z: Math.round((p.z + p.h / 2) * S - p.h / 2) });
+const pt = (p) => ({ ...p, x: +(p.x * S).toFixed(2), z: +(p.z * S).toFixed(2) });
+// keep a spot's offset from the middle of the thing it belongs to
+const near = (orig, now, p) => ({ ...p, x: +(now.x + now.w / 2 + p.x - (orig.x + orig.w / 2)).toFixed(2), z: +(now.z + now.h / 2 + p.z - (orig.z + orig.h / 2)).toFixed(2) });
+export const GW = sc(52);
+export const GH = sc(40);
 
-export const GW = 52;
-export const GH = 40;
-
-export const ROOMS = [
+const ROOMS0 = [
   { id: 'gallery', name: 'Gem Gallery', x: 2, z: 2, w: 14, h: 12, floor: [0x9a6cf0, 0x8a5ce0], accent: 0xffd84a },
   { id: 'vault', name: 'Vault', x: 19, z: 2, w: 14, h: 10, floor: [0x6f8fbf, 0x6383b3], accent: 0xffc93a },
   { id: 'dino', name: 'Dino Hall', x: 36, z: 2, w: 14, h: 12, floor: [0xf0cf8e, 0xe6c27c], accent: 0x6fdc8c },
@@ -14,12 +23,13 @@ export const ROOMS = [
   { id: 'lobby', name: 'Lobby', x: 18, z: 22, w: 16, h: 12, floor: [0xfff1d6, 0x63d6c6], accent: 0xff8a3d },
   { id: 'dock', name: 'Loading Dock', x: 2, z: 31, w: 14, h: 7, floor: [0x8d93a3, 0x858b9b], accent: 0xffd23f },
 ];
+export const ROOMS = ROOMS0.map(rect);
 export const HALL_NAME = 'Hallway';
 
 // Halls and doorways joining the rooms. The Art Wing's hall door is jammed
 // (only Mini gets in, through the vent), and Security has no back door to the
 // dock any more: Mini's vent goes there instead.
-export const LINKS = [
+export const LINKS = ([
   { x: 2, z: 15, w: 48, h: 3 }, // the long hallway
   { x: 8, z: 14, w: 3, h: 1 }, // gallery door (locked)
   { x: 24, z: 12, w: 4, h: 3 }, // vault door (locked)
@@ -27,19 +37,21 @@ export const LINKS = [
   { x: 9, z: 18, w: 2, h: 1 }, // security door (locked)
   { x: 24, z: 18, w: 4, h: 4 }, // lobby door
   { x: 16, z: 32, w: 2, h: 3 }, // dock to lobby
-];
+]).map(rect);
 
 // Doors and the laser gate block walking (and doors block sight) until opened.
-export const DOORS = [
+const DOORS0 = [
   { id: 'gallery', name: 'Gem Gallery door', x: 8, z: 14, w: 3, h: 1, by: 'lock', spot: { x: 9.5, z: 15.9 } },
   { id: 'vault', name: 'Vault door', x: 24, z: 13, w: 4, h: 1, by: 'lock', spot: { x: 26.0, z: 15.4 } },
   { id: 'security', name: 'Security door', x: 9, z: 18, w: 2, h: 1, by: 'lock', spot: { x: 10.0, z: 16.9 } },
 ];
-export const LASERS = { x: 34, z: 15, w: 2, h: 3 }; // across the hallway, east of the lobby door
-export const JAMMED = { x: 43, z: 18, w: 3 }; // the Art Wing's stuck door (a wall now)
+// the spot to stand on keeps its distance from the door, inside the (wider) hall
+export const DOORS = DOORS0.map((d) => { const r = rect(d); return { ...r, spot: near(d, r, d.spot) }; });
+export const LASERS = rect({ x: 34, z: 15, w: 2, h: 3 }); // across the hallway, east of the lobby door
+export const JAMMED = (() => { const r = rect({ x: 43, z: 18, w: 3, h: 1 }); return { x: r.x, z: r.z, w: r.w }; })(); // the Art Wing's stuck door (a wall now)
 
 // Furniture that blocks walking. Cells are x, z, w, h.
-export const PROPS = [
+const PROPS0 = [
   { type: 'stand', x: 4, z: 4, w: 1, h: 1 }, { type: 'stand', x: 7, z: 4, w: 1, h: 1 },
   { type: 'stand', x: 10, z: 4, w: 1, h: 1 }, { type: 'stand', x: 13, z: 4, w: 1, h: 1 },
   { type: 'vaultDoor', x: 24, z: 2, w: 4, h: 1 },
@@ -62,12 +74,27 @@ export const PROPS = [
   { type: 'van', x: 3, z: 32, w: 5, h: 3 },
   { type: 'crates', x: 12, z: 32, w: 2, h: 2 }, { type: 'crates', x: 14, z: 36, w: 1, h: 1 },
 ];
+// the four gem stands are spaced evenly across the bigger Gem Gallery
+const STAND_X = [7, 11, 15, 19], STAND_Z = 6;
+export const PROPS = PROPS0.filter((p) => p.type !== 'stand').map(prop)
+  .concat(STAND_X.map((x) => ({ type: 'stand', x, z: STAND_Z, w: 1, h: 1 })))
+  // extra furniture for the bigger rooms (kept clear of paths, doors and pick-up spots)
+  .concat([
+    { type: 'plant', x: 3, z: 3, w: 1, h: 1 }, { type: 'plant', x: 23, z: 3, w: 1, h: 1 }, { type: 'plant', x: 3, z: 20, w: 1, h: 1 }, { type: 'plant', x: 23, z: 20, w: 1, h: 1 },
+    { type: 'bench', x: 16, z: 13, w: 3, h: 1 },
+    { type: 'bench', x: 56, z: 18, w: 3, h: 1 }, { type: 'bench', x: 70, z: 18, w: 3, h: 1 },
+    { type: 'plant', x: 60, z: 29, w: 1, h: 1 }, { type: 'plant', x: 74, z: 44, w: 1, h: 1 },
+    { type: 'plant', x: 3, z: 40, w: 1, h: 1 },
+  ]);
+const VAN0 = PROPS0.find((p) => p.type === 'van'), VANP = PROPS.find((p) => p.type === 'van');
+const DESK0 = PROPS0.find((p) => p.type === 'desk'), DESKP = PROPS.find((p) => p.type === 'desk');
 
 // The four gems (one is real) sit on the stands; you grab from in front.
-export const GEM_SPOTS = [4, 7, 10, 13].map((x) => ({ x: x + 0.5, z: 5.9, sx: x + 0.5, sz: 4.5 }));
+export const GEM_SPOTS = STAND_X.map((x) => ({ x: x + 0.5, z: STAND_Z + 1.9, sx: x + 0.5, sz: STAND_Z + 0.5 }));
 // In the final heist the gems sit in the Vault instead.
-export const VAULT_GEM_SPOTS = [21, 24, 27, 30].map((x) => ({ x: x + 0.5, z: 7.9, sx: x + 0.5, sz: 6.5 }));
-export const VAULT_STANDS = [21, 24, 27, 30].map((x) => ({ x, z: 6, w: 1, h: 1 }));
+const VSTAND_X = [33, 37, 41, 45], VSTAND_Z = 9;
+export const VAULT_GEM_SPOTS = VSTAND_X.map((x) => ({ x: x + 0.5, z: VSTAND_Z + 1.9, sx: x + 0.5, sz: VSTAND_Z + 0.5 }));
+export const VAULT_STANDS = VSTAND_X.map((x) => ({ x, z: VSTAND_Z, w: 1, h: 1 }));
 export const GEM_COLORS = [
   { id: 'red', name: 'red', hex: 0xff4b6a }, { id: 'blue', name: 'blue', hex: 0x4b9bff },
   { id: 'green', name: 'green', hex: 0x3fe08a }, { id: 'purple', name: 'purple', hex: 0xb06bff },
@@ -76,26 +103,32 @@ export const STANDS = [
   { id: 'gold', name: 'gold', hex: 0xffc93a }, { id: 'silver', name: 'silver', hex: 0xd6dce8 },
   { id: 'wood', name: 'wooden', hex: 0xa8754a }, { id: 'stone', name: 'stone', hex: 0x8d93a3 },
 ];
-export const GALLERY_CAM = { x: 8.5, y: 3.3, z: 12.4, room: 'gallery' }; // looks north at the gems
-export const VAULT_CAM = { x: 25.0, y: 3.3, z: 11.4, room: 'vault' };
-export const KEYPAD = { x: 28.6, z: 15.4 }; // the Vault's second lock (double-lock heists)
+// the gem cameras sit on the room's south wall, in the middle, looking north
+const GAL = ROOMS.find((r) => r.id === 'gallery'), VLT = ROOMS.find((r) => r.id === 'vault');
+export const GALLERY_CAM = { x: GAL.x + GAL.w / 2, y: 3.3, z: GAL.z + GAL.h - 1.6, room: 'gallery' };
+export const VAULT_CAM = { x: VLT.x + VLT.w / 2, y: 3.3, z: VLT.z + VLT.h - 0.6, room: 'vault' };
+export const CAM_RANGE = 9.5 * S; // how far a gem camera sees
+// the Vault's second lock (double-lock heists), in the hall just east of the Vault door
+const VDOOR = DOORS.find((d) => d.id === 'vault');
+export const KEYPAD = { x: VDOOR.x + VDOOR.w + 0.6, z: LINKS[0].z + 0.4 };
 
 // Clue notes, one per gadget-gated room.
 export const CLUE_SPOTS = [
   { room: 'vault', x: 22.0, z: 9.2 },
   { room: 'art', x: 47.6, z: 22.0 },
   { room: 'dino', x: 43.0, z: 9.2 },
-];
-export const TERMINAL = { x: 6.0, z: 21.6 }; // Byte hacks this in the Security Room
+].map(pt);
+export const TERMINAL = near(DESK0, DESKP, { x: 6.0, z: 21.6 }); // Byte hacks this in the Security Room
 
 // Vents: only Mini fits. Each pair links two rooms.
 export const VENTS = [
   { id: 'dock', x: 10.5, z: 31.6, to: 'security' }, { id: 'security', x: 10.5, z: 25.4, to: 'dock' },
   { id: 'lobby', x: 33.3, z: 25.5, to: 'art' }, { id: 'art', x: 40.7, z: 25.5, to: 'lobby' },
-];
+].map(pt);
 
-export const VAN = { x: 8.8, z: 33.6 }; // getaway spot
-export const SPAWNS = [{ x: 9.4, z: 35.4 }, { x: 10.9, z: 35.8 }, { x: 8.0, z: 36.1 }];
+export const VAN = near(VAN0, VANP, { x: 8.8, z: 33.6 }); // getaway spot
+export const VAN_HOME = { x: VANP.x + VANP.w / 2, z: VANP.z + VANP.h / 2 };
+export const SPAWNS = [{ x: 9.4, z: 35.4 }, { x: 10.9, z: 35.8 }, { x: 8.0, z: 36.1 }].map((p) => near(VAN0, VANP, p));
 
 export const GUARD_ROUTES = [
   [{ x: 4, z: 16.5 }, { x: 32.5, z: 16.5 }],
@@ -103,9 +136,9 @@ export const GUARD_ROUTES = [
   [{ x: 3.2, z: 11.2 }, { x: 14.8, z: 11.2 }],
   [{ x: 37, z: 16.5 }, { x: 48.5, z: 16.5 }],
   [{ x: 20.6, z: 10.2 }, { x: 31.2, z: 10.2 }], // inside the Vault (final heist)
-];
+].map((r) => r.map(pt));
 // In the final heist the Vault clue note moves to the Gem Gallery.
-export const GALLERY_CLUE = { room: 'gallery', x: 9.0, z: 9.5 };
+export const GALLERY_CLUE = pt({ room: 'gallery', x: 9.0, z: 9.5 });
 
 // ---------------- Grids ----------------
 export const walk = new Uint8Array(GW * GH); // floor (rooms and halls)
@@ -271,3 +304,6 @@ export function rng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// for other modules' hand-placed spots (cutscene cameras, staff, loot)
+export { pt as scalePoint };

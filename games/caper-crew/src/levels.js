@@ -1,5 +1,6 @@
 // Caper Crew: the five heists of the story, the daily heist, and the
 // "who swapped the gems?" case. Pure data and maths (no drawing).
+import { scalePoint, S } from './world.js';
 
 // Every heist happens in the same museum building; each one adds a new trick.
 export const LEVELS = [
@@ -38,7 +39,7 @@ export const SUSPECTS = [
   { id: 'raven', name: 'Raven', job: 'rival thief', color: 0x4a3a6a, hat: 'cat', noMask: false },
 ];
 // Where the suspects wait (the middle of the Lobby).
-export const SUSPECT_SPOTS = [{ x: 23.2, z: 24.9 }, { x: 28.8, z: 24.9 }, { x: 23.2, z: 29.3 }, { x: 28.8, z: 29.3 }];
+export const SUSPECT_SPOTS = [{ x: 23.2, z: 24.9 }, { x: 28.8, z: 24.9 }, { x: 23.2, z: 29.3 }, { x: 28.8, z: 29.3 }].map(scalePoint);
 export const CASE_ROOMS = ['Gem Gallery', 'Vault', 'Dino Hall', 'Art Wing'];
 
 // Build the case: each suspect says which room they were in at 9 pm (all
@@ -97,6 +98,15 @@ export function heistScore(r) {
   return r.stars * 1000 + (r.solved ? 1000 : 0) + speed;
 }
 
+// Medals: each heist keeps your best score, and the score earns a medal.
+// Diamond needs 3 stars, the case solved and a fast getaway.
+export const MEDALS = [
+  { id: 'bronze', name: 'Bronze', at: 2000 }, { id: 'silver', name: 'Silver', at: 3000 },
+  { id: 'gold', name: 'Gold', at: 4000 }, { id: 'diamond', name: 'Diamond', at: 4600 },
+];
+export function medalFor(score) { let m = null; for (const x of MEDALS) if (score >= x.at) m = x; return m; }
+export function nextMedal(score) { return MEDALS.find((x) => score < x.at) || null; }
+
 // ---------------- Loot and gadgets (the depth layer) ----------------
 // Bonus loot: 6 pieces a heist, picked by the heist's seed from these spots.
 // A piece pays more the riskier it is: 25 near a guard's route in this heist,
@@ -108,7 +118,7 @@ export const LOOT_SPOTS = [
   { x: 8.5, z: 24.6, kind: 'pearl' }, { x: 38.0, z: 10.5, kind: 'statue' }, { x: 47.5, z: 10.0, kind: 'coins' },
   { x: 42.0, z: 21.0, kind: 'pearl' }, { x: 47.0, z: 28.5, kind: 'statue' }, { x: 3.5, z: 9.5, kind: 'coins' },
   { x: 14.5, z: 8.5, kind: 'pearl' }, { x: 28.5, z: 9.5, kind: 'statue' },
-];
+].map(scalePoint);
 export const LOOT_NAMES = { coins: 'gold coins', pearl: 'a giant pearl', statue: 'a tiny gold statue' };
 const LOCKED_ROOMS = ['gallery', 'vault', 'security', 'art'];
 function segDist(px, pz, a, b) {
@@ -120,7 +130,7 @@ function segDist(px, pz, a, b) {
 export function lootValue(s, routes, roomIdAt) {
   for (const r of routes) for (let i = 0; i < r.length; i++) {
     if (r.length === 2 && i === 1) break;
-    if (segDist(s.x, s.z, r[i], r[(i + 1) % r.length]) < 2.6) return 25;
+    if (segDist(s.x, s.z, r[i], r[(i + 1) % r.length]) < 2.6 * S) return 25;
   }
   return LOCKED_ROOMS.includes(roomIdAt(s.x, s.z)) ? 15 : 10;
 }
@@ -148,6 +158,6 @@ export const GADGETS = [
     lv2: 'Even quieter: 1.6 m closer.' },
 ];
 export const MAX_SLOTS = 2;
-export const DUCK = { range: 7, hear: 10, time: 7 }; // throw distance, hearing radius, seconds it squeaks
-export const SMOKE = { r: 2.6, time: 6 };
+export const DUCK = { range: 9, hear: 13, time: 7 }; // throw distance, hearing radius, seconds it squeaks
+export const SMOKE = { r: 3.2, time: 6 };
 export function socksCut(level) { return level >= 2 ? 1.6 : level >= 1 ? 1.0 : 0; }

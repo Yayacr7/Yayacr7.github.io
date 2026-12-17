@@ -9,8 +9,10 @@ import {
   DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, SPAWNS, GEM_SPOTS, findPath, free, sees, resetWorld, setDoor, setLasers, rng,
 } from '../src/world.js';
 import * as P from '../src/progress.js';
-import { LEVELS, SUSPECTS, liars, dayKey, dailySeed, dailyLevel, challengesFor, CHALLENGES, heistScore } from '../src/levels.js';
-import { moveBody, R } from '../src/world.js';
+import { LEVELS, SUSPECTS, liars, dayKey, dailySeed, dailyLevel, challengesFor, CHALLENGES, heistScore, MEDALS, medalFor, nextMedal } from '../src/levels.js';
+import { DASH, SPEED } from '../src/crew.js';
+import { S, GW, GH, ROOMS as ROOMS_ALL } from '../src/world.js';
+import { moveBody, R, LINKS, PROPS } from '../src/world.js';
 import { bot } from './bot.mjs';
 
 let pass = 0, fail = 0;
@@ -68,7 +70,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   check('clue, computer and spawn spots stand on open floor', [...CLUE_SPOTS, TERMINAL, ...SPAWNS].every((p) => free(p.x, p.z)));
   // closed doors block a guard's sight; open doors do not
   resetWorld();
-  const outside = { x: 9.5, z: 16.5 }, inside = { x: 9.5, z: 12.5 };
+  const gd = DOORS.find((d) => d.id === 'gallery'), outside = { x: gd.spot.x, z: gd.spot.z }, inside = { x: gd.spot.x, z: gd.z - 3 };
   check('a closed door blocks sight', !sees(outside.x, outside.z, inside.x, inside.z));
   setDoor('gallery', true);
   check('control: an open door lets guards see through', sees(outside.x, outside.z, inside.x, inside.z));
@@ -294,19 +296,24 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   // whole heists: the gadgets change how a heist goes (fewer catches), and greed is a risk
   {
     const run = (gear, bo) => {
-      let caught = 0, loot = 0;
+      let caught = 0, loot = 0, mine = 0;
       for (let s = 1; s <= 16; s++) {
         const h = new Heist({ seed: s * 7919, level: 2, difficulty: 'normal', gear });
         const think = bot(h, true, bo);
-        for (let i = 0; i < 30 * 900 && h.phase === 'play'; i++) h.update(1 / 30, think());
+        for (let i = 0; i < 30 * 900 && h.phase === 'play'; i++) {
+          h.update(1 / 30, think());
+          for (const e of h.takeEvents()) if (e.type === 'caught' && e.by === 'guard' && e.who === h.player.id) mine++;
+        }
         caught += h.stats.caught; loot += h.result ? h.result.loot : 0;
       }
-      return { caught, loot };
+      return { caught, loot, mine };
     };
     const none = run({}, {}), duck = run({ duck: 2 }, { gadgets: true }), smoke = run({ smoke: 2 }, { gadgets: true }), greedy = run({}, { greedy: true });
-    console.log(`   16 Tricky heists (bot): no gadgets ${none.caught} catches, duck ${duck.caught}, smoke ${smoke.caught}; greedy loot ${greedy.loot} coins with ${greedy.caught} catches vs ${none.loot} coins with ${none.caught}`);
+    console.log(`   16 Tricky heists (bot): no gadgets ${none.caught} catches (${none.mine} of the kid you play), duck ${duck.caught}, smoke ${smoke.caught} (${smoke.mine} of the kid you play); greedy loot ${greedy.loot} coins with ${greedy.caught} catches vs ${none.loot} coins with ${none.caught}`);
     check('the duck cuts catches in whole heists', duck.caught < none.caught);
-    check('the smoke cuts catches in whole heists', smoke.caught < none.caught);
+    // the smoke hides only the kid you play (followers are not in it), so it is
+    // measured on that kid; most bot catches are followers walking into a guard
+    check('the smoke cuts catches of the kid you play', smoke.mine < none.mine, `${smoke.mine} vs ${none.mine}`);
     check('going after all the loot earns more but gets you caught more', greedy.loot > none.loot && greedy.caught > none.caught);
   }
 }
@@ -474,7 +481,9 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   // Bug: a kid pressed a little into a wall corner (path steps allow a small
   // overlap) could never move again, so a follower froze there for good.
   resetWorld();
-  const spot = { x: 24.18, z: 17.72 };
+  // the corner where the hall's south wall meets the Lobby door's west side
+  const ld = LINKS.find((l) => l.h > 3 && l.w < 8 && l.z === LINKS[0].z + LINKS[0].h);
+  const spot = { x: ld.x + 0.18, z: ld.z - 0.28 };
   check('regression fixture: the kid overlaps the wall corner', !free(spot.x, spot.z) && free(spot.x, spot.z, R - 0.1));
   const b = { ...spot };
   moveBody(b, 0.05, -0.05);
@@ -482,9 +491,10 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   // Bug: holding "up" into the corner of a Lobby table stopped a kid dead
   // (seen in the browser test); now a small side-step slips round it.
   resetWorld();
-  const cb = { x: 22.25, z: 28.34 };
+  const bp = PROPS.find((p) => p.type === 'blueprint');
+  const cb = { x: bp.x + bp.w + 0.25, z: bp.z + bp.h + 0.34 };
   for (let i = 0; i < 60; i++) moveBody(cb, 0, -4 / 30);
-  check('regression: walking straight into a table corner slips round it', cb.z < 27.5, JSON.stringify(cb));
+  check('regression: walking straight into a table corner slips round it', cb.z < bp.z + bp.h - 0.5, JSON.stringify(cb));
   // control: walking into the middle of a long wall does not slide or jitter
   const wb = { x: 4.5, z: 0 };
   for (let z = 0.5; z < 30; z += 0.05) if (free(4.5, z) && !free(4.5, z - 0.4) && free(3.5, z) && free(5.5, z) && !free(3.5, z - 0.4) && !free(5.5, z - 0.4)) { wb.z = z; break; }
@@ -508,9 +518,9 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const h = new Heist({ seed: 1, difficulty: 'easy', level: 1 });
   h.guards.length = 0;
   h.chars[0].carrying = true;
-  Object.assign(h.chars[0], { x: 9.9, z: 34.8, heading: -1.5 });
-  Object.assign(h.chars[1], { x: 11.2, z: 34.7 });
-  Object.assign(h.chars[2], { x: 12.98, z: 34.5 }); // 4.28 m from the van, in the cell of her spot behind the leader
+  Object.assign(h.chars[0], { x: VAN.x + 1.1, z: VAN.z + 1.2, heading: -1.5 });
+  Object.assign(h.chars[1], { x: VAN.x + 2.4, z: VAN.z + 1.1 });
+  Object.assign(h.chars[2], { x: VAN.x + 4.18, z: VAN.z + 0.9 }); // 4.28 m from the van, in the cell of her spot behind the leader
   h.followOn = true;
   check('regression fixture: the third kid starts outside the van zone', dist(h.chars[2], VAN) > 4.2);
   for (let i = 0; i < 30 * 15 && h.phase === 'play'; i++) h.update(1 / 30, { mx: 0, mz: 0 });
@@ -532,6 +542,38 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   h = mk(); Object.assign(h.player, { x: 5, z: 10 });
   for (let i = 0; i < 60 * 8; i++) h.update(1 / 60, { mx: 0, mz: -1 });
   check('feel: pushing into a wall stops the walk (no running in place)', !h.player.moving && Math.hypot(h.player.vx || 0, h.player.vz || 0) < 0.3);
+}
+
+{ // bigger map (players asked for more room): halls and doors are wider than a 3-kid crew
+  check('map: the museum is 1.5x the first layout', S === 1.5 && GW === 78 && GH === 60);
+  check('map: the main hall is at least 4 m wide', LINKS[0].h >= 4);
+  check('map: every door is at least 3 m wide', DOORS.every((d) => Math.max(d.w, d.h) >= 3));
+  check('map: every room is at least 14 m across', ROOMS_ALL.every((r) => Math.min(r.w, r.h) >= 10 && Math.max(r.w, r.h) >= 14));
+}
+{ // dash: a short burst, then it recharges
+  const h = new Heist({ seed: 3, level: 1 });
+  h.guards.length = 0;
+  Object.assign(h.player, { x: LINKS[0].x + 4, z: LINKS[0].z + LINKS[0].h / 2, heading: Math.PI / 2 });
+  for (let i = 0; i < 30; i++) h.update(1 / 60, { mx: 1, mz: 0 });
+  const x0 = h.player.x;
+  check('dash: starts when ready', h.dash() === true);
+  for (let i = 0; i < Math.round(DASH.time * 60); i++) h.update(1 / 60, { mx: 1, mz: 0 });
+  const dashGo = h.player.x - x0;
+  check('dash: covers clearly more ground than walking', dashGo > SPEED * DASH.time * 1.5, dashGo.toFixed(2));
+  check('dash: cannot be spammed (recharging)', h.dash() === false);
+  for (let i = 0; i < Math.ceil(DASH.cool * 60) + 2; i++) h.update(1 / 60, { mx: 0, mz: 0 });
+  check('dash: ready again after it recharges', h.dash() === true);
+  check('dash: emits an event for the effects', h.takeEvents().some((e) => e.type === 'dash'));
+}
+{ // medals: a reason to replay each heist
+  check('medals: four tiers, rising', MEDALS.length === 4 && MEDALS.every((m, i) => !i || m.at > MEDALS[i - 1].at));
+  check('medals: none below bronze, gold at 4000', medalFor(1999) === null && medalFor(2000).id === 'bronze' && medalFor(4000).id === 'gold');
+  check('medals: next medal and the top', nextMedal(3500).id === 'gold' && nextMedal(4600) === null);
+  check('medals: diamond is reachable (3 stars, case solved, fast)', heistScore({ stars: 3, solved: true, time: 120 }) >= MEDALS[3].at);
+  check('medals: diamond needs the case (3 stars but no case)', heistScore({ stars: 3, solved: false, time: 60 }) < MEDALS[3].at);
+  const st = { getItem: () => JSON.stringify({ v: 2, xp: 10, heistBest: { 1: 4200, 2: 'x', 3: 99999, 4: -5 } }), setItem() {} };
+  const ld = P.load(st);
+  check('save: heist bests are kept, damaged ones dropped', ld.heistBest[1] === 4200 && !(2 in ld.heistBest) && !(3 in ld.heistBest) && !(4 in ld.heistBest));
 }
 
 console.log(`${pass} passed, ${fail} failed`);

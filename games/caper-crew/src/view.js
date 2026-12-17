@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { GW, GH, ROOMS, PROPS, DOORS, LASERS, JAMMED, GEM_SPOTS, GALLERY_CAM, VAULT_CAM, CLUE_SPOTS, GALLERY_CLUE, KEYPAD, TERMINAL, VENTS, VAN, walk, roomOf } from './world.js';
+import { GW, GH, ROOMS, PROPS, DOORS, LASERS, JAMMED, GEM_SPOTS, GALLERY_CAM, VAULT_CAM, CLUE_SPOTS, GALLERY_CLUE, KEYPAD, TERMINAL, VENTS, VAN, VAN_HOME, LINKS, CAM_RANGE, S, walk, roomOf } from './world.js';
 import { SUSPECTS, LOOT_SPOTS, SMOKE } from './levels.js';
 
 const SKY_LOOKS = {
@@ -154,8 +154,8 @@ export class View {
     this.shake = 0;
     this.yaw = 0; // chase camera angle, set by the game
     this.camMode = 'orbit';
-    this.camPos = new THREE.Vector3(26, 30, 60);
-    this.camLook = new THREE.Vector3(26, 0, 20);
+    this.camPos = new THREE.Vector3(GW / 2, 30, GH + 20);
+    this.camLook = new THREE.Vector3(GW / 2, 0, GH / 2);
     this.camSnap = true;
     this.cut = null; // {pos, look} for cutscenes
     this.glowTex = glowTexture();
@@ -213,11 +213,11 @@ export class View {
   buildCity() {
     const parts = [];
     // street, sidewalk and the museum's stone base
-    put(parts, G.box(600, 0.2, 600), 0x6d6a8a, 26, -0.7, 20);
+    put(parts, G.box(600, 0.2, 600), 0x6d6a8a, GW / 2, -0.7, GH / 2);
     put(parts, G.box(GW + 14, 0.2, GH + 14), 0xc9bcd8, GW / 2, -0.55, GH / 2);
     put(parts, G.box(GW + 2, 0.5, GH + 2), 0xe9dcc8, GW / 2, -0.26, GH / 2);
     // road stripes
-    for (let x = -60; x < 120; x += 6) {
+    for (let x = -60; x < GW + 70; x += 6) {
       put(parts, G.box(3, 0.02, 0.3), 0xfff1a8, x, -0.58, GH + 13);
       put(parts, G.box(3, 0.02, 0.3), 0xfff1a8, x, -0.58, -13);
     }
@@ -251,8 +251,8 @@ export class View {
     const spots = [];
     let seed = 7;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    for (let i = 0; i < 260 && spots.length < 150; i++) {
-      const x = -90 + rnd() * 230, z = -90 + rnd() * 210;
+    for (let i = 0; i < 320 && spots.length < 150; i++) {
+      const x = -90 + rnd() * (GW + 180), z = -90 + rnd() * (GH + 170);
       if (x > -22 && x < GW + 22 && z > -22 && z < GH + 22) continue;
       spots.push([x, z]);
     }
@@ -260,7 +260,7 @@ export class View {
     const m = new THREE.Matrix4(), col = new THREE.Color();
     const tints = [0x8f7ad6, 0x6f8fd8, 0xd682b0, 0x7d6ab8, 0x9fb0e0, 0xc07ad0];
     spots.forEach(([x, z], i) => {
-      const far = Math.hypot(x - 26, z - 20);
+      const far = Math.hypot(x - GW / 2, z - GH / 2);
       const h = 8 + rnd() * 26 + (far > 70 ? rnd() * 30 : 0);
       const w = 6 + rnd() * 7, d = 6 + rnd() * 7;
       m.compose(new THREE.Vector3(x, -0.6, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d));
@@ -283,7 +283,8 @@ export class View {
       put(toon, G.box(1, 0.1, 1), pal[(x + z) & 1], x + 0.5, -0.05, z + 0.5);
     }
     // hall stripe
-    put(glow, G.box(46, 0.02, 0.12), 0xffd23f, 26, 0.028, 16.5);
+    const HL = LINKS[0];
+    put(glow, G.box(HL.w - 2, 0.02, 0.12), 0xffd23f, HL.x + HL.w / 2, 0.028, HL.z + HL.h / 2);
     // walls: every non-floor cell that touches floor, merged into runs
     const isWallCell = (x, z) => {
       if (W(x, z)) return false;
@@ -311,7 +312,8 @@ export class View {
     this.decorate(toon, glow, art, W, isWallCell);
     // alarm beacons on the wall tops (shown while the guards are on alert)
     const beacons = [];
-    for (const b of [{ x: 12, z: 15 }, { x: 40, z: 15 }, { x: 18, z: 22 }, { x: 34, z: 34 }, { x: 15, z: 2 }, { x: 49, z: 29 }, { x: 37, z: 8 }]) {
+    for (const b0 of [{ x: 12, z: 15 }, { x: 40, z: 15 }, { x: 18, z: 22 }, { x: 34, z: 34 }, { x: 15, z: 2 }, { x: 49, z: 29 }, { x: 37, z: 8 }]) {
+      const b = { x: Math.round(b0.x * S), z: Math.round(b0.z * S) };
       put(beacons, G.cyl(0.22, 0.28, 0.35, 10), 0xff2a40, b.x, WALL_H + 0.35, b.z);
     }
     // vents: floor grates
@@ -346,7 +348,7 @@ export class View {
     put(kp, G.box(0.3, 0.2, 0.02), 0x3fe0ff, 0, 0.12, 0.06);
     for (let i = 0; i < 6; i++) put(kp, G.box(0.07, 0.05, 0.02), 0xffd23f, -0.08 + (i % 3) * 0.08, -0.07 - Math.floor(i / 3) * 0.08, 0.06);
     this.keypad = new THREE.Mesh(mergeGeometries(kp), this.toonMat);
-    this.keypad.position.set(KEYPAD.x + 0.7, 1.4, 14.08);
+    this.keypad.position.set(KEYPAD.x + 0.7, 1.4, LINKS[0].z - 0.92);
     this.keypad.visible = false;
     this.scene.add(this.keypad);
     const gc = [];
@@ -434,8 +436,8 @@ export class View {
     this.lasers = new THREE.Mesh(mergeGeometries(lg), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.scene.add(this.lasers);
     // the gem camera's view cone
-    this.camCone = new THREE.Mesh(new THREE.ConeGeometry(3.2, 8.2, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xff5a6a, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-    this.camCone.position.set(GALLERY_CAM.x, 1.9, GALLERY_CAM.z - 4.0);
+    this.camCone = new THREE.Mesh(new THREE.ConeGeometry(3.2 * S, CAM_RANGE - 1.3, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xff5a6a, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    this.camCone.position.set(GALLERY_CAM.x, 1.9, GALLERY_CAM.z - (CAM_RANGE - 1.3) / 2);
     this.camCone.rotation.x = Math.PI / 2 + 0.18;
     this.scene.add(this.camCone);
     // getaway van (its own mesh so the ending can drive it away)
@@ -448,7 +450,7 @@ export class View {
     put(van, G.box(0.1, 0.25, 0.5), 0xfff4b0, 2.32, 1.0, 0.75);
     put(van, G.box(0.1, 0.25, 0.5), 0xfff4b0, 2.32, 1.0, -0.75);
     this.van = new THREE.Mesh(mergeGeometries(van), this.toonMat);
-    this.vanHome = new THREE.Vector3(5.5, 0, 33.5);
+    this.vanHome = new THREE.Vector3(VAN_HOME.x, 0, VAN_HOME.z);
     this.van.position.copy(this.vanHome);
     this.van.castShadow = true;
     this.scene.add(this.van);
@@ -560,6 +562,7 @@ export class View {
 
     // rugs and runners (thin, under the arrows and the ring)
     const rug = (x0, z0, w, h, edge, mid, inner) => {
+      x0 *= S; z0 *= S; w *= S; h *= S;
       put(toon, G.box(w, 0.02, h), edge, x0 + w / 2, 0.01, z0 + h / 2);
       put(toon, G.box(w - 0.4, 0.022, h - 0.4), mid, x0 + w / 2, 0.011, z0 + h / 2);
       if (inner) put(toon, G.box(w - 1.2, 0.024, h - 1.2), inner, x0 + w / 2, 0.012, z0 + h / 2);
@@ -571,13 +574,15 @@ export class View {
     rug(22, 4, 8, 5, 0x3a4a78, 0x5068a0);
 
     // more framed art in the hall, gallery, lobby and dino hall
-    for (const x of [5, 16.5, 20.5, 31, 37.5, 47]) art.push({ i: (x | 0) % 4, x, y: 1.95, z: 15.04, w: 1.7, h: 1.25, ry: 0 });
-    for (const x of [5, 14.5, 20, 31.5, 39.5, 47]) art.push({ i: ((x | 0) + 1) % 4, x, y: 1.95, z: 17.96, w: 1.7, h: 1.25, ry: Math.PI });
-    art.push({ i: 0, x: 2.04, y: 1.9, z: 9, w: 2.0, h: 1.5, ry: Math.PI / 2 });
-    art.push({ i: 3, x: 15.96, y: 1.9, z: 9, w: 2.0, h: 1.5, ry: -Math.PI / 2 });
-    art.push({ i: 2, x: 21, y: 1.9, z: 22.04, w: 2.0, h: 1.5, ry: 0 });
-    art.push({ i: 1, x: 18.04, y: 1.9, z: 28.5, w: 2.0, h: 1.5, ry: Math.PI / 2 });
-    art.push({ i: 0, x: 46, y: 1.9, z: 13.96, w: 2.0, h: 1.5, ry: Math.PI });
+    const room = (id) => ROOMS.find((r) => r.id === id);
+    const HA = LINKS[0], gal = room('gallery'), lob = room('lobby'), dino = room('dino');
+    for (const x of [5, 16.5, 20.5, 31, 37.5, 47]) art.push({ i: (x | 0) % 4, x: x * S, y: 1.95, z: HA.z + 0.04, w: 1.7, h: 1.25, ry: 0 });
+    for (const x of [5, 14.5, 20, 31.5, 39.5, 47]) art.push({ i: ((x | 0) + 1) % 4, x: x * S, y: 1.95, z: HA.z + HA.h - 0.04, w: 1.7, h: 1.25, ry: Math.PI });
+    for (const z of [6, 12]) art.push({ i: z === 6 ? 0 : 2, x: gal.x + 0.04, y: 1.9, z: gal.z + z, w: 2.0, h: 1.5, ry: Math.PI / 2 });
+    for (const z of [6, 12]) art.push({ i: z === 6 ? 3 : 1, x: gal.x + gal.w - 0.04, y: 1.9, z: gal.z + z, w: 2.0, h: 1.5, ry: -Math.PI / 2 });
+    art.push({ i: 2, x: lob.x + 4.5, y: 1.9, z: lob.z + 0.04, w: 2.0, h: 1.5, ry: 0 });
+    art.push({ i: 1, x: lob.x + 0.04, y: 1.9, z: lob.z + 9.75, w: 2.0, h: 1.5, ry: Math.PI / 2 });
+    art.push({ i: 0, x: dino.x + dino.w - 6, y: 1.9, z: dino.z + dino.h - 0.04, w: 2.0, h: 1.5, ry: Math.PI });
     // a frame, a little name plate and a gallery light for every painting
     for (const a of art) {
       if (a.flat) continue;
@@ -609,7 +614,7 @@ export class View {
       put(toon, G.box(0.9, 0.06, 0.1), 0x6e5a4a, x + nx * 0.08, 1.95, z + nz * 0.08, { ry });
       put(toon, G.box(1.3, 0.1, 0.22), 0xfff4e2, x + nx * 0.1, 0.78, z + nz * 0.1, { ry });
     };
-    const ENTRY0 = 20, ENTRY1 = 32;
+    const ENTRY0 = Math.round(20 * S), ENTRY1 = Math.round(32 * S);
     for (let x = 0; x <= GW; x += 4) { facade(x, 0, 0, -1); facade(x, GH, 0, 1); }
     for (let z = 4; z < GH; z += 4) { facade(0, z, -1, 0); facade(GW, z, 1, 0); }
     for (let x = 2; x < GW; x += 4) { windows(x, 0, 0, -1); if (x < ENTRY0 || x > ENTRY1) windows(x, GH, 0, 1); }
@@ -636,7 +641,7 @@ export class View {
     plate.position.set((ENTRY0 + ENTRY1) / 2, WALL_H + 0.45, GH + 2.12);
     this.scene.add(plate);
     // banners hanging on the front
-    for (const [x, col] of [[ENTRY0 - 1.2, 0xff6fa8], [ENTRY1 + 1.2, 0x3fb8ff], [8, 0xffc93a], [44, 0x6fdc8c]]) {
+    for (const [x, col] of [[ENTRY0 - 1.2, 0xff6fa8], [ENTRY1 + 1.2, 0x3fb8ff], [8 * S, 0xffc93a], [44 * S, 0x6fdc8c]]) {
       put(toon, G.box(0.06, 0.06, 0.5), 0x5a4a3a, x, WALL_H - 0.2, GH + 0.25);
       put(toon, G.box(1.1, 2.2, 0.05), col, x, WALL_H - 1.35, GH + 0.45);
       put(toon, G.box(0.6, 0.6, 0.06), 0xffffff, x, WALL_H - 1.1, GH + 0.48, { rz: Math.PI / 4 });
@@ -670,9 +675,9 @@ export class View {
     };
     const CARS = [0xff5a5a, 0x3fb8ff, 0xffd23f, 0x6fdc8c, 0xffffff, 0xb07aff, 0xff9a3c];
     let ci = 0;
-    for (const x of [-2, 9, 15, 37, 46, 55]) car(x, GH + 9.6, 0, CARS[ci++ % CARS.length]);
-    for (const x of [3, 18, 30, 41, 50]) car(x, -9.6, Math.PI, CARS[ci++ % CARS.length]);
-    for (let i = 0; i < 6; i++) put(toon, G.box(0.7, 0.02, 4.5), 0xfff6e8, 23.2 + i * 1.1, -0.58, GH + 12.6);
+    for (const x of [-2, 9, 15, 37, 46, 55]) car(x * S, GH + 9.6, 0, CARS[ci++ % CARS.length]);
+    for (const x of [3, 18, 30, 41, 50]) car(x * S, -9.6, Math.PI, CARS[ci++ % CARS.length]);
+    for (let i = 0; i < 6; i++) put(toon, G.box(0.7, 0.02, 4.5), 0xfff6e8, (ENTRY0 + ENTRY1) / 2 - 2.75 + i * 1.1, -0.58, GH + 12.6);
 
     // one mesh of soft shadows, one of warm light
     const shadeTex = canvasTex(4, 64, (c, w, h) => {
@@ -1405,7 +1410,7 @@ export class View {
       rate = 9;
     } else {
       const a = this.time * 0.05;
-      want.set(26 + Math.sin(a) * 46, 30, 20 + Math.cos(a) * 46); look.set(26, 0, 19); fov = 50; rate = 2;
+      want.set(GW / 2 + Math.sin(a) * 46 * S, 30 * S, GH / 2 + Math.cos(a) * 46 * S); look.set(GW / 2, 0, GH / 2 - 1); fov = 50; rate = 2;
     }
     const k = this.camSnap || this.reducedMotion && mode !== 'chase' ? 1 : 1 - Math.exp(-dt * rate);
     // long trips glide slower, like a camera crane

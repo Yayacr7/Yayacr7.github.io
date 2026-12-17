@@ -3,7 +3,7 @@
 // keypad on double-lock heists), talks to the suspects, reads the clues
 // before grabbing, uses the follow command, and (when careful) backs away
 // from or waits for a patrolling guard instead of stepping into its light.
-import { DOORS, TERMINAL, VENTS, VAN, KEYPAD, findPath, sees, free } from '../src/world.js';
+import { DOORS, TERMINAL, VENTS, VAN, KEYPAD, S, findPath, sees, free } from '../src/world.js';
 import { SUSPECT_SPOTS, DUCK } from '../src/levels.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -61,7 +61,7 @@ export function bot(h, careful = true, opts = {}) {
     () => as(0) && go(DOORS[0].spot.x, DOORS[0].spot.z) && h.unlock('gallery'),
     () => go(C[0].x, C[0].z) && h.readClue(0),
     () => go(C[2].x, C[2].z) && h.readClue(2),
-    ...SUSPECT_SPOTS.map((s, i) => () => go(s.x, s.z + (s.z < 27 ? 1.0 : -1.0), 0.6) && h.talk(i)),
+    ...SUSPECT_SPOTS.map((s, i) => () => go(s.x, s.z + (s.z < 27 * S ? 1.0 : -1.0), 0.6) && h.talk(i)),
     () => { as(2); if (dist(h.player, VENTS[3]) < 0.5 || dist(h.player, C[1]) < 4) return true; return go(VENTS[2].x, VENTS[2].z, 0.5) && h.crawl('lobby'); },
     () => go(C[1].x, C[1].z) && h.readClue(1),
     () => go(VENTS[3].x, VENTS[3].z, 0.5) && h.crawl('art'),
@@ -91,7 +91,11 @@ export function bot(h, careful = true, opts = {}) {
     const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz);
     if (d < 0.25) { pi++; return { mx: 0, mz: 0 }; }
     const chased = h.guards.some((g) => g.state === 'chase' && g.target === p.id);
-    if (opts.gadgets && chased && h.uses.smoke > 0) h.useGadget('smoke');
+    // like a person: one cloud at a time, not both at once
+    if (opts.gadgets && chased && h.uses.smoke > 0 && h.smokes.length === 0) h.useGadget('smoke');
+    // and then, like a person, wait inside the cloud until no guard is hunting nearby
+    if (opts.gadgets && h.smokes.some((m) => Math.hypot(m.x - p.x, m.z - p.z) < m.r - 0.6)
+      && h.guards.some((g) => g.state === 'chase' && dist(g, p) < 9)) return { mx: 0, mz: 0 };
     if (careful && !chased) {
       const threat = threatTo(h, p, 1.6);
       if (threat && threat.state === 'patrol' && opts.gadgets && h.uses.duck > 0 && dist(threat, p) < 6.5) {

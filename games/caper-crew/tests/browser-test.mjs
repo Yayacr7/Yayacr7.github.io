@@ -11,7 +11,7 @@ import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, extname } from 'node:path';
 // Note: only world.js is imported (never crew.js), so this file's map keeps
 // every door open and the walker can plan routes the game has unlocked.
-import { findPath, sees, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, resetWorld } from '../src/world.js';
+import { findPath, sees, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, resetWorld, free } from '../src/world.js';
 import { SUSPECT_SPOTS } from '../src/levels.js';
 
 const req = createRequire(import.meta.url);
@@ -68,7 +68,9 @@ async function walkTo(page, x, z, near = 1.0, timeout = 90000) {
     if (mode !== 'play') { await setKeys(page, new Set()); return mode; }
     const p = await cc(page, 'player');
     if (Math.hypot(p.x - x, p.z - z) < near) { await setKeys(page, new Set()); return 'arrived'; }
-    if (!path || pi >= path.length || (lastP && Math.hypot(lastP.x - p.x, lastP.z - p.z) > 3) || stuck > 12) { path = findPath(p.x, p.z, x, z); pi = 0; stuck = 0; }
+    // a fresh path every 2 s too: on the bigger map a long leg can end pressed
+    // against a doorway corner, where the corner help jiggles you (so you never read as stuck)
+    if (!path || pi >= path.length || (lastP && Math.hypot(lastP.x - p.x, lastP.z - p.z) > 3) || stuck > 12 || Date.now() - (walkTo.rp || 0) > 2000) { path = findPath(p.x, p.z, x, z); pi = 0; stuck = 0; walkTo.rp = Date.now(); }
     stuck = lastP && Math.hypot(lastP.x - p.x, lastP.z - p.z) < 0.01 ? stuck + 1 : 0;
     lastP = p;
     if (!path) { await setKeys(page, new Set()); return 'nopath'; }
@@ -286,11 +288,15 @@ async function solveMinigame(page) {
 
   // 2. F: the crew comes over; once Pip is close, E makes Pip step in and pick it (dial, real keys)
   await page.keyboard.press('KeyF'); await sleep(100);
-  for (let i = 0; i < 60; i++) {
+  // the museum is 1.5x bigger now, so Pip has further to come (and waits for guards)
+  let pipD = 99;
+  for (let i = 0; i < 160; i++) {
     const cr = await cc(page, 'crew'), pl = await cc(page, 'player');
-    if (Math.hypot(cr[0].x - pl.x, cr[0].z - pl.z) < 4) break;
+    pipD = Math.hypot(cr[0].x - pl.x, cr[0].z - pl.z);
+    if (pipD < 4) break;
     await sleep(250);
   }
+  if (pipD >= 4) console.log('  (Pip still', pipD.toFixed(1), 'm away:', JSON.stringify(await cc(page, 'crew')), ')');
   check('with Pip close by, the button says Pip will do it', (await page.textContent('#action-text')).includes('Pip:'), await page.textContent('#action-text'));
   await reach(DOORS[2].spot);
   const r1 = await act('lock');
@@ -555,10 +561,19 @@ for (const [w, h] of [[1920, 1080], [1536, 864], [1366, 768], [1280, 720], [2560
   const p0 = await cc(page, 'player');
   resetWorld(false); // the doors are shut at the start of a heist (this file's copy of the map)
   const piece = (await cc(page, 'depth')).loot.filter((l) => findPath(p0.x, p0.z, l.x, l.z)).sort((a, b) => Math.hypot(a.x - p0.x, a.z - p0.z) - Math.hypot(b.x - p0.x, b.z - p0.z))[0];
-  const got = await walkTo(page, piece.x, piece.z, 0.4);
+  // stop as soon as the piece is picked up (walking over it is the test). The map is
+  // bigger now, so start the crew a few steps from it (the long walk is checked above)
+  const back = findPath(piece.x, piece.z, p0.x, p0.z) || [];
+  const start = back.find((q) => Math.hypot(q.x - piece.x, q.z - piece.z) > 2.5 && free(q.x - 0.9, q.z + 0.6) && free(q.x + 0.9, q.z + 0.6) && free(q.x, q.z)) || p0;
+  await cc(page, `testPlace(${start.x}, ${start.z})`); await sleep(300);
+  let got = 'timeout';
+  for (let k = 0; k < 6 && got !== 'arrived'; k++) {
+    got = await walkTo(page, piece.x, piece.z, 0.4, 20000);
+    if ((await cc(page, 'depth')).bag > 0) got = 'arrived';
+  }
   await sleep(300);
   const d2 = await cc(page, 'depth');
-  check('loot: walking over a piece picks it up and the HUD shows it', got === 'arrived' && d2.bag === piece.value && (await page.isVisible('#loot-box')), `${got} ${d2.bag}`);
+  check('loot: walking over a piece picks it up and the HUD shows it', got === 'arrived' && d2.bag === piece.value && (await page.isVisible('#loot-box')), `${got} ${d2.bag} at ${JSON.stringify(await cc(page, 'player'))} piece ${JSON.stringify(piece)}`);
   await cc(page, 'calmGuards(false)');
   await page.keyboard.press('KeyG');
   await sleep(250);
