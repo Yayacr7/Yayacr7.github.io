@@ -3,7 +3,7 @@
 import { og } from '@opengamehq/sdk';
 import manifest from '../opengame.json';
 import { Heist, COLORS, HATS, HAT_NAMES, VAN_R, DASH } from './crew.js';
-import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, KEYPAD, S, free as freeAt } from './world.js';
+import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, KEYPAD, S, free as freeAt, sees } from './world.js';
 // cutscene camera spots were placed on the first (smaller) layout
 const W3 = (a) => [a[0] * S, a[1] > 20 ? a[1] * S : a[1], a[2] * S]; // high overview shots also rise
 import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, heistScore, medalFor, nextMedal, GADGETS, MAX_SLOTS, LOOT_NAMES } from './levels.js';
@@ -453,15 +453,29 @@ function playIntro(long) {
   const p = h.player;
   const behind = [p.x + Math.sin(view.yaw) * 7, 4.6, p.z + Math.cos(view.yaw) * 7];
   const L = h.level;
+  // a low shot of the crew from the front-ish side: the first angle whose camera
+  // spot is open floor with a clear view of the kids (fixed spots ended up
+  // inside walls and roofs once the map grew)
+  let crewPos = behind;
+  for (let k = 0; k < 16; k++) {
+    const a = view.yaw + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.39;
+    const x = p.x + Math.sin(a) * 4.2, z = p.z + Math.cos(a) * 4.2;
+    if (freeAt(x, z, 0.4) && sees(x, z, p.x, p.z)) { crewPos = [x, 2.3, z]; break; }
+  }
+  // the guard shot looks down on a real guard from in front (routes vary each
+  // heist), high enough that no wall gets between, so its light shows on the floor
+  const g0 = h.guards[0];
+  const guardPos = g0 ? [g0.x + Math.sin(g0.heading) * 3.6, 7.5, g0.z + Math.cos(g0.heading) * 3.6] : W3([24, 5, 12.5]);
+  const guardLook = g0 ? [g0.x - Math.sin(g0.heading) * 0.8, 0.6, g0.z - Math.cos(g0.heading) * 0.8] : W3([30, 1, 16.5]);
   const gemShot = L.gemRoom === 'vault' ? { pos: W3([25, 3.2, 12.2]), look: W3([25.5, 1.3, 6.5]) } : { pos: W3([8.5, 3.2, 10.5]), look: W3([8.5, 1.3, 4.5]) };
   const shots = long && L.n === 1 ? [
     { pos: W3([26, 34, 66]), look: W3([26, 0, 20]), text: 'Tonight: the Sunny Hills Museum. Closed for the night...', dur: 3.4, snap: true, rate: 1 },
     { pos: W3([8.5, 3.2, 10.5]), look: W3([8.5, 1.3, 4.5]), text: '...with FOUR shiny gems. Only one is real. The others are candy!', dur: 3.4, snap: true, rate: 1.2 },
-    { pos: W3([12, 4, 19.5]), look: W3([10, 1.2, 16.5]), text: 'Pip picks locks. Byte hacks computers. Little Mini fits through vents.', dur: 3.4, snap: true, rate: 1.4 },
-    { pos: W3([30, 3.2, 20]), look: W3([35, 1, 16.5]), text: 'Lasers block the hall and a camera watches the gems. Byte can switch them off.', dur: 3.4, snap: true },
-    { pos: W3([24, 5, 12.5]), look: W3([30, 1, 16.5]), text: 'Robot guards only see what is in their light. Stay out of it!', dur: 3.0, snap: true },
+    { pos: crewPos, look: [p.x, 1.0, p.z], text: 'Pip picks locks. Byte hacks computers. Little Mini fits through vents.', dur: 3.4, snap: true, rate: 1.4 },
+    { pos: W3([27.5, 2.2, 16.5]), look: W3([35, 1, 16.5]), text: 'Lasers block the hall and a camera watches the gems. Byte can switch them off.', dur: 3.4, snap: true },
+    { pos: guardPos, look: guardLook, text: 'Robot guards only see what is in their light. Stay out of it!', dur: 3.0, snap: true },
     { pos: W3([26, 3.6, 33]), look: W3([26, 1.3, 27]), text: 'And someone on the museum staff swapped the gems. Ask them where they were!', dur: 3.2, snap: true },
-    { pos: behind, look: [p.x, 1.3, p.z], text: 'Find the clues, take the real gem, and get everyone to the van. Go, crew!', dur: 2.8, rate: 2.5 },
+    { pos: behind, look: [p.x, 1.3, p.z], text: 'Find the clues, take the real gem, and get everyone to the van. Go, crew!', dur: 2.8, snap: true, rate: 2.5 },
   ] : [
     { pos: W3([26, 30, 62]), look: W3([26, 0, 20]), text: `${h.daily ? 'Daily heist' : 'Heist ' + L.n}: ${L.name}.`, dur: 2.2, snap: true, rate: 1.2 },
     { ...gemShot, text: L.trick, dur: 3.0, snap: true, rate: 1.4 },
@@ -1097,11 +1111,18 @@ window.addEventListener('resize', resize);
 // ---------------- Main loop ----------------
 let last = performance.now(), fpsT = 0, fpsN = 0, firstFrame = true;
 const cpu = { update: 0, draw: 0, n: 0 };
+// Film mode (only in the separate capture build, tests/film): the page draws a
+// frame only when the capture script asks, with a fixed time step, so a slow
+// test machine still records smooth 30 fps video.
+const FILM = typeof window !== 'undefined' && !!window.__CC_FILM;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (FILM) return;
   const raw = (now - last) / 1000;
   last = now;
-  const dt = Math.min(0.05, raw);
+  tick(Math.min(0.05, raw), raw);
+}
+function tick(dt, raw) {
   const t0 = performance.now();
   pollPad(dt);
   const h = app.h;
@@ -1113,7 +1134,7 @@ function frame(now) {
     app.yawV = (app.yawV || 0) + (turnWant - (app.yawV || 0)) * Math.min(1, dt * 18);
     if (Math.abs(app.yawV) < 0.01) app.yawV = 0;
     view.yaw += app.yawV * dt;
-    const inp = moveInput();
+    const inp = app.filmInp ? app.filmInp(h) : moveInput();
     let left = dt;
     while (left > 1e-6 && h.phase === 'play') { const s = Math.min(1 / 30, left); h.update(s, inp); left -= s; }
     handleEvents();
@@ -1146,7 +1167,7 @@ function frame(now) {
   });
   const t2 = performance.now();
   cpu.update += t1 - t0; cpu.draw += t2 - t1; cpu.n++;
-  autoQuality(raw * 1000);
+  if (!FILM) autoQuality(raw * 1000);
   fpsT += raw; fpsN++;
   if (fpsT >= 0.5) { $('fps').textContent = `${Math.round(fpsN / fpsT)} fps · ${view.renderer.info.render.calls} draws · ${Math.round(view.renderScale * 100)}%`; fpsT = 0; fpsN = 0; }
   if (firstFrame) { firstFrame = false; sdkReady.then(() => { if (sdkOk) og.ready(); }); }
@@ -1154,6 +1175,9 @@ function frame(now) {
 
 // Read-only hook for automated checks (never changes the game).
 window.__capercrew = {
+  filmTick(dt = 1 / 30) { tick(dt, dt); },
+  filmDrive(fn) { app.filmInp = fn; },
+  get app() { return FILM ? app : undefined; },
   get mode() { return app.mode; },
   get phase() { return app.h ? app.h.phase : null; },
   get music() { return sound.mode; },
