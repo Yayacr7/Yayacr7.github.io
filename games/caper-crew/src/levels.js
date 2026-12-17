@@ -38,6 +38,15 @@ export const SUSPECTS = [
   { id: 'theo', name: 'Theo', job: 'tour guide', color: 0xff9a3c, hat: 'tophat', noMask: true },
   { id: 'raven', name: 'Raven', job: 'rival thief', color: 0x4a3a6a, hat: 'cat', noMask: false },
 ];
+// Their lines: Gus is sleepy, Cleo talks to her mop, Theo gives tours, Raven shows off.
+export const SUSPECT_LINES = [
+  ['Zzz... huh? I was guarding the {r}. With my eyes shut.', 'The {r}! My flashlight saw it all. It was off.', 'Snore... I mean, I was in the {r}!'],
+  ['Me and Moppy were in the {r}. Moppy says hi!', 'The {r}. I mopped it so shiny. Say cheese!', 'Moppy and I were in the {r}. Right, Moppy?'],
+  ['On your left: me! In the {r}! All night!', 'Fun fact: I was in the {r}. Tours start at nine!', 'Welcome to the {r}! That is where I was!'],
+  ['Me? The {r}, obviously. Too fancy for candy.', 'I was in the {r}. Posing. Someone has to.', 'The {r}. I only steal the spotlight.'],
+];
+// Each one's cartoon voice: base pitch (Hz) and wave.
+export const SUSPECT_VOICES = [{ f: 140, w: 'triangle' }, { f: 420, w: 'sine' }, { f: 300, w: 'square' }, { f: 230, w: 'sawtooth' }];
 // Where the suspects wait (the middle of the Lobby).
 export const SUSPECT_SPOTS = [{ x: 23.2, z: 24.9 }, { x: 28.8, z: 24.9 }, { x: 23.2, z: 29.3 }, { x: 28.8, z: 29.3 }].map(scalePoint);
 export const CASE_ROOMS = ['Gem Gallery', 'Vault', 'Dino Hall', 'Art Wing'];
@@ -50,7 +59,9 @@ export function makeCase(r, level) {
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const rooms = shuffle(CASE_ROOMS.slice());
   const culprit = Math.floor(r() * SUSPECTS.length);
-  const claims = SUSPECTS.map((s, i) => ({ who: i, room: rooms[i], text: `I was in the ${rooms[i]} all night. Ask anyone!` }));
+  // each staff member says it their own silly way (the room is the clue; the
+  // line is picked from the level number, so the random numbers stay the same)
+  const claims = SUSPECTS.map((s, i) => ({ who: i, room: rooms[i], text: SUSPECT_LINES[i][(level.n || 1) % SUSPECT_LINES[i].length].replace('{r}', rooms[i]) }));
   const entries = rooms.map((room, i) => ({ room, empty: i === culprit }));
   const order = shuffle(entries.slice());
   const pages = level.logAll ? [order] : order.map((e) => [e]);

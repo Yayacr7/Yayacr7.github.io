@@ -314,3 +314,38 @@ button.primary { background: var(--gold); }
 .gem-chip.real { box-shadow: 0 0 0 3px #5cff8a, 0 0 14px #5cff8a; transform: scale(1.12); }
 .gem-board::before { display: none !important; content: none !important; }
 .gem-board { padding-left: 0 !important; }
+
+/* ---- vent crawl mini-game ---- */
+.vent { position: relative; width: min(420px, 80vw); height: 150px; margin: 6px auto; border-radius: 16px; overflow: hidden;
+  background: repeating-linear-gradient(90deg, #8a8fa8 0 22px, #7a7f98 22px 26px); border: 4px solid #4a4e66; box-shadow: inset 0 0 0 4px #9da2bb; }
+.vent::before, .vent::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; background: rgba(40, 40, 70, 0.35); }
+.vent::before { top: 33.3%; } .vent::after { top: 66.6%; }
+.vent-mini { position: absolute; left: 12%; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #ffd9b8 0 45%, #36d66b 46%);
+  border: 3px solid #241a3e; transition: top 0.12s ease-out; }
+.vent-mini::after { content: ''; position: absolute; left: 7px; right: 7px; top: 12px; height: 7px; background: #241a3e; border-radius: 4px; }
+.vent-mini.sneeze { animation: vent-shake 0.15s infinite; }
+@keyframes vent-shake { 50% { transform: translateX(-3px) rotate(-8deg); } }
+.vent-bunny { position: absolute; width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle, #e6e1ee 0 40%, #c7c0d6 60%, transparent 70%); }
+.vent-bunny::before, .vent-bunny::after { content: ''; position: absolute; top: 12px; width: 5px; height: 5px; background: #241a3e; border-radius: 50%; }
+.vent-bunny::before { left: 11px; } .vent-bunny::after { right: 11px; }
+.vent-bunny.poof { transform: scale(1.6); opacity: 0; transition: transform 0.3s, opacity 0.3s; }
+.vent-bar { width: min(420px, 80vw); height: 12px; margin: 8px auto; background: #2a2440; border-radius: 6px; overflow: hidden; }
+.vent-bar i { display: block; height: 100%; width: 0; background: #36d66b; }
+.vent-btns { display: flex; gap: 12px; justify-content: center; }
+.vent-btns .mg-big { min-width: 120px; }
+
+/* ---- big moments ---- */
+.banner { position: fixed; left: 50%; top: 22%; transform: translate(-50%, -50%) scale(0.2); z-index: 40; pointer-events: none; opacity: 0;
+  font: 900 clamp(34px, 8vw, 84px)/1 ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif; color: #ffd23f;
+  -webkit-text-stroke: 4px #241a3e; text-shadow: 0 6px 0 #241a3e, 0 10px 30px rgba(0, 0, 0, 0.35); white-space: nowrap; letter-spacing: 1px; }
+.banner.show { animation: banner-pop 2.3s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+@keyframes banner-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2) rotate(-8deg); } 18% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(2deg); }
+  28% { transform: translate(-50%, -50%) scale(1) rotate(-1deg); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -60%) scale(1); } }
+.star-row { display: inline-flex; gap: 2px; }
+.star-pop { display: inline-block; opacity: 0; transform: scale(0.2); animation: star-in 0.45s cubic-bezier(.2, 1.8, .4, 1) forwards; color: #b9b2cc; }
+.star-pop.on { color: #ffc21a; text-shadow: 0 0 14px rgba(255, 210, 63, 0.7); }
+@keyframes star-in { to { opacity: 1; transform: scale(1); } }
+.duckct { font-style: normal; font-size: 0.78em; color: #b8860b; margin-right: 6px; }
+.streak-line { font-weight: 800; color: #ff8a2a; margin: 4px 0; }
+.badges { margin: 2px 0 6px; } .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #ffd23f; color: #241a3e; font-weight: 800; font-size: 0.8em; }
+@media (prefers-reduced-motion: reduce) { .banner.show { animation-duration: 2.3s; } .star-pop { animation-duration: 0.01s; } }

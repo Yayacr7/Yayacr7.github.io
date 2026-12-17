@@ -6,6 +6,7 @@ import { Heist, COLORS, HATS, HAT_NAMES, VAN_R, DASH } from './crew.js';
 import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, KEYPAD, S, free as freeAt, sees } from './world.js';
 // cutscene camera spots were placed on the first (smaller) layout
 const W3 = (a) => [a[0] * S, a[1] > 20 ? a[1] * S : a[1], a[2] * S]; // high overview shots also rise
+import { SUSPECT_VOICES } from './levels.js';
 import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, heistScore, medalFor, nextMedal, GADGETS, MAX_SLOTS, LOOT_NAMES } from './levels.js';
 import { View } from './view.js';
 import { Sound } from './audio.js';
@@ -78,6 +79,8 @@ function flash(a = 0.6) {
   f.style.transition = 'none'; f.style.opacity = a;
   requestAnimationFrame(() => { f.style.transition = 'opacity 0.45s'; f.style.opacity = 0; });
 }
+const STREAK_BADGES = [3, 7, 14];
+const nearGuard = (h, c, want) => { let bi = -1, bd = 1e9; h.guards.forEach((g, i) => { if (want && !want(g)) return; const d = Math.hypot(g.x - c.x, g.z - c.z); if (d < bd) { bd = d; bi = i; } }); return bi; };
 const colorOf = (i) => '#' + app.h.chars[i].color.toString(16).padStart(6, '0');
 const nameOf = (i) => app.h.chars[i].name;
 const WHO = { lock: 'Pip', hack: 'Byte', vent: 'Mini' };
@@ -151,7 +154,8 @@ function renderPlay() {
     const open = unlocked(L.n);
     b.disabled = !open;
     const best = (save.heistBest || {})[L.n], med = best != null ? medalFor(best) : null;
-    b.innerHTML = `<span class="num">${L.n}</span><span><b></b><small></small></span><span class="stars">${open ? '★'.repeat(st) + '☆'.repeat(3 - st) : 'Locked'}${best != null ? `<em class="medal ${med ? med.id : 'none'}">${med ? med.name : 'Best'} · ${best}</em>` : ''}</span>`;
+    const ducks = ((save.goldDucks || {})[String(L.n)] || []).filter(Boolean).length;
+    b.innerHTML = `<span class="num">${L.n}</span><span><b></b><small></small></span><span class="stars">${open ? `<i class="duckct" title="Golden ducks found">Ducks ${ducks}/3</i>` : ''}${open ? '★'.repeat(st) + '☆'.repeat(3 - st) : 'Locked'}${best != null ? `<em class="medal ${med ? med.id : 'none'}">${med ? med.name : 'Best'} · ${best}</em>` : ''}</span>`;
     b.querySelector('b').textContent = L.name;
     b.querySelector('small').textContent = open ? L.trick : `Finish heist ${L.n - 1} to open this one.`;
     b.setAttribute('aria-label', `Heist ${L.n}: ${L.name}. ${open ? st + ' of 3 stars.' : 'Locked.'}${best != null ? ` Best score ${best}${med ? ', ' + med.name + ' medal' : ''}.` : ''}`);
@@ -164,6 +168,11 @@ function renderPlay() {
   const box = $('daily-box');
   box.innerHTML = `<h3>Daily heist · ${key}</h3><p class="muted small">Everyone gets the same heist today: <b></b>, with the same gems, clues and swapper. New one tomorrow (UTC).</p><ul></ul><button id="btn-daily" class="primary" type="button">Play the daily heist</button>`;
   box.querySelector('b').textContent = `${dl.name}`;
+  const st = save.streak, today = st.last === key, alive = today || st.last === dayKey(new Date(Date.now() - 864e5));
+  const sl = document.createElement('p'); sl.className = 'streak-line';
+  sl.textContent = alive && st.n ? `Streak: ${st.n} day${st.n > 1 ? 's' : ''}${today ? ' (done today!)' : ' (play today to keep it!)'}` : 'Play daily heists on days in a row to build a streak!';
+  box.insertBefore(sl, box.querySelector('ul'));
+  if (st.badges.length) { const bd = document.createElement('p'); bd.className = 'badges'; bd.innerHTML = st.badges.map((b) => `<span class="badge">${b}-day</span>`).join(' '); box.insertBefore(bd, box.querySelector('ul')); }
   const ul = box.querySelector('ul');
   for (const c of challengesFor(key)) {
     const li = document.createElement('li');
@@ -287,6 +296,8 @@ function startHeist(diff, level = 1, daily = false) {
   const h = new Heist({ difficulty: diff, color: save.color, hat: save.hat, seed, level, daily, gear: P.gearFor(save) });
   app.last = { diff, level, daily };
   app.h = h;
+  const dk = (save.goldDucks || {})[String(level)] || [];
+  h.goldDucks.forEach((d, i) => { d.got = !!dk[i]; });
   view.setCrew(h.chars);
   view.setGuards(h.guards);
   view.setHeist(h);
@@ -496,9 +507,15 @@ function beginPlay() {
 }
 
 // ---------------- Game over ----------------
+function banner(text) {
+  const b = $('banner'); if (!b) return;
+  b.textContent = text; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+  setTimeout(() => b.classList.remove('show'), 2300);
+}
 function gameOver(res) {
   app.mode = 'ending';
   const shots = [
+    { pos: [VAN.x + 5.5, 2.4, VAN.z - 2.5], look: [VAN.x, 1.1, VAN.z], text: '', dur: 2.4, snap: true, on: () => { sound.play('cheer'); view.dance(2.4); banner('HEIST COMPLETE!'); } },
     { pos: [VAN.x + 7, 3.2, VAN.z - 3], look: [VAN.x - 2, 1.2, VAN.z], text: 'Everyone into the van!', dur: 2.2, snap: true, on: () => { sound.play('van'); for (const v of view.chars) v.wave = 2; } },
     { pos: [VAN.x + 9, 5, VAN.z + 6], look: [VAN.x - 10, 1, VAN.z], text: 'The crew got away with the real gem!', dur: 2.6, on: () => { app.vanDrive = 0; } },
   ];
@@ -583,6 +600,20 @@ function showOver(res) {
   const key = dayKey();
   if (save.daily.key !== key) save.daily = { key, done: [], played: false };
   if (res.daily) save.daily.played = true;
+  // daily streak: finish the daily heist on days in a row (badges at 3, 7 and 14 days)
+  let streakNote = '';
+  if (res.daily) {
+    const st = save.streak;
+    const yest = dayKey(new Date(Date.now() - 864e5));
+    if (st.last !== key) {
+      st.n = st.last === yest ? st.n + 1 : 1;
+      st.last = key; st.best = Math.max(st.best || 0, st.n);
+      for (const b of STREAK_BADGES) if (st.n >= b && !st.badges.includes(b)) { st.badges.push(b); streakNote = ` New badge: ${b}-day streak!`; }
+      lines.push([`Daily streak: ${st.n} day${st.n > 1 ? 's' : ''}`, P.XP.challenge]); total += P.XP.challenge;
+      if (st.n >= 3) achieve('streak_three');
+    }
+  }
+  app.streakNote = streakNote;
   for (const c of challengesFor(key)) {
     if (!save.daily.done.includes(c.id) && c.test(res)) { save.daily.done.push(c.id); lines.push([`Daily challenge: ${c.text}`, P.XP.challenge]); total += P.XP.challenge; }
   }
@@ -611,12 +642,13 @@ function showOver(res) {
   const after = P.levelFromXp(save.xp);
   sound.play('win');
   const stars = '★'.repeat(res.stars) + '☆'.repeat(3 - res.stars);
-  $('over-title').textContent = `Heist done! ${stars}`;
+  $('over-title').innerHTML = 'Heist done! <span class="star-row"></span>';
+  [...stars].forEach((ch, k) => { const sp = document.createElement('span'); sp.className = 'star-pop' + (ch === '★' ? ' on' : ''); sp.textContent = ch; sp.style.animationDelay = (0.25 + k * 0.35) + 's'; $('over-title').querySelector('.star-row').append(sp); if (ch === '★') setTimeout(() => sound.play('good'), 250 + k * 350); });
   const m = Math.floor(time / 60), sec = String(time % 60).padStart(2, '0');
   const notes = [];
   notes.push(res.wrongGrabs ? `${res.wrongGrabs} candy gem${res.wrongGrabs > 1 ? 's' : ''} grabbed by mistake` : 'Real gem on the first try');
   notes.push(res.caught ? `${res.caught} catch${res.caught > 1 ? 'es' : ''} by guards or the camera` : 'nobody got caught');
-  $('over-text').textContent = `${res.daily ? 'Daily heist' : 'Heist ' + res.level}: ${h.level.name}. Time ${m}:${sec}. ${notes.join(', ')}.${newBest ? ' New best!' : ''}`;
+  $('over-text').textContent = `${res.daily ? 'Daily heist' : 'Heist ' + res.level}: ${h.level.name}. Time ${m}:${sec}. ${notes.join(', ')}.${newBest ? ' New best!' : ''}${app.streakNote || ''}`;
   $('over-coins').textContent = `Coins: +${res.coins || 0} (loot ${res.loot || 0} from ${res.lootFound || 0} of ${h.loot.length} pieces, plus ${res.stars * 10} for your stars${res.shook ? `, plus ${Math.min(res.shook, 3) * 10} for shaking off ${res.shook === 1 ? 'a chase' : res.shook + ' chases'}` : ''}). You have ${save.coins}. Spend them in the Crew Shop.`;
   $('over-case').textContent = h.accused < 0 ? 'Case: you did not name the swapper.' : res.solved ? 'Case: closed! You named the gem swapper.' : 'Case: wrong person named this time.';
   const nextOpen = res.level < 5 && !res.daily;
@@ -702,30 +734,37 @@ function handleEvents() {
       }
       case 'stepin': break;
       case 'follow': setFollowButton(); toast(e.on ? 'Crew: follow me!' : 'Crew: wait here.', '', 1.6); sound.play('click'); break;
-      case 'unlocked': sound.play('fixed'); view.addShake(0.15); toast(`Click! The ${DOORS.find((d) => d.id === e.id).name.replace(' door', '')} door is open.`, 'green'); { const d = DOORS.find((x) => x.id === e.id); view.spark(d.x + d.w / 2, 1.4, d.z + 0.5, 0xffd23f, 26, 3, 1); } break;
-      case 'hacked': sound.play('fixed'); flash(0.25); toast('Hacked! The lasers and the gem camera are off. A camera log page printed out: ' + e.page.map(logLine).join(' '), 'green', 5); view.spark(TERMINAL.x, 1.5, TERMINAL.z - 1, 0x3fe0ff, 30, 3, 1); break;
+      case 'unlocked': sound.play('fixed'); view.addShake(0.15); toast(`Click! ${DOORS.find((d) => d.id === e.id).name.replace(' door', '')} is open!`, 'green'); { const d = DOORS.find((x) => x.id === e.id); view.spark(d.x + d.w / 2, 1.4, d.z + 0.5, 0xffd23f, 26, 3, 1); } break;
+      case 'hacked': sound.play('fixed'); flash(0.25); toast('Hacked! Lasers and camera OFF. Log: ' + e.page.map(logLine).join(' ').replace('Camera log, 9 pm: ', ''), 'green', 4.5); view.spark(TERMINAL.x, 1.5, TERMINAL.z - 1, 0x3fe0ff, 30, 3, 1); break;
       case 'picked': sound.play('fixed'); toast('Pip picked the first lock. Double lock! Byte (2) must hack the keypad next to the door.', 'gold', 3.6); break;
       case 'talk': {
         const sp = h.suspects[e.who];
         sound.play('pop');
-        toast(`${sp.name} the ${sp.job}: "${e.text}"`, '', 4);
+        view.say(e.who, e.text, 4);
+        const vo = SUSPECT_VOICES[e.who] || SUSPECT_VOICES[0];
+        sound.voice(vo.f, vo.w, e.text.split(' ').length);
+        app.lastSay = e.text; // the bubble says it; no message box on top of it
         break;
       }
       case 'accused': break;
-      case 'vent': sound.play('pop'); toast('Mini crawls through the vent...', '', 1.6); view.camSnap = true; break;
-      case 'clue': sound.play('task'); view.spark(h.player.x, 1.6, h.player.z, 0x7fe7ff, 24, 2.6, 1); toast('Clue: ' + e.text + (e.page ? ' Tucked in with it, a camera log page: ' + e.page.map(logLine).join(' ') : ''), 'gold', e.page ? 6 : 4.5); break;
+      case 'vent': sound.play('pop'); toast('Mini made it through!', 'green', 1.4); view.camSnap = true; break;
+      case 'clue': sound.play('task'); view.spark(h.player.x, 1.6, h.player.z, 0x7fe7ff, 24, 2.6, 1); toast('Clue: ' + e.text + (e.page ? ' Also a log page: ' + e.page.map(logLine).join(' ').replace('Camera log, 9 pm: ', '') : ''), 'gold', e.page ? 5 : 4); break;
       case 'fake': {
         const g = h.gemSpots[e.i];
-        sound.play('swipe'); flash(0.35); view.addShake(0.35);
-        view.spark(g.sx, 1.4, g.sz, 0xff8ad8, 40, 3.5, 1.2);
-        toast('Oops! That gem was candy. The guards are on alert!', 'red', 3.6);
+        sound.play('boing'); flash(0.25); view.addShake(0.3);
+        for (const col of [0xff8ad8, 0xffd23f, 0x7fe7ff, 0x9bff7a]) view.spark(g.sx, 1.4, g.sz, col, 14, 3.8, 1.3);
+        toast('BOING! Candy! Yum. The guards heard that: sneak!', 'gold', 3);
         break;
       }
       case 'real': {
         const g = h.gemSpots[e.i];
-        sound.play('escape'); flash(0.4); view.addShake(0.25);
+        sound.play('escape'); sound.play('sparkle'); flash(0.5); view.addShake(0.45);
+        view.gemShow(e.i, g.sx, g.sz);
         view.spark(g.sx, 1.5, g.sz, 0xffd23f, 50, 4, 1.4);
-        toast('That\'s the REAL gem! Now get the whole crew to the van!', 'gold', 4);
+        view.cheer(1.3);
+        app.slowT = reduced() ? 0 : 0.7;
+        setTimeout(() => sound.play('cheer'), 350);
+        toast('The REAL gem! Now run to the van!', 'gold', 3.5);
         markCrew();
         break;
       }
@@ -734,7 +773,7 @@ function handleEvents() {
         sound.play('pop');
         view.spark(c.x, 1.0, c.z, 0xffd23f, 22, 2.6, 0.9);
         view.lootTaken(e.i);
-        toast(`${c.name} grabbed ${LOOT_NAMES[e.kind]}: +${e.value} coins${e.value >= 25 ? ' (risky spot!)' : ''}. Get away to keep it.`, 'gold', 2.2);
+        toast(`${LOOT_NAMES[e.kind]}! +${e.value} coins${e.value >= 25 ? ' (risky!)' : ''}`, 'gold', 2);
         break;
       }
       case 'gadget': {
@@ -743,8 +782,8 @@ function handleEvents() {
         else { sound.play('swipe'); view.addSmoke(e.x, e.z); toast('Poof! Guards cannot see into or through the smoke.', 'green', 2); }
         break;
       }
-      case 'notice': sound.play('notice'); view.addShake(0.12); toast(`?! A guard saw ${nameOf(e.who)}. Hide, Dash or smoke now!`, 'red', 1.4); break;
-      case 'phew': sound.play('phew'); toast(`Phew! The guard shrugged and walked on.`, 'green', 1.6); break;
+      case 'notice': { sound.play('notice'); sound.play('spin'); view.addShake(0.12); const gi = nearGuard(h, h.chars[e.who], (g) => g.state === 'notice'); view.guardFx(gi, 'spin'); toast(`?! Hide or Dash, quick!`, 'red', 1.4); break; }
+      case 'phew': { sound.play('huh'); view.guardFx(nearGuard(h, h.chars[e.who]), 'huh'); toast(`Phew! "Huh? Must be the wind."`, 'green', 1.6); break; }
       case 'rescued': {
         sound.play('shook'); const c = h.chars[e.who];
         view.spark(c.x, 1.2, c.z, 0x5cff8a, 26, 3, 1);
@@ -758,19 +797,33 @@ function handleEvents() {
         sound.play('shook');
         const c = h.chars[e.who];
         view.spark(c.x, 1.2, c.z, 0x6ee7ff, 24, 3, 1);
+        view.guardFx(nearGuard(h, c), 'huh'); setTimeout(() => sound.play('huh'), 250);
         toast(e.coins ? `Shook them off! ${nameOf(e.who)} got away. +${e.coins} coins` : `Shook them off! ${nameOf(e.who)} got away.`, 'green', 2.2);
         break;
       }
       case 'caught': {
         sound.play('caught'); flash(0.45); view.addShake(0.55);
+        if (e.by === 'guard') { view.guardFx(nearGuard(h, h.chars[e.who]), 'yay'); setTimeout(() => sound.play('beep'), 300); }
         const who = nameOf(e.who);
         const why = e.by === 'camera' ? `The gem camera saw ${who}! Byte should hack the Security computer first.`
-          : e.nabbed ? `Netted! ${who} is stuck. ${e.you ? `You now play ${nameOf(h.active)}: go` : 'Go'} back and stand next to ${who} to set them free.`
+          : e.nabbed ? `Netted! ${e.you ? `Now you're ${nameOf(h.active)}. ` : ''}Stand by ${who} to set them free.`
           : e.again ? `Caught again so soon! ${who} was sent back to the van.` : `Caught! ${who} was sent back to the van.`;
         toast(why + (e.dropped ? ' The gem went back on its stand.' : '') + (e.lost ? ` They dropped ${e.lost} coins of loot.` : ''), 'red', 3.6);
         view.lootBack(h.loot);
         if (e.who === h.active) view.camSnap = true;
         markCrew();
+        break;
+      }
+      case 'goldduck': {
+        const d = h.goldDucks[e.i];
+        sound.play('squeak'); sound.play('sparkle');
+        view.spark(d.x, 0.8, d.z, 0xffe36a, 34, 3, 1.1);
+        const key = String(h.level.n);
+        const got = (save.goldDucks[key] = save.goldDucks[key] || [false, false, false]);
+        got[e.i] = true; P.save(save);
+        const n = got.filter(Boolean).length;
+        toast(n === 3 ? 'Golden duck! You found all 3 here!' : `Golden duck! ${n} of 3 in this museum.`, 'gold', 2.4);
+        if (n === 3) achieve('duck_hunter');
         break;
       }
       case 'over': gameOver(e); break;
@@ -803,7 +856,7 @@ async function doAction() {
       return;
     }
   }
-  const mg = { lock: { name: 'Pick the lock', game: 'dial' }, hack: { name: 'Hack the computer', game: 'wires' }, keypad: { name: 'Hack the keypad', game: 'simon' }, gem: { name: 'Grab the gem', game: 'claw' } }[near.kind];
+  const mg = { lock: { name: 'Pick the lock', game: 'dial' }, vent: { name: 'Crawl through the vent', game: 'vent' }, hack: { name: 'Hack the computer', game: 'wires' }, keypad: { name: 'Hack the keypad', game: 'simon' }, gem: { name: 'Grab the gem', game: 'claw' } }[near.kind];
   if (mg && !(near.kind === 'gem' && near.camera)) {
     app.busy = true;
     app.mode = 'minigame';
@@ -1136,6 +1189,8 @@ function tick(dt, raw) {
     view.yaw += app.yawV * dt;
     const inp = app.filmInp ? app.filmInp(h) : moveInput();
     let left = dt;
+    // the real-gem moment plays in slow motion for a blink
+    if (app.slowT > 0) { app.slowT -= dt; left *= 0.35; }
     while (left > 1e-6 && h.phase === 'play') { const s = Math.min(1 / 30, left); h.update(s, inp); left -= s; }
     handleEvents();
     if (app.mode === 'play') { updateHud(dt); updateDash(); }
@@ -1176,6 +1231,7 @@ function tick(dt, raw) {
 // Read-only hook for automated checks (never changes the game).
 window.__capercrew = {
   filmTick(dt = 1 / 30) { tick(dt, dt); },
+  get lastSay() { return app.lastSay || ''; },
   filmDrive(fn) { app.filmInp = fn; },
   get app() { return FILM ? app : undefined; },
   get mode() { return app.mode; },

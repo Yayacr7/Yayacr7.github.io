@@ -83,7 +83,7 @@ export function roundXp(h) {
 }
 
 const KEY = 'capercrew.save.v1';
-const DEFAULT = { v: 1, coins: 0, gear: {}, loadout: [], xp: 0, wins: 0, plays: 0, escapes: 0, best: null, campaign: {}, heistBest: {}, beat: false, solved: 0, bestScore: 0, daily: { key: '', done: [], played: false }, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy', music: true } };
+const DEFAULT = { v: 1, coins: 0, gear: {}, loadout: [], xp: 0, wins: 0, plays: 0, escapes: 0, best: null, campaign: {}, heistBest: {}, beat: false, solved: 0, bestScore: 0, daily: { key: '', done: [], played: false }, streak: { last: '', n: 0, best: 0, badges: [] }, goldDucks: {}, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy', music: true } };
 
 export function load(storage = safeStorage()) {
   try {
@@ -97,6 +97,9 @@ export function load(storage = safeStorage()) {
     if (!out.heistBest || typeof out.heistBest !== 'object') out.heistBest = {};
     for (const k of Object.keys(out.heistBest)) { const v = Math.floor(out.heistBest[k]); if (!(v >= 0 && v <= 5000)) delete out.heistBest[k]; else out.heistBest[k] = v; }
     if (!out.daily || typeof out.daily !== 'object' || !Array.isArray(out.daily.done)) out.daily = clone(DEFAULT.daily);
+    if (!out.streak || typeof out.streak !== 'object' || !Array.isArray(out.streak.badges)) out.streak = clone(DEFAULT.streak);
+    out.streak.n = Math.max(0, Math.floor(out.streak.n) || 0);
+    if (!out.goldDucks || typeof out.goldDucks !== 'object') out.goldDucks = {};
     out.coins = Number.isFinite(out.coins) ? Math.max(0, Math.min(1e6, Math.floor(out.coins))) : 0;
     const gear = {};
     if (out.gear && typeof out.gear === 'object') for (const g of GADGETS) { const lv = Math.floor(out.gear[g.id]); if (lv >= 1) gear[g.id] = Math.min(2, lv); }

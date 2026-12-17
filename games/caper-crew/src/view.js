@@ -144,6 +144,27 @@ export function labelSprite(text, color = '#ffffff', size = 1) {
   s.scale.set(2.2 * size, 0.55 * size, 1);
   return s;
 }
+// A white speech bubble with up to 3 lines of big, easy text.
+export function bubbleSprite(text) {
+  const words = String(text).split(' '); const lines = []; let cur = '';
+  for (const w of words) { if ((cur + ' ' + w).trim().length > 22 && cur) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }
+  if (cur) lines.push(cur);
+  const L = lines.slice(0, 3);
+  const t = canvasTex(512, 300, (x, w, h) => {
+    const top = 14, bh = 50 + L.length * 52;
+    x.fillStyle = '#ffffff'; x.strokeStyle = '#241a3e'; x.lineWidth = 8;
+    const r = 34, x0 = 12, x1 = w - 12, y0 = top, y1 = top + bh;
+    x.beginPath(); x.moveTo(x0 + r, y0); x.arcTo(x1, y0, x1, y1, r); x.arcTo(x1, y1, x0, y1, r);
+    x.lineTo(w / 2 + 22, y1); x.lineTo(w / 2, y1 + 34); x.lineTo(w / 2 - 22, y1);
+    x.arcTo(x0, y1, x0, y0, r); x.arcTo(x0, y0, x1, y0, r); x.closePath(); x.fill(); x.stroke();
+    x.fillStyle = '#241a3e'; x.font = '800 40px ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    L.forEach((ln, i) => x.fillText(ln, w / 2, top + 50 + i * 52));
+  });
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, fog: false }));
+  sp.scale.set(2.6, 1.52, 1); sp.renderOrder = 10;
+  return sp;
+}
 const hexCss = (h) => '#' + h.toString(16).padStart(6, '0');
 
 // ---------- the view ----------
@@ -1092,9 +1113,12 @@ export class View {
       ask.scale.set(1.1, 1.1, 1);
       ask.position.y = 2.6;
       ask.visible = false;
-      group.add(body, eye, siren, cone, alert, ask, huh);
+      // silly reactions: "Huh?" when it loses you, "Beep boop!" when it nets someone
+      const lost = labelSprite('Huh?', '#ffe36a', 1.3); lost.position.y = 2.7; lost.visible = false;
+      const yay = labelSprite('Beep boop!', '#7fe7ff', 1.2); yay.position.y = 2.7; yay.visible = false;
+      group.add(body, eye, siren, cone, alert, ask, huh, lost, yay);
       this.scene.add(group);
-      return { group, eye, siren, cone, alert, ask, huh };
+      return { group, body, eye, siren, cone, alert, ask, huh, lost, yay, fx: null, fxT: 0 };
     });
   }
 
@@ -1126,6 +1150,14 @@ export class View {
     put(dk, G.sph(0.035, 8, 6), 0x241a36, 0.08, 0.6, 0.27); put(dk, G.sph(0.035, 8, 6), 0x241a36, -0.08, 0.6, 0.27);
     const duckGeo = mergeGeometries(dk);
     this.ducks = [0, 1].map(() => { const m = new THREE.Mesh(duckGeo, this.toonMat); m.castShadow = true; m.visible = false; this.scene.add(m); return m; });
+    // golden ducks: the hidden collectibles (three a museum)
+    const gk = [];
+    put(gk, G.sph(0.26, 16, 12), 0xffc21a, 0, 0.26, 0);
+    put(gk, G.sph(0.17, 14, 10), 0xffc21a, 0, 0.55, 0.15);
+    put(gk, G.cone(0.08, 0.18, 10), 0xff7a1a, 0, 0.53, 0.34, { rx: Math.PI / 2 });
+    put(gk, G.sph(0.035, 8, 6), 0x241a36, 0.08, 0.6, 0.27); put(gk, G.sph(0.035, 8, 6), 0x241a36, -0.08, 0.6, 0.27);
+    const goldGeo = mergeGeometries(gk);
+    this.goldDucks = [0, 1, 2].map(() => { const m = new THREE.Mesh(goldGeo, this.toonMat); m.castShadow = true; m.visible = false; m.scale.setScalar(1.25); this.scene.add(m); return m; });
     const puffGeo = new THREE.SphereGeometry(1, 14, 10);
     this.smokes = [0, 1].map(() => {
       const g = new THREE.Group();
@@ -1169,6 +1201,14 @@ export class View {
       g.scale.setScalar(k * Math.min(1, (SMOKE.time - life) * 4 + 0.3));
       g.userData.mat.opacity = Math.min(0.82, life * 0.6);
       g.children.forEach((b, j) => { b.position.y = b.userData.base + Math.sin(t * 1.3 + j) * 0.15; b.scale.setScalar(1.15 + Math.sin(t * 0.9 + j * 1.7) * 0.12); });
+    });
+    this.goldDucks.forEach((m, i) => {
+      const d = h && h.goldDucks && h.goldDucks[i];
+      m.visible = !!d && !d.got;
+      if (m.visible) {
+        m.position.set(d.x, 0.1 + Math.abs(Math.sin(t * 3 + i)) * 0.15, d.z); m.rotation.y = t * 1.5 + i;
+        if (Math.floor(t * 2.5 + i) !== Math.floor((t - 0.016) * 2.5 + i)) this.spark(d.x, 0.9, d.z, 0xffe36a, 2, 0.6, 0.6);
+      }
     });
     if (h) this.lootMeshes.forEach((m, i) => { if (m.visible) { m.rotation.y = t * 1.2 + i; m.position.y = 0.05 + Math.sin(t * 2.4 + i) * 0.05; } });
   }
@@ -1233,6 +1273,22 @@ export class View {
     if (this.sunDisc) this.sunDisc.material.color.setHex(K.disc);
   }
 
+  // ---------- fun moments (called by main on game events) ----------
+  // a speech bubble over a staff member's head
+  say(i, text, secs = 4) {
+    const v = this.suspects && this.suspects[i];
+    if (!v) return;
+    if (v.bubble) { v.group.remove(v.bubble); v.bubble.material.map.dispose(); v.bubble.material.dispose(); }
+    v.bubble = bubbleSprite(text); v.bubble.position.y = 3.05; v.group.add(v.bubble); v.bubbleT = secs; v.talkT = secs;
+  }
+  // a guard's silly reaction: 'spin' (it saw you), 'huh' (it lost you), 'yay' (it netted someone)
+  guardFx(i, kind) { const v = this.guards[i]; if (!v) return; v.fx = kind; v.fxT = kind === 'spin' ? 0.5 : 1.6; }
+  // the real gem floats up, spins and bursts into rainbow sparkles
+  gemShow(i, x, z) { this.gemFx = { i, x, z, t: 0 }; }
+  // the whole crew jumps for joy, or dances at the van
+  cheer(secs = 1.2) { for (const v of this.chars) v.hop = secs; }
+  dance(secs = 2.4) { for (const v of this.chars) v.dance = secs; }
+
   // The four museum suspects wait in the Lobby (drawn with the same character kit).
   setSuspects(list) {
     for (const v of this.suspects || []) { this.scene.remove(v.group); v.mesh.geometry.dispose(); v.outline.geometry.dispose(); }
@@ -1252,6 +1308,7 @@ export class View {
     if (h) this.drawCrew(h, dt, opts);
     this.drawGadgets(h);
     this.gems.forEach((v, i) => {
+      if (this.gemFx && this.gemFx.i === i) return;
       const gone = h ? h.gems[i].gone : false;
       v.gem.visible = !gone;
       v.gem.rotation.y = t * 0.9 + i;
@@ -1292,8 +1349,32 @@ export class View {
       v.blink -= dt;
       b.eyes.scale.y = v.blink < 0.12 ? 0.15 : 1;
       if (v.blink < 0) v.blink = 2.5 + ((i * 1.7) % 2);
-      v.tag.visible = !this.keyArt && !!h && Math.hypot(h.player.x - sp.x, h.player.z - sp.z) < 9;
+      v.tag.visible = !this.keyArt && !!h && Math.hypot(h.player.x - sp.x, h.player.z - sp.z) < 9 && !(v.bubbleT > 0);
+      if (v.bubble) {
+        v.bubbleT -= dt;
+        v.bubble.visible = v.bubbleT > 0;
+        const pop = Math.min(1, (4 - v.bubbleT) * 6);
+        v.bubble.scale.set(2.6 * pop, 1.52 * pop, 1);
+      }
+      if (v.talkT > 0) { v.talkT -= dt; if (!this.reducedMotion) { b.head.rotation.x = Math.sin(t * 22) * 0.08; b.armR.rotation.set(-1.2 + Math.sin(t * 9) * 0.4, 0, -0.3); } }
     });
+    // the real-gem moment
+    if (this.gemFx) {
+      const f = this.gemFx; f.t += dt;
+      const gv = this.gems[f.i];
+      if (gv) {
+        gv.gem.visible = f.t < 1.6;
+        const k = Math.min(1, f.t / 0.9);
+        gv.gem.position.y = 1.42 + k * 1.6;
+        gv.gem.rotation.y += dt * (6 + 14 * (1 - k));
+        gv.gem.scale.setScalar(Math.max(0.01, 1 + k * 0.8 - Math.max(0, f.t - 1.3) * 3));
+        if (Math.floor(f.t * 12) !== Math.floor((f.t - dt) * 12)) {
+          const cols = [0xff4b5c, 0xffd23f, 0x3cd070, 0x3d8bff, 0xb98cff];
+          this.spark(f.x, 1.42 + k * 1.6, f.z, cols[Math.floor(f.t * 12) % cols.length], 10, 3.2, 1.1);
+        }
+      }
+      if (f.t > 1.6) { if (gv) gv.gem.scale.setScalar(1); this.gemFx = null; }
+    }
     // guards on alert after a fake gem: red lights
     const alarm = h && h.alertT > 0;
     this.beacons.visible = !!alarm;
@@ -1387,6 +1468,36 @@ export class View {
         b.root.rotation.set(0.1 * w, 0, v.lean);
         b.head.rotation.x = 0; b.head.rotation.z = sn * 0.05 * w - v.lean * 0.5;
       }
+      // jump for joy, dance at the van
+      if (v.hop > 0) {
+        v.hop -= dt;
+        b.root.position.y += reduce ? 0 : Math.abs(Math.sin(v.hop * Math.PI * 2.5)) * 0.55;
+        b.armL.rotation.set(-2.8, 0, 0.3); b.armR.rotation.set(-2.8, 0, -0.3);
+      }
+      if (v.dance > 0) {
+        v.dance -= dt;
+        const dp = this.time * 9 + i * 1.3;
+        b.root.position.y += reduce ? 0 : Math.abs(Math.sin(dp)) * 0.35;
+        b.root.rotation.z = Math.sin(dp) * 0.25;
+        b.armL.rotation.set(-2.6 + Math.sin(dp) * 0.6, 0, 0.5); b.armR.rotation.set(-2.6 - Math.sin(dp) * 0.6, 0, -0.5);
+        b.legL.rotation.x = Math.sin(dp) * 0.5; b.legR.rotation.x = -Math.sin(dp) * 0.5;
+        if (!reduce) g.rotation.y = v.heading + Math.sin(this.time * 2.2 + i) * 0.9;
+      }
+      // squash and stretch: stretch on a dash, squash when stopping fast
+      const dashing = i === h.active && h.dashT > 0;
+      if (dashing && !v.wasDash) v.sqV = (v.sqV || 0) - 4;
+      if (v.wasMoving && !c.moving && (v.walk || 0) > 0.6) v.sqV = (v.sqV || 0) + 3.2;
+      v.wasDash = dashing; v.wasMoving = c.moving;
+      v.sq = (v.sq || 0) + (v.sqV || 0) * dt;
+      v.sqV = ((v.sqV || 0) - v.sq * 220 * dt) * Math.max(0, 1 - 12 * dt);
+      const sq = reduce ? 0 : THREE.MathUtils.clamp(v.sq, -0.22, 0.22);
+      const base = c.small ? 0.74 : 1;
+      g.scale.set(base * (1 + sq * 0.6), base * (1 - sq), base * (1 + sq * 0.6));
+      // little dust puffs at the feet when running
+      if (w > 0.7 && !reduce) {
+        const st = Math.floor(v.phase / Math.PI);
+        if (st !== v.stepN) { v.stepN = st; this.spark(c.x, 0.12, c.z, 0x8a7a6a, 2, 0.6, 0.35); }
+      }
       v.wave = Math.max(0, v.wave - dt);
       v.work = Math.max(0, (v.work || 0) - dt);
       v.blink -= dt;
@@ -1438,6 +1549,18 @@ export class View {
       if (gd.state === 'notice') v.alert.visible = false;
       if (v.ask.visible) v.ask.position.y = 2.6 + Math.sin(this.time * 6) * 0.12;
       if (v.alert.visible) v.alert.position.y = 2.6 + Math.sin(this.time * 10) * 0.1;
+      // silly reactions
+      v.lost.visible = v.fx === 'huh' && v.fxT > 0;
+      v.yay.visible = v.fx === 'yay' && v.fxT > 0;
+      v.body.rotation.set(0, 0, 0);
+      if (v.fxT > 0) {
+        v.fxT -= dt;
+        const r = this.reducedMotion;
+        if (v.fx === 'spin' && !r) v.group.rotation.y = gd.heading + (1 - v.fxT / 0.5) * Math.PI * 2;
+        if (v.fx === 'huh') { v.body.rotation.z = r ? 0.15 : Math.sin(this.time * 5) * 0.25; v.lost.position.y = 2.7 + Math.sin(this.time * 4) * 0.08; }
+        if (v.fx === 'yay' && !r) { v.body.rotation.z = Math.sin(this.time * 16) * 0.2; v.group.position.y += Math.abs(Math.sin(this.time * 12)) * 0.25; }
+        if (v.fx === 'spin' || v.fx === 'yay') { v.alert.visible = false; v.huh.visible = v.fx === 'spin'; }
+      }
     });
   }
 

@@ -123,6 +123,14 @@ export class Sound {
     }
   }
 
+  // a cartoon "voice": one blip a word (up to 9), wobbling around a base pitch
+  voice(base = 260, wave = 'triangle', words = 6) {
+    const n = Math.max(3, Math.min(9, words));
+    for (let i = 0; i < n; i++) {
+      const f = base * (1 + (Math.sin(i * 2.3 + base) * 0.22) + (i === n - 1 ? 0.25 : 0));
+      this.tone(f, 0.07, { type: wave, gain: wave === 'square' || wave === 'sawtooth' ? 0.05 : 0.12, slide: 1.1 + (i % 2) * 0.15, delay: i * 0.085 });
+    }
+  }
   play(name) {
     switch (name) {
       case 'click': this.tone(660, 0.06, { type: 'triangle', gain: 0.12 }); break;
@@ -148,6 +156,15 @@ export class Sound {
       case 'lose': [392, 349, 311, 262].forEach((f, i) => this.tone(f, 0.3, { type: 'triangle', gain: 0.14, delay: i * 0.18 })); break;
       case 'escape': [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.22, { type: 'square', gain: 0.08, delay: i * 0.09 })); break;
       case 'levelup': [523, 784, 1046, 1318, 1568].forEach((f, i) => this.tone(f, 0.25, { type: 'triangle', gain: 0.17, delay: i * 0.09 })); break;
+      case 'boing': this.tone(180, 0.35, { type: 'sine', gain: 0.25, slide: 3.2 }); this.tone(360, 0.2, { type: 'triangle', gain: 0.1, slide: 0.5, delay: 0.18 }); break;
+      case 'cheer': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.18, { type: 'square', gain: 0.07, delay: i * 0.07 })); this.hiss(0.6, { freq: 1800, q: 0.6, gain: 0.12, slide: 1.2, delay: 0.2 }); break;
+      case 'beep': [880, 1175, 880, 1318].forEach((f, i) => this.tone(f, 0.07, { type: 'square', gain: 0.07, delay: i * 0.09 })); break;
+      case 'huh': this.tone(420, 0.14, { type: 'triangle', gain: 0.13, slide: 0.7 }); this.tone(380, 0.22, { type: 'triangle', gain: 0.13, slide: 1.5, delay: 0.15 }); break;
+      case 'spin': this.tone(600, 0.3, { type: 'triangle', gain: 0.1, slide: 2.5 }); break;
+      case 'achoo': this.tone(700, 0.08, { type: 'triangle', gain: 0.12, slide: 1.4 }); this.hiss(0.25, { freq: 3000, gain: 0.14, slide: 0.4, delay: 0.12 }); break;
+      case 'squeak': this.tone(1300, 0.09, { type: 'sine', gain: 0.18, slide: 1.5 }); this.tone(1500, 0.12, { type: 'sine', gain: 0.15, slide: 0.7, delay: 0.1 }); break;
+      case 'whoosh': this.hiss(0.22, { freq: 1500, slide: 2.2, gain: 0.08 }); break;
+      case 'sparkle': [1568, 2093, 2637].forEach((f, i) => this.tone(f, 0.12, { type: 'sine', gain: 0.08, delay: i * 0.06 })); break;
       case 'van': this.hiss(1.4, { freq: 200, q: 0.7, gain: 0.18, slide: 2 }); this.tone(80, 1.2, { type: 'sawtooth', gain: 0.05, slide: 1.8 }); break;
       default: break;
     }

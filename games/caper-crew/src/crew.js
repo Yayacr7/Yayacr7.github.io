@@ -8,6 +8,29 @@ import {
 import { LEVELS, SUSPECTS, SUSPECT_SPOTS, makeCase, makeLoot, GADGETS, MAX_SLOTS, DUCK, SMOKE, socksCut } from './levels.js';
 
 export const SHOOK_COINS = 10;
+
+// Three golden rubber ducks hidden in corners of each museum (the same spots
+// every time you play that heist, so you can come back and find the rest).
+// Picked by the heist number, not the heist's random numbers.
+export function goldDuckSpots(n) {
+  let st = (n * 2654435761) >>> 0;
+  const rnd = () => { st = (st + 0x6d2b79f5) >>> 0; let t = st; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const cands = [];
+  for (let z = 1; z < 60; z++) for (let x = 1; x < 78; x++) {
+    const px = x + 0.5, pz = z + 0.5;
+    if (!free(px, pz, 1.0) || Math.hypot(px - VAN.x, pz - VAN.z) < 9) continue; // a metre clear of walls, so no roof edge hides it
+    let walls = 0;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!free(px + dx * 1.8, pz + dz * 1.8, 0.3)) walls++;
+    if (walls >= 2) cands.push({ x: px, z: pz });
+  }
+  const out = [];
+  for (let k = 0; k < 400 && out.length < 3 && cands.length; k++) {
+    const c = cands[Math.floor(rnd() * cands.length)];
+    if (out.every((o) => Math.hypot(o.x - c.x, o.z - c.z) > 14)) out.push({ x: c.x, z: c.z, got: false });
+  }
+  return out;
+}
+export const GOLD_DUCK_REACH = 1.0;
 export const SHOOK_MAX = 3;
 
 export const COLORS = [
@@ -155,6 +178,8 @@ export class Heist {
     this.uses = {};
     for (const g of GADGETS) if (g.active && this.gear[g.id]) this.uses[g.id] = this.gear[g.id];
     this.ducks = []; // { x, z, t }
+    this.goldDucks = goldDuckSpots(L.n); // main marks the ones already found
+
     this.shook = 0; // chases escaped (pays SHOOK_COINS each, at most SHOOK_MAX a heist)
     this.smokes = []; // { x, z, r, t }
     // every heist (and every daily) the guards start at a different point of their
@@ -183,6 +208,10 @@ export class Heist {
   update(dt, input = { mx: 0, mz: 0 }) {
     if (this.phase !== 'play') return;
     this.t += dt;
+    for (let i = 0; i < this.goldDucks.length; i++) {
+      const d = this.goldDucks[i];
+      if (!d.got && Math.hypot(d.x - this.player.x, d.z - this.player.z) < GOLD_DUCK_REACH) { d.got = true; this.emit('goldduck', { i }); }
+    }
     this.alertT = Math.max(0, this.alertT - dt);
     const p = this.player;
     // Movement with a little weight: about 0.1 s to reach full speed, a short glide

@@ -50,7 +50,7 @@ export function openMinigame(task, { sound, reduced = false } = {}) {
     cleanups.push(() => window.removeEventListener('keydown', onKey, true));
     close.onclick = () => finish(false);
     const ctx = { body, help, sound, reduced, finish, cleanups, card };
-    ({ dial, claw, wires, simon })[info.game](ctx);
+    ({ dial, claw, wires, simon, vent })[info.game](ctx);
     setTimeout(() => { const f = body.querySelector('button'); if (f) f.focus(); }, 30);
   });
 }
@@ -293,4 +293,58 @@ function simon(ctx) {
   };
   keyed(ctx, (e) => { const n = '1234'.indexOf(e.key); if (n >= 0) { if (!e.repeat) press(n); return true; } return false; });
   start(3);
+}
+
+// ---- Vent: Mini crawls on by herself; switch lanes to dodge the dust bunnies.
+// You cannot fail: a bunny only makes Mini sneeze and slow down for a moment.
+function vent(ctx) {
+  ctx.help.textContent = 'Dodge the dust bunnies! Tap UP or DOWN (or the arrow keys).';
+  const tube = el('div', 'vent');
+  const mini = el('div', 'vent-mini');
+  tube.append(mini);
+  const bar = el('div', 'vent-bar'); const fill = el('i'); bar.append(fill);
+  const row = el('div', 'vent-btns');
+  const up = el('button', 'mg-big vent-up', 'UP'); up.type = 'button';
+  const down = el('button', 'mg-big vent-down', 'DOWN'); down.type = 'button';
+  row.append(up, down);
+  ctx.body.append(tube, bar, row);
+  let lane = 1, prog = 0, slow = 0, spawn = 0.6, sneezes = 0;
+  const bunnies = [];
+  const place = () => { mini.style.top = (lane * 33.3 + 4) + '%'; };
+  place();
+  const move = (d) => { const nl = Math.max(0, Math.min(2, lane + d)); if (nl !== lane) { lane = nl; place(); ctx.sound && ctx.sound.play('whoosh'); } };
+  up.onclick = () => move(-1); down.onclick = () => move(1);
+  keyed(ctx, (e) => {
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') { move(-1); return true; }
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') { move(1); return true; }
+    return false;
+  });
+  loop(ctx, (dt) => {
+    const speed = slow > 0 ? 0.07 : 0.2; // about 5 s with no sneezes
+    slow = Math.max(0, slow - dt);
+    prog = Math.min(1, prog + speed * dt);
+    fill.style.width = Math.round(prog * 100) + '%';
+    mini.classList.toggle('sneeze', slow > 0);
+    spawn -= dt;
+    if (spawn <= 0 && prog < 0.85) {
+      spawn = 0.75 + Math.random() * 0.5;
+      const b = el('div', 'vent-bunny');
+      const bl = Math.floor(Math.random() * 3);
+      b.style.top = (bl * 33.3 + 6) + '%';
+      tube.append(b);
+      bunnies.push({ node: b, lane: bl, x: 100 });
+    }
+    for (let i = bunnies.length - 1; i >= 0; i--) {
+      const bn = bunnies[i];
+      bn.x -= dt * 55;
+      bn.node.style.left = bn.x + '%';
+      if (!bn.hit && bn.lane === lane && bn.x < 22 && bn.x > 8) {
+        bn.hit = true; slow = 0.6; sneezes++;
+        bn.node.classList.add('poof');
+        ctx.sound && ctx.sound.play('achoo');
+      }
+      if (bn.x < -12) { bn.node.remove(); bunnies.splice(i, 1); }
+    }
+    if (prog >= 1) ctx.finish(true);
+  });
 }

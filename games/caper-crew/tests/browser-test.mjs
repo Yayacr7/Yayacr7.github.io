@@ -139,6 +139,7 @@ async function solveMinigame(page) {
     if (b.querySelector('.claw')) return 'claw';
     if (b.querySelector('.wires')) return 'wires';
     if (b.querySelector('.simon')) return 'simon';
+    if (b.querySelector('.vent')) return 'vent';
     return null;
   });
   const t0 = Date.now();
@@ -158,6 +159,10 @@ async function solveMinigame(page) {
       }, null, { polling: 'raf', timeout: 90000 }).then((h) => h.jsonValue()).catch(() => false);
       if (ok === 'in') { await page.keyboard.press('Space'); await sleep(450); }
     }
+  } else if (kind === 'vent') {
+    // the crawl finishes by itself (bunnies only slow Mini down); tap UP once like a kid would
+    await page.keyboard.press('ArrowUp');
+    while (!(await page.$eval('#mg', (e) => e.hidden).catch(() => true)) && Date.now() - t0 < 120000) await sleep(200);
   } else if (kind === 'claw') {
     while (!(await page.$eval('#mg', (e) => e.hidden).catch(() => true)) && Date.now() - t0 < 300000) {
       const ok = await page.evaluate(() => {
@@ -348,7 +353,7 @@ async function solveMinigame(page) {
   }
   const tk = await state();
   check('E asks each of the four staff where they were', tk.talked.every(Boolean), JSON.stringify(tk.talked));
-  check('what they said shows up in a message', /I was in the/.test(await page.textContent('#toast')));
+  check('what they said shows in a speech bubble, with the room', /Gem Gallery|Vault|Dino Hall|Art Wing/.test(await cc(page, 'lastSay')), await cc(page, 'lastSay'));
   check('the case line counts the staff asked', (await page.textContent('#task-list')).includes('4 of 4 staff asked'));
 
   // 6. Pip: the Gem Gallery, then the real gem (claw)

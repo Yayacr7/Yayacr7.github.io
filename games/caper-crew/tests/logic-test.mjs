@@ -645,5 +645,42 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   check('save: heist bests are kept, damaged ones dropped', ld.heistBest[1] === 4200 && !(2 in ld.heistBest) && !(3 in ld.heistBest) && !(4 in ld.heistBest));
 }
 
+// ---------- 15. Fun update: golden ducks, staff lines, streak save ----------
+{
+  const { goldDuckSpots, GOLD_DUCK_REACH } = await import('../src/crew.js');
+  const { SUSPECT_LINES, SUSPECT_VOICES } = await import('../src/levels.js');
+  const { setDoor, findPath, DOORS: DD, VAN: V } = await import('../src/world.js');
+  for (const L of LEVELS) {
+    const a = goldDuckSpots(L.n), b = goldDuckSpots(L.n);
+    check(`ducks ${L.n}: three, the same spots every time`, a.length === 3 && JSON.stringify(a) === JSON.stringify(b));
+    const h = new Heist({ seed: 5, level: L.n });
+    for (const d of DD) setDoor(d.id, true);
+    setLasers(false); // Byte hacks the lasers off
+    // reachable on foot with the doors open, or (the jammed Art Wing) by Mini's vent: a path from the vent exit
+    const reach = h.goldDucks.every((d) => findPath(V.x, V.z, d.x, d.z) || VENTS.some((v) => findPath(v.x, v.z, d.x, d.z)));
+    check(`ducks ${L.n}: on open floor, and a kid can walk (or crawl) to each one`, h.goldDucks.length === 3 && h.goldDucks.every((d) => free(d.x, d.z, 1.0)) && reach, JSON.stringify(h.goldDucks));
+    resetWorld();
+  }
+  {
+    const h = new Heist({ seed: 5, level: 1 });
+    const d = h.goldDucks[0], p = h.player;
+    p.x = d.x + GOLD_DUCK_REACH * 0.5; p.z = d.z;
+    h.update(1 / 30, { mx: 0, mz: 0 });
+    const got = h.takeEvents().filter((e) => e.type === 'goldduck').length === 1;
+    check('ducks: walking up to one collects it (and only once)', d.got === true && got);
+    const before = h.goldDucks.filter((x) => x.got).length;
+    h.update(1 / 30, { mx: 0, mz: 0 });
+    check('ducks: a collected duck stays collected', h.goldDucks.filter((x) => x.got).length === before);
+  }
+  check('staff: every line names the room', SUSPECT_LINES.every((ls) => ls.every((l) => l.includes('{r}'))) && SUSPECT_VOICES.length === 4);
+  {
+    const h = new Heist({ seed: 8, level: 2 });
+    check('staff: each says a different line, with their room in it', new Set(h.case.claims.map((c) => c.text)).size === 4 && h.case.claims.every((c) => c.text.includes(c.room)));
+  }
+  const st2 = { getItem: () => JSON.stringify({ v: 2, xp: 10, streak: 'bad', goldDucks: 5 }), setItem() {} };
+  const l2 = P.load(st2);
+  check('save: a damaged streak or duck record is reset safely', l2.streak.n === 0 && Array.isArray(l2.streak.badges) && typeof l2.goldDucks === 'object');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -54,6 +54,16 @@
       "id": "daily_done",
       "title": "Daily caper",
       "description": "Finish a daily heist."
+    },
+    {
+      "id": "duck_hunter",
+      "title": "Duck hunter",
+      "description": "Find all 3 golden ducks in one museum."
+    },
+    {
+      "id": "streak_three",
+      "title": "On a roll",
+      "description": "Finish the daily heist 3 days in a row."
     }
   ],
   "leaderboards": [
