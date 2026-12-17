@@ -139,6 +139,8 @@ export class Sound {
       case 'spotted': this.tone(1400, 0.1, { type: 'square', gain: 0.1 }); this.tone(1400, 0.1, { type: 'square', gain: 0.1, delay: 0.14 }); break;
       case 'shook': [659, 784, 988, 1319].forEach((f, i) => this.tone(f, 0.12, { type: 'triangle', gain: 0.14, delay: i * 0.05 })); this.hiss(0.25, { freq: 2500, slide: 0.4, gain: 0.06 }); break;
       case 'caught': this.tone(500, 0.4, { type: 'sawtooth', gain: 0.07, slide: 0.4 }); break;
+      case 'notice': this.tone(520, 0.09, { type: 'triangle', gain: 0.16, slide: 1.6 }); this.tone(980, 0.12, { type: 'triangle', gain: 0.12, delay: 0.1 }); break;
+      case 'phew': this.tone(700, 0.25, { type: 'sine', gain: 0.1, slide: 0.6 }); break;
       case 'bell': [0, 0.35].forEach((d) => { this.tone(1046, 0.9, { type: 'sine', gain: 0.22, delay: d }); this.tone(1568, 0.6, { type: 'sine', gain: 0.08, delay: d }); }); break;
       case 'vote': this.tone(520, 0.08, { type: 'square', gain: 0.08 }); break;
       case 'reveal': this.tone(220, 0.5, { type: 'sawtooth', gain: 0.06, slide: 2 }); this.hiss(0.6, { freq: 600, slide: 4, gain: 0.08 }); break;

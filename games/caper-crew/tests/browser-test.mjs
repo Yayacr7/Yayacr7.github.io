@@ -574,6 +574,28 @@ for (const [w, h] of [[1920, 1080], [1536, 864], [1366, 768], [1280, 720], [2560
   await sleep(300);
   const d2 = await cc(page, 'depth');
   check('loot: walking over a piece picks it up and the HUD shows it', got === 'arrived' && d2.bag === piece.value && (await page.isVisible('#loot-box')), `${got} ${d2.bag} at ${JSON.stringify(await cc(page, 'player'))} piece ${JSON.stringify(piece)}`);
+  // nets: a caught kid is netted on the spot, the HUD says what to do, and you can set them free
+  {
+    const before = (await cc(page, 'player')).name;
+    await cc(page, 'testNet()'); await sleep(300);
+    const after = (await cc(page, 'player')).name;
+    check('nets: caught, you take over a crewmate', after !== before, `${before} -> ${after}`);
+    const t1 = await page.textContent('#toast');
+    check('nets: the toast says how to set them free', t1.includes('set them free'), t1);
+    check('nets: the netted kid\'s crew button shows NET', (await page.$$eval('#crew-bar button.netted', (b) => b.length)) === 1);
+    // walk the 1.6 m back with real keys and wait next to the net
+    const crew = await cc(page, 'crew'), netted = crew.find((c) => c.name === before);
+    await walkTo(page, netted.x + 0.6, netted.z, 0.4, 15000);
+    // wait on game state, not wall time: software rendering here runs at a few frames a second
+    let t2 = '', left = 1;
+    for (let i = 0; i < 100 && left > 0; i++) {
+      await sleep(200);
+      left = await page.$$eval('#crew-bar button.netted', (b) => b.length);
+      const tt = await page.textContent('#toast'); if (tt.includes('free')) t2 = tt;
+    }
+    if (!t2) t2 = await page.textContent('#toast');
+    check('nets: standing next to the net sets them free', left === 0 && t2.includes('free'), `${left} netted, toast "${t2}", me ${JSON.stringify(await cc(page, 'player'))}, net ${JSON.stringify(netted)}`);
+  }
   await cc(page, 'calmGuards(false)');
   await page.keyboard.press('KeyG');
   await sleep(250);

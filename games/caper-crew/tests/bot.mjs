@@ -42,7 +42,7 @@ function threatTo(h, c, secs) {
 // opts.gadgets: use the gadgets the heist brought (smoke when chased, the duck
 // thrown over a guard that blocks the way); opts.greedy: detour for every loot piece.
 export function bot(h, careful = true, opts = {}) {
-  let path = null, pi = 0, goal = null, step = 0;
+  let path = null, pi = 0, goal = null, step = 0, waited = 0;
   const go = (x, z, near = 0.6) => {
     const p = h.player;
     if (dist(p, { x, z }) < near) return true;
@@ -62,9 +62,9 @@ export function bot(h, careful = true, opts = {}) {
     () => go(C[0].x, C[0].z) && h.readClue(0),
     () => go(C[2].x, C[2].z) && h.readClue(2),
     ...SUSPECT_SPOTS.map((s, i) => () => go(s.x, s.z + (s.z < 27 * S ? 1.0 : -1.0), 0.6) && h.talk(i)),
-    () => { as(2); if (dist(h.player, VENTS[3]) < 0.5 || dist(h.player, C[1]) < 4) return true; return go(VENTS[2].x, VENTS[2].z, 0.5) && h.crawl('lobby'); },
+    () => { as(2); if (dist(h.player, VENTS[3]) < 0.5 || dist(h.player, C[1]) < 4) return true; return go(VENTS[2].x, VENTS[2].z, 1.1) && h.crawl('lobby'); },
     () => go(C[1].x, C[1].z) && h.readClue(1),
-    () => go(VENTS[3].x, VENTS[3].z, 0.5) && h.crawl('art'),
+    () => go(VENTS[3].x, VENTS[3].z, 1.1) && h.crawl('art'),
     () => {
       if (!opts.greedy) return true;
       const left = h.loot.filter((l) => !l.gone && findPath(h.player.x, h.player.z, l.x, l.z));
@@ -82,7 +82,12 @@ export function bot(h, careful = true, opts = {}) {
     const p = h.player;
     // go back for the gem if a guard caught whoever was carrying it
     if (step > GRAB && !h.carrier) step = GRAB;
-    if (steps[step]()) { step++; path = null; goal = null; return { mx: 0, mz: 0 }; }
+    // like a person: a netted crewmate comes first, go and set them free
+    const net = h.chars.find((c) => c.nabbed > 0 && c !== p);
+    if (net) { go(net.x, net.z, 0.9); }
+    else if (steps[step]()) { step++; path = null; goal = null; return { mx: 0, mz: 0 }; }
+    // already in the goal's grid cell (an empty path): step straight to it
+    if (path && !path.length && goal) path = [goal];
     if (!path || pi >= path.length) return { mx: 0, mz: 0 };
     // like a player holding the stick, steer straight on to the next point
     // instead of letting go at every corner of the path
@@ -90,6 +95,14 @@ export function bot(h, careful = true, opts = {}) {
     const w = path[pi];
     const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz);
     if (d < 0.25) { pi++; return { mx: 0, mz: 0 }; }
+    // like a person seeing "?!": dash away from the guard that is staring at you
+    const starer = h.guards.find((g) => g.state === 'notice' && g.target === p.id);
+    if (starer) {
+      const ax = p.x - starer.x, az = p.z - starer.z, al = Math.hypot(ax, az) || 1;
+      if (opts.dash !== false) h.dash();
+      path = null;
+      return { mx: ax / al, mz: az / al };
+    }
     const chased = h.guards.some((g) => g.state === 'chase' && g.target === p.id);
     // like a person: one cloud at a time, not both at once
     if (opts.gadgets && chased && h.uses.smoke > 0 && h.smokes.length === 0) h.useGadget('smoke');
@@ -117,7 +130,12 @@ export function bot(h, careful = true, opts = {}) {
         return { mx: ax / ad, mz: az / ad };
       }
       const ahead = { ...p, x: p.x + (dx / d) * 1.2, z: p.z + (dz / d) * 1.2, moving: true };
-      if (h.guards.some((g) => (g.state === 'patrol' || g.state === 'investigate') && wary(h, g, ahead))) return { mx: 0, mz: 0 };
+      // a person waits for the light to pass, but not for ever: after 6 s they make a run for it
+      if (h.guards.some((g) => (g.state === 'patrol' || g.state === 'investigate') && wary(h, g, ahead))) {
+        waited += 1 / 30;
+        if (waited < 6) return { mx: 0, mz: 0 };
+        h.dash();
+      } else waited = 0;
       // and never walk into the sweeping camera
       if (h.level.sweep && h.cameraOn && h.camSees(ahead)) return { mx: 0, mz: 0 };
     }

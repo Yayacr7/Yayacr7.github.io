@@ -142,9 +142,9 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   check('stars: 3 for no catches and no fakes', h.result.stars === 3);
 }
 
-// ---------- 6. Guards: hiding on Easy, spotted on Tricky ----------
+// ---------- 6. Guards: only the kid you play is seen ----------
 {
-  for (const [diff, expect] of [['easy', false], ['normal', true]]) {
+  for (const [diff, expect] of [['easy', false], ['normal', false]]) {
     const h = new Heist({ seed: 41, difficulty: diff });
     const g = h.guards[0];
     g.x = 12; g.z = 16.5; g.heading = Math.PI / 2; // facing east down the hall
@@ -199,7 +199,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
     check('behind the smoke the kid is hidden too', !h.spots(g, p));
     for (let i = 0; i < 7 * 30; i++) h.update(1 / 30); // the smoke fades after 6 s
     g.x = 10; g.z = 16.5; g.heading = Math.PI / 2; g.state = 'patrol'; g.cool = 0;
-    p.x = 13; p.z = 16.5;
+    p.x = 13; p.z = 16.5; p.nabbed = 0; h.active = p.id; // (a guard may have netted the kid and swapped you meanwhile)
     check('when the smoke fades the guard sees again', h.smokes.length === 0 && h.spots(g, p));
   }
 
@@ -296,17 +296,17 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   // whole heists: the gadgets change how a heist goes (fewer catches), and greed is a risk
   {
     const run = (gear, bo) => {
-      let caught = 0, loot = 0, mine = 0;
+      let caught = 0, loot = 0, mine = 0, time = 0;
       for (let s = 1; s <= 16; s++) {
         const h = new Heist({ seed: s * 7919, level: 2, difficulty: 'normal', gear });
         const think = bot(h, true, bo);
         for (let i = 0; i < 30 * 900 && h.phase === 'play'; i++) {
           h.update(1 / 30, think());
-          for (const e of h.takeEvents()) if (e.type === 'caught' && e.by === 'guard' && e.who === h.player.id) mine++;
+          for (const e of h.takeEvents()) if (e.type === 'caught' && e.by === 'guard' && e.you) mine++;
         }
-        caught += h.stats.caught; loot += h.result ? h.result.loot : 0;
+        caught += h.stats.caught; loot += h.result ? h.result.loot : 0; time += h.t;
       }
-      return { caught, loot, mine };
+      return { caught, loot, mine, time };
     };
     const none = run({}, {}), duck = run({ duck: 2 }, { gadgets: true }), smoke = run({ smoke: 2 }, { gadgets: true }), greedy = run({}, { greedy: true });
     console.log(`   16 Tricky heists (bot): no gadgets ${none.caught} catches (${none.mine} of the kid you play), duck ${duck.caught}, smoke ${smoke.caught} (${smoke.mine} of the kid you play); greedy loot ${greedy.loot} coins with ${greedy.caught} catches vs ${none.loot} coins with ${none.caught}`);
@@ -314,7 +314,76 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
     // the smoke hides only the kid you play (followers are not in it), so it is
     // measured on that kid; most bot catches are followers walking into a guard
     check('the smoke cuts catches of the kid you play', smoke.mine < none.mine, `${smoke.mine} vs ${none.mine}`);
-    check('going after all the loot earns more but gets you caught more', greedy.loot > none.loot && greedy.caught > none.caught);
+    // greed is a risk: more coins, but more catches or a slower heist (a lower speed score)
+    check('going after all the loot earns more but costs catches or time', greedy.loot > none.loot && (greedy.caught > none.caught || greedy.time > none.time), `catches ${greedy.caught} vs ${none.caught}, time ${greedy.time.toFixed(0)} vs ${none.time.toFixed(0)}`);
+  }
+}
+
+
+// ---------- 6b. "?!", nets and rescues, varied guard routes ----------
+{
+  const { NOTICE, NAB } = await import('../src/crew.js');
+  // a guard that sees you stares first; hiding in time makes it walk on
+  {
+    const h = new Heist({ seed: 41, difficulty: 'normal' });
+    const g = h.guards[0], me = h.player;
+    for (const k of h.guards) { k.x = 70; k.z = 55; k.cool = 99; } g.cool = 0;
+    g.x = 12; g.z = 16.5; g.heading = Math.PI / 2; g.route = [{ x: 12, z: 16.5 }, { x: 12.01, z: 16.5 }]; g.wi = 0;
+    me.x = 15; me.z = 16.5;
+    const ev = []; h.update(1 / 30); ev.push(...h.takeEvents());
+    check('a guard that sees you stares first ("?!"), it does not chase yet', g.state === 'notice' && ev.some((e) => e.type === 'notice'), g.state);
+    me.x = 30; me.z = 45; // you got out of its sight in time
+    for (let i = 0; i < 30 * (NOTICE.normal + 0.2); i++) { h.update(1 / 30); ev.push(...h.takeEvents()); }
+    check('out of sight before the stare ends: no chase ("phew")', g.state !== 'chase' && ev.some((e) => e.type === 'phew'), g.state);
+    const h2 = new Heist({ seed: 41, difficulty: 'normal' });
+    const g2 = h2.guards[0], me2 = h2.player;
+    for (const k of h2.guards) { k.x = 70; k.z = 55; k.cool = 99; } g2.cool = 0;
+    g2.x = 12; g2.z = 16.5; g2.heading = Math.PI / 2; g2.route = [{ x: 12, z: 16.5 }, { x: 12.01, z: 16.5 }]; g2.wi = 0;
+    me2.x = 15; me2.z = 16.5;
+    const ev2 = [];
+    for (let i = 0; i < 30 * (NOTICE.normal + 0.2); i++) { h2.update(1 / 30); ev2.push(...h2.takeEvents()); me2.x = 15; me2.z = 16.5; }
+    check('still in its light when the stare ends: it chases you', g2.state === 'chase' && ev2.some((e) => e.type === 'spotted'), g2.state);
+  }
+  // caught by a guard: netted where you stand, you take over a crewmate, and can set them free
+  {
+    const h = new Heist({ seed: 41, difficulty: 'normal' });
+    for (const k of h.guards) { k.x = 70; k.z = 55; k.cool = 99; }
+    const a = h.player, b = h.chars[1];
+    a.x = 30; a.z = 45; b.x = 33; b.z = 45;
+    h.catchKid(a, 'guard');
+    const ev = h.takeEvents();
+    check('caught by a guard: netted on the spot, not sent to the van', a.nabbed > 0 && a.x === 30 && a.z === 45 && ev.some((e) => e.type === 'caught' && e.nabbed));
+    check('caught while you play them: you take over a free crewmate', h.active !== a.id && !(h.player.nabbed > 0) && ev.some((e) => e.type === 'swap' && e.forced));
+    check('a netted kid cannot be switched to', h.switchTo(a.id) === false);
+    check('a netted kid is not seen by guards', h.spots({ x: 27, z: 45, heading: Math.PI / 2 }, a) === false);
+    // walk the new kid over and stand next to the net
+    const me = h.player; me.x = a.x + 0.8; me.z = a.z;
+    for (let i = 0; i < 30 * (NAB.hold - 0.5); i++) h.update(1 / 30);
+    check('the rescue takes a moment (not freed at once)', a.nabbed > 0);
+    for (let i = 0; i < 30 * 0.8; i++) h.update(1 / 30);
+    check(`standing by the net for ${NAB.hold} s sets them free`, !(a.nabbed > 0) && h.takeEvents().some((e) => e.type === 'rescued'));
+    h.catchKid(a, 'guard');
+    check('netted again soon after a rescue: straight back to the van', !(a.nabbed > 0) && a.x === SPAWNS[a.id].x);
+  }
+  {
+    const h = new Heist({ seed: 41, difficulty: 'normal' });
+    for (const k of h.guards) { k.x = 70; k.z = 55; k.cool = 99; }
+    const a = h.chars[1]; a.x = 30; a.z = 45;
+    h.player.x = 60; h.player.z = 45; // far away
+    h.catchKid(a, 'guard');
+    for (let i = 0; i < 30 * (NAB.time + 0.5); i++) h.update(1 / 30);
+    check('nobody comes in time: the netted kid is sent back to the van', !(a.nabbed > 0) && a.x === SPAWNS[a.id].x && h.takeEvents().some((e) => e.type === 'sent'));
+    const h2 = new Heist({ seed: 41, difficulty: 'normal' });
+    h2.chars[1].nabbed = 5; h2.chars[2].nabbed = 5;
+    h2.catchKid(h2.player, 'guard');
+    check('the last free kid caught: back to the van (no one left to rescue)', !(h2.player.nabbed > 0) && h2.player.x === SPAWNS[h2.player.id].x);
+  }
+  // replays are not copies: guard starting points change with the seed, but the same seed is the same
+  {
+    const at = (seed) => JSON.stringify(new Heist({ seed, level: 2 }).guards.map((g) => [g.x, g.z]));
+    const starts = new Set([1, 2, 3, 4, 5, 6, 7, 8].map(at));
+    check('guards start in different places on different seeds', starts.size >= 4, String(starts.size));
+    check('the same seed puts the guards in the same places (daily heist is fair)', at(9) === at(9));
   }
 }
 

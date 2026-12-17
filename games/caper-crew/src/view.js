@@ -92,15 +92,27 @@ function put(list, geo, hex, x, y, z, o = {}) {
   list.push(g);
   return g;
 }
+// Detail of round shapes. The museum and city are seen from a camera several
+// metres away, so they are built at lower detail (LOD < 1) than the characters.
+let LOD = 1;
+const seg = (n, min = 5) => Math.max(min, Math.round(n * LOD));
 const G = {
   box: (w, h, d) => new THREE.BoxGeometry(w, h, d),
-  rbox: (w, h, d, r = 0.08) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001)),
-  cyl: (rt, rb, h, s = 16) => new THREE.CylinderGeometry(rt, rb, h, s),
-  sph: (r, w = 16, h = 12) => new THREE.SphereGeometry(r, w, h),
-  hemi: (r) => new THREE.SphereGeometry(r, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2),
-  cone: (r, h, s = 12) => new THREE.ConeGeometry(r, h, s),
-  torus: (r, t, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 8, 24, arc),
-  cap: (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10),
+  // a box with only some of its sides (+x -x +y -y +z -z = 0..5): sides that are
+  // never seen (a block's underside, a floor tile's edges) are not drawn at all
+  boxSides: (w, h, d, keep) => {
+    const b = new THREE.BoxGeometry(w, h, d), idx = [];
+    for (const gr of b.groups) if (keep.includes(gr.materialIndex)) for (let i = gr.start; i < gr.start + gr.count; i++) idx.push(b.index.array[i]);
+    b.setIndex(idx); b.clearGroups();
+    return b;
+  },
+  rbox: (w, h, d, r = 0.08) => new RoundedBoxGeometry(w, h, d, LOD < 1 ? 1 : 2, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001)),
+  cyl: (rt, rb, h, s = 16) => new THREE.CylinderGeometry(rt, rb, h, seg(s)),
+  sph: (r, w = 16, h = 12) => new THREE.SphereGeometry(r, seg(w), seg(h, 4)),
+  hemi: (r) => new THREE.SphereGeometry(r, seg(18), seg(9, 4), 0, Math.PI * 2, 0, Math.PI / 2),
+  cone: (r, h, s = 12) => new THREE.ConeGeometry(r, h, seg(s)),
+  torus: (r, t, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, seg(8, 4), seg(24, 8), arc),
+  cap: (r, l) => new THREE.CapsuleGeometry(r, l, seg(4, 2), seg(10)),
   oct: (r) => new THREE.OctahedronGeometry(r, 0),
 };
 
@@ -174,8 +186,10 @@ export class View {
     this.toonMat = addFade(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap }));
     this.glowMat = addFade(new THREE.MeshBasicMaterial({ vertexColors: true }));
     this.buildSky();
+    LOD = 0.55; // the building and the city: less detail where nobody can see it
     this.buildCity();
     this.buildMuseum();
+    LOD = 1;
     this.buildFx();
     this.chars = [];
     this.guards = [];
@@ -280,7 +294,7 @@ export class View {
       if (!W(x, z)) continue;
       const ri = roomOf[z * GW + x];
       const pal = ri >= 0 ? ROOMS[ri].floor : HALL;
-      put(toon, G.box(1, 0.1, 1), pal[(x + z) & 1], x + 0.5, -0.05, z + 0.5);
+      put(toon, G.boxSides(1, 0.1, 1, [2]), pal[(x + z) & 1], x + 0.5, -0.05, z + 0.5); // only the top is ever seen
     }
     // hall stripe
     const HL = LINKS[0];
@@ -302,9 +316,10 @@ export class View {
     for (let z = -1; z <= GH; z++) for (let x = -1; x <= GW; x++) {
       if (!isWallCell(x, z)) continue;
       const acc = accentFor(x, z);
-      put(toon, G.box(1, 1.0, 1), 0xd9c3a5, x + 0.5, 0.5, z + 0.5);
-      put(toon, G.box(1, WALL_H - 1.0, 1), new THREE.Color(0xfff3e2).lerp(new THREE.Color(acc), 0.1).getHex(), x + 0.5, 1.0 + (WALL_H - 1) / 2, z + 0.5);
-      put(toon, G.box(1.02, 0.18, 1.04), acc, x + 0.5, WALL_H + 0.09, z + 0.5);
+      // no undersides: they sit on the floor or on the block below
+      put(toon, G.boxSides(1, 1.0, 1, [0, 1, 2, 4, 5]), 0xd9c3a5, x + 0.5, 0.5, z + 0.5);
+      put(toon, G.boxSides(1, WALL_H - 1.0, 1, [0, 1, 2, 4, 5]), new THREE.Color(0xfff3e2).lerp(new THREE.Color(acc), 0.1).getHex(), x + 0.5, 1.0 + (WALL_H - 1) / 2, z + 0.5);
+      put(toon, G.boxSides(1.02, 0.18, 1.04, [0, 1, 2, 4, 5]), acc, x + 0.5, WALL_H + 0.09, z + 0.5);
     }
     // furniture
     const art = [];
@@ -499,8 +514,8 @@ export class View {
     // museum reads as one building with cut-open rooms, not boxes on a slab
     for (let z = 0; z < GH; z++) for (let x = 0; x < GW; x++) {
       if (!solid(x, z)) continue;
-      put(toon, G.box(1, WALL_H, 1), 0xf3e4cc, x + 0.5, WALL_H / 2, z + 0.5);
-      put(toon, G.box(1, 0.06, 1), 0xa99cc0, x + 0.5, WALL_H + 0.03, z + 0.5);
+      put(toon, G.boxSides(1, WALL_H, 1, [0, 1, 2, 4, 5]), 0xf3e4cc, x + 0.5, WALL_H / 2, z + 0.5);
+      put(toon, G.boxSides(1, 0.06, 1, [2]), 0xa99cc0, x + 0.5, WALL_H + 0.03, z + 0.5); // a thin roof sheet: just its top
     }
     // roof clutter: air units, vents and skylights where there is room
     for (let z = 0; z < GH - 2; z += 2) for (let x = 0; x < GW - 2; x += 2) {
@@ -903,6 +918,23 @@ export class View {
   setCrew(chars) {
     for (const c of this.chars) { this.scene.remove(c.group); c.mesh.geometry.dispose(); c.outline.geometry.dispose(); }
     this.chars = chars.map((c) => this.makeChar(c));
+    // nets for caught kids: a see-through dome with a rope grid and a timer ring
+    if (!this.nets) {
+      const dome = new THREE.SphereGeometry(0.95, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+      const ropeM = new THREE.MeshBasicMaterial({ color: 0xffd23f, wireframe: true, transparent: true, opacity: 0.9 });
+      const fillM = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.14, depthWrite: false });
+      this.nets = [0, 1, 2].map(() => {
+        const g = new THREE.Group();
+        const rope = new THREE.Mesh(dome, ropeM); rope.scale.y = 1.9;
+        const fill = new THREE.Mesh(dome, fillM); fill.scale.y = 1.9;
+        const ring = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.25, 40, 1, 0, Math.PI * 2), new THREE.MeshBasicMaterial({ color: 0x5cff8a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+        ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
+        const help = labelSprite('HELP!', '#ffd23f', 1); help.scale.set(1.6, 0.8, 1); help.position.y = 2.6;
+        g.add(rope, fill, ring, help); g.visible = false; g.userData = { ring, help };
+        this.scene.add(g);
+        return g;
+      });
+    }
   }
 
   makeChar(c) {
@@ -1054,13 +1086,15 @@ export class View {
       alert.scale.set(1.2, 1.2, 1);
       alert.position.y = 2.6;
       alert.visible = false;
+      const huh = labelSprite('?!', '#ff9a3c', 1.4);
+      huh.scale.set(1.5, 1.5, 1); huh.position.y = 2.7; huh.visible = false;
       const ask = labelSprite('?', '#ffd23f', 1.4);
       ask.scale.set(1.1, 1.1, 1);
       ask.position.y = 2.6;
       ask.visible = false;
-      group.add(body, eye, siren, cone, alert, ask);
+      group.add(body, eye, siren, cone, alert, ask, huh);
       this.scene.add(group);
-      return { group, eye, siren, cone, alert, ask };
+      return { group, eye, siren, cone, alert, ask, huh };
     });
   }
 
@@ -1367,6 +1401,18 @@ export class View {
       }
     });
     this.carried.visible = !!h.carrier && !opts.hideCrew;
+    if (this.nets) h.chars.forEach((c, i) => {
+      const n = this.nets[i]; const on = c.nabbed > 0 && !opts.hideCrew;
+      n.visible = on;
+      if (!on) return;
+      n.position.set(c.x, 0, c.z);
+      // the ring shrinks as the net timer runs out; it fills green while you free them
+      const left = Math.max(0.02, c.nabbed / 8), fr = (c.freeT || 0) / 1.5;
+      n.userData.ring.geometry.dispose();
+      n.userData.ring.geometry = new THREE.RingGeometry(1.05, 1.25, 40, 1, 0, Math.PI * 2 * (fr > 0 ? fr : left));
+      n.userData.ring.material.color.setHex(fr > 0 ? 0x5cff8a : 0xffd23f);
+      n.userData.help.position.y = 2.6 + (this.reducedMotion ? 0 : Math.sin(this.time * 6) * 0.1);
+    });
     const me = h.chars[h.active];
     this.ring.visible = !this.keyArt && !opts.hideCrew && !opts.showYou;
     this.ring.position.set(me.x, 0.03, me.z);
@@ -1386,6 +1432,10 @@ export class View {
       v.cone.position.z = 3.35 * (k / 6.5);
       v.alert.visible = (gd.alert > 0 || chasing) && gd.state !== 'investigate';
       v.ask.visible = gd.state === 'investigate';
+      // "?!": it has just seen you and is staring; get out of its light now
+      v.huh.visible = gd.state === 'notice';
+      if (v.huh.visible) { const k = 1.3 + (this.reducedMotion ? 0 : Math.sin(this.time * 18) * 0.15); v.huh.scale.set(k, k, 1); }
+      if (gd.state === 'notice') v.alert.visible = false;
       if (v.ask.visible) v.ask.position.y = 2.6 + Math.sin(this.time * 6) * 0.12;
       if (v.alert.visible) v.alert.position.y = 2.6 + Math.sin(this.time * 10) * 0.1;
     });

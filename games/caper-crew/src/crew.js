@@ -39,6 +39,15 @@ const ACCEL = 48; // m/s each second: full speed in about 0.1 s
 const BRAKE = 140; // letting go or turning round brakes hard: you stop in 2 frames (about 9 cm), good for sneaking
 // Dash: a short burst of speed to get out of a guard's light. Then it recharges.
 export const DASH = { time: 0.28, cool: 2.2, mult: 2.2 };
+// A guard that sees you first stops and stares ("?!") for a moment: break its line
+// of sight in time (hide, Dash, smoke) and it shrugs and walks on.
+export const NOTICE = { normal: 0.6, easy: 0.85 };
+// A kid caught by a guard is "nabbed": stuck in a net where they were caught for
+// NAB.time seconds. Any free crewmate who reaches them sets them free; if nobody
+// does, they are sent back to the van. Only the kid you play can do it (go back on
+// purpose), by standing next to the net for NAB.hold seconds; a kid netted again
+// within NAB.again seconds of a rescue goes straight back to the van.
+export const NAB = { time: 8, reach: 1.4, hold: 1.5, again: 15 };
 export const ALERT_TIME = 12;
 export const VAN_R = 4.2; // how close to the van counts as "in the van" // seconds guards stay extra alert after a fake gem
 
@@ -148,8 +157,18 @@ export class Heist {
     this.ducks = []; // { x, z, t }
     this.shook = 0; // chases escaped (pays SHOOK_COINS each, at most SHOOK_MAX a heist)
     this.smokes = []; // { x, z, r, t }
-    this.guards = L.guards.map((gi) => GUARD_ROUTES[gi]).map((route) => ({
-      x: route[0].x, z: route[0].z, route, wi: 1, heading: Math.atan2(route[1].x - route[0].x, route[1].z - route[0].z),
+    // every heist (and every daily) the guards start at a different point of their
+    // route and some walk it the other way round, so a replay is not a copy
+    this.guards = L.guards.map((gi) => {
+      let r = GUARD_ROUTES[gi].slice();
+      if (opts.fixedRoutes !== true) {
+        if (this.r() < 0.5) r.reverse();
+        const k = Math.floor(this.r() * r.length);
+        r = r.slice(k).concat(r.slice(0, k));
+      }
+      return r;
+    }).map((route) => ({
+      x: route[0].x, z: route[0].z, route, wi: 1 % route.length, heading: Math.atan2(route[1 % route.length].x - route[0].x, route[1 % route.length].z - route[0].z),
       state: 'patrol', target: -1, chaseT: 0, lostT: 0, cool: 0, path: null, pi: 0, repath: 0, alert: 0,
     }));
   }
@@ -198,6 +217,7 @@ export class Heist {
     else if (v > 0.5) p.heading = Math.atan2(vx, vz);
     p.moving = v > 0.4;
     p.path = null;
+    this.updateNabbed(dt);
     if (this.followOn) this.updateFollowers(dt);
     else for (const c of this.chars) if (c !== p) c.moving = false;
     for (const d of this.ducks) d.t -= dt;
@@ -206,7 +226,7 @@ export class Heist {
     this.smokes = this.smokes.filter((m) => m.t > 0);
     this.pickLoot();
     this.updateGuards(dt);
-    if (this.level.sweep && this.cameraOn) for (const c of this.chars) if (this.camSees(c)) { this.catchKid(c, 'camera'); break; }
+    if (this.level.sweep && this.cameraOn && this.camSees(this.player)) this.catchKid(this.player, 'camera');
     if (this.carrier && this.chars.every((c) => Math.hypot(c.x - VAN.x, c.z - VAN.z) < VAN_R)) this.end();
   }
 
@@ -226,6 +246,7 @@ export class Heist {
     let slot = 0;
     for (const c of this.chars) {
       if (c === lead) continue;
+      if (c.nabbed > 0) { c.moving = false; continue; }
       slot++;
       // when the leader is at the van, everyone climbs in at the van door
       // (a spot behind the leader can be just outside the getaway zone)
@@ -246,7 +267,7 @@ export class Heist {
       const q = c.path[Math.min(c.pi, c.path.length - 1)];
       const qd = Math.hypot(q.x - c.x, q.z - c.z) || 1;
       const ahead = { x: c.x + ((q.x - c.x) / qd) * 1.2, z: c.z + ((q.z - c.z) / qd) * 1.2, moving: true, small: c.small };
-      const threat = this.danger(c, 1.6);
+      const threat = this.guards.find((g) => (g.state === 'notice' || g.state === 'chase') && g.target === c.id) || this.danger(c, 1.6);
       if (threat) { this.flee(c, threat, dt); c.hiding = true; continue; }
       if (this.guards.some((g) => g.state === 'patrol' && this.spots(g, ahead))) { c.moving = false; c.hiding = true; continue; }
       c.hiding = false;
@@ -316,8 +337,10 @@ export class Heist {
   // Can this guard see this kid right now?
   spots(g, c) {
     if (this.phase !== 'play' || this.testCalm) return false; // testCalm: only the browser test's whole-heist walk sets it
-    // On Easy, a crewmate standing still (not the one you control) is hiding.
-    if (this.easy && c !== this.player && !c.moving) return false;
+    // (only the kid you play can be seen: see below)
+    // Only the kid you play can be seen: the other two copy your sneaking, so every
+    // catch comes from your own choices (players found follower catches unfair)
+    if (c !== this.player || c.nabbed > 0) return false;
     const range = this.sight() - (c.small ? 0.8 : 0);
     const dx = c.x - g.x, dz = c.z - g.z, d = Math.hypot(dx, dz);
     if (d > range) return false;
@@ -393,9 +416,20 @@ export class Heist {
           const d = Math.hypot(c.x - g.x, c.z - g.z);
           if (d < bd) { bd = d; best = c.id; }
         }
-        if (best >= 0) { g.duck = null; g.state = 'chase'; g.target = best; g.chaseT = 0; g.lostT = 0; g.alert = 1.2; g.seenX = undefined; g.wasHid = false; this.emit('spotted', { who: best }); }
+        if (best >= 0) { g.duck = null; g.state = 'notice'; g.target = best; g.noticeT = this.easy ? NOTICE.easy : NOTICE.normal; g.path = null; this.emit('notice', { who: best }); }
+      }
+      if (g.state === 'notice') {
+        const c = this.chars[g.target];
+        g.heading = Math.atan2(c.x - g.x, c.z - g.z); // it turns to stare
+        g.noticeT -= dt;
+        if (c.nabbed > 0) { g.state = 'return'; g.path = null; }
+        else if (g.noticeT <= 0) {
+          if (this.spots(g, c)) { g.state = 'chase'; g.chaseT = 0; g.lostT = 0; g.alert = 1.2; g.seenX = undefined; g.wasHid = false; this.emit('spotted', { who: c.id }); }
+          else { g.state = 'return'; g.path = null; g.cool = 1; this.emit('phew', { who: c.id }); }
+        }
       }
       const fast = this.alertT > 0 ? 1.15 : 1;
+      if (g.state === 'chase' && this.chars[g.target].nabbed > 0) { g.state = 'return'; g.path = null; g.cool = 2; }
       if (g.state === 'chase') {
         const c = this.chars[g.target];
         const d = Math.hypot(c.x - g.x, c.z - g.z);
@@ -464,20 +498,51 @@ export class Heist {
 
   // A caught kid is sent back to the van. A carried gem goes back on its stand.
   catchKid(c, by) {
-    const s = SPAWNS[c.id];
-    c.x = s.x; c.z = s.z; c.path = null; c.moving = false; c.heading = Math.PI;
+    // a guard nets you where you stand, so a crewmate can come and set you free;
+    // if the whole crew would be stuck, or a camera saw you, it is straight back to the van
+    const free3 = this.chars.filter((k) => k !== c && !(k.nabbed > 0));
+    const again = c.rescuedAt !== undefined && this.t - c.rescuedAt < NAB.again;
+    const nab = by === 'guard' && free3.length > 0 && !again;
+    if (nab) {
+      c.nabbed = NAB.time; c.freeT = 0; c.path = null; c.moving = false; c.vx = c.vz = 0;
+    } else this.sendHome(c);
     this.stats.caught++;
     const dropped = c.carrying;
     c.carrying = false;
     if (dropped) this.gems[this.realGem].gone = false;
     let lost = 0;
     for (const l of this.loot) if (l.gone && l.by === c.id) { l.gone = false; l.by = -1; lost += l.value; }
-    this.emit('caught', { who: c.id, by, dropped, lost });
+    this.emit('caught', { who: c.id, by, dropped, lost, nabbed: nab, again, you: c === this.player });
+    // caught while you were playing them: you take over the nearest free crewmate
+    if (nab && c === this.player) {
+      const next = free3.sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0];
+      this.active = next.id; this.stats.swaps++;
+      this.emit('swap', { who: next.id, forced: true });
+    }
+  }
+  sendHome(c) {
+    const s = SPAWNS[c.id];
+    c.x = s.x; c.z = s.z; c.path = null; c.moving = false; c.heading = Math.PI; c.nabbed = 0; c.freeT = 0; c.vx = c.vz = 0;
+  }
+  // Netted kids: a free crewmate who reaches them sets them free; otherwise the net
+  // timer runs out and they are sent back to the van.
+  updateNabbed(dt) {
+    for (const c of this.chars) {
+      if (!(c.nabbed > 0)) continue;
+      const me = this.player;
+      if (me !== c && Math.hypot(me.x - c.x, me.z - c.z) < NAB.reach) {
+        c.freeT = (c.freeT || 0) + dt;
+        if (c.freeT >= NAB.hold) { c.nabbed = 0; c.freeT = 0; c.rescuedAt = this.t; this.rescues = (this.rescues || 0) + 1; this.emit('rescued', { who: c.id, by: me.id }); continue; }
+      } else c.freeT = 0;
+      c.nabbed -= dt;
+      if (c.nabbed <= 0) { this.sendHome(c); this.emit('sent', { who: c.id }); }
+    }
   }
 
   // ---------------- Crew controls ----------------
   switchTo(i) {
     if (this.phase !== 'play' || i === this.active || i < 0 || i > 2) return false;
+    if (this.chars[i].nabbed > 0) { this.emit('netted', { who: i }); return false; }
     this.chars[this.active].moving = false;
     this.active = i;
     this.stats.swaps++;
@@ -488,7 +553,7 @@ export class Heist {
   // you control them, if they are close by (following you). Returns true if
   // it worked. The two spots swapped are both places a kid already stands.
   handOff(i, reach = 6) {
-    if (this.phase !== 'play' || i === this.active || !this.chars[i]) return false;
+    if (this.phase !== 'play' || i === this.active || !this.chars[i] || this.chars[i].nabbed > 0) return false;
     const p = this.player, k = this.chars[i];
     if (Math.hypot(k.x - p.x, k.z - p.z) > reach) return false;
     const px = p.x, pz = p.z, ph = p.heading;

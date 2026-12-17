@@ -3,7 +3,7 @@
 import { og } from '@opengamehq/sdk';
 import manifest from '../opengame.json';
 import { Heist, COLORS, HATS, HAT_NAMES, VAN_R, DASH } from './crew.js';
-import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, KEYPAD, S } from './world.js';
+import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, KEYPAD, S, free as freeAt } from './world.js';
 // cutscene camera spots were placed on the first (smaller) layout
 const W3 = (a) => [a[0] * S, a[1] > 20 ? a[1] * S : a[1], a[2] * S]; // high overview shots also rise
 import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, heistScore, medalFor, nextMedal, GADGETS, MAX_SLOTS, LOOT_NAMES } from './levels.js';
@@ -62,8 +62,12 @@ function show(id) {
   if (id) setTimeout(() => { const b = $(id).querySelector('button, select, input'); if (b) b.focus({ preventScroll: true }); }, 20);
 }
 let toastT = 0;
+let toastBig = 0; // an important (red) message holds this long before a minor one may replace it
 function toast(text, cls = '', secs = 2.6) {
   const t = $('toast');
+  const big = /\bred\b/.test(cls);
+  if (!big && toastBig > 0) return;
+  toastBig = big ? 1.5 : 0;
   t.textContent = text;
   t.className = 'show ' + cls;
   toastT = secs;
@@ -136,8 +140,8 @@ function renderPlay() {
   const diff = save.settings.difficulty || 'easy';
   for (const b of document.querySelectorAll('.diff')) b.setAttribute('aria-pressed', b.dataset.diff === diff);
   $('diff-note').textContent = diff === 'easy'
-    ? 'Easy: slower guards that see less. Crewmates who stand still are hidden.'
-    : 'Tricky: faster guards that see further, and they spot anyone in their light, even crewmates waiting.';
+    ? 'Easy: slower guards that see less, and a longer "?!" before they chase.'
+    : 'Tricky: faster guards that see further, and a shorter "?!" before they chase.';
   renderLoadout();
   const list = $('heist-list'); list.innerHTML = '';
   for (const L of LEVELS) {
@@ -316,6 +320,7 @@ function markCrew() {
     const i = +b.dataset.i;
     b.classList.toggle('on', i === h.active);
     b.classList.toggle('gem', !!h.chars[i].carrying);
+    b.classList.toggle('netted', h.chars[i].nabbed > 0);
     b.setAttribute('aria-pressed', i === h.active);
   }
 }
@@ -379,6 +384,21 @@ function renderGoal() {
       li.textContent = c.text;
       ul.append(li);
     });
+    // picture board: the 4 gems, crossed out as each clue rules them out (easier than reading)
+    const board = document.createElement('li');
+    board.className = 'gem-board';
+    board.setAttribute('aria-hidden', 'true');
+    const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+    for (const g of h.gems) {
+      const out = h.clues.some((c, i) => h.found[i] && !c.test(g));
+      const chip = document.createElement('span');
+      chip.className = 'gem-chip' + (out ? ' out' : '') + (h.candidates.length === 1 && h.candidates[0] === g.i ? ' real' : '');
+      chip.style.setProperty('--gem', hex(g.color.hex));
+      chip.style.setProperty('--stand', hex(g.stand.hex));
+      chip.textContent = g.num;
+      board.append(chip);
+    }
+    ul.append(board);
     const fits = h.candidates.map((i) => `${h.gems[i].num} (${h.gems[i].color.name}, ${h.gems[i].stand.name})`);
     const li = document.createElement('li');
     li.className = 'fits';
@@ -662,7 +682,7 @@ function handleEvents() {
         sound.play('click');
         view.yaw = c.heading + Math.PI;
         view.camSnap = !!reduced();
-        toast(`Now playing ${c.name}: ${c.can}.`, '', 2);
+        if (!e.forced) toast(`Now playing ${c.name}: ${c.can}.`, '', 2);
         markCrew();
         break;
       }
@@ -709,6 +729,15 @@ function handleEvents() {
         else { sound.play('swipe'); view.addSmoke(e.x, e.z); toast('Poof! Guards cannot see into or through the smoke.', 'green', 2); }
         break;
       }
+      case 'notice': sound.play('notice'); view.addShake(0.12); toast(`?! A guard saw ${nameOf(e.who)}. Hide, Dash or smoke now!`, 'red', 1.4); break;
+      case 'phew': sound.play('phew'); toast(`Phew! The guard shrugged and walked on.`, 'green', 1.6); break;
+      case 'rescued': {
+        sound.play('shook'); const c = h.chars[e.who];
+        view.spark(c.x, 1.2, c.z, 0x5cff8a, 26, 3, 1);
+        toast(`${nameOf(e.by)} set ${nameOf(e.who)} free!`, 'green', 2.2); markCrew(); break;
+      }
+      case 'sent': toast(`Nobody came in time: ${nameOf(e.who)} was sent back to the van.`, 'red', 2.6); markCrew(); break;
+      case 'netted': toast(`${nameOf(e.who)} is stuck in a net. Walk over and stand next to them to set them free.`, 'red', 2.4); break;
       case 'spotted': sound.play('spotted'); view.addShake(0.3); flash(0.2); toast(`A guard spotted ${nameOf(e.who)}! Run! Break their line of sight to shake them off.`, 'red', 2.2); break;
       case 'dash': { sound.play('click'); const c = h.chars[e.who]; view.spark(c.x, 0.3, c.z, 0xffffff, 10, 2, 0.5); view.addShake(0.05); break; }
       case 'shook': {
@@ -721,7 +750,9 @@ function handleEvents() {
       case 'caught': {
         sound.play('caught'); flash(0.45); view.addShake(0.55);
         const who = nameOf(e.who);
-        const why = e.by === 'camera' ? `The gem camera saw ${who}! Byte should hack the Security computer first.` : `Caught! ${who} was sent back to the van.`;
+        const why = e.by === 'camera' ? `The gem camera saw ${who}! Byte should hack the Security computer first.`
+          : e.nabbed ? `Netted! ${who} is stuck. ${e.you ? `You now play ${nameOf(h.active)}: go` : 'Go'} back and stand next to ${who} to set them free.`
+          : e.again ? `Caught again so soon! ${who} was sent back to the van.` : `Caught! ${who} was sent back to the van.`;
         toast(why + (e.dropped ? ' The gem went back on its stand.' : '') + (e.lost ? ` They dropped ${e.lost} coins of loot.` : ''), 'red', 3.6);
         view.lootBack(h.loot);
         if (e.who === h.active) view.camSnap = true;
@@ -1074,6 +1105,7 @@ function frame(now) {
   const t0 = performance.now();
   pollPad(dt);
   const h = app.h;
+  if (toastBig > 0) toastBig -= dt;
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
   if (app.mode === 'play' && h && !app.hostPaused) {
     // the camera turn eases in and out instead of starting and stopping dead
@@ -1144,6 +1176,11 @@ window.__capercrew = {
   // for the game page's key art: a fixed camera, and the crew turned a way
   testShot(pos, look, fov = 45) { view.keyArt = !!pos; view.ring.visible = false; view.cut = pos ? { pos: { x: pos[0], y: pos[1], z: pos[2] }, look: { x: look[0], y: look[1], z: look[2] }, fov, rate: 50 } : null; view.camSnap = true; },
   testFace(heading) { const h = app.h; if (!h) return; h.chars.forEach((c) => { c.heading = heading; }); },
+  // test helper: net the kid you play (you take over a crewmate) and make a guard stare at you
+  testNet() { const h = app.h; if (!h) return; const a = h.player; h.catchKid(a, 'guard'); const me = h.player; const spot = [[1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].find(([dx, dz]) => freeAt(a.x + dx, a.z + dz)) || [0, 0]; me.x = a.x + spot[0]; me.z = a.z + spot[1]; const g = h.guards[0]; g.x = me.x + 4; g.z = me.z; g.state = 'notice'; g.target = me.id; g.noticeT = 30; view.camSnap = true; },
+  // test helper: triangles drawn per kind of thing (to find what to make cheaper)
+  testTris() { const out = {}; view.scene.traverse((o) => { if (!o.isMesh || !o.visible || !o.geometry) return; let p = o, vis = true; while (p) { if (!p.visible) vis = false; p = p.parent; } if (!vis) return; const g = o.geometry; const t = (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); const k = (o.name || o.parent?.name || g.type) + (o.isInstancedMesh ? ' (inst)' : '') + (t > 3000 ? ' #' + o.id + ' mat:' + (o.material.name || o.material.type) + ' col:' + (o.material.color ? o.material.color.getHexString() : '') + ' vc:' + !!g.attributes.color : ''); out[k] = (out[k] || 0) + t; }); return Object.entries(out).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => k + ' ' + Math.round(v)); },
+  testClues(n = 2) { const h = app.h; if (!h) return; for (let i = 0; i < n; i++) h.readClue(i); },
   testPlace(x, z, yaw = 0) { const h = app.h; if (!h) return; h.chars.forEach((c, i) => { c.x = x + (i - 1) * 0.9; c.z = z + (i === 1 ? 0 : 0.6); c.vx = c.vz = 0; }); view.yaw = yaw; view.camSnap = true; },
   testChase() { const h = app.h; if (!h) return; const g = h.guards[0]; g.state = 'chase'; g.target = h.active; g.chaseT = 0; g.lostT = 0; g.cool = 0; g.path = null; },
   get guards() { return app.h ? { calm: !!app.h.testCalm, sight: app.h.sight(), list: app.h.guards.map((g) => ({ x: g.x, z: g.z, heading: g.heading, state: g.state })) } : null; },

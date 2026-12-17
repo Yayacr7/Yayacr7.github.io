@@ -300,3 +300,17 @@ button.primary { background: var(--gold); }
 .medal.bronze { background: #f0b27a; } .medal.silver { background: #dfe6f0; } .medal.gold { background: #ffd84a; } .medal.diamond { background: #9ff3ff; }
 .heist .stars { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .medal-line { margin: 4px 0; }
+
+/* a crewmate stuck in a guard's net */
+#crew-bar button { position: relative; }
+#crew-bar button.netted { outline: 3px dashed #ffd23f; outline-offset: -3px; opacity: 0.75; }
+#crew-bar button.netted::after { content: 'NET'; position: absolute; top: -8px; right: -6px; background: #ffd23f; color: #221b33; font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 6px; }
+
+/* picture clues: each gem as a chip in its colour on its stand colour; ruled-out gems get a cross */
+.gem-board { display: flex; gap: 6px; margin: 4px 0 2px; list-style: none; }
+.gem-chip { position: relative; width: 30px; height: 30px; border-radius: 50% 50% 46% 46%; background: var(--gem); border: 4px solid var(--stand); color: #fff; font-weight: 800; font-size: 13px; display: grid; place-items: center; text-shadow: 0 1px 2px #0008; box-shadow: 0 2px 0 #0003; }
+.gem-chip.out { opacity: 0.35; filter: grayscale(0.6); }
+.gem-chip.out::after { content: ''; position: absolute; inset: -4px; background: linear-gradient(45deg, transparent 44%, #ff4b4b 44%, #ff4b4b 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, #ff4b4b 44%, #ff4b4b 56%, transparent 56%); }
+.gem-chip.real { box-shadow: 0 0 0 3px #5cff8a, 0 0 14px #5cff8a; transform: scale(1.12); }
+.gem-board::before { display: none !important; content: none !important; }
+.gem-board { padding-left: 0 !important; }
