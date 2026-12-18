@@ -510,12 +510,12 @@ function beginPlay() {
 function banner(text) {
   const b = $('banner'); if (!b) return;
   b.textContent = text; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
-  setTimeout(() => b.classList.remove('show'), 2300);
+  app.bannerT = 2.3; // counted in game time (tick), so a frame-stepped recording shows it for its full length
 }
 function gameOver(res) {
   app.mode = 'ending';
   const shots = [
-    { pos: [VAN.x + 5.5, 2.4, VAN.z - 2.5], look: [VAN.x, 1.1, VAN.z], text: '', dur: 2.4, snap: true, on: () => { sound.play('cheer'); view.dance(2.4); banner('HEIST COMPLETE!'); } },
+    { pos: [VAN.x + 8.5, 4.4, VAN.z - 4.5], look: [VAN.x + 1, 1.0, VAN.z], text: '', dur: 2.4, snap: true, on: () => { sound.play('cheer'); view.dance(2.4); banner('HEIST COMPLETE!'); } },
     { pos: [VAN.x + 7, 3.2, VAN.z - 3], look: [VAN.x - 2, 1.2, VAN.z], text: 'Everyone into the van!', dur: 2.2, snap: true, on: () => { sound.play('van'); for (const v of view.chars) v.wave = 2; } },
     { pos: [VAN.x + 9, 5, VAN.z + 6], look: [VAN.x - 10, 1, VAN.z], text: 'The crew got away with the real gem!', dur: 2.6, on: () => { app.vanDrive = 0; } },
   ];
@@ -1181,6 +1181,7 @@ function tick(dt, raw) {
   const h = app.h;
   if (toastBig > 0) toastBig -= dt;
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
+  if (app.bannerT > 0) { app.bannerT -= dt; if (app.bannerT <= 0) { const b = $('banner'); if (b) b.classList.remove('show'); } }
   if (app.mode === 'play' && h && !app.hostPaused) {
     // the camera turn eases in and out instead of starting and stopping dead
     const turnWant = (keys.has('KeyQ') ? 2.4 : 0) - (keys.has('KeyR') ? 2.4 : 0);

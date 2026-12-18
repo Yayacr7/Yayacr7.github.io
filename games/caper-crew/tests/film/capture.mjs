@@ -37,6 +37,17 @@ for (let i = 0; i < cutMax && (await cc('mode')) === 'cut'; i++) { await tick();
 if (mode === 'intro') { console.log('intro frames', fr, 'errors', errs.length); await browser.close(); server.close(); process.exit(0); }
 if ((await cc('mode')) === 'cut') { await page.keyboard.press('Escape'); await tick(3); }
 await page.evaluate(() => { const c = window.__capercrew; const think = window.__ccBot(c.app.h, true, { gadgets: true }); c.filmDrive(() => think()); });
+if (mode === 'end') {
+  // play the heist fast without pictures, then film only the ending
+  for (let i = 0; i < 30 * +secs && (await cc('mode')) === 'play'; i += 30) await tick(30);
+  // CSS animations (banner, stars) run on the wall clock: slow them to game time
+  const cdp = await page.context().newCDPSession(page); await cdp.send('Animation.enable');
+  await cdp.send('Animation.setPlaybackRate', { playbackRate: +(process.env.ANIM_RATE || 0.045) });
+  const t1 = Date.now();
+  for (let k = 0; k < 330; k++) { await tick(); await shot(); }
+  console.log('end mode', await cc('mode'), 'frames', fr, 'secs per frame', ((Date.now() - t1) / 1000 / 330).toFixed(2), 'errors', errs.length, errs.slice(0, 3));
+  await browser.close(); server.close(); process.exit(0);
+}
 const max = mode === 'probe' ? 30 : 30 * +secs;
 for (let i = 0; i < max; i++) {
   await tick(); await shot();
