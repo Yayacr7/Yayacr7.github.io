@@ -1282,6 +1282,7 @@ window.__capercrew = {
     return (fx / fl) * ((b.x - a.x) / dl) + (fz / fl) * ((b.z - a.z) / dl);
   },
   get yaw() { return view.yaw; },
+  set yaw(v) { if (FILM) view.yaw = v; }, // only the capture build may turn the camera from outside
   get result() { return app.h ? app.h.result : null; },
   get save() { return JSON.parse(JSON.stringify(save)); },
   get draws() { return view.renderer.info.render.calls; },

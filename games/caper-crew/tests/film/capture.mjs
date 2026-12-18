@@ -36,7 +36,32 @@ const cutMax = mode === 'intro' ? 30 * 30 : 30 * 12;
 for (let i = 0; i < cutMax && (await cc('mode')) === 'cut'; i++) { await tick(); if (mode !== 'intro' || i % 20 === 10) await shot(); }
 if (mode === 'intro') { console.log('intro frames', fr, 'errors', errs.length); await browser.close(); server.close(); process.exit(0); }
 if ((await cc('mode')) === 'cut') { await page.keyboard.press('Escape'); await tick(3); }
-await page.evaluate(() => { const c = window.__capercrew; const think = window.__ccBot(c.app.h, true, { gadgets: true }); c.filmDrive(() => think()); });
+await page.evaluate(() => {
+  const c = window.__capercrew; const think = window.__ccBot(c.app.h, true, { gadgets: true });
+  // Film driver: the test player decides, a steady hand holds the stick. The raw
+  // bot flips between "walk on" and "step back from the guard" from frame to frame,
+  // which made Pip spin to face the camera and back. Smooth it like a thumb on a
+  // stick, ignore reversals shorter than a third of a second, and swing the camera
+  // round behind the direction of travel the way a player turns it.
+  let sx = 0, sz = 0, flip = 0, still = 0;
+  c.filmDrive((h) => {
+    const r = think(); let rx = r.mx || 0, rz = r.mz || 0;
+    const rl = Math.hypot(rx, rz), sl = Math.hypot(sx, sz);
+    if (rl > 0.1 && sl > 0.3 && (rx * sx + rz * sz) / (rl * sl) < -0.2 && flip < 10) { flip++; rx = sx / sl; rz = sz / sl; }
+    else if (rl > 0.1) flip = 0;
+    const k = rl > 0.1 ? 0.22 : 0.35;
+    sx += (rx - sx) * k; sz += (rz - sz) * k;
+    if (rl < 0.1 && Math.hypot(sx, sz) < 0.2) { sx = 0; sz = 0; }
+    const p = h.player, sp = Math.hypot(p.vx || 0, p.vz || 0);
+    still = sp > 1.5 ? 0 : still + 1;
+    if (sp > 1.5) {
+      const want = Math.atan2(p.vx, p.vz) + Math.PI + 0.85; // three-quarter view: the crew's line is seen from the side, not stacked in front of the camera
+      const d = Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw));
+      c.yaw = c.yaw + Math.max(-0.035, Math.min(0.035, d * 0.04));
+    }
+    return { mx: sx, mz: sz };
+  });
+});
 if (mode === 'end') {
   // play the heist fast without pictures, then film only the ending
   for (let i = 0; i < 30 * +secs && (await cc('mode')) === 'play'; i += 30) await tick(30);
