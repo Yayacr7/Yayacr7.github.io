@@ -7,3 +7,4 @@ production/session-state/
 .claude/worktrees/
 .scratch/
 mix-monsters/dist/
+/lead-finder/
