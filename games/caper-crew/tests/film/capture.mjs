@@ -19,6 +19,8 @@ const server = http.createServer((q, r) => {
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
 const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
+// GEAR=1: start with the rubber duck and smoke puff in the loadout, so the film shows gadgets
+if (process.env.GEAR) await page.addInitScript(() => { try { localStorage.setItem('capercrew.save.v1', JSON.stringify({ xp: 0, coins: 0, gear: { duck: 2, smoke: 1 }, loadout: ['duck', 'smoke'] })); } catch {} });
 await page.goto('http://localhost:8795/');
 const cc = (expr) => page.evaluate((e) => { const c = window.__capercrew; return Function('c', 'with (c) return ' + e)(c); }, expr);
 const tick = (n = 1) => page.evaluate((n) => { for (let i = 0; i < n; i++) window.__capercrew.filmTick(1 / 30); }, n);
