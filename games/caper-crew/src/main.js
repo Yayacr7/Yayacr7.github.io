@@ -504,6 +504,10 @@ function beginPlay() {
   $('hud').classList.remove('hidden');
   show(null);
   minimapStatic = null;
+  coachEnd();
+  const h0 = app.h; coach.sx = h0.player.x; coach.sz = h0.player.z;
+  if (!h0.daily) { const b = (save.heistBest || {})[h0.level.n], nx = nextMedal(b != null ? b : 0); if (nx) banner(b != null ? `Your best ${b}. Beat it: ${nx.name} at ${nx.at}!` : 'Escape with the real gem! Gold medal at 4000.'); }
+  if (coachShow('move', touchy() ? '<b>Drag on the left side</b> of the screen to walk.' : '<b>Walk with WASD</b> or the arrow keys.', 12)) return;
   toast(`Follow the glowing arrows on the floor. ${document.body.classList.contains('touch') ? 'Tap' : 'Press E or tap'} the big button when it shows.`, 'gold', 4);
 }
 
@@ -512,6 +516,28 @@ function banner(text) {
   const b = $('banner'); if (!b) return;
   b.textContent = text; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
   app.bannerT = 2.3; // counted in game time (tick), so a frame-stepped recording shows it for its full length
+}
+// ---------------- First-time coach ----------------
+// One big tip at a time, each shown the first time it is needed and then never
+// again (remembered on the device). The daily heist never shows them.
+const coach = { cur: null, t: 0, sx: 0, sz: 0 };
+const touchy = () => document.body.classList.contains('touch');
+function coachShow(id, html, secs = 5) {
+  const h = app.h;
+  if (!h || h.daily || coach.cur) return false;
+  save.coach = save.coach || {};
+  if (save.coach[id]) return false;
+  save.coach[id] = 1; P.save(save);
+  coach.cur = id; coach.t = secs;
+  const el = $('coach'); el.innerHTML = html; el.classList.add('show');
+  return true;
+}
+function coachEnd() { coach.cur = null; coach.t = 0; $('coach').classList.remove('show'); }
+function coachTick(dt) {
+  const h = app.h;
+  if (coach.cur === 'move' && h && Math.hypot(h.player.x - coach.sx, h.player.z - coach.sz) > 2.5) coach.t = Math.min(coach.t, 0.4);
+  if (coach.cur) { coach.t -= dt; if (coach.t <= 0) coachEnd(); }
+  if (!coach.cur && h && save.coach && save.coach.move && !save.coach.arrows) coachShow('arrows', '<b>Follow the glowing arrows</b> on the floor. They always lead to your next step.', 4.5);
 }
 function gameOver(res) {
   app.mode = 'ending';
@@ -703,6 +729,7 @@ async function showBoard(score) {
     for (const r of rows) { const li = document.createElement('li'); li.textContent = `${r.name || r.displayName || 'Player'}: ${r.score}`; ol.append(li); }
     box.innerHTML = mine + '<b>Top crews</b>';
     box.append(ol);
+    try { const me = await b.me(); const r = me && me.ok && me.value; if (r && r.rank) { const p = document.createElement('p'); p.className = 'rank-line'; p.innerHTML = `You are <b>#${r.rank}</b> in the world with ${r.score}. ${r.rank > 1 ? 'Play again to climb!' : 'Top crew!'}`; box.append(p); } } catch {}
   } catch { box.innerHTML = mine + '<p class="muted small">The leaderboard could not load just now.</p>'; }
 }
 
@@ -751,7 +778,7 @@ function handleEvents() {
       }
       case 'accused': break;
       case 'vent': sound.play('pop'); toast('Mini made it through!', 'green', 1.4); view.camSnap = true; break;
-      case 'clue': sound.play('task'); view.spark(h.player.x, 1.6, h.player.z, 0x7fe7ff, 24, 2.6, 1); toast('Clue: ' + e.text + (e.page ? ' Also a log page: ' + e.page.map(logLine).join(' ').replace('Camera log, 9 pm: ', '') : ''), 'gold', e.page ? 5 : 4); break;
+      case 'clue': coachShow('clue', '<b>Clue found!</b> Each clue crosses out gems. Find all 3: the gem left over is the real one.', 5); sound.play('task'); view.spark(h.player.x, 1.6, h.player.z, 0x7fe7ff, 24, 2.6, 1); toast('Clue: ' + e.text + (e.page ? ' Also a log page: ' + e.page.map(logLine).join(' ').replace('Camera log, 9 pm: ', '') : ''), 'gold', e.page ? 5 : 4); break;
       case 'fake': {
         const g = h.gemSpots[e.i];
         sound.play('boing'); flash(0.25); view.addShake(0.3);
@@ -785,7 +812,7 @@ function handleEvents() {
         else { sound.play('swipe'); view.addSmoke(e.x, e.z); toast('Poof! Guards cannot see into or through the smoke.', 'green', 2); }
         break;
       }
-      case 'notice': { sound.play('notice'); sound.play('spin'); view.addShake(0.12); const gi = nearGuard(h, h.chars[e.who], (g) => g.state === 'notice'); view.guardFx(gi, 'spin'); toast(`?! Hide or Dash, quick!`, 'red', 1.4); break; }
+      case 'notice': { sound.play('notice'); sound.play('spin'); view.addShake(0.12); const gi = nearGuard(h, h.chars[e.who], (g) => g.state === 'notice'); view.guardFx(gi, 'spin'); toast(`?! Hide or Dash, quick!`, 'red', 1.4); coachShow('notice', `<b>A guard saw you!</b> Get out of its light, or ${touchy() ? 'tap Dash' : 'press Shift to dash'}. Then it gives up.`, 5); break; }
       case 'surprise': {
         if (e.kind === 'dark') { sound.play('reveal'); toast('Lights out! The guards can barely see: sneak NOW!', 'gold', 3); }
         else { sound.play('bell'); toast('Shift change! The guards turned around!', 'gold', 3); }
@@ -798,7 +825,7 @@ function handleEvents() {
         toast(`${nameOf(e.by)} set ${nameOf(e.who)} free!`, 'green', 2.2); markCrew(); break;
       }
       case 'sent': toast(`Nobody came in time: ${nameOf(e.who)} was sent back to the van.`, 'red', 2.6); markCrew(); break;
-      case 'netted': toast(`${nameOf(e.who)} is stuck in a net. Walk over and stand next to them to set them free.`, 'red', 2.4); break;
+      case 'netted': coachShow('net', `<b>${nameOf(e.who)} got netted!</b> Walk back and stand next to the net to set them free.`, 5); toast(`${nameOf(e.who)} is stuck in a net. Walk over and stand next to them to set them free.`, 'red', 2.4); break;
       case 'spotted': sound.play('spotted'); view.addShake(0.3); flash(0.2); toast(`A guard spotted ${nameOf(e.who)}! Run! Break their line of sight to shake them off.`, 'red', 2.2); break;
       case 'dash': { sound.play('click'); const c = h.chars[e.who]; view.spark(c.x, 0.3, c.z, 0xffffff, 10, 2, 0.5); view.addShake(0.05); break; }
       case 'shook': {
@@ -925,6 +952,8 @@ function updateHud(dt) {
   near = h.nearby();
   const a = $('action');
   a.hidden = !near;
+  if (near) coachShow('action', touchy() ? '<b>Tap the yellow button</b> to do it. The right kid steps in by themselves.' : '<b>Press E</b> (or click the yellow button) to do it. The right kid steps in by themselves.', 5);
+  if (h.carrier) coachShow('gem', '<b>You have the real gem!</b> The alarm is ringing: run to the van with your crew!', 4.5);
   if (near) {
     const k = near.kind;
     let label;
@@ -1149,7 +1178,12 @@ $('set-reduced').onchange = (e) => { save.settings.reduced = e.target.checked; v
 $('set-fps').onchange = (e) => { save.settings.fps = e.target.checked; $('fps').hidden = !e.target.checked; P.save(save); };
 
 for (const b of document.querySelectorAll('.back')) b.onclick = () => { sound.play('click'); show(backTo); if (backTo === 'title') renderProfile(); };
-$('btn-play').onclick = () => { sound.unlock(); sound.play('click'); backTo = 'title'; renderPlay(); show('play'); };
+$('btn-play').onclick = () => {
+  sound.unlock(); sound.play('click'); backTo = 'title';
+  // a brand-new player goes straight into heist 1 on Easy: no menus to read first
+  if (!save.plays && !save.seenIntro2 && !(save.coach && save.coach.quick)) { save.coach = save.coach || {}; save.coach.quick = 1; P.save(save); startHeist('easy', 1, false); return; }
+  renderPlay(); show('play');
+};
 for (const b of document.querySelectorAll('.diff')) b.onclick = () => { sound.play('click'); save.settings.difficulty = b.dataset.diff; P.save(save); renderPlay(); b.focus({ preventScroll: true }); };
 $('btn-style').onclick = () => { sound.play('click'); backTo = 'title'; renderStyle(); show('style'); };
 $('btn-howto').onclick = () => { sound.play('click'); backTo = 'title'; show('howto'); };
@@ -1223,7 +1257,7 @@ function tick(dt, raw) {
     if (app.slowT > 0) { app.slowT -= dt; left *= 0.35; }
     while (left > 1e-6 && h.phase === 'play') { const s = Math.min(1 / 30, left); h.update(s, inp); left -= s; }
     handleEvents();
-    if (app.mode === 'play') { updateHud(dt); updateDash(); }
+    if (app.mode === 'play') { updateHud(dt); updateDash(); coachTick(dt); }
   }
   // heist music: tiptoe while sneaking, a chase beat the moment any guard is running after you
   const inHeist = h && h.phase === 'play' && (app.mode === 'play' || app.mode === 'minigame') && !app.hostPaused;

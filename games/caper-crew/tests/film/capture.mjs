@@ -30,8 +30,11 @@ const shot = async () => { await page.screenshot({ path: `${outDir}/f${String(fr
 // title screen for a moment
 for (let i = 0; i < 45; i++) { await tick(); if (mode !== 'intro') await shot(); }
 await page.click('#btn-play'); await tick(2);
-await page.click(`.diff[data-diff=easy]`); await tick(2);
-await page.click(`.heist[data-level="${level}"]`);
+// a brand-new save's first Play starts heist 1 by itself (quick start); otherwise pick from the list
+if (await page.isVisible('#heist-list')) {
+  await page.click(`.diff[data-diff=easy]`); await tick(2);
+  await page.click(`.heist[data-level="${level}"]`);
+}
 const t0 = Date.now();
 // the intro cutscene, then play
 const cutMax = mode === 'intro' ? 30 * 30 : 30 * 12;

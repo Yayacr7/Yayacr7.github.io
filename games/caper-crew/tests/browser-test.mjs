@@ -52,6 +52,15 @@ async function open(opts = {}, url = BASE) {
   return { ctx, page, errors, outside };
 }
 const cc = (page, expr) => page.evaluate(`window.__capercrew.${expr}`);
+// a brand-new player's first Play goes straight into heist 1 on Easy; after that Play opens the list
+async function startHeist1(page, tap = false) {
+  if (tap) await page.tap('#btn-play'); else await page.click('#btn-play');
+  await sleep(300);
+  if (await page.isVisible('#heist-list')) {
+    if (tap) { await page.tap('.diff[data-diff=easy]'); await page.tap('.heist[data-level="1"]'); }
+    else { await page.click('.diff[data-diff=easy]'); await page.click('.heist[data-level="1"]'); }
+  }
+}
 
 // ---------- walking with real keys ----------
 const held = new Set();
@@ -219,7 +228,23 @@ async function solveMinigame(page) {
   check('picking a colour saves it', (await cc(page, 'save')).color === 'red');
   await page.click('#style .back');
 
-  // start: intro cutscene plays, then can be skipped with Escape
+  // quick start: a brand-new player's first Play skips every menu and starts heist 1 on Easy
+  await page.click('#btn-play');
+  await sleep(600);
+  check('quick start: first Play goes straight into heist 1', ['cut', 'play'].includes(await cc(page, 'mode')) && !(await page.isVisible('#heist-list')) && (await cc(page, 'state')).level === 1);
+  for (let i = 0; i < 12 && (await cc(page, 'mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(200); }
+  await sleep(300);
+  check('coach: the first tip says how to walk', (await page.isVisible('#coach')) && (await page.textContent('#coach')).includes('WASD'));
+  // hold W until the kid has really walked a few metres (software rendering is slow here)
+  const c0 = await cc(page, 'player');
+  await page.keyboard.down('KeyW');
+  for (let i = 0; i < 40; i++) { await sleep(250); const c1 = await cc(page, 'player'); if (Math.hypot(c1.x - c0.x, c1.z - c0.z) > 3) break; }
+  await page.keyboard.up('KeyW');
+  let arrowsTip = false;
+  for (let i = 0; i < 30 && !arrowsTip; i++) { await sleep(200); arrowsTip = (await page.textContent('#coach')).includes('arrows'); }
+  check('coach: after walking, the next tip points to the arrows', arrowsTip, await page.textContent('#coach'));
+  await page.click('#btn-pause'); await page.click('#btn-quit');
+  // after that, Play opens the heist list as before
   await page.click('#btn-play');
   check('the heist list shows 5 heists, only heist 1 open', (await page.$$('#heist-list .heist')).length === 5 && (await page.$$('#heist-list .heist:disabled')).length === 4);
   check('the daily heist shows 3 challenges', (await page.$$('#daily-box li')).length === 3);
@@ -463,7 +488,7 @@ async function solveMinigame(page) {
 // ================= 2. Frame cost in play =================
 {
   const { page, ctx } = await open();
-  await page.click('#btn-play'); await page.click('.diff[data-diff=easy]'); await page.click('.heist[data-level="1"]');
+  await startHeist1(page);
   await sleep(400);
   for (let i = 0; i < 10 && (await cc(page, 'mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(150); }
   await page.keyboard.down('KeyW'); await sleep(2500); await page.keyboard.up('KeyW');
@@ -491,7 +516,7 @@ for (const [w, h] of [[1920, 1080], [1536, 864], [1366, 768], [1280, 720], [2560
 // ================= 4. Phone with touch =================
 {
   const { page, ctx, errors } = await open({ ...devices['iPhone 13 landscape'] });
-  await page.tap('#btn-play'); await page.tap('.diff[data-diff=easy]'); await page.tap('.heist[data-level="1"]');
+  await startHeist1(page, true);
   await sleep(400);
   for (let i = 0; i < 10 && (await cc(page, 'mode')) === 'cut'; i++) { await page.tap('#skip').catch(() => {}); await sleep(250); }
   check('phone: play starts by tapping', (await cc(page, 'mode')) === 'play');

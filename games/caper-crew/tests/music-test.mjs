@@ -24,7 +24,10 @@ await page.goto(`http://localhost:${PORT}/index.html`);
 await page.waitForFunction(() => window.__capercrew && window.__capercrew.mode === 'title', null, { timeout: 60000 });
 const cc = (e) => page.evaluate(`window.__capercrew.${e}`);
 check('no music on the title screen', (await cc('music')) === 'off');
-await page.click('#btn-play'); await page.click('.diff[data-diff=easy]'); await page.click('.heist[data-level="1"]'); await sleep(1200);
+await page.click('#btn-play'); await sleep(300);
+// a brand-new player's first Play starts heist 1 by itself; otherwise pick it from the list
+if (await page.isVisible('#heist-list')) { await page.click('.diff[data-diff=easy]'); await page.click('.heist[data-level="1"]'); }
+await sleep(1200);
 for (let i = 0; i < 12 && (await cc('mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(200); }
 check('in the heist', (await cc('mode')) === 'play');
 await sleep(400);
