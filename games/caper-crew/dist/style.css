@@ -65,6 +65,10 @@ body.touch #btn-follow { left: auto; right: 16px; bottom: 104px; }
   padding: 8px 18px; border-radius: 14px; border: 3px solid var(--ink); font-weight: 800; box-shadow: 0 4px 0 var(--ink); white-space: nowrap;
 }
 #alarm-box:not([hidden]) ~ #status-box { top: 128px; }
+#alarm-box.gem { background: #ff4f9a; }
+#dark-veil { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 62%, rgba(10, 14, 40, 0.25) 0%, rgba(8, 10, 30, 0.82) 62%, rgba(4, 5, 18, 0.95) 100%); }
+#pace-box { position: absolute; right: 14px; top: 190px; width: 208px; box-sizing: border-box; background: rgba(255, 248, 239, 0.94); border: 3px solid var(--ink); border-radius: 12px; padding: 4px 10px; font-weight: 800; font-size: 14px; box-shadow: 0 3px 0 var(--ink); color: var(--ink); }
+#pace-box b { color: var(--medal, var(--ink)); }
 #tasks li.fits { color: var(--ink); font-weight: 900; }
 #tasks li.fits::before { background: #7fe7ff; }
 #tasks li.clue::before { border-radius: 4px; }
@@ -279,6 +283,8 @@ button.primary { background: var(--gold); }
   #toast { top: auto; bottom: 84px; font-size: 16px; }
   #btn-pause { left: auto; right: 10px; transform: none; top: 108px; bottom: auto; width: 44px; height: 44px; }
   #minimap { width: 120px; height: 92px; }
+  #pace-box { width: 120px; top: 158px; right: 10px; font-size: 11px; padding: 3px 6px; }
+  #alarm-box { top: auto; bottom: 150px; font-size: 13px; padding: 5px 12px; white-space: nowrap; }
   .crew-card { padding: 3px 7px 3px 4px; font-size: 12px; min-height: 44px; gap: 5px; }
   .crew-card .dot { width: 26px; height: 26px; }
   .crew-card small { display: none; }

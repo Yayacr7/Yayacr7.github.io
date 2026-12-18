@@ -2,7 +2,7 @@
 // progression and the OpenGame connection. The rules live in crew.js.
 import { og } from '@opengamehq/sdk';
 import manifest from '../opengame.json';
-import { Heist, COLORS, HATS, HAT_NAMES, VAN_R, DASH } from './crew.js';
+import { Heist, COLORS, HATS, HAT_NAMES, VAN_R, DASH, SKILL } from './crew.js';
 import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SPOTS, KEYPAD, S, free as freeAt, sees } from './world.js';
 // cutscene camera spots were placed on the first (smaller) layout
 const W3 = (a) => [a[0] * S, a[1] > 20 ? a[1] * S : a[1], a[2] * S]; // high overview shots also rise
@@ -296,6 +296,7 @@ function startHeist(diff, level = 1, daily = false) {
   const h = new Heist({ difficulty: diff, color: save.color, hat: save.hat, seed, level, daily, gear: P.gearFor(save) });
   app.last = { diff, level, daily };
   app.h = h;
+  app.baseLight = null; app.lightK = 1; app.tickT = 0; $('dark-veil').style.opacity = 0;
   const dk = (save.goldDucks || {})[String(level)] || [];
   h.goldDucks.forEach((d, i) => { d.got = !!dk[i]; });
   view.setCrew(h.chars);
@@ -318,7 +319,7 @@ function buildCrewBar() {
     b.className = 'crew-card';
     b.dataset.i = i;
     b.style.setProperty('--c', colorOf(i));
-    b.innerHTML = `<span class="dot">${i + 1}</span><span>${c.name}<small>${c.gadgetName}</small></span>`;
+    b.innerHTML = `<span class="dot">${i + 1}</span><span>${c.name}<small>${c.gadgetName}${SKILL_TAG[c.gadget] ? ' · ' + SKILL_TAG[c.gadget] : ''}</small></span>`;
     b.setAttribute('aria-label', `${c.name}: ${c.can}. Key ${i + 1}.`);
     b.onclick = () => { sound.unlock(); if (app.mode === 'play' && app.h.switchTo(i)) handleEvents(); };
     bar.append(b);
@@ -589,6 +590,8 @@ $('btn-accuse-next').onclick = () => { sound.play('click'); showOver(app.h.resul
 
 function showOver(res) {
   const h = app.h;
+  $('dark-veil').style.opacity = 0;
+  if (app.baseLight) { view.hemi.intensity = app.baseLight.hemi; view.sun.intensity = app.baseLight.sun; app.lightK = 1; }
   app.mode = 'over';
   app.vanDrive = undefined;
   view.van.position.copy(view.vanHome);
@@ -783,6 +786,11 @@ function handleEvents() {
         break;
       }
       case 'notice': { sound.play('notice'); sound.play('spin'); view.addShake(0.12); const gi = nearGuard(h, h.chars[e.who], (g) => g.state === 'notice'); view.guardFx(gi, 'spin'); toast(`?! Hide or Dash, quick!`, 'red', 1.4); break; }
+      case 'surprise': {
+        if (e.kind === 'dark') { sound.play('reveal'); toast('Lights out! The guards can barely see: sneak NOW!', 'gold', 3); }
+        else { sound.play('bell'); toast('Shift change! The guards turned around!', 'gold', 3); }
+        break;
+      }
       case 'phew': { sound.play('huh'); view.guardFx(nearGuard(h, h.chars[e.who]), 'huh'); toast(`Phew! "Huh? Must be the wind."`, 'green', 1.6); break; }
       case 'rescued': {
         sound.play('shook'); const c = h.chars[e.who];
@@ -879,10 +887,31 @@ async function doAction() {
   handleEvents();
 }
 
+// each kid's sneaking skill, shown on their crew button
+const SKILL_TAG = { lock: 'quick dash', hack: 'hides fast', vent: 'small + quick' };
+const MEDAL_COL = { bronze: '#b8733a', silver: '#7a8796', gold: '#c99700', diamond: '#2bb5d8' };
 function updateHud(dt) {
   const h = app.h;
-  $('alarm-box').hidden = !(h.alertT > 0);
-  if (h.alertT > 0) $('alarm-time').textContent = Math.ceil(h.alertT);
+  const box = $('alarm-box');
+  box.hidden = !(h.alertT > 0 || h.gemAlarm);
+  box.classList.toggle('gem', !!h.gemAlarm && !(h.alertT > 0));
+  if (h.alertT > 0) box.innerHTML = `<b>GUARDS ON ALERT!</b> They see further for <span id="alarm-time">${Math.ceil(h.alertT)}</span>s`;
+  else if (h.gemAlarm) box.innerHTML = '<b>ALARM!</b> The gem is gone: get to the van!';
+  // the gem alarm ticks like a clock all the way to the van
+  if (h.gemAlarm && h.phase === 'play') { app.tickT = (app.tickT || 0) - dt; if (app.tickT <= 0) { app.tickT = 0.5; sound.tone(1600, 0.03, { type: 'square', gain: 0.05 }); } }
+  // lights out: the room dims, then comes back
+  if (!app.baseLight) app.baseLight = { hemi: view.hemi.intensity, sun: view.sun.intensity };
+  const want = h.darkT > 0 ? 0.32 : 1;
+  app.lightK = (app.lightK ?? 1) + (want - (app.lightK ?? 1)) * Math.min(1, dt * 3);
+  if (Math.abs(app.lightK - 1) > 0.002 || h.darkT > 0) { view.hemi.intensity = app.baseLight.hemi * app.lightK; view.sun.intensity = app.baseLight.sun * app.lightK; }
+  $('dark-veil').style.opacity = ((1 - app.lightK) / 0.68).toFixed(3);
+  // medal pace: the score you would get if you reached the van right now (the bonus case not counted)
+  const starsNow = 1 + (h.stats.caught === 0 ? 1 : 0) + (h.stats.wrongGrabs === 0 ? 1 : 0);
+  const paceScore = heistScore({ stars: starsNow, solved: false, time: h.t });
+  const pm = medalFor(paceScore), speed = paceScore - starsNow * 1000;
+  const pb = $('pace-box'); pb.hidden = false;
+  pb.style.setProperty('--medal', pm ? MEDAL_COL[pm.id] : 'var(--muted)');
+  pb.innerHTML = `${pm ? `On <b>${pm.name}</b> pace` : '<b>Keep going!</b>'}<br><small>Speed bonus ${speed}</small>`;
   let status = '';
   if (h.carrier) {
     const missing = h.chars.filter((c) => Math.hypot(c.x - VAN.x, c.z - VAN.z) >= VAN_R).map((c) => c.name);
@@ -1198,7 +1227,7 @@ function tick(dt, raw) {
   }
   // heist music: tiptoe while sneaking, a chase beat the moment any guard is running after you
   const inHeist = h && h.phase === 'play' && (app.mode === 'play' || app.mode === 'minigame') && !app.hostPaused;
-  sound.music(!inHeist ? 'off' : h.guards.some((g) => g.state === 'chase') ? 'chase' : 'sneak');
+  sound.music(!inHeist ? 'off' : (h.gemAlarm || h.guards.some((g) => g.state === 'chase')) ? 'chase' : 'sneak');
   if (app.mode === 'cut' && app.cut) {
     const c = app.cut;
     c.t += dt;

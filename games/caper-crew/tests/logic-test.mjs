@@ -722,5 +722,59 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   check('V: walking the hallway, the followers keep up and nobody is inside a wall', inWall === 0 && dist(h2.chars[1], h2.chars[0]) < 3.5 && dist(h2.chars[2], h2.chars[0]) < 3.5, inWall + ' ' + dist(h2.chars[2], h2.chars[0]).toFixed(2));
 }
 
+// ---------- skills, the surprise event and the gem alarm (Dec 18) ----------
+{
+  const { SKILL, SURPRISE, DASH: D, NOTICE: N } = await import('../src/crew.js');
+  // skills: Pip's dash comes back faster than the others'
+  const h = new Heist({ seed: 77, difficulty: 'normal' });
+  h.active = 0; h.dash(); const pipCool = h.dashCool;
+  const h2 = new Heist({ seed: 77, difficulty: 'normal' });
+  h2.switchTo ? h2.switchTo(1) : (h2.active = 1); h2.dash(); const byteCool = h2.dashCool;
+  check('skill: Pip\'s dash recharges faster than Byte\'s', h.player.gadget === 'lock' && h2.player.gadget === 'hack' && pipCool === SKILL.pipDashCool && byteCool === D.cool, `${h.player.gadget} ${pipCool} ${h2.player.gadget} ${byteCool}`);
+  // skills: a guard stares longer at Byte than at Pip before it chases
+  const stare = (who) => {
+    const k = new Heist({ seed: 41, difficulty: 'normal' });
+    k.switchTo ? k.switchTo(who) : (k.active = who);
+    const g = k.guards[0], me = k.player;
+    for (const q of k.guards) { q.x = 70; q.z = 55; q.cool = 99; } g.cool = 0;
+    for (const c of k.chars) if (c !== me) { c.x = 70; c.z = 50; }
+    g.x = 12; g.z = 16.5; g.heading = Math.PI / 2; g.route = [{ x: 12, z: 16.5 }, { x: 12.01, z: 16.5 }]; g.wi = 0;
+    me.x = 15; me.z = 16.5; k.followOn = false;
+    k.update(1 / 30); k.takeEvents();
+    return g.state === 'notice' ? g.noticeT : -1;
+  };
+  const sPip = stare(0), sByte = stare(1);
+  check('skill: guards stare at Byte longer before chasing (more time to hide)', sPip > 0 && Math.abs(sByte / sPip - SKILL.byteStare) < 0.05, `${sPip.toFixed(2)} vs ${sByte.toFixed(2)}`);
+  // the surprise: picked from the seed (same for everyone), comes once, in the window
+  const a = new Heist({ seed: 1234 }), b = new Heist({ seed: 1234 });
+  check('surprise: the same seed gives the same surprise at the same time', a.surprise.kind === b.surprise.kind && a.surprise.at === b.surprise.at);
+  const kinds = new Set(); let inWin = true;
+  for (let s = 1; s <= 40; s++) { const x = new Heist({ seed: s * 31 }); kinds.add(x.surprise.kind); if (x.surprise.at < SURPRISE.from || x.surprise.at >= SURPRISE.from + SURPRISE.span) inWin = false; }
+  check('surprise: both kinds happen across heists, always between 35 and 80 s', kinds.size === 2 && inWin, [...kinds].join());
+  // the surprise does not change the gems or clues of a seed (they are drawn from the heist's own random numbers)
+  const g1 = new Heist({ seed: 555 }); g1.surprise = { kind: 'x', at: 1e9, done: true };
+  check('surprise: the gems and clues of a seed are unchanged', g1.realGem === new Heist({ seed: 555 }).realGem);
+  // lights out: guards see less while it lasts
+  const d = new Heist({ seed: 9, difficulty: 'normal' }); d.surprise = { kind: 'dark', at: 0, done: false };
+  const before = d.sight(); d.update(1 / 30); d.takeEvents();
+  check('surprise: lights out cuts how far guards see, then it ends', d.darkT > 0 && d.sight() < before - 2 && d.surprise.done, `${before} -> ${d.sight()}`);
+  for (let i = 0; i < 30 * (SURPRISE.dark + 0.5); i++) d.update(1 / 30);
+  check('surprise: the lights come back on', d.darkT === 0 && Math.abs(d.sight() - before) < 1e-9);
+  // shift change: patrolling guards turn and walk their route the other way, once
+  const sc = new Heist({ seed: 9, difficulty: 'normal' }); sc.surprise = { kind: 'shift', at: 0, done: false };
+  const g0 = sc.guards[0], r0 = g0.route.map((w) => w.x + ',' + w.z), next0 = g0.route[g0.wi];
+  sc.update(1 / 30); const ev = sc.takeEvents();
+  const r1 = g0.route.map((w) => w.x + ',' + w.z);
+  check('surprise: a shift change reverses the patrol and keeps the guard heading to the same next stop', r1.join() === r0.slice().reverse().join() && g0.route[g0.wi] === next0 && ev.filter((e) => e.type === 'surprise').length === 1);
+  // the gem alarm: grabbing the real gem rings it, guards see further and walk faster to the end
+  const ga = new Heist({ seed: 9, difficulty: 'normal' }); ga.cameraOn = false;
+  const s0 = ga.sight(), v0 = ga.patrolSpeed();
+  ga.player.x = ga.gemSpots[ga.realGem].sx; ga.player.z = ga.gemSpots[ga.realGem].sz;
+  check('gem alarm: grabbing the real gem rings the alarm', ga.grab(ga.realGem) === 'real' && ga.gemAlarm && ga.sight() > s0 && ga.patrolSpeed() > v0);
+  const ga2 = new Heist({ seed: 9, difficulty: 'normal' }); ga2.cameraOn = false;
+  ga2.grab((ga2.realGem + 1) % ga2.gems.length);
+  check('gem alarm: a candy gem does not ring the long alarm (only the short alert)', !ga2.gemAlarm && ga2.alertT > 0);
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

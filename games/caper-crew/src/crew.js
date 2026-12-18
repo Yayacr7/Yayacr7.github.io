@@ -72,6 +72,16 @@ export const NOTICE = { normal: 0.6, easy: 0.85 };
 // within NAB.again seconds of a rescue goes straight back to the van.
 export const NAB = { time: 8, reach: 1.4, hold: 1.5, again: 15 };
 export const ALERT_TIME = 12;
+// Each kid's sneaking skill, on top of their gadget: Pip's dash comes back faster,
+// guards stare longer at Byte before they chase (more time to hide), Mini is small
+// and quick (seen 0.8 m later, walks 6.6 m/s).
+export const SKILL = { pipDashCool: 1.3, byteStare: 1.6 };
+// One surprise a heist, picked from the seed (so the daily heist is the same for
+// everyone): the lights go out (guards see less for a while) or the guards change
+// shift (they turn round and walk their route the other way).
+export const SURPRISE = { dark: 7, darkCut: 2.6, from: 35, span: 45 };
+// grabbing the real gem rings the museum alarm until the crew reaches the van
+export const GEM_ALARM = { sight: 0.9, speed: 1.1 };
 export const VAN_R = 4.2; // how close to the van counts as "in the van" // seconds guards stay extra alert after a fake gem
 
 // ---------------- The gem puzzle ----------------
@@ -149,6 +159,12 @@ export class Heist {
     this.lasersOn = true;
     this.cameraOn = true;
     this.alertT = 0;
+    this.darkT = 0;
+    this.gemAlarm = false;
+    { // from the seed only, so the gems, clues and routes drawn from this.r() do not change
+      const h = Math.imul((this.seed ^ 0x9e3779b9) >>> 0, 2654435761) >>> 0;
+      this.surprise = { kind: (h >>> 3) % 2 ? 'dark' : 'shift', at: SURPRISE.from + ((h >>> 8) % SURPRISE.span), done: false };
+    }
     this.active = 0;
     this.followOn = true; // the crew follows you from the start (F makes them wait)
 
@@ -227,6 +243,8 @@ export class Heist {
       if (!d.got && Math.hypot(d.x - this.player.x, d.z - this.player.z) < GOLD_DUCK_REACH) { d.got = true; this.emit('goldduck', { i }); }
     }
     this.alertT = Math.max(0, this.alertT - dt);
+    this.darkT = Math.max(0, this.darkT - dt);
+    if (!this.surprise.done && this.t >= this.surprise.at) this.doSurprise();
     const p = this.player;
     // Movement with a little weight: about 0.1 s to reach full speed, a short glide
     // when you let go, and a fast turn-around (pushing against your own motion
@@ -274,9 +292,21 @@ export class Heist {
   }
 
   // Dash in the direction you are going (or facing). Returns false while it recharges.
+  doSurprise() {
+    const sp = this.surprise; sp.done = true;
+    if (sp.kind === 'dark') this.darkT = SURPRISE.dark;
+    else for (const g of this.guards) {
+      // shift change: every patrolling guard turns round and walks its route the other way
+      if (g.state !== 'patrol') continue;
+      const n = g.route.length; g.route = g.route.slice().reverse(); g.wi = (n - 1 - g.wi + n) % n;
+      g.heading += Math.PI;
+    }
+    this.emit('surprise', { kind: sp.kind });
+  }
+
   dash() {
     if (this.phase !== 'play' || (this.dashCool || 0) > 0) return false;
-    this.dashT = DASH.time; this.dashCool = DASH.cool;
+    this.dashT = DASH.time; this.dashCool = this.player.gadget === 'lock' ? SKILL.pipDashCool : DASH.cool;
     const p = this.player;
     if (Math.hypot(p.vx || 0, p.vz || 0) < 0.5) { p.vx = Math.sin(p.heading) * 2; p.vz = Math.cos(p.heading) * 2; }
     this.dashes = (this.dashes || 0) + 1;
@@ -380,8 +410,8 @@ export class Heist {
   }
 
   // How far a guard's light reaches right now.
-  sight() { return (this.easy ? 5.2 : 7.5) + (this.alertT > 0 ? 1.6 : 0) - socksCut(this.gear.socks || 0); }
-  patrolSpeed() { return (this.easy ? 2.2 : 2.6) * (this.alertT > 0 ? 1.15 : 1) * (this.level.fastGuards ? 1.12 : 1); }
+  sight() { return (this.easy ? 5.2 : 7.5) + (this.alertT > 0 ? 1.6 : 0) + (this.gemAlarm ? GEM_ALARM.sight : 0) - (this.darkT > 0 ? SURPRISE.darkCut : 0) - socksCut(this.gear.socks || 0); }
+  patrolSpeed() { return (this.easy ? 2.2 : 2.6) * (this.alertT > 0 ? 1.15 : 1) * (this.gemAlarm ? GEM_ALARM.speed : 1) * (this.level.fastGuards ? 1.12 : 1); }
 
   // Can this guard see this kid right now?
   spots(g, c) {
@@ -465,7 +495,7 @@ export class Heist {
           const d = Math.hypot(c.x - g.x, c.z - g.z);
           if (d < bd) { bd = d; best = c.id; }
         }
-        if (best >= 0) { g.duck = null; g.state = 'notice'; g.target = best; g.noticeT = this.easy ? NOTICE.easy : NOTICE.normal; g.path = null; this.emit('notice', { who: best }); }
+        if (best >= 0) { g.duck = null; g.state = 'notice'; g.target = best; g.noticeT = (this.easy ? NOTICE.easy : NOTICE.normal) * (this.chars[best].gadget === 'hack' ? SKILL.byteStare : 1); g.path = null; this.emit('notice', { who: best }); }
       }
       if (g.state === 'notice') {
         const c = this.chars[g.target];
@@ -730,6 +760,7 @@ export class Heist {
     }
     p.carrying = true;
     g.gone = true;
+    this.gemAlarm = true;
     this.emit('real', { i });
     return 'real';
   }
