@@ -2,3 +2,4 @@ node_modules/
 tests/shots/
 .opengame/
 tests/film/out/
+.opengame/
