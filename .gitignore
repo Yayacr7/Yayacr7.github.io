@@ -8,3 +8,4 @@ production/session-state/
 .scratch/
 mix-monsters/dist/
 games/caper-crew/capercrew-site.zip
+tmp-share/
