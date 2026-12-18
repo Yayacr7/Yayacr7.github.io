@@ -346,8 +346,13 @@ async function solveMinigame(page) {
   // 5b. Ask the four museum staff in the Lobby where they were (E)
   for (let i = 0; i < 4; i++) {
     const sp = SUSPECT_SPOTS[i];
-    await reach({ x: sp.x, z: sp.z + (sp.z < 27 ? 1.0 : -1.0) }, 0.5);
-    const n = await cc(page, 'near');
+    const spot = { x: sp.x, z: sp.z + (sp.z < 27 * 1.5 ? 1.0 : -1.0) };
+    let n = null;
+    for (let k = 0; k < 3 && !(n && n.kind === 'talk'); k++) {
+      const r = await walkTo(page, spot.x, spot.z, 0.5);
+      n = await cc(page, 'near');
+      if (!(n && n.kind === 'talk')) console.log(`  (staff ${i} try ${k}: walk ${r}, mode ${await cc(page, 'mode')})`);
+    }
     if (n && n.kind === 'talk') { await page.keyboard.press('KeyE'); await sleep(200); }
     else console.log(`  (staff ${i}: not next to them:`, JSON.stringify(n), JSON.stringify(await cc(page, 'player')), ')');
   }
