@@ -113,6 +113,20 @@ export function candidates(gems, clues, found) {
   return gems.filter((g) => !g.gone && clues.every((c, i) => !found[i] || c.test(g))).map((g) => g.i);
 }
 
+// the follower's place in the wide V behind the leader (slot 1 left, 2 right),
+// or null when that place, or the line from the leader to it, is blocked
+export const V_BACK = 1.3, V_SIDE = 1.15;
+export function formationSpot(lead, slot) {
+  const side = slot % 2 === 1 ? -1 : 1, row = Math.ceil(slot / 2);
+  const sx = Math.sin(lead.heading), cz = Math.cos(lead.heading);
+  const x = lead.x - sx * V_BACK * row + cz * V_SIDE * side * row;
+  const z = lead.z - cz * V_BACK * row - sx * V_SIDE * side * row;
+  for (let t = 0.25; t <= 1.001; t += 0.25) {
+    if (!free(lead.x + (x - lead.x) * t, lead.z + (z - lead.z) * t)) return null;
+  }
+  return { x, z };
+}
+
 export class Heist {
   constructor(opts = {}) {
     this.seed = opts.seed ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
@@ -281,14 +295,19 @@ export class Heist {
       // (a spot behind the leader can be just outside the getaway zone)
       const atVan = Math.hypot(lead.x - VAN.x, lead.z - VAN.z) < VAN_R;
       const seat = SPAWNS[c.id];
+      // wide V: one follower behind-left, one behind-right of the leader, so the
+      // crew walks side by side in open rooms; in a doorway or a narrow hall the
+      // V spot is inside a wall and they fall back to a line behind the leader
+      const vSpot = formationSpot(lead, slot);
       const d = atVan ? Math.hypot(seat.x - c.x, seat.z - c.z) : Math.hypot(lead.x - c.x, lead.z - c.z);
-      if (d < (atVan ? 0.4 : 1.2 + slot * 0.3)) { c.path = null; c.moving = false; continue; }
+      const dv = vSpot ? Math.hypot(vSpot.x - c.x, vSpot.z - c.z) : Infinity;
+      if (atVan ? d < 0.4 : (dv < 0.45 || d < 1.1 || (!vSpot && d < 1.2 + slot * 0.3))) { c.path = null; c.moving = false; continue; }
       c.repath -= dt;
       if (c.repath <= 0 || !c.path || c.atVan !== atVan) {
         c.repath = 0.45; c.atVan = atVan;
         const bx = lead.x - Math.sin(lead.heading) * 1.2 * slot, bz = lead.z - Math.cos(lead.heading) * 1.2 * slot;
         c.path = atVan ? findPath(c.x, c.z, seat.x, seat.z)
-          : (free(bx, bz) && findPath(c.x, c.z, bx, bz)) || findPath(c.x, c.z, lead.x, lead.z);
+          : (vSpot && findPath(c.x, c.z, vSpot.x, vSpot.z)) || (free(bx, bz) && findPath(c.x, c.z, bx, bz)) || findPath(c.x, c.z, lead.x, lead.z);
         c.pi = 0;
       }
       if (!c.path || !c.path.length) { c.path = null; c.moving = false; continue; }
@@ -300,7 +319,8 @@ export class Heist {
       if (threat) { this.flee(c, threat, dt); c.hiding = true; continue; }
       if (this.guards.some((g) => g.state === 'patrol' && this.spots(g, ahead))) { c.moving = false; c.hiding = true; continue; }
       c.hiding = false;
-      this.followPath(c, dt, FOLLOW_SPEED);
+      // a follower that has fallen more than 3 m behind jogs to catch up
+      this.followPath(c, dt, d > 3 ? SPEED * 1.15 : FOLLOW_SPEED);
     }
   }
 
