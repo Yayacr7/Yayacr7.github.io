@@ -9,7 +9,7 @@ import {
   DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, SPAWNS, GEM_SPOTS, findPath, free, sees, resetWorld, setDoor, setLasers, rng,
 } from '../src/world.js';
 import * as P from '../src/progress.js';
-import { HEIST_CHALLENGES, CH_TOTAL, CH_REWARD, rivalAbove, LEVELS, SUSPECTS, liars, dayKey, dailySeed, dailyLevel, challengesFor, CHALLENGES, heistScore, MEDALS, medalFor, nextMedal } from '../src/levels.js';
+import { rankOf, rankedSetup, rankPar, rpFor, addRp, rollSeason, seasonNumber, seasonPoints, RP_DIV, LEGEND, MASTER, HEIST_CHALLENGES, CH_TOTAL, CH_REWARD, rivalAbove, LEVELS, SUSPECTS, liars, dayKey, dailySeed, dailyLevel, challengesFor, CHALLENGES, heistScore, MEDALS, medalFor, nextMedal } from '../src/levels.js';
 import { DASH, SPEED } from '../src/crew.js';
 import { S, GW, GH, ROOMS as ROOMS_ALL } from '../src/world.js';
 import { moveBody, R, LINKS, PROPS } from '../src/world.js';
@@ -842,6 +842,48 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const rv = rivalAbove(around, me), none = rivalAbove([{ rank: 1, score: 2500 }], { rank: 1, score: 2500 });
   // Assert
   check('the next rival is the player just above you', rv && rv.name === 'B' && !none);
+}
+
+// ---------------- Ranked heists ----------------
+{
+  // Arrange
+  const names = [0, 2, 3, 14, MASTER, LEGEND].map((d) => rankOf(d).full);
+  // Assert
+  check('ranks go Bronze I ... Diamond III, then Master, then Legend', names.join() === 'Bronze I,Bronze III,Silver I,Diamond III,Master,Legend 1★', names.join());
+  check('a ranked heist always gives rank points, even a low score (no way to lose)', rpFor(0, 0) > 0 && rpFor(0, LEGEND) > 0);
+  check('the same score gives fewer points higher up (the climb gets harder)', rpFor(3500, 0) > rpFor(3500, 8) && rpFor(3500, 8) >= rpFor(3500, 14));
+  const lo = rankedSetup(0), hi = rankedSetup(14), leg = rankedSetup(LEGEND, 500);
+  check('higher ranks play harder museums (Tricky, bigger guard boost)', lo.diff === 'easy' && hi.diff === 'normal' && hi.boost > lo.boost && leg.boost > hi.boost && rankPar(14) > rankPar(0));
+  // Act: climb with good scores until Legend, then keep going
+  const rk = { season: '2026-12', div: 0, rp: 0, peak: 0, played: 0, badges: {} };
+  let n = 0, ups = 0;
+  while (rk.div < LEGEND && n < 2000) { if (addRp(rk, 4200).up) ups++; n++; }
+  const legendRp = rk.rp; for (let i = 0; i < 40; i++) addRp(rk, 4200);
+  // Assert
+  check('climbing reaches Legend through every division', rk.div === LEGEND && ups === LEGEND, `${ups} rank-ups in ${n} heists`);
+  check('it takes many heists to reach Legend (you cannot just beat it)', n >= 60, `${n} heists`);
+  check('Legend never ends: points keep adding Legend stars', rk.rp > legendRp && rankOf(rk.div, rk.rp).stars > 1);
+  console.log(`   ranked climb with score 4200 every heist: Legend after ${n} heists`);
+  // a new season drops 6 divisions and keeps the old season's best as a badge
+  const s2 = { season: '2026-12', div: 10, rp: 40, peak: 11, played: 5, badges: {} };
+  const rolled = rollSeason(s2, '2027-01');
+  check('a new season drops 6 divisions, resets points and keeps a badge of the best rank', rolled && s2.div === 4 && s2.rp === 0 && s2.badges['2026-12'] === 11 && s2.season === '2027-01' && seasonNumber('2027-01') === 2);
+  check('the same month is not a new season', !rollSeason(s2, '2027-01'));
+  check('season points count every division and point', seasonPoints({ div: 3, rp: 25 }) === 3 * RP_DIV + 25);
+  const mem = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
+  mem.setItem('capercrew.save.v1', JSON.stringify({ xp: 1, ranked: { season: 'bad', div: 99, rp: 5000, badges: { '2026-12': 40, nope: 3 } } }));
+  const r = P.load(mem).ranked;
+  check('a damaged ranked save is cleaned', r.season === '' && r.div === 16 && r.badges['2026-12'] === 16 && !('nope' in r.badges));
+  // a ranked heist with a boost: guards see further and walk faster than the same heist without
+  const a = new Heist({ seed: 4, level: 2, difficulty: 'normal' }), b = new Heist({ seed: 4, level: 2, difficulty: 'normal', ranked: true, boost: 1.5 });
+  check('a ranked boost makes guards see further and walk faster', b.sight() > a.sight() && b.patrolSpeed() > a.patrolSpeed());
+}
+{
+  // Arrange: bot ranked heists at the top setting (Legend boost) still finish
+  let done = 0;
+  for (let s = 1; s <= 6; s++) { const st = rankedSetup(LEGEND, 900); const h = new Heist({ seed: s * 31, level: 5, difficulty: st.diff, ranked: true, boost: st.boost }); const t = bot(h, true, { gadgets: true });
+    for (let i = 0; i < 30 * 900 && h.phase === 'play'; i++) h.update(1 / 30, t()); if (h.result && h.result.ranked) done++; }
+  check('the hardest ranked heists can still be finished (bot, 6 runs)', done === 6, `${done}/6`);
 }
 
 console.log(`${pass} passed, ${fail} failed`);

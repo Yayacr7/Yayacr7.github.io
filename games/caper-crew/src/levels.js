@@ -203,3 +203,58 @@ export function rivalAbove(entries, me) {
   for (const e of entries || []) if (e && e.rank < me.rank && e.score > me.score && (!best || e.rank > best.rank)) best = e;
   return best;
 }
+
+// ---------------- Ranked heists (the ladder that never ends) ----------------
+// Bronze, Silver, Gold, Platinum and Diamond have 3 divisions each (III is the
+// highest), then Master, then Legend, which never ends: every extra 100 rank
+// points is one more Legend star. Each division needs RP_DIV rank points. A
+// ranked heist always gives some points (there is no way to lose), but the
+// higher you are, the harder the heist and the higher the par score. A new
+// season starts every month (UTC) and drops you SEASON_DROP divisions.
+export const RANK_TIERS = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'];
+export const RP_DIV = 100, MASTER = 15, LEGEND = 16, SEASON_DROP = 6;
+export function rankOf(div, into = 0) {
+  if (div >= LEGEND) return { id: 'legend', name: 'Legend', full: `Legend ${1 + Math.floor(into / RP_DIV)}★`, stars: 1 + Math.floor(into / RP_DIV) };
+  if (div === MASTER) return { id: 'master', name: 'Master', full: 'Master' };
+  const t = RANK_TIERS[Math.floor(div / 3)], d = ['I', 'II', 'III'][div % 3];
+  return { id: t.toLowerCase(), name: t, full: `${t} ${d}` };
+}
+// How hard a ranked heist is at this rank: which museums, Tricky or not, and an
+// extra boost to how far guards see (+0.35 m each) and how fast they walk (+3% each).
+export function rankedSetup(div, into = 0) {
+  const tier = Math.min(6, Math.floor(div / 3));
+  const table = [
+    { levels: [1, 2], diff: 'easy', boost: 0 }, { levels: [2, 3], diff: 'easy', boost: 0.5 },
+    { levels: [2, 3, 4], diff: 'normal', boost: 0 }, { levels: [3, 4, 5], diff: 'normal', boost: 0.5 },
+    { levels: [4, 5], diff: 'normal', boost: 1 }, { levels: [5], diff: 'normal', boost: 1.5 },
+  ];
+  if (div >= LEGEND) return { levels: [4, 5], diff: 'normal', boost: Math.min(3, 2 + Math.floor(into / RP_DIV) * 0.25) };
+  return div === MASTER ? table[5] : table[Math.min(4, tier)];
+}
+// The par score rises with your rank: beat it to climb faster.
+export function rankPar(div) { return 1800 + Math.min(div, LEGEND) * 160; }
+export function rpFor(score, div) { return 8 + Math.max(0, Math.min(42, Math.round((score - rankPar(div)) / 40))); }
+// Add a heist's points; returns { gain, before, after, up } with ranks before and after.
+export function addRp(rk, score) {
+  const before = rankOf(rk.div, rk.rp), gain = rpFor(score, rk.div);
+  const divBefore = rk.div;
+  rk.rp += gain;
+  while (rk.div < LEGEND && rk.rp >= RP_DIV) { rk.rp -= RP_DIV; rk.div++; }
+  rk.peak = Math.max(rk.peak || 0, rk.div);
+  rk.played = (rk.played || 0) + 1;
+  const after = rankOf(rk.div, rk.rp);
+  return { gain, before, after, up: rk.div > divBefore || (rk.div >= LEGEND && after.stars > (before.stars || 0)) };
+}
+export function seasonKey(d = new Date()) { return d.toISOString().slice(0, 7); }
+export function seasonNumber(key) { const [y, m] = key.split('-').map(Number); return Math.max(1, (y - 2026) * 12 + (m - 12) + 1); }
+export function seasonDaysLeft(d = new Date()) { const end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); return Math.max(0, Math.ceil((end - d.getTime()) / 864e5)); }
+// Start a new season if the month changed: keep the best rank as a badge, drop divisions.
+export function rollSeason(rk, key = seasonKey()) {
+  if (rk.season === key) return false;
+  if (rk.season && rk.played) rk.badges[rk.season] = Math.max(rk.badges[rk.season] || 0, rk.peak || 0);
+  if (rk.season) { rk.div = Math.max(0, Math.min(rk.div, LEGEND) - SEASON_DROP); }
+  rk.rp = 0; rk.peak = rk.div; rk.played = 0; rk.season = key;
+  return true;
+}
+// Points on the season board: every division and point you have this season.
+export function seasonPoints(rk) { return rk.div * RP_DIV + rk.rp; }

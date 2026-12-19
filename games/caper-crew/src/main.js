@@ -7,7 +7,7 @@ import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SP
 // cutscene camera spots were placed on the first (smaller) layout
 const W3 = (a) => [a[0] * S, a[1] > 20 ? a[1] * S : a[1], a[2] * S]; // high overview shots also rise
 import { SUSPECT_VOICES } from './levels.js';
-import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, rivalAbove, HEIST_CHALLENGES, CH_TOTAL, CH_REWARD, heistScore, medalFor, nextMedal, GADGETS, MAX_SLOTS, LOOT_NAMES } from './levels.js';
+import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, rivalAbove, rankOf, rankedSetup, rankPar, addRp, rollSeason, seasonKey, seasonNumber, seasonDaysLeft, seasonPoints, RP_DIV, LEGEND, HEIST_CHALLENGES, CH_TOTAL, CH_REWARD, heistScore, medalFor, nextMedal, GADGETS, MAX_SLOTS, LOOT_NAMES } from './levels.js';
 import { View } from './view.js';
 import { Sound } from './audio.js';
 import { openMinigame } from './minigames.js';
@@ -90,7 +90,7 @@ const KEYOF = { lock: 1, hack: 2, vent: 3 };
 // ---------------- Title, profile, looks ----------------
 function renderProfile() {
   const lv = P.levelFromXp(save.xp);
-  $('profile').innerHTML = `<span class="lv">Level ${lv.level} · ${P.titleFor(lv.level)}</span>
+  $('profile').innerHTML = `<span class="lv">Level ${lv.level} · ${P.titleFor(lv.level)} · ${rankOf(save.ranked.div, save.ranked.rp).full}</span>
     <div class="xpbar"><i style="width:${Math.round((lv.into / lv.need) * 100)}%"></i></div>
     <span class="muted small">${lv.into} / ${lv.need} XP to level ${lv.level + 1} · ${save.wins} win${save.wins === 1 ? '' : 's'}</span>`;
 }
@@ -140,6 +140,30 @@ function toTitle() {
 }
 
 // ---------------- Starting a heist ----------------
+// ---------------- Ranked heists ----------------
+function startRanked() {
+  rollSeason(save.ranked);
+  const st = rankedSetup(save.ranked.div, save.ranked.rp);
+  const level = st.levels[Math.floor(Math.random() * st.levels.length)];
+  startHeist(st.diff, level, false, st);
+}
+function rankBadge(div, into = 0) { const r = rankOf(div, into); return `<span class="rank ${r.id}">${r.full}</span>`; }
+function renderRanked() {
+  const box = $('ranked-box'); if (!box) return;
+  const rk = save.ranked; rollSeason(rk); P.save(save);
+  const open = !!save.campaign[1];
+  const st = rankedSetup(rk.div, rk.rp), r = rankOf(rk.div, rk.rp);
+  const pct = rk.div >= LEGEND ? (rk.rp % RP_DIV) : rk.rp;
+  const past = Object.entries(rk.badges).sort().map(([k, d]) => `<span class="badge">S${seasonNumber(k)}: ${rankOf(d).full}</span>`).join(' ');
+  box.innerHTML = `<h3>Ranked heists · Season ${seasonNumber(rk.season)}</h3>
+    <p class="rank-row">${rankBadge(rk.div, rk.rp)} <span class="muted small">${rk.div >= LEGEND ? 'Legend never ends: every 100 RP is one more star.' : `${rk.rp} / ${RP_DIV} RP to ${rankOf(rk.div + 1).full}`}</span></p>
+    <div class="xpbar rp"><i style="width:${pct}%"></i></div>
+    <p class="muted small">Every ranked heist gives rank points (RP): more the better you play. Beat the par score (${rankPar(rk.div)}) to climb faster. Higher ranks mean harder museums: ${st.diff === 'easy' ? 'Easy' : 'Tricky'}${st.boost ? `, guards see ${(st.boost * 0.35).toFixed(1)} m further and walk ${Math.round(st.boost * 3)}% faster` : ''}. Season ends in ${seasonDaysLeft()} day${seasonDaysLeft() === 1 ? '' : 's'}, then everyone drops 6 divisions and climbs again.</p>
+    ${past ? `<p class="badges">Past seasons: ${past}</p>` : ''}
+    <button id="btn-ranked" class="primary" type="button" ${open ? '' : 'disabled'}>${open ? 'Play ranked' : 'Finish heist 1 to play ranked'}</button>`;
+  $('btn-ranked').onclick = () => { if (!open) return; sound.unlock(); sound.play('click'); startRanked(); };
+}
+
 // Heist N opens once heist N-1 has been finished (any stars).
 const unlocked = (n) => n === 1 || !!save.campaign[n - 1];
 function renderPlay() {
@@ -192,6 +216,7 @@ function renderPlay() {
     ul.append(li);
   }
   $('btn-daily').onclick = () => { sound.unlock(); sound.play('click'); startHeist(diff, dl.n, true); };
+  renderRanked();
 }
 
 // ---------------- Crew Shop and loadout ----------------
@@ -297,14 +322,14 @@ function gadgetKey(key) {
   if (b) useGadget(b.dataset.id);
 }
 
-function startHeist(diff, level = 1, daily = false) {
-  save.settings.difficulty = diff;
+function startHeist(diff, level = 1, daily = false, ranked = null) {
+  if (!ranked) save.settings.difficulty = diff;
   P.save(save);
   // ?seed=N replays the same heist (same gems and clues) for sharing and testing
   const qs = new URLSearchParams(location.search).get('seed');
   const seed = daily ? dailySeed(dayKey()) : qs && /^\d{1,9}$/.test(qs) ? +qs : undefined;
-  const h = new Heist({ difficulty: diff, color: save.color, hat: save.hat, seed, level, daily, gear: P.gearFor(save) });
-  app.last = { diff, level, daily };
+  const h = new Heist({ difficulty: diff, color: save.color, hat: save.hat, seed, level, daily, gear: P.gearFor(save), ranked: !!ranked, boost: ranked ? ranked.boost : 0 });
+  app.last = { diff, level, daily, ranked: !!ranked };
   app.h = h;
   app.baseLight = null; app.lightK = 1; app.tickT = 0; $('dark-veil').style.opacity = 0;
   const dk = (save.goldDucks || {})[String(level)] || [];
@@ -517,9 +542,10 @@ function beginPlay() {
   coachEnd();
   const h0 = app.h; coach.sx = h0.player.x; coach.sz = h0.player.z;
   app.ghostRec = { p: [], next: 0, gem: null };
-  app.ghost = !h0.daily && save.settings.ghost !== false ? save.ghosts[h0.level.n] || null : null;
+  app.ghost = !h0.daily && !h0.ranked && save.settings.ghost !== false ? save.ghosts[h0.level.n] || null : null;
   view.setGhost(!!app.ghost);
-  if (!h0.daily) { const b = (save.heistBest || {})[h0.level.n], nx = nextMedal(b != null ? b : 0); if (nx) banner(b != null ? `Your best ${b}. Beat it: ${nx.name} at ${nx.at}!` : 'Escape with the real gem! Gold medal at 4000.'); }
+  if (h0.ranked) banner(`RANKED · ${rankOf(save.ranked.div, save.ranked.rp).full} · Par ${rankPar(save.ranked.div)}`);
+  else if (!h0.daily) { const b = (save.heistBest || {})[h0.level.n], nx = nextMedal(b != null ? b : 0); if (nx) banner(b != null ? `Your best ${b}. Beat it: ${nx.name} at ${nx.at}!` : 'Escape with the real gem! Gold medal at 4000.'); }
   if (coachShow('move', touchy() ? '<b>Drag on the left side</b> of the screen to walk.' : '<b>Walk with WASD</b> or the arrow keys.', 12)) return;
   toast(`Follow the glowing arrows on the floor. ${document.body.classList.contains('touch') ? 'Tap' : 'Press E or tap'} the big button when it shows.`, 'gold', 4);
 }
@@ -660,20 +686,20 @@ function showOver(res) {
     if (!save.daily.done.includes(c.id) && c.test(res)) { save.daily.done.push(c.id); lines.push([`Daily challenge: ${c.text}`, P.XP.challenge]); total += P.XP.challenge; }
   }
   // the story: stars per heist, and the ending after heist 5
-  const firstBeat = res.level === 5 && !save.beat;
-  save.campaign[res.level] = Math.max(save.campaign[res.level] || 0, res.stars);
+  const firstBeat = res.level === 5 && !save.beat && !res.ranked;
+  if (!res.ranked) save.campaign[res.level] = Math.max(save.campaign[res.level] || 0, res.stars);
   if (firstBeat) save.beat = true;
   // heist challenges: each pays once, ever; all 15 unlock the Gold suit
   const goldBefore = P.goldSuit(save);
-  const newCh = P.claimChallenges(save, res.level, res);
+  const newCh = res.ranked ? [] : P.claimChallenges(save, res.level, res);
   for (const c of newCh) { lines.push([`Challenge: ${c.text}`, CH_REWARD.xp]); total += CH_REWARD.xp; }
   const chCoins = newCh.length * CH_REWARD.coins;
   app.chNote = newCh.length ? `Challenge${newCh.length > 1 ? 's' : ''} done: ${newCh.map((c) => c.short).join(', ')} (+${chCoins} coins).` + (!goldBefore && P.goldSuit(save) ? ` ALL ${CH_TOTAL} CHALLENGES! The Gold suit is yours (Style).` : '') : '';
   // the ghost: keep this run if it is your fastest escape on this heist
   view.setGhost(false);
-  const oldGhost = res.daily ? null : save.ghosts[res.level];
+  const oldGhost = res.daily || res.ranked ? null : save.ghosts[res.level];
   const run = app.ghostRec ? { t: res.time, gem: app.ghostRec.gem, p: app.ghostRec.p } : null;
-  app.ghostNote = !res.daily && run && P.keepGhost(save, res.level, run)
+  app.ghostNote = !res.daily && !res.ranked && run && P.keepGhost(save, res.level, run)
     ? (oldGhost ? `New fastest run, ${(oldGhost.t - res.time).toFixed(1)} s quicker! Your ghost will race you next time.` : 'Your ghost will race you on this heist next time.')
     : oldGhost ? `${(res.time - oldGhost.t).toFixed(1)} s slower than your fastest run.` : '';
   app.ghostRec = null;
@@ -683,10 +709,13 @@ function showOver(res) {
   save.bestScore = Math.max(save.bestScore || 0, score);
   // medals: a best score for each story heist
   save.heistBest = save.heistBest || {};
-  const prevBest = res.daily ? null : save.heistBest[res.level];
-  const heistNewBest = !res.daily && (prevBest == null || score > prevBest);
+  const prevBest = res.daily || res.ranked ? null : save.heistBest[res.level];
+  const heistNewBest = !res.daily && !res.ranked && (prevBest == null || score > prevBest);
   if (heistNewBest) save.heistBest[res.level] = score;
-  app.medal = { score, prev: prevBest, newBest: heistNewBest, daily: res.daily, best: res.daily ? score : save.heistBest[res.level] };
+  app.medal = { score, prev: prevBest, newBest: heistNewBest, daily: res.daily || res.ranked, best: res.daily || res.ranked ? score : save.heistBest[res.level] };
+  // ranked: rank points for this heist (always some, more above the par score)
+  app.rank = null;
+  if (res.ranked) { rollSeason(save.ranked); const par = rankPar(save.ranked.div); app.rank = { ...addRp(save.ranked, score), par, score }; }
   save.xp += total;
   save.plays++;
   save.wins++;
@@ -704,14 +733,15 @@ function showOver(res) {
   const notes = [];
   notes.push(res.wrongGrabs ? `${res.wrongGrabs} candy gem${res.wrongGrabs > 1 ? 's' : ''} grabbed by mistake` : 'Real gem on the first try');
   notes.push(res.caught ? `${res.caught} catch${res.caught > 1 ? 'es' : ''} by guards or the camera` : 'nobody got caught');
-  $('over-text').textContent = `${res.daily ? 'Daily heist' : 'Heist ' + res.level}: ${h.level.name}. Time ${m}:${sec}. ${notes.join(', ')}.${newBest ? ' New best!' : ''}${app.streakNote || ''}`;
-  const chList = res.daily ? [] : HEIST_CHALLENGES[res.level] || [];
+  $('over-text').textContent = `${res.ranked ? 'Ranked heist' : res.daily ? 'Daily heist' : 'Heist ' + res.level}: ${h.level.name}. Time ${m}:${sec}. ${notes.join(', ')}.${newBest ? ' New best!' : ''}${app.streakNote || ''}`;
+  const chList = res.daily || res.ranked ? [] : HEIST_CHALLENGES[res.level] || [];
   const chDone = save.heistCh[res.level] || [];
   $('over-ch').innerHTML = chList.length ? `<b>Heist challenges ${chDone.length}/3</b> · all heists ${P.challengeCount(save)}/${CH_TOTAL}` + chList.map((c) => `<span class="chip${chDone.includes(c.id) ? ' ok' : ''}${newCh.includes(c) ? ' new' : ''}">${chDone.includes(c.id) ? '✓ ' : ''}${c.text}</span>`).join('') + (app.chNote ? `<p class="ch-note">${app.chNote}</p>` : '') + (app.ghostNote ? `<p class="muted small">${app.ghostNote}</p>` : '') : '';
+  if (app.rank) { const k = app.rank, rk = save.ranked; $('over-ch').innerHTML = `<div class="rank-res"><b>Ranked: +${k.gain} RP</b> (score ${k.score}, par ${k.par}${k.score > k.par ? ', beat it!' : ''}) ${rankBadge(rk.div, rk.rp)} <span class="muted">${rk.div >= LEGEND ? `${rk.rp % RP_DIV} / ${RP_DIV} RP to the next Legend star` : `${rk.rp} / ${RP_DIV} RP to ${rankOf(rk.div + 1).full}`}</span><div class="xpbar rp"><i style="width:${rk.div >= LEGEND ? rk.rp % RP_DIV : rk.rp}%"></i></div>${k.up ? `<p class="lvup">RANK UP! ${k.before.full} → ${k.after.full}</p>` : ''}</div>`; if (k.up) setTimeout(() => sound.play('levelup'), 900); }
   $('over-coins').textContent = `Coins: +${(res.coins || 0) + chCoins} (loot ${res.loot || 0} from ${res.lootFound || 0} of ${h.loot.length} pieces, plus ${res.stars * 10} for your stars${res.shook ? `, plus ${Math.min(res.shook, 3) * 10} for shaking off ${res.shook === 1 ? 'a chase' : res.shook + ' chases'}` : ''}${chCoins ? `, plus ${chCoins} for challenges` : ''}). You have ${save.coins}. Spend them in the Crew Shop.`;
   $('over-case').textContent = h.accused < 0 ? 'Case: you did not name the swapper.' : res.solved ? 'Case: closed! You named the gem swapper.' : 'Case: wrong person named this time.';
-  const nextOpen = res.level < 5 && !res.daily;
-  $('btn-again').textContent = nextOpen ? `Next heist (${res.level + 1})` : 'Play again';
+  const nextOpen = res.level < 5 && !res.daily && !res.ranked;
+  $('btn-again').textContent = res.ranked ? 'Next ranked heist' : nextOpen ? `Next heist (${res.level + 1})` : 'Play again';
   app.next = nextOpen ? { ...app.last, level: res.level + 1, daily: false } : { ...app.last };
   showBoard(score);
   const ul = $('over-xp'); ul.innerHTML = '';
@@ -750,6 +780,7 @@ async function showBoard(score) {
   if (!sdkOk) { box.innerHTML = mine + '<p class="muted small">The global leaderboard shows when you play Caper Crew on OpenGame. Your scores stay on this device.</p>'; return; }
   box.innerHTML = mine + '<p class="muted small">Loading the leaderboard...</p>';
   try {
+    if (res0Ranked()) { try { await og.leaderboard('season_rp').submit(seasonPoints(save.ranked)).catch(() => {}); } catch {} }
     const b = og.leaderboard('heist_best');
     await b.submit(score).catch(() => {});
     const top = await b.top({ limit: 5 });
@@ -764,6 +795,8 @@ async function showBoard(score) {
     } } catch {}
   } catch { box.innerHTML = mine + '<p class="muted small">The leaderboard could not load just now.</p>'; }
 }
+
+const res0Ranked = () => !!(app.h && app.h.ranked);
 
 // The ending (first time heist 5 is done): a party in the Lobby, then the credits.
 function playEnding() {
@@ -1229,7 +1262,7 @@ $('btn-pause').onclick = () => openPause();
 $('btn-pause-howto').onclick = () => { backTo = 'pause'; show('howto'); };
 $('btn-pause-settings').onclick = () => openSettings('pause');
 $('btn-quit').onclick = () => { track('heist_quit', {}); toTitle(); };
-$('btn-again').onclick = () => { sound.play('click'); const n = app.next || { diff: save.settings.difficulty || 'easy', level: 1, daily: false }; startHeist(n.diff, n.level, n.daily); };
+$('btn-again').onclick = () => { sound.play('click'); const n = app.next || { diff: save.settings.difficulty || 'easy', level: 1, daily: false }; if (n.ranked) startRanked(); else startHeist(n.diff, n.level, n.daily); };
 $('btn-menu').onclick = () => toTitle();
 $('skip').onclick = () => endCut();
 

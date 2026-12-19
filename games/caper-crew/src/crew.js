@@ -145,6 +145,8 @@ export class Heist {
     this.easy = opts.difficulty === 'easy';
     this.level = LEVELS.find((l) => l.n === opts.level) || LEVELS[0];
     this.daily = !!opts.daily;
+    this.ranked = !!opts.ranked;
+    this.boost = Math.max(0, Math.min(3, opts.boost || 0)); // ranked: guards see further and walk faster
     this.t = 0;
     this.phase = 'play'; // play | over
     this.events = [];
@@ -411,8 +413,8 @@ export class Heist {
   }
 
   // How far a guard's light reaches right now.
-  sight() { return (this.easy ? 5.2 : 7.5) + (this.alertT > 0 ? 1.6 : 0) + (this.gemAlarm ? GEM_ALARM.sight : 0) - (this.darkT > 0 ? SURPRISE.darkCut : 0) - socksCut(this.gear.socks || 0); }
-  patrolSpeed() { return (this.easy ? 2.2 : 2.6) * (this.alertT > 0 ? 1.15 : 1) * (this.gemAlarm ? GEM_ALARM.speed : 1) * (this.level.fastGuards ? 1.12 : 1); }
+  sight() { return (this.easy ? 5.2 : 7.5) + (this.alertT > 0 ? 1.6 : 0) + (this.gemAlarm ? GEM_ALARM.sight : 0) - (this.darkT > 0 ? SURPRISE.darkCut : 0) - socksCut(this.gear.socks || 0) + this.boost * 0.35; }
+  patrolSpeed() { return (this.easy ? 2.2 : 2.6) * (this.alertT > 0 ? 1.15 : 1) * (this.gemAlarm ? GEM_ALARM.speed : 1) * (this.level.fastGuards ? 1.12 : 1) * (1 + this.boost * 0.03); }
 
   // Can this guard see this kid right now?
   spots(g, c) {
@@ -776,7 +778,7 @@ export class Heist {
       loot: this.chars.reduce((s, c) => s + this.bag(c), 0), lootFound: this.loot.filter((l) => l.gone).length,
       coins: this.chars.reduce((s, c) => s + this.bag(c), 0) + stars * 10 + this.shookCoins(), // loot + 10 a star + chases shaken off
       shook: this.shook,
-      gadgets: this.gadgetsUsed.size, level: this.level.n, daily: this.daily, tricky: !this.easy, vents: this.vents, solved: false,
+      gadgets: this.gadgetsUsed.size, level: this.level.n, daily: this.daily, ranked: this.ranked, tricky: !this.easy, vents: this.vents, solved: false,
     };
     this.emit('over', this.result);
   }

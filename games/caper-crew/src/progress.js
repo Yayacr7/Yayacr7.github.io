@@ -83,7 +83,7 @@ export function roundXp(h) {
 }
 
 const KEY = 'capercrew.save.v1';
-const DEFAULT = { v: 1, coins: 0, gear: {}, loadout: [], xp: 0, wins: 0, plays: 0, escapes: 0, best: null, campaign: {}, heistBest: {}, beat: false, solved: 0, bestScore: 0, daily: { key: '', done: [], played: false }, streak: { last: '', n: 0, best: 0, badges: [] }, goldDucks: {}, heistCh: {}, ghosts: {}, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy', music: true } };
+const DEFAULT = { v: 1, coins: 0, gear: {}, loadout: [], xp: 0, wins: 0, plays: 0, escapes: 0, best: null, campaign: {}, heistBest: {}, beat: false, solved: 0, bestScore: 0, daily: { key: '', done: [], played: false }, streak: { last: '', n: 0, best: 0, badges: [] }, goldDucks: {}, heistCh: {}, ghosts: {}, ranked: { season: '', div: 0, rp: 0, peak: 0, played: 0, badges: {} }, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy', music: true } };
 
 export function load(storage = safeStorage()) {
   try {
@@ -106,6 +106,12 @@ export function load(storage = safeStorage()) {
     const gh = {};
     if (out.ghosts && typeof out.ghosts === 'object') for (const [k, v] of Object.entries(out.ghosts)) { const g = cleanGhost(v); if (HEIST_CHALLENGES[k] && g) gh[k] = g; }
     out.ghosts = gh;
+    const rk = out.ranked && typeof out.ranked === 'object' ? out.ranked : {};
+    const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || 0));
+    const badges = {};
+    if (rk.badges && typeof rk.badges === 'object') for (const [k, v] of Object.entries(rk.badges)) if (/^\d{4}-\d{2}$/.test(k)) badges[k] = int(v, 0, 16);
+    out.ranked = { season: typeof rk.season === 'string' && /^\d{4}-\d{2}$/.test(rk.season) ? rk.season : '', div: int(rk.div, 0, 16), rp: int(rk.rp, 0, 1e6), peak: int(rk.peak, 0, 16), played: int(rk.played, 0, 1e6), badges };
+    if (out.ranked.div < 16) out.ranked.rp = Math.min(out.ranked.rp, 99);
     out.coins = Number.isFinite(out.coins) ? Math.max(0, Math.min(1e6, Math.floor(out.coins))) : 0;
     const gear = {};
     if (out.gear && typeof out.gear === 'object') for (const g of GADGETS) { const lv = Math.floor(out.gear[g.id]); if (lv >= 1) gear[g.id] = Math.min(2, lv); }

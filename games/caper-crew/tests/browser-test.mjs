@@ -247,6 +247,8 @@ async function solveMinigame(page) {
   // after that, Play opens the heist list as before
   await page.click('#btn-play');
   check('the heist list shows 5 heists, only heist 1 open', (await page.$$('#heist-list .heist')).length === 5 && (await page.$$('#heist-list .heist:disabled')).length === 4);
+  check('ranked heists show a rank (Bronze I) and stay locked until heist 1 is done', (await page.textContent('#ranked-box')).includes('Bronze I') && await page.isDisabled('#btn-ranked'));
+  check('each open heist shows its 3 challenges', (await page.$$('#heist-list .heist:not(:disabled) .chip')).length === 3);
   check('the daily heist shows 3 challenges', (await page.$$('#daily-box li')).length === 3);
   await page.click('.diff[data-diff=easy]');
   check('Easy is picked', (await page.getAttribute('.diff[data-diff=easy]', 'aria-pressed')) === 'true');
