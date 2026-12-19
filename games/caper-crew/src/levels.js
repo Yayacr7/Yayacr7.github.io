@@ -11,23 +11,23 @@ export const LEVELS = [
   },
   {
     n: 2, name: 'Moonlight Museum', sky: 'night', guards: [0, 1, 2, 3],
-    trick: 'Night shift: more guards, in the Lobby and the east hall.',
-    gemRoom: 'gallery', sweep: false, vaultHack: false, logAll: true,
+    trick: 'Night shift: more guards, and one stands watch in the Dino Hall. Throw your free Decoy Duck to pull it away.',
+    gemRoom: 'gallery', sweep: false, vaultHack: false, logAll: true, post: true,
   },
   {
     n: 3, name: 'The Watching Eye', sky: 'dawn', guards: [0, 1, 2, 3],
     trick: 'The gem camera sweeps the Gem Gallery. Walk in while it is on and it sees you.',
-    gemRoom: 'gallery', sweep: true, vaultHack: false, logAll: false,
+    gemRoom: 'gallery', sweep: true, vaultHack: false, logAll: false, post: true,
   },
   {
     n: 4, name: 'Double Lock', sky: 'night', guards: [0, 1, 2, 3],
     trick: 'The Vault has two locks: Pip picks it, then Byte hacks its keypad.',
-    gemRoom: 'gallery', sweep: true, vaultHack: true, logAll: false, fastGuards: true,
+    gemRoom: 'gallery', sweep: true, vaultHack: true, logAll: false, fastGuards: true, post: true,
   },
   {
     n: 5, name: 'The Golden Vault', sky: 'storm', guards: [0, 1, 2, 3, 4],
     trick: 'The final heist: the gems are in the double-locked Vault, with its own guard and camera.',
-    gemRoom: 'vault', sweep: true, vaultHack: true, logAll: false, fastGuards: true,
+    gemRoom: 'vault', sweep: true, vaultHack: true, logAll: false, fastGuards: true, post: true,
   },
 ];
 
@@ -228,9 +228,20 @@ export function rankedSetup(div, into = 0) {
     { levels: [2, 3, 4], diff: 'normal', boost: 0 }, { levels: [3, 4, 5], diff: 'normal', boost: 0.5 },
     { levels: [4, 5], diff: 'normal', boost: 1 }, { levels: [5], diff: 'normal', boost: 1.5 },
   ];
-  if (div >= LEGEND) return { levels: [4, 5], diff: 'normal', boost: Math.min(3, 2 + Math.floor(into / RP_DIV) * 0.25) };
-  return div === MASTER ? table[5] : table[Math.min(4, tier)];
+  const twists = TWISTS.filter((t) => tier >= t.tier).map((t) => t.id);
+  if (div >= LEGEND) return { levels: [4, 5], diff: 'normal', boost: Math.min(3, 2 + Math.floor(into / RP_DIV) * 0.25), twists };
+  return { ...(div === MASTER ? table[5] : table[Math.min(4, tier)]), twists };
 }
+// Each rank tier adds a new trick to learn (kept from then on), not only
+// bigger numbers: Silver guards look back, Gold has two surprises, Platinum
+// posts a second guard in the Art Wing, Diamond guards look back more often.
+export const TWISTS = [
+  { id: 'lookback', tier: 1, name: 'Look-back guards', what: 'Guards stop now and then to look behind them. Watch for the pause first.' },
+  { id: 'double', tier: 2, name: 'Double surprise', what: 'Lights out AND a shift change in the same heist.' },
+  { id: 'artpost', tier: 3, name: 'Art Wing guard', what: 'A second guard stands watch in the Art Wing, by its clue.' },
+  { id: 'jumpy', tier: 4, name: 'Jumpy guards', what: 'Guards look behind them twice as often.' },
+];
+export function twistUnlockedAt(div) { const tier = Math.min(6, Math.floor(div / 3)); return TWISTS.find((t) => t.tier === tier) || null; }
 // The par score rises with your rank: beat it to climb faster.
 export function rankPar(div) { return 1800 + Math.min(div, LEGEND) * 160; }
 export function rpFor(score, div) { return 8 + Math.max(0, Math.min(42, Math.round((score - rankPar(div)) / 40))); }

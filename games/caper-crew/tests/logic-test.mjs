@@ -10,7 +10,10 @@ import {
 } from '../src/world.js';
 import * as P from '../src/progress.js';
 import { rankOf, rankedSetup, rankPar, rpFor, addRp, rollSeason, seasonNumber, seasonPoints, RP_DIV, LEGEND, MASTER, HEIST_CHALLENGES, CH_TOTAL, CH_REWARD, rivalAbove, LEVELS, SUSPECTS, liars, dayKey, dailySeed, dailyLevel, challengesFor, CHALLENGES, heistScore, MEDALS, medalFor, nextMedal } from '../src/levels.js';
-import { DASH, SPEED } from '../src/crew.js';
+import { DASH, SPEED, POST, POST_CYCLE, LOOKBACK } from '../src/crew.js';
+import { TWISTS } from '../src/levels.js';
+import { POSTS, free as freeAt0 } from '../src/world.js';
+const SPAWNS0 = SPAWNS[0];
 import { S, GW, GH, ROOMS as ROOMS_ALL } from '../src/world.js';
 import { moveBody, R, LINKS, PROPS } from '../src/world.js';
 import { bot } from './bot.mjs';
@@ -511,7 +514,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   // heist 5: gems in the Vault, sweeping camera, its own guard
   const f = new Heist({ seed: 3, level: 5 });
   check('heist 5: the gems are in the Vault', f.gemSpots.every((g) => g.z < 13) && f.gemSpots.every((g) => g.x > 20));
-  check('heist 5: five guards (one inside the Vault)', f.guards.length === 5);
+  check('heist 5: five patrolling guards (one inside the Vault) plus the Dino Hall post', f.guards.filter((g) => !g.post).length === 5 && f.guards.filter((g) => g.post).length === 1);
   check('heists get harder: guards never go down from 1 to 5', LEVELS.every((L, i) => i === 0 || L.guards.length >= LEVELS[i - 1].guards.length));
   // sweeping camera: a kid standing in the gallery in front of it is caught while it is on
   const c = new Heist({ seed: 3, level: 3 });
@@ -882,10 +885,70 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 {
   // Arrange: bot ranked heists at the top setting (Legend boost) still finish
   let done = 0;
-  for (let s = 1; s <= 6; s++) { const st = rankedSetup(LEGEND, 900); const h = new Heist({ seed: s * 31, level: 5, difficulty: st.diff, ranked: true, boost: st.boost }); const t = bot(h, true, { gadgets: true });
+  for (let s = 1; s <= 6; s++) { const st = rankedSetup(LEGEND, 900); const h = new Heist({ seed: s * 31, level: 5, difficulty: st.diff, ranked: true, boost: st.boost, twists: st.twists }); const t = bot(h, true, { gadgets: true });
     for (let i = 0; i < 30 * 900 && h.phase === 'play'; i++) h.update(1 / 30, t()); if (h.result && h.result.ranked) done++; }
   check('the hardest ranked heists can still be finished (bot, 6 runs)', done === 6, `${done}/6`);
 }
+
+// ---------- the challenge grows with the player (Dec 19): posted guards and rank twists ----------
+{
+  // Arrange / Act: story heists
+  const by = (lv, o = {}) => new Heist({ seed: 21, level: lv, difficulty: 'normal', ...o });
+  check('posted guard: none in heist 1, one in the Dino Hall in heists 2-5', by(1).guards.every((g) => !g.post) && [2, 3, 4, 5].every((n) => by(n).guards.filter((g) => g.post && g.post.id === 'dino').length === 1));
+  check('posted guard: its post is on open floor, in the room it guards', Object.values(POSTS).every((p) => freeAt0(p.x, p.z)));
+  check('posted guard: adding it keeps a seed\'s gems, clues and loot the same', (() => { const a = by(2), b = new Heist({ seed: 21, level: 2, difficulty: 'normal', twists: ['artpost', 'lookback'] }); return a.realGem === b.realGem && a.clues.map((c) => c.text).join() === b.clues.map((c) => c.text).join() && a.loot.map((l) => l.i).join() === b.loot.map((l) => l.i).join(); })());
+  // a free duck only when you did not bring one
+  const noDuck = by(2), withDuck = by(2, { gear: { duck: 2 } }), h1 = by(1);
+  check('free duck: lent in a posted heist when you did not bring one', noDuck.loanDuck && noDuck.uses.duck === 1);
+  check('free duck: not lent when you brought your own, nor in heist 1 (control)', !withDuck.loanDuck && withDuck.uses.duck === 2 && !h1.loanDuck && !h1.uses.duck);
+  // the rhythm: watch the way in, then look away for a while, every cycle
+  const g = noDuck.guards.find((x) => x.post);
+  let away = 0, watch = 0;
+  for (let t = 0; t < POST_CYCLE; t += 0.05) { const hd = noDuck.postHeading(g, t); const d = Math.abs(Math.atan2(Math.sin(hd - g.post.watch), Math.cos(hd - g.post.watch))); if (d < 0.05) watch += 0.05; if (d > 2.9) away += 0.05; }
+  check('posted guard: watches the way in, then looks away for about 3 s each cycle', Math.abs(watch - POST.watch) < 0.4 && away > 2.5 && away < 3.6, `watch ${watch.toFixed(1)} s, away ${away.toFixed(1)} s`);
+  // looking away is a real gap: a kid at the clue is seen while it watches, not while it looks away
+  const k = by(2); const pg = k.guards.find((x) => x.post); k.guards = [pg];
+  const kid = k.chars[0]; kid.x = pg.x + Math.sin(pg.post.watch) * 4; kid.z = pg.z + Math.cos(pg.post.watch) * 4; kid.moving = true;
+  pg.heading = k.postHeading(pg, 0.1 - pg.post.phase + POST_CYCLE); const seenWatching = k.spots(pg, kid);
+  pg.heading = k.postHeading(pg, POST.watch + POST.turn + 1 - pg.post.phase + POST_CYCLE); const seenAway = k.spots(pg, kid);
+  check('posted guard: sees a kid in front while watching, not while looking away', seenWatching && !seenAway);
+  // a duck pulls it off its post; afterwards it goes back
+  const dk = by(2); const dg = dk.guards.find((x) => x.post); dk.guards = [dg];
+  const p = dk.player; p.x = dg.x - 2; p.z = dg.z + 5; p.heading = Math.PI / 2; dk.testCalm = true;
+  dk.useGadget('duck');
+  const lured = dg.state === 'investigate';
+  let moved = 0; for (let i = 0; i < 30 * 3; i++) { dk.update(1 / 30, { mx: 0, mz: 0 }); moved = Math.max(moved, Math.hypot(dg.x - POSTS.dino.x, dg.z - POSTS.dino.z)); }
+  for (let i = 0; i < 30 * 20; i++) dk.update(1 / 30, { mx: 0, mz: 0 });
+  check('free duck: pulls the posted guard off its post, and it goes back later', lured && moved > 1.5 && Math.hypot(dg.x - POSTS.dino.x, dg.z - POSTS.dino.z) < 0.2 && dg.state === 'patrol', `moved ${moved.toFixed(1)} m`);
+}
+{
+  // ranked twists: a new trick per tier, kept from then on
+  const at = (div) => rankedSetup(div, 0).twists.join();
+  check('rank twists: Bronze none, then one new trick at Silver, Gold, Platinum and Diamond', at(0) === '' && at(3) === 'lookback' && at(6) === 'lookback,double' && at(9) === 'lookback,double,artpost' && at(12) === 'lookback,double,artpost,jumpy' && at(LEGEND) === at(12) && TWISTS.length === 4);
+  check('rank twist: Art Wing post adds a second posted guard', new Heist({ seed: 5, level: 3, twists: ['artpost'] }).guards.filter((g) => g.post).length === 2);
+  // double surprise: both kinds, the second 25-35 s after the first
+  const d = new Heist({ seed: 8, level: 2, twists: ['double'] });
+  const kinds = []; d.testCalm = true;
+  for (let i = 0; i < 30 * 130 && d.phase === 'play'; i++) { d.update(1 / 30, { mx: 0, mz: 0 }); for (const e of d.takeEvents()) if (e.type === 'surprise') kinds.push(e.kind); }
+  check('rank twist: double surprise brings lights out AND a shift change', kinds.length === 2 && kinds.includes('dark') && kinds.includes('shift') && d.surprise2.at - d.surprise.at >= 25 && d.surprise2.at - d.surprise.at <= 35, kinds.join());
+  check('no twist: still only one surprise (control)', (() => { const o = new Heist({ seed: 8, level: 2 }); return o.surprise2 === null; })());
+  // look-backs: the guard warns (slows), looks behind it, keeps walking its route
+  const lb = new Heist({ seed: 8, level: 2, twists: ['lookback'] }); lb.testCalm = true;
+  const g0 = lb.guards[0]; g0.lookIn = 0.01;
+  const x0 = g0.x, z0 = g0.z; let maxTurn = 0, ev = 0; const h0 = g0.heading;
+  for (let i = 0; i < 30 * LOOKBACK_LEN_S(); i++) { lb.update(1 / 30, { mx: 0, mz: 0 }); const da = Math.abs(Math.atan2(Math.sin(g0.heading - (g0.walkH ?? h0)), Math.cos(g0.heading - (g0.walkH ?? h0)))); maxTurn = Math.max(maxTurn, da); ev += lb.takeEvents().filter((e) => e.type === 'lookback').length; }
+  check('rank twist: a look-back turns the guard right round while it keeps walking', ev === 1 && maxTurn > 3 && Math.hypot(g0.x - x0, g0.z - z0) > 1, `turn ${maxTurn.toFixed(2)} rad`);
+  // tailing a guard makes it look back much sooner (it hears you)
+  const tail = (behind) => { const t = new Heist({ seed: 8, level: 2, twists: ['lookback'] }); t.testCalm = true; const g = t.guards[0]; t.guards = [g]; g.lookIn = 8; let n = 0;
+    for (let i = 0; i < 30 * 4; i++) { const pl = t.player; if (behind) { pl.x = g.x - Math.sin(g.heading) * 2.5; pl.z = g.z - Math.cos(g.heading) * 2.5; } else { pl.x = SPAWNS0.x; pl.z = SPAWNS0.z; } t.update(1 / 30, { mx: Math.sin(g.heading), mz: Math.cos(g.heading) }); n += t.takeEvents().filter((e) => e.type === 'lookback').length; }
+    return n; };
+  check('rank twist: walking right behind a guard makes it look back within 4 s (far away it does not)', tail(true) >= 1 && tail(false) === 0);
+  // bot: every tier's twists can still be finished
+  let done = 0, runs = 0;
+  for (const div of [3, 6, 9, 12]) { const st = rankedSetup(div, 0); for (let s = 1; s <= 2; s++) { runs++; const h = new Heist({ seed: s * 53 + div, level: st.levels[s % st.levels.length], difficulty: st.diff, ranked: true, boost: st.boost, twists: st.twists }); const t = bot(h, true, { gadgets: true }); for (let i = 0; i < 30 * 900 && h.phase === 'play'; i++) h.update(1 / 30, t()); if (h.phase !== 'play') done++; } }
+  check('every rank tier with its tricks can be finished (bot)', done === runs, `${done}/${runs}`);
+}
+function LOOKBACK_LEN_S() { return LOOKBACK.pause + LOOKBACK.turn * 2 + LOOKBACK.hold + 0.2; }
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

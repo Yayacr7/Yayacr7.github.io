@@ -1575,7 +1575,8 @@ export class View {
       v.cone.scale.set(k / 6.5, k / 6.5, k / 6.5);
       v.cone.position.z = 3.35 * (k / 6.5);
       v.alert.visible = (gd.alert > 0 || chasing) && gd.state !== 'investigate';
-      v.ask.visible = gd.state === 'investigate';
+      // "?" over a guard checking a duck, or slowing down to look behind it (the warning)
+      v.ask.visible = gd.state === 'investigate' || (gd.lookT !== undefined && gd.lookT < 0.75);
       // "?!": it has just seen you and is staring; get out of its light now
       v.huh.visible = gd.state === 'notice';
       if (v.huh.visible) { const k = 1.3 + (this.reducedMotion ? 0 : Math.sin(this.time * 18) * 0.15); v.huh.scale.set(k, k, 1); }

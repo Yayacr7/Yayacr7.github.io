@@ -7,7 +7,7 @@ import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SP
 // cutscene camera spots were placed on the first (smaller) layout
 const W3 = (a) => [a[0] * S, a[1] > 20 ? a[1] * S : a[1], a[2] * S]; // high overview shots also rise
 import { SUSPECT_VOICES } from './levels.js';
-import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, rivalAbove, rankOf, rankedSetup, rankPar, addRp, rollSeason, seasonKey, seasonNumber, seasonDaysLeft, seasonPoints, RP_DIV, LEGEND, HEIST_CHALLENGES, CH_TOTAL, CH_REWARD, heistScore, medalFor, nextMedal, GADGETS, MAX_SLOTS, LOOT_NAMES } from './levels.js';
+import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, rivalAbove, rankOf, rankedSetup, rankPar, addRp, rollSeason, seasonKey, seasonNumber, seasonDaysLeft, seasonPoints, RP_DIV, LEGEND, HEIST_CHALLENGES, CH_TOTAL, CH_REWARD, heistScore, medalFor, nextMedal, GADGETS, MAX_SLOTS, LOOT_NAMES, TWISTS } from './levels.js';
 import { View } from './view.js';
 import { Sound } from './audio.js';
 import { openMinigame } from './minigames.js';
@@ -147,6 +147,8 @@ function startRanked() {
   const level = st.levels[Math.floor(Math.random() * st.levels.length)];
   startHeist(st.diff, level, false, st);
 }
+// the next rank tier that adds a new trick, and its name
+function nextTwist(div) { const tier = Math.floor(Math.min(div, LEGEND) / 3); const t = TWISTS.find((x) => x.tier > tier); return t ? { t, at: rankOf(t.tier * 3).full } : null; }
 function rankBadge(div, into = 0) { const r = rankOf(div, into); return `<span class="rank ${r.id}">${r.full}</span>`; }
 function renderRanked() {
   const box = $('ranked-box'); if (!box) return;
@@ -159,6 +161,7 @@ function renderRanked() {
     <p class="rank-row">${rankBadge(rk.div, rk.rp)} <span class="muted small">${rk.div >= LEGEND ? 'Legend never ends: every 100 RP is one more star.' : `${rk.rp} / ${RP_DIV} RP to ${rankOf(rk.div + 1).full}`}</span></p>
     <div class="xpbar rp"><i style="width:${pct}%"></i></div>
     <p class="muted small">Every ranked heist gives rank points (RP): more the better you play. Beat the par score (${rankPar(rk.div)}) to climb faster. Higher ranks mean harder museums: ${st.diff === 'easy' ? 'Easy' : 'Tricky'}${st.boost ? `, guards see ${(st.boost * 0.35).toFixed(1)} m further and walk ${Math.round(st.boost * 3)}% faster` : ''}. Season ends in ${seasonDaysLeft()} day${seasonDaysLeft() === 1 ? '' : 's'}, then everyone drops 6 divisions and climbs again.</p>
+    <p class="muted small twists">${st.twists.length ? `Tricks at your rank: ${st.twists.map((id) => `<b>${TWISTS.find((t) => t.id === id).name}</b>`).join(', ')}.` : 'No extra tricks yet.'}${nextTwist(rk.div) ? ` Next at ${nextTwist(rk.div).at}: <b>${nextTwist(rk.div).t.name}</b> (${nextTwist(rk.div).t.what})` : ''}</p>
     ${past ? `<p class="badges">Past seasons: ${past}</p>` : ''}
     <button id="btn-ranked" class="primary" type="button" ${open ? '' : 'disabled'}>${open ? 'Play ranked' : 'Finish heist 1 to play ranked'}</button>`;
   $('btn-ranked').onclick = () => { if (!open) return; sound.unlock(); sound.play('click'); startRanked(); };
@@ -274,7 +277,7 @@ function buildGearBar() {
       const key = ['G', 'H'][k++];
       b.dataset.key = key;
       b.innerHTML = `<span class="key">${key}</span><span class="name"></span><span class="n"></span>`;
-      b.querySelector('.name').textContent = g.name;
+      b.querySelector('.name').textContent = g.name + (id === 'duck' && h.loanDuck ? ' (free)' : '');
       b.onclick = () => useGadget(id);
     } else {
       b.className = 'pas'; b.disabled = false;
@@ -328,7 +331,7 @@ function startHeist(diff, level = 1, daily = false, ranked = null) {
   // ?seed=N replays the same heist (same gems and clues) for sharing and testing
   const qs = new URLSearchParams(location.search).get('seed');
   const seed = daily ? dailySeed(dayKey()) : qs && /^\d{1,9}$/.test(qs) ? +qs : undefined;
-  const h = new Heist({ difficulty: diff, color: save.color, hat: save.hat, seed, level, daily, gear: P.gearFor(save), ranked: !!ranked, boost: ranked ? ranked.boost : 0 });
+  const h = new Heist({ difficulty: diff, color: save.color, hat: save.hat, seed, level, daily, gear: P.gearFor(save), ranked: !!ranked, boost: ranked ? ranked.boost : 0, twists: ranked ? ranked.twists : [] });
   app.last = { diff, level, daily, ranked: !!ranked };
   app.h = h;
   app.baseLight = null; app.lightK = 1; app.tickT = 0; $('dark-veil').style.opacity = 0;
@@ -545,10 +548,11 @@ function beginPlay() {
   app.ghostRec = { p: [], next: 0, gem: null };
   app.ghost = !h0.daily && !h0.ranked && save.settings.ghost !== false ? save.ghosts[h0.level.n] || null : null;
   view.setGhost(!!app.ghost);
-  if (h0.ranked) banner(`RANKED · ${rankOf(save.ranked.div, save.ranked.rp).full} · Par ${rankPar(save.ranked.div)}`);
+  if (h0.ranked) banner(`RANKED · ${rankOf(save.ranked.div, save.ranked.rp).full} · Par ${rankPar(save.ranked.div)}${h0.twists.size ? ` · ${[...h0.twists].map((id) => TWISTS.find((t) => t.id === id).name).join(' + ')}` : ''}`);
   else if (!h0.daily) { const b = (save.heistBest || {})[h0.level.n], nx = nextMedal(b != null ? b : 0); if (nx) banner(b != null ? `Your best ${b}. Beat it: ${nx.name} at ${nx.at}!` : 'Escape with the real gem! Gold medal at 4000.'); }
   if (coachShow('move', touchy() ? '<b>Drag on the left side</b> of the screen to walk.' : '<b>Walk with WASD</b> or the arrow keys.', 12)) return;
-  toast(`Follow the glowing arrows on the floor. ${document.body.classList.contains('touch') ? 'Tap' : 'Press E or tap'} the big button when it shows.`, 'gold', 4);
+  if (h0.loanDuck) toast('A guard stands watch in the Dino Hall. You get a free Decoy Duck for this heist!', 'gold', 4);
+  else toast(`Follow the glowing arrows on the floor. ${document.body.classList.contains('touch') ? 'Tap' : 'Press E or tap'} the big button when it shows.`, 'gold', 4);
 }
 
 // ---------------- Game over ----------------
@@ -886,6 +890,7 @@ function handleEvents() {
         else { sound.play('bell'); toast('Shift change! The guards turned around!', 'gold', 3); }
         break;
       }
+      case 'lookback': { sound.play('huh'); coachShow('lookback', '<b>A guard slowed down: it is about to look behind it!</b> Do not walk right behind guards: they hear you.', 5); break; }
       case 'phew': { sound.play('huh'); view.guardFx(nearGuard(h, h.chars[e.who]), 'huh'); toast(`Phew! "Huh? Must be the wind."`, 'green', 1.6); break; }
       case 'rescued': {
         sound.play('shook'); const c = h.chars[e.who];
@@ -1021,6 +1026,9 @@ function updateHud(dt) {
   const a = $('action');
   a.hidden = !near;
   if (near) coachShow('action', touchy() ? '<b>Tap the yellow button</b> to do it. The right kid steps in by themselves.' : '<b>Press E</b> (or click the yellow button) to do it. The right kid steps in by themselves.', 5);
+  // the first time you come near a posted guard: how to get past it
+  const post = h.guards.find((g) => g.post && Math.hypot(g.x - h.player.x, g.z - h.player.z) < 11);
+  if (post) coachShow('post', `<b>This guard stands watch.</b> Wait until it turns to look at the wall, or throw a Decoy Duck (${touchy() ? 'tap the duck button' : 'press ' + (document.querySelector('#gear-bar button[data-id="duck"]')?.dataset.key || 'G')}) to pull it off its post.`, 6);
   if (h.carrier) coachShow('gem', '<b>You have the real gem!</b> The alarm is ringing: run to the van with your crew!', 4.5);
   if (near) {
     const k = near.kind;

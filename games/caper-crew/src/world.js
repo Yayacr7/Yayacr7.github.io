@@ -137,6 +137,14 @@ export const GUARD_ROUTES = [
   [{ x: 37, z: 16.5 }, { x: 48.5, z: 16.5 }],
   [{ x: 20.6, z: 10.2 }, { x: 31.2, z: 10.2 }], // inside the Vault (final heist)
 ].map((r) => r.map(pt));
+// Posted guards stand still and look round on a steady rhythm: they watch the
+// way in, then turn to check the wall behind them. watch/away: where they look
+// (a point in the room); the Dino Hall post guards its clue note (heists 2-5),
+// the Art Wing post is a ranked twist (Diamond and up).
+export const POSTS = {
+  dino: { ...pt({ x: 40.3, z: 11.1 }), watch: pt({ x: 43.4, z: 11.4 }), away: pt({ x: 36.5, z: 11.1 }) },
+  art: { ...pt({ x: 44.6, z: 20.9 }), watch: pt({ x: 48.0, z: 22.3 }), away: pt({ x: 40.6, z: 20.9 }) },
+};
 // In the final heist the Vault clue note moves to the Gem Gallery.
 export const GALLERY_CLUE = pt({ room: 'gallery', x: 9.0, z: 9.5 });
 

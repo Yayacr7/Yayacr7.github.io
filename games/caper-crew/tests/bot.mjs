@@ -33,7 +33,7 @@ function threatTo(h, c, secs) {
     const wx = w.x - g.x, wz = w.z - g.z, wd = Math.hypot(wx, wz) || 1;
     for (let t = 0; t <= secs; t += 0.4) {
       const k = Math.min(wd, h.patrolSpeed() * t);
-      if (wary(h, { x: g.x + (wx / wd) * k, z: g.z + (wz / wd) * k, heading: wd > 0.2 ? Math.atan2(wx, wz) : g.heading }, c)) return g;
+      if (wary(h, { x: g.x + (wx / wd) * k, z: g.z + (wz / wd) * k, heading: g.post ? h.postHeading(g, h.t + t) : wd > 0.2 ? Math.atan2(wx, wz) : g.heading }, c)) return g;
     }
   }
   return null;

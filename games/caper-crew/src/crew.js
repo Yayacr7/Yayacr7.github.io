@@ -2,7 +2,7 @@
 // guards, locked doors, vents, lasers, a gem camera and the "which gem is
 // real?" clue puzzle. No drawing here, so tests can play whole heists in Node.
 import {
-  DOORS, GEM_SPOTS, VAULT_GEM_SPOTS, GEM_COLORS, STANDS, CLUE_SPOTS, GALLERY_CLUE, TERMINAL, VENTS, VAN, SPAWNS, GUARD_ROUTES,
+  DOORS, GEM_SPOTS, VAULT_GEM_SPOTS, GEM_COLORS, STANDS, CLUE_SPOTS, GALLERY_CLUE, TERMINAL, VENTS, VAN, SPAWNS, GUARD_ROUTES, POSTS,
   GALLERY_CAM, VAULT_CAM, CAM_RANGE, KEYPAD, resetWorld, setDoor, setLasers, moveBody, sees, findPath, free, rng, R, roomIndexAt, ROOMS,
 } from './world.js';
 import { LEVELS, SUSPECTS, SUSPECT_SPOTS, makeCase, makeLoot, GADGETS, MAX_SLOTS, DUCK, SMOKE, socksCut } from './levels.js';
@@ -83,6 +83,16 @@ export const SKILL = { pipDashCool: 1.3, byteStare: 1.6 };
 export const SURPRISE = { dark: 7, darkCut: 2.6, from: 35, span: 45 };
 // grabbing the real gem rings the museum alarm until the crew reaches the van
 export const GEM_ALARM = { sight: 0.9, speed: 1.1 };
+// A posted guard's rhythm (seconds): watch the way in, turn, look away, turn back.
+// The turn is slow enough to see coming; looking away is the moment to slip past.
+export const POST = { watch: 4.5, turn: 0.6, away: 3.2 };
+export const POST_CYCLE = POST.watch + POST.turn * 2 + POST.away;
+// Look-back guards (a ranked twist): every now and then a patrolling guard
+// stops (pause: the warning), turns round, looks behind it, then walks on.
+// A guard hears a kid who walks close behind it (within `hear` m, outside its
+// light): its next look-back comes `heard` times sooner, so tailing a guard is risky.
+export const LOOKBACK = { every: [12, 18], jumpy: [7, 10], pause: 0.45, turn: 0.3, hold: 1.2, hear: 4.5, heard: 6 };
+export const LOOKBACK_LEN = LOOKBACK.pause + LOOKBACK.turn * 2 + LOOKBACK.hold;
 export const VAN_R = 4.2; // how close to the van counts as "in the van" // seconds guards stay extra alert after a fake gem
 
 // ---------------- The gem puzzle ----------------
@@ -147,6 +157,7 @@ export class Heist {
     this.daily = !!opts.daily;
     this.ranked = !!opts.ranked;
     this.boost = Math.max(0, Math.min(3, opts.boost || 0)); // ranked: guards see further and walk faster
+    this.twists = new Set(Array.isArray(opts.twists) ? opts.twists : []); // ranked tricks: lookback, double, artpost, jumpy
     this.t = 0;
     this.phase = 'play'; // play | over
     this.events = [];
@@ -167,6 +178,8 @@ export class Heist {
     { // from the seed only, so the gems, clues and routes drawn from this.r() do not change
       const h = Math.imul((this.seed ^ 0x9e3779b9) >>> 0, 2654435761) >>> 0;
       this.surprise = { kind: (h >>> 3) % 2 ? 'dark' : 'shift', at: SURPRISE.from + ((h >>> 8) % SURPRISE.span), done: false };
+      // double surprise (ranked): the other kind comes 25-35 s later
+      this.surprise2 = this.twists.has('double') ? { kind: this.surprise.kind === 'dark' ? 'shift' : 'dark', at: this.surprise.at + 25 + ((h >>> 16) % 11), done: false } : null;
     }
     this.active = 0;
     this.followOn = true; // the crew follows you from the start (F makes them wait)
@@ -229,6 +242,59 @@ export class Heist {
       x: route[0].x, z: route[0].z, route, wi: 1 % route.length, heading: Math.atan2(route[1 % route.length].x - route[0].x, route[1 % route.length].z - route[0].z),
       state: 'patrol', target: -1, chaseT: 0, lostT: 0, cool: 0, path: null, pi: 0, repath: 0, alert: 0,
     }));
+    // Posted guards (after the patrols, and from the seed hash only, so the gems,
+    // clues, loot and routes of a seed stay the same)
+    const hp = Math.imul((this.seed ^ 0x51ed270b) >>> 0, 2246822519) >>> 0;
+    const posts = [];
+    if (L.post) posts.push('dino');
+    if (this.twists.has('artpost')) posts.push('art');
+    posts.forEach((id, k) => {
+      const P0 = POSTS[id];
+      const look = (q) => Math.atan2(q.x - P0.x, q.z - P0.z);
+      this.guards.push({
+        x: P0.x, z: P0.z, route: [{ x: P0.x, z: P0.z }], wi: 0, heading: look(P0.watch),
+        post: { id, watch: look(P0.watch), away: look(P0.away), phase: ((hp >>> (k * 8)) % 89) / 10 },
+        state: 'patrol', target: -1, chaseT: 0, lostT: 0, cool: 0, path: null, pi: 0, repath: 0, alert: 0,
+      });
+    });
+    // Look-back twist: each patrolling guard's first look comes at a different time
+    if (this.twists.has('lookback')) {
+      const [a, b] = this.twists.has('jumpy') ? LOOKBACK.jumpy : LOOKBACK.every;
+      this.guards.forEach((g, i) => { if (!g.post) { g.lookEvery = [a, b]; g.lookSeed = ((hp >>> (i * 5)) & 31) / 31; g.lookIn = a + g.lookSeed * (b - a); } });
+    }
+    // A heist with a posted guard lends you a Decoy Duck if you did not bring one
+    // (it teaches the trick; a duck pulls the guard off its post)
+    this.loanDuck = false;
+    if (posts.length && !this.gear.duck) { this.gear.duck = 1; this.uses.duck = 1; this.loanDuck = true; }
+  }
+
+  // Where a posted guard looks at heist time t: watch, turn, away, turn back.
+  postHeading(g, t = this.t) {
+    const P1 = g.post;
+    let u = (t + P1.phase) % POST_CYCLE, f;
+    if (u < POST.watch) f = 0;
+    else if ((u -= POST.watch) < POST.turn) f = u / POST.turn;
+    else if ((u -= POST.turn) < POST.away) f = 1;
+    else f = 1 - (u - POST.away) / POST.turn;
+    f = f * f * (3 - 2 * f); // ease in and out
+    // always turn the same way round (through the back of the room, so the turn
+    // never sweeps across the way in)
+    const d = (((P1.away - P1.watch) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    return P1.watch + d * f;
+  }
+  // Is the kid you play walking close behind this guard (where it can hear, not see)?
+  behind(g) {
+    const c = this.player;
+    if (!c.moving || c.nabbed > 0 || c.small) return false;
+    const dx = c.x - g.x, dz = c.z - g.z, d = Math.hypot(dx, dz);
+    if (d > LOOKBACK.hear) return false;
+    const a = Math.atan2(dx, dz) - g.heading;
+    return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 1.6 && sees(g.x, g.z, c.x, c.z);
+  }
+  // Is this posted guard looking away right now (or will it be for at least `secs`)?
+  postAway(g, t = this.t) {
+    const u = (t + g.post.phase) % POST_CYCLE;
+    return u >= POST.watch + POST.turn && u < POST.watch + POST.turn + POST.away;
   }
 
   emit(type, data = {}) { this.events.push({ type, ...data }); }
@@ -248,6 +314,7 @@ export class Heist {
     this.alertT = Math.max(0, this.alertT - dt);
     this.darkT = Math.max(0, this.darkT - dt);
     if (!this.surprise.done && this.t >= this.surprise.at) this.doSurprise();
+    if (this.surprise2 && !this.surprise2.done && this.t >= this.surprise2.at) this.doSurprise(this.surprise2);
     const p = this.player;
     // Movement with a little weight: about 0.1 s to reach full speed, a short glide
     // when you let go, and a fast turn-around (pushing against your own motion
@@ -295,12 +362,12 @@ export class Heist {
   }
 
   // Dash in the direction you are going (or facing). Returns false while it recharges.
-  doSurprise() {
-    const sp = this.surprise; sp.done = true;
+  doSurprise(sp = this.surprise) {
+    sp.done = true;
     if (sp.kind === 'dark') this.darkT = SURPRISE.dark;
     else for (const g of this.guards) {
       // shift change: every patrolling guard turns round and walks its route the other way
-      if (g.state !== 'patrol') continue;
+      if (g.state !== 'patrol' || g.post) continue;
       const n = g.route.length; g.route = g.route.slice().reverse(); g.wi = (n - 1 - g.wi + n) % n;
       g.heading += Math.PI;
     }
@@ -385,7 +452,7 @@ export class Heist {
       const wx = w.x - g.x, wz = w.z - g.z, wd = Math.hypot(wx, wz) || 1;
       for (let t = 0; t <= secs; t += 0.4) {
         const k = Math.min(wd, this.patrolSpeed() * t);
-        const ghost = { x: g.x + (wx / wd) * k, z: g.z + (wz / wd) * k, heading: wd > 0.2 ? Math.atan2(wx, wz) : g.heading };
+        const ghost = { x: g.x + (wx / wd) * k, z: g.z + (wz / wd) * k, heading: g.post ? this.postHeading(g, this.t + t) : wd > 0.2 ? Math.atan2(wx, wz) : g.heading };
         if (this.spots(ghost, probe)) return g;
       }
     }
@@ -491,6 +558,7 @@ export class Heist {
     for (const g of this.guards) {
       g.cool = Math.max(0, g.cool - dt);
       g.alert = Math.max(0, g.alert - dt);
+      if (g.state !== 'patrol' && g.lookT !== undefined) { g.lookT = undefined; g.lookIn = Math.max(g.lookIn, 3); }
       if ((g.state === 'patrol' || g.state === 'investigate') && g.cool <= 0) {
         let best = -1, bd = 99;
         for (const c of this.chars) {
@@ -563,17 +631,38 @@ export class Heist {
         }
         if (g.path && this.followPath(g, dt, 2.6)) g.state = 'patrol';
       }
-      if (g.state === 'patrol') {
+      if (g.state === 'patrol' && g.post) {
+        const w = g.route[0];
+        if (Math.hypot(w.x - g.x, w.z - g.z) > 0.15) { g.state = 'return'; g.path = null; }
+        else g.heading = this.postHeading(g);
+      } else if (g.state === 'patrol') {
+        // Look-back twist: the guard slows (the warning), looks behind it for a
+        // moment while still walking its route, then looks ahead again
+        if (g.lookEvery && g.lookT === undefined && (g.lookIn -= dt * (this.behind(g) ? LOOKBACK.heard : 1)) <= 0) {
+          g.lookT = 0; g.walkH = g.heading; this.emit('lookback', { g: this.guards.indexOf(g) });
+        }
+        const looking = g.lookT !== undefined;
+        let base = looking ? g.walkH : g.heading;
         const w = g.route[g.wi];
         const wx = w.x - g.x, wz = w.z - g.z, wd = Math.hypot(wx, wz);
-        const s = this.patrolSpeed() * dt;
+        const s = this.patrolSpeed() * dt * (!looking ? 1 : g.lookT < LOOKBACK.pause ? 0.35 : 0.6);
         if (wd <= s) { g.x = w.x; g.z = w.z; g.wi = (g.wi + 1) % g.route.length; }
         else {
           g.x += (wx / wd) * s; g.z += (wz / wd) * s;
           const target = Math.atan2(wx, wz);
-          const da = Math.atan2(Math.sin(target - g.heading), Math.cos(target - g.heading));
-          g.heading += da * Math.min(1, dt * 5);
+          const da = Math.atan2(Math.sin(target - base), Math.cos(target - base));
+          base += da * Math.min(1, dt * 5);
         }
+        if (looking) {
+          g.lookT += dt;
+          const L2 = LOOKBACK, u = g.lookT - L2.pause;
+          const f = u <= 0 ? 0 : u < L2.turn ? u / L2.turn : u < L2.turn + L2.hold ? 1 : u < L2.turn * 2 + L2.hold ? 1 - (u - L2.turn - L2.hold) / L2.turn : 0;
+          g.walkH = base; g.heading = base + Math.PI * f;
+          if (g.lookT >= LOOKBACK_LEN) {
+            g.lookT = undefined; g.heading = base;
+            g.lookN = (g.lookN || 0) + 1; g.lookIn = g.lookEvery[0] + ((g.lookN * 0.618 + g.lookSeed) % 1) * (g.lookEvery[1] - g.lookEvery[0]);
+          }
+        } else g.heading = base;
       }
     }
   }
