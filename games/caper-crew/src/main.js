@@ -1267,7 +1267,7 @@ $('btn-menu').onclick = () => toTitle();
 $('skip').onclick = () => endCut();
 
 // ---------------- Graphics quality ----------------
-const perf = { acc: 0, n: 0, good: 0, worst: 0 };
+const perf = { acc: 0, n: 0, good: 0, worst: 0, skip: 60, steps: 0 };
 function applyGfx() {
   const g = save.settings.gfx;
   if (g === 'high') { view.renderScale = 1; view.setShadows(true); }
@@ -1276,8 +1276,13 @@ function applyGfx() {
   resize();
 }
 function autoQuality(ms) {
-  perf.acc += ms; perf.n++;
-  if (perf.n < 90) return;
+  // ignore the first second of play (loading hitches) and one-off spikes
+  // (a tab switch or a pause), so only steady slowness lowers the quality
+  if (app.mode !== 'play') { perf.acc = 0; perf.n = 0; perf.skip = 60; return; }
+  if (perf.skip > 0) { perf.skip--; return; }
+  perf.acc += Math.min(ms, 100); perf.n++;
+  if (perf.n < (perf.steps ? 90 : 45)) return;
+  perf.steps = (perf.steps || 0) + 1;
   const avg = perf.acc / perf.n;
   perf.acc = 0; perf.n = 0;
   if (save.settings.gfx !== 'auto' || app.mode !== 'play') return;
@@ -1285,6 +1290,7 @@ function autoQuality(ms) {
     perf.good = 0;
     if (view.renderScale > 0.62) { view.renderScale = Math.max(0.6, view.renderScale - 0.15); resize(); }
     else if (view.shadows) view.setShadows(false);
+    else if (view.renderScale > 0.5) { view.renderScale = 0.5; resize(); }
   } else if (avg < 12.5) {
     perf.good++;
     if (perf.good >= 4 && view.renderScale < 1) { view.renderScale = Math.min(1, view.renderScale + 0.1); resize(); perf.good = 0; }

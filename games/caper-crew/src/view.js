@@ -1248,7 +1248,9 @@ export class View {
   resize(w, h) {
     this.width = w; this.height = h;
     const dpr = window.devicePixelRatio || 1;
-    const ratio = Math.max(0.5, Math.min(dpr, Math.sqrt((this.pixelBudget * this.renderScale) / Math.max(1, w * h))));
+    // the pixel budget caps big screens; renderScale then lowers the real
+    // pixel count on any screen (it did nothing below 1920x1080 before)
+    const ratio = Math.max(0.35, Math.min(dpr, Math.sqrt(this.pixelBudget / Math.max(1, w * h))) * Math.sqrt(this.renderScale));
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
