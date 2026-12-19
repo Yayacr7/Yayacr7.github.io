@@ -103,6 +103,30 @@ export function challengesFor(key) {
   return out;
 }
 
+// Heist challenges: three for each story heist, kept forever once done.
+// Each pays CH_REWARD coins and XP once; all 15 unlock the Gold suit.
+// Checked against the test bot: every one has been done by a bot run.
+export const CH_REWARD = { coins: 40, xp: 30 };
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const C = {
+  loot6: { short: 'All 6 loot', text: 'Grab all 6 loot pieces and escape', test: (r) => r.lootFound >= 6 },
+  loot80: { short: '80+ loot', text: 'Bring home 80 or more coins of loot', test: (r) => r.loot >= 80 },
+  speed: (s) => ({ short: `Under ${mmss(s)}`, text: `Escape in under ${mmss(s)}`, test: (r) => r.time < s }),
+  shook: (n) => ({ short: n > 1 ? `Shake off ${n}` : 'Shake one off', text: n > 1 ? `Shake off ${n} chasing guards` : 'Shake off a chasing guard', test: (r) => r.shook >= n }),
+  case: { short: 'Case closed', text: 'Name the gem swapper', test: (r) => r.solved },
+  tricky: { short: 'On Tricky', text: 'Escape on Tricky', test: (r) => r.tricky },
+  stars: { short: '3 stars', text: 'Get all 3 stars (nobody caught, real gem first try)', test: (r) => r.stars === 3 },
+};
+const ids = (n, list) => list.map(([id, c]) => ({ ...c, id: `${n}.${id}` }));
+export const HEIST_CHALLENGES = {
+  1: ids(1, [['loot6', C.loot6], ['speed', C.speed(180)], ['shook', C.shook(1)]]),
+  2: ids(2, [['loot80', C.loot80], ['case', C.case], ['speed', C.speed(180)]]),
+  3: ids(3, [['loot6', C.loot6], ['tricky', C.tricky], ['stars', C.stars]]),
+  4: ids(4, [['shook2', C.shook(2)], ['speed', C.speed(180)], ['case', C.case]]),
+  5: ids(5, [['loot80', C.loot80], ['speed', C.speed(150)], ['stars', C.stars]]),
+};
+export const CH_TOTAL = Object.values(HEIST_CHALLENGES).reduce((s, l) => s + l.length, 0);
+
 // Score for the leaderboard (0-5000): stars, the case, and speed.
 export function heistScore(r) {
   const speed = Math.round(Math.max(0, Math.min(1, (600 - r.time) / 540)) * 1000);
@@ -172,3 +196,10 @@ export const MAX_SLOTS = 2;
 export const DUCK = { range: 9, hear: 13, time: 7 }; // throw distance, hearing radius, seconds it squeaks
 export const SMOKE = { r: 3.2, time: 6 };
 export function socksCut(level) { return level >= 2 ? 1.6 : level >= 1 ? 1.0 : 0; }
+
+// The player just above you on the board (the next one to beat).
+export function rivalAbove(entries, me) {
+  let best = null;
+  for (const e of entries || []) if (e && e.rank < me.rank && e.score > me.score && (!best || e.rank > best.rank)) best = e;
+  return best;
+}

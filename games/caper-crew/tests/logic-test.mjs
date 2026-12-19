@@ -9,7 +9,7 @@ import {
   DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, SPAWNS, GEM_SPOTS, findPath, free, sees, resetWorld, setDoor, setLasers, rng,
 } from '../src/world.js';
 import * as P from '../src/progress.js';
-import { LEVELS, SUSPECTS, liars, dayKey, dailySeed, dailyLevel, challengesFor, CHALLENGES, heistScore, MEDALS, medalFor, nextMedal } from '../src/levels.js';
+import { HEIST_CHALLENGES, CH_TOTAL, CH_REWARD, rivalAbove, LEVELS, SUSPECTS, liars, dayKey, dailySeed, dailyLevel, challengesFor, CHALLENGES, heistScore, MEDALS, medalFor, nextMedal } from '../src/levels.js';
 import { DASH, SPEED } from '../src/crew.js';
 import { S, GW, GH, ROOMS as ROOMS_ALL } from '../src/world.js';
 import { moveBody, R, LINKS, PROPS } from '../src/world.js';
@@ -774,6 +774,74 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const ga2 = new Heist({ seed: 9, difficulty: 'normal' }); ga2.cameraOn = false;
   ga2.grab((ga2.realGem + 1) % ga2.gems.length);
   check('gem alarm: a candy gem does not ring the long alarm (only the short alert)', !ga2.gemAlarm && ga2.alertT > 0);
+}
+
+// ---------------- Heist challenges, the ghost and the rival ----------------
+{
+  // Arrange: bot runs on every heist, careful and greedy, Easy and Tricky
+  const seen = new Set();
+  for (const L of LEVELS) for (const diff of ['easy', 'normal']) for (const greedy of [false, true]) for (let s = 1; s <= 8; s++) {
+    const h = new Heist({ seed: s * 7919 + L.n, level: L.n, difficulty: diff });
+    const think = bot(h, true, { greedy, gadgets: true });
+    // Act
+    for (let i = 0; i < 30 * 900 && h.phase === 'play'; i++) h.update(1 / 30, think());
+    if (!h.result) continue;
+    const r = { ...h.result, solved: true }; // the bot can always name the swapper (checked above)
+    for (const c of HEIST_CHALLENGES[L.n]) if (c.test(r)) seen.add(c.id);
+  }
+  // Assert
+  const missing = Object.values(HEIST_CHALLENGES).flat().filter((c) => !seen.has(c.id)).map((c) => c.id);
+  check('every heist challenge has been done by at least one bot run', missing.length === 0, missing.join(' '));
+  check('there are 3 challenges on each of the 5 heists (15 in all)', CH_TOTAL === 15 && LEVELS.every((L) => HEIST_CHALLENGES[L.n].length === 3));
+}
+{
+  // Arrange
+  const save = P.load(null);
+  const r = { level: 1, daily: false, lootFound: 6, loot: 90, time: 170, shook: 1, stars: 3, tricky: false, solved: false };
+  // Act
+  const first = P.claimChallenges(save, 1, r), again = P.claimChallenges(save, 1, r);
+  const daily = P.claimChallenges(save, 2, { ...r, level: 2, daily: true, solved: true });
+  // Assert
+  check('a challenge counts the first time it is done, and never twice', first.length === 3 && again.length === 0 && P.challengeCount(save) === 3);
+  check('the daily heist does not complete story heist challenges', daily.length === 0 && !save.heistCh[2]);
+  check('a challenge pays 40 coins and 30 XP', CH_REWARD.coins === 40 && CH_REWARD.xp === 30);
+}
+{
+  // Arrange: a save with 14 of 15 challenges
+  const save = P.load(null);
+  for (const [k, l] of Object.entries(HEIST_CHALLENGES)) save.heistCh[k] = l.map((c) => c.id);
+  save.heistCh[5].pop();
+  const before = P.goldSuit(save);
+  // Act
+  P.claimChallenges(save, 5, { level: 5, daily: false, loot: 0, time: 900, tricky: false, stars: 3 });
+  // Assert
+  check('the Gold suit unlocks only when all 15 challenges are done', !before && P.goldSuit(save));
+}
+{
+  // Arrange
+  const save = P.load(null);
+  const run = (t) => ({ t, gem: t / 2, p: [10, 20, 30, 40, 50, 60] });
+  // Act
+  const k1 = P.keepGhost(save, 2, run(150)), k2 = P.keepGhost(save, 2, run(170)), k3 = P.keepGhost(save, 2, run(140));
+  // Assert
+  check('the ghost keeps your fastest escape only', k1 && !k2 && k3 && save.ghosts[2].t === 140);
+  check('a broken ghost is refused (odd length, not numbers, no time)', !P.cleanGhost({ t: 100, p: [1, 2, 3] }) && !P.cleanGhost({ t: 100, p: [1, 'x', 3, 4] }) && !P.cleanGhost({ p: [1, 2, 3, 4] }));
+  const a = P.ghostAt({ t: 1, p: [0, 0, 10, 0] }, P.GHOST_DT / 2), end = P.ghostAt({ t: 1, p: [0, 0, 10, 0] }, 5);
+  check('the ghost moves smoothly between points and stops at the end', Math.abs(a.x - 0.5) < 1e-9 && a.z === 0 && a.moving && end.done);
+  // a save with junk challenges and ghosts is cleaned
+  const mem = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
+  mem.setItem('capercrew.save.v1', JSON.stringify({ xp: 5, heistCh: { 1: ['1.loot6', 'fake', '1.loot6'], 9: ['x'] }, ghosts: { 1: { t: 99, p: [1, 2, 3, 4] }, 3: { t: -1, p: [1, 2] } } }));
+  const cl = P.load(mem);
+  check('a damaged save keeps only real challenges and good ghosts', JSON.stringify(cl.heistCh) === '{"1":["1.loot6"]}' && Object.keys(cl.ghosts).join() === '1');
+}
+{
+  // Arrange: the board around you
+  const me = { rank: 7, score: 2500 };
+  const around = [{ rank: 5, score: 2900, name: 'A' }, { rank: 6, score: 2700, name: 'B' }, { rank: 7, score: 2500, name: 'me' }, { rank: 8, score: 2400, name: 'C' }];
+  // Act
+  const rv = rivalAbove(around, me), none = rivalAbove([{ rank: 1, score: 2500 }], { rank: 1, score: 2500 });
+  // Assert
+  check('the next rival is the player just above you', rv && rv.name === 'B' && !none);
 }
 
 console.log(`${pass} passed, ${fail} failed`);

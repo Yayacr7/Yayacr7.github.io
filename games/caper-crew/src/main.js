@@ -7,7 +7,7 @@ import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SP
 // cutscene camera spots were placed on the first (smaller) layout
 const W3 = (a) => [a[0] * S, a[1] > 20 ? a[1] * S : a[1], a[2] * S]; // high overview shots also rise
 import { SUSPECT_VOICES } from './levels.js';
-import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, heistScore, medalFor, nextMedal, GADGETS, MAX_SLOTS, LOOT_NAMES } from './levels.js';
+import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, rivalAbove, HEIST_CHALLENGES, CH_TOTAL, CH_REWARD, heistScore, medalFor, nextMedal, GADGETS, MAX_SLOTS, LOOT_NAMES } from './levels.js';
 import { View } from './view.js';
 import { Sound } from './audio.js';
 import { openMinigame } from './minigames.js';
@@ -18,7 +18,8 @@ const sound = new Sound();
 const save = P.load();
 const mql = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 const reduced = () => (save.settings.reduced ?? (mql ? mql.matches : false));
-if (!P.unlockedAt(P.levelFromXp(save.xp).level).colors.includes(save.color)) save.color = 'red';
+const colorOpen = (id) => P.unlockedAt(P.levelFromXp(save.xp).level).colors.includes(id) || (id === 'gold' && P.goldSuit(save));
+if (!colorOpen(save.color)) save.color = 'red';
 
 const app = { mode: 'loading', h: null, paused: false, hostPaused: false, cut: null, over: null, busy: false };
 
@@ -100,13 +101,14 @@ function renderStyle() {
   for (const c of COLORS) {
     const b = document.createElement('button');
     b.type = 'button';
-    const open = un.colors.includes(c.id);
+    const open = colorOpen(c.id);
+    const lockTxt = c.id === 'gold' ? `${P.challengeCount(save)}/${CH_TOTAL}` : `Lv ${P.unlockLevel('colors', c.id)}`;
     b.className = 'sw' + (open ? '' : ' locked') + (save.color === c.id ? ' sel' : '');
     b.style.setProperty('--c', '#' + c.hex.toString(16).padStart(6, '0'));
-    b.setAttribute('aria-label', `${c.name}${open ? '' : ', unlocks at level ' + P.unlockLevel('colors', c.id)}`);
+    b.setAttribute('aria-label', `${c.name}${open ? '' : c.id === 'gold' ? `, unlocks when all ${CH_TOTAL} heist challenges are done` : ', unlocks at level ' + P.unlockLevel('colors', c.id)}`);
     b.setAttribute('aria-pressed', save.color === c.id);
-    if (!open) b.innerHTML = `<span class="lock">Lv ${P.unlockLevel('colors', c.id)}</span>`;
-    b.onclick = () => { if (!open) { toast(`Reach level ${P.unlockLevel('colors', c.id)} to unlock ${c.name}.`); return; } save.color = c.id; P.save(save); sound.play('click'); renderStyle(); };
+    if (!open) b.innerHTML = `<span class="lock">${lockTxt}</span>`;
+    b.onclick = () => { if (!open) { toast(c.id === 'gold' ? `Finish all ${CH_TOTAL} heist challenges to unlock the Gold suit (${P.challengeCount(save)} done).` : `Reach level ${P.unlockLevel('colors', c.id)} to unlock ${c.name}.`); return; } save.color = c.id; P.save(save); sound.play('click'); renderStyle(); };
     cBox.append(b);
   }
   const hBox = $('sw-hats'); hBox.innerHTML = '';
@@ -128,6 +130,7 @@ function toTitle() {
   view.cut = null;
   view.camMode = 'orbit';
   view.setCrew([]);
+  view.setGhost(false);
   view.setGuards([]);
   view.setHeist(null);
   document.body.classList.remove('cinema');
@@ -158,7 +161,14 @@ function renderPlay() {
     b.innerHTML = `<span class="num">${L.n}</span><span><b></b><small></small></span><span class="stars">${open ? `<i class="duckct" title="Golden ducks found">Ducks ${ducks}/3</i>` : ''}${open ? '★'.repeat(st) + '☆'.repeat(3 - st) : 'Locked'}${best != null ? `<em class="medal ${med ? med.id : 'none'}">${med ? med.name : 'Best'} · ${best}</em>` : ''}</span>`;
     b.querySelector('b').textContent = L.name;
     b.querySelector('small').textContent = open ? L.trick : `Finish heist ${L.n - 1} to open this one.`;
-    b.setAttribute('aria-label', `Heist ${L.n}: ${L.name}. ${open ? st + ' of 3 stars.' : 'Locked.'}${best != null ? ` Best score ${best}${med ? ', ' + med.name + ' medal' : ''}.` : ''}`);
+    if (open) {
+      const done = save.heistCh[L.n] || [], row = document.createElement('span');
+      row.className = 'chips';
+      for (const c of HEIST_CHALLENGES[L.n]) { const ch = document.createElement('i'); const ok = done.includes(c.id); ch.className = 'chip' + (ok ? ' ok' : ''); ch.textContent = (ok ? '✓ ' : '') + c.short; ch.title = c.text; row.append(ch); }
+      b.querySelector('small').after(row);
+      if (save.ghosts[L.n]) { const gt = Math.round(save.ghosts[L.n].t), gc = document.createElement('i'); gc.className = 'chip ghost'; gc.title = 'Your fastest escape. Its ghost races you.'; gc.textContent = `Fastest ${Math.floor(gt / 60)}:${String(gt % 60).padStart(2, '0')}`; row.append(gc); }
+    }
+    b.setAttribute('aria-label', `Heist ${L.n}: ${L.name}. ${open ? st + ' of 3 stars. Challenges ' + (save.heistCh[L.n] || []).length + ' of 3.' : 'Locked.'}${best != null ? ` Best score ${best}${med ? ', ' + med.name + ' medal' : ''}.` : ''}`);
     b.onclick = () => { sound.unlock(); sound.play('click'); startHeist(diff, L.n, false); };
     list.append(b);
   }
@@ -506,6 +516,9 @@ function beginPlay() {
   minimapStatic = null;
   coachEnd();
   const h0 = app.h; coach.sx = h0.player.x; coach.sz = h0.player.z;
+  app.ghostRec = { p: [], next: 0, gem: null };
+  app.ghost = !h0.daily && save.settings.ghost !== false ? save.ghosts[h0.level.n] || null : null;
+  view.setGhost(!!app.ghost);
   if (!h0.daily) { const b = (save.heistBest || {})[h0.level.n], nx = nextMedal(b != null ? b : 0); if (nx) banner(b != null ? `Your best ${b}. Beat it: ${nx.name} at ${nx.at}!` : 'Escape with the real gem! Gold medal at 4000.'); }
   if (coachShow('move', touchy() ? '<b>Drag on the left side</b> of the screen to walk.' : '<b>Walk with WASD</b> or the arrow keys.', 12)) return;
   toast(`Follow the glowing arrows on the floor. ${document.body.classList.contains('touch') ? 'Tap' : 'Press E or tap'} the big button when it shows.`, 'gold', 4);
@@ -650,8 +663,22 @@ function showOver(res) {
   const firstBeat = res.level === 5 && !save.beat;
   save.campaign[res.level] = Math.max(save.campaign[res.level] || 0, res.stars);
   if (firstBeat) save.beat = true;
-  save.coins = (save.coins || 0) + (res.coins || 0);
-  app.lastCoins = res.coins || 0;
+  // heist challenges: each pays once, ever; all 15 unlock the Gold suit
+  const goldBefore = P.goldSuit(save);
+  const newCh = P.claimChallenges(save, res.level, res);
+  for (const c of newCh) { lines.push([`Challenge: ${c.text}`, CH_REWARD.xp]); total += CH_REWARD.xp; }
+  const chCoins = newCh.length * CH_REWARD.coins;
+  app.chNote = newCh.length ? `Challenge${newCh.length > 1 ? 's' : ''} done: ${newCh.map((c) => c.short).join(', ')} (+${chCoins} coins).` + (!goldBefore && P.goldSuit(save) ? ` ALL ${CH_TOTAL} CHALLENGES! The Gold suit is yours (Style).` : '') : '';
+  // the ghost: keep this run if it is your fastest escape on this heist
+  view.setGhost(false);
+  const oldGhost = res.daily ? null : save.ghosts[res.level];
+  const run = app.ghostRec ? { t: res.time, gem: app.ghostRec.gem, p: app.ghostRec.p } : null;
+  app.ghostNote = !res.daily && run && P.keepGhost(save, res.level, run)
+    ? (oldGhost ? `New fastest run, ${(oldGhost.t - res.time).toFixed(1)} s quicker! Your ghost will race you next time.` : 'Your ghost will race you on this heist next time.')
+    : oldGhost ? `${(res.time - oldGhost.t).toFixed(1)} s slower than your fastest run.` : '';
+  app.ghostRec = null;
+  save.coins = (save.coins || 0) + (res.coins || 0) + chCoins;
+  app.lastCoins = (res.coins || 0) + chCoins;
   const score = heistScore(res);
   save.bestScore = Math.max(save.bestScore || 0, score);
   // medals: a best score for each story heist
@@ -678,7 +705,10 @@ function showOver(res) {
   notes.push(res.wrongGrabs ? `${res.wrongGrabs} candy gem${res.wrongGrabs > 1 ? 's' : ''} grabbed by mistake` : 'Real gem on the first try');
   notes.push(res.caught ? `${res.caught} catch${res.caught > 1 ? 'es' : ''} by guards or the camera` : 'nobody got caught');
   $('over-text').textContent = `${res.daily ? 'Daily heist' : 'Heist ' + res.level}: ${h.level.name}. Time ${m}:${sec}. ${notes.join(', ')}.${newBest ? ' New best!' : ''}${app.streakNote || ''}`;
-  $('over-coins').textContent = `Coins: +${res.coins || 0} (loot ${res.loot || 0} from ${res.lootFound || 0} of ${h.loot.length} pieces, plus ${res.stars * 10} for your stars${res.shook ? `, plus ${Math.min(res.shook, 3) * 10} for shaking off ${res.shook === 1 ? 'a chase' : res.shook + ' chases'}` : ''}). You have ${save.coins}. Spend them in the Crew Shop.`;
+  const chList = res.daily ? [] : HEIST_CHALLENGES[res.level] || [];
+  const chDone = save.heistCh[res.level] || [];
+  $('over-ch').innerHTML = chList.length ? `<b>Heist challenges ${chDone.length}/3</b> · all heists ${P.challengeCount(save)}/${CH_TOTAL}` + chList.map((c) => `<span class="chip${chDone.includes(c.id) ? ' ok' : ''}${newCh.includes(c) ? ' new' : ''}">${chDone.includes(c.id) ? '✓ ' : ''}${c.text}</span>`).join('') + (app.chNote ? `<p class="ch-note">${app.chNote}</p>` : '') + (app.ghostNote ? `<p class="muted small">${app.ghostNote}</p>` : '') : '';
+  $('over-coins').textContent = `Coins: +${(res.coins || 0) + chCoins} (loot ${res.loot || 0} from ${res.lootFound || 0} of ${h.loot.length} pieces, plus ${res.stars * 10} for your stars${res.shook ? `, plus ${Math.min(res.shook, 3) * 10} for shaking off ${res.shook === 1 ? 'a chase' : res.shook + ' chases'}` : ''}${chCoins ? `, plus ${chCoins} for challenges` : ''}). You have ${save.coins}. Spend them in the Crew Shop.`;
   $('over-case').textContent = h.accused < 0 ? 'Case: you did not name the swapper.' : res.solved ? 'Case: closed! You named the gem swapper.' : 'Case: wrong person named this time.';
   const nextOpen = res.level < 5 && !res.daily;
   $('btn-again').textContent = nextOpen ? `Next heist (${res.level + 1})` : 'Play again';
@@ -729,7 +759,9 @@ async function showBoard(score) {
     for (const r of rows) { const li = document.createElement('li'); li.textContent = `${r.name || r.displayName || 'Player'}: ${r.score}`; ol.append(li); }
     box.innerHTML = mine + '<b>Top crews</b>';
     box.append(ol);
-    try { const me = await b.me(); const r = me && me.ok && me.value; if (r && r.rank) { const p = document.createElement('p'); p.className = 'rank-line'; p.innerHTML = `You are <b>#${r.rank}</b> in the world with ${r.score}. ${r.rank > 1 ? 'Play again to climb!' : 'Top crew!'}`; box.append(p); } } catch {}
+    try { const me = await b.me(); const r = me && me.ok && me.value; if (r && r.rank) { const p = document.createElement('p'); p.className = 'rank-line'; p.innerHTML = `You are <b>#${r.rank}</b> in the world with ${r.score}. ${r.rank > 1 ? 'Play again to climb!' : 'Top crew!'}`; box.append(p);
+      if (r.rank > 1) { const ar = await b.around().catch(() => null); const rv = rivalAbove(ar && ar.ok ? (ar.value.entries || ar.value || []) : [], r); if (rv) { const q = document.createElement('p'); q.className = 'rival-line'; q.innerHTML = `Next rival: <b></b> (#${rv.rank}) with ${rv.score}. Beat them by <b>${rv.score - r.score + 1}</b> points!`; q.querySelector('b').textContent = rv.name || rv.displayName || 'a crew'; box.append(q); } }
+    } } catch {}
   } catch { box.innerHTML = mine + '<p class="muted small">The leaderboard could not load just now.</p>'; }
 }
 
@@ -795,6 +827,8 @@ function handleEvents() {
         app.slowT = reduced() ? 0 : 0.7;
         setTimeout(() => sound.play('cheer'), 350);
         toast('The REAL gem! Now run to the van!', 'gold', 3.5);
+        if (app.ghostRec) app.ghostRec.gem = h.t;
+        if (app.ghost && app.ghost.gem) { const d = h.t - app.ghost.gem; banner(d < 0 ? `${Math.abs(d).toFixed(1)} s AHEAD of your best run!` : `${d.toFixed(1)} s behind your best run. Hurry!`); }
         markCrew();
         break;
       }
@@ -1168,11 +1202,13 @@ function openSettings(from) {
   $('set-gfx').value = save.settings.gfx;
   $('set-reduced').checked = reduced();
   $('set-music').checked = save.settings.music !== false;
+  $('set-ghost').checked = save.settings.ghost !== false;
   $('set-fps').checked = !!save.settings.fps;
   show('settings');
 }
 $('set-vol').oninput = (e) => { save.settings.volume = +e.target.value; sound.setVolume(save.settings.volume); P.save(save); };
 $('set-gfx').onchange = (e) => { save.settings.gfx = e.target.value; applyGfx(); P.save(save); };
+$('set-ghost').onchange = (e) => { save.settings.ghost = e.target.checked; P.save(save); };
 $('set-music').onchange = (e) => { save.settings.music = e.target.checked; sound.setMusic(save.settings.music); P.save(save); };
 $('set-reduced').onchange = (e) => { save.settings.reduced = e.target.checked; view.reducedMotion = reduced(); P.save(save); };
 $('set-fps').onchange = (e) => { save.settings.fps = e.target.checked; $('fps').hidden = !e.target.checked; P.save(save); };
@@ -1256,6 +1292,9 @@ function tick(dt, raw) {
     // the real-gem moment plays in slow motion for a blink
     if (app.slowT > 0) { app.slowT -= dt; left *= 0.35; }
     while (left > 1e-6 && h.phase === 'play') { const s = Math.min(1 / 30, left); h.update(s, inp); left -= s; }
+    const gr = app.ghostRec;
+    if (gr) while (gr.next <= h.t && gr.p.length < 7200) { gr.p.push(Math.round(h.player.x * 10), Math.round(h.player.z * 10)); gr.next += P.GHOST_DT; }
+    if (app.ghost) view.ghostPose(P.ghostAt(app.ghost, h.t), dt);
     handleEvents();
     if (app.mode === 'play') { updateHud(dt); updateDash(); coachTick(dt); }
   }
@@ -1324,6 +1363,9 @@ window.__capercrew = {
   testNet() { const h = app.h; if (!h) return; const a = h.player; h.catchKid(a, 'guard'); const me = h.player; const spot = [[1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].find(([dx, dz]) => freeAt(a.x + dx, a.z + dz)) || [0, 0]; me.x = a.x + spot[0]; me.z = a.z + spot[1]; const g = h.guards[0]; g.x = me.x + 4; g.z = me.z; g.state = 'notice'; g.target = me.id; g.noticeT = 30; view.camSnap = true; },
   // test helper: triangles drawn per kind of thing (to find what to make cheaper)
   testTris() { const out = {}; view.scene.traverse((o) => { if (!o.isMesh || !o.visible || !o.geometry) return; let p = o, vis = true; while (p) { if (!p.visible) vis = false; p = p.parent; } if (!vis) return; const g = o.geometry; const t = (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); const k = (o.name || o.parent?.name || g.type) + (o.isInstancedMesh ? ' (inst)' : '') + (t > 3000 ? ' #' + o.id + ' mat:' + (o.material.name || o.material.type) + ' col:' + (o.material.color ? o.material.color.getHexString() : '') + ' vc:' + !!g.attributes.color : ''); out[k] = (out[k] || 0) + t; }); return Object.entries(out).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => k + ' ' + Math.round(v)); },
+  // test helper: finish the heist now (all loot taken, quick), for the results screen
+  testWin() { const h = app.h; if (!h || h.phase !== 'play') return; h.loot.forEach((l) => { l.gone = true; }); h.t = Math.min(h.t, 170); h.end(); handleEvents(); },
+  get ghostOn() { return !!(view.ghost && view.ghost.group.visible); },
   testClues(n = 2) { const h = app.h; if (!h) return; for (let i = 0; i < n; i++) h.readClue(i); },
   testPlace(x, z, yaw = 0) { const h = app.h; if (!h) return; h.chars.forEach((c, i) => { c.x = x + (i - 1) * 0.9; c.z = z + (i === 1 ? 0 : 0.6); c.vx = c.vz = 0; }); view.yaw = yaw; view.camSnap = true; },
   testChase() { const h = app.h; if (!h) return; const g = h.guards[0]; g.state = 'chase'; g.target = h.active; g.chaseT = 0; g.lostT = 0; g.cool = 0; g.path = null; },

@@ -1083,6 +1083,37 @@ export class View {
     return { group, mesh, outline, tag, bones: { root, armL, armR, legL, legR, head, eyes }, phase: Math.random() * 6, heading: c.heading, blink: 2 + Math.random() * 3, wave: 0, mood: 0 };
   }
 
+  // The ghost of your fastest run on this heist: a see-through blue kid that
+  // replays where you walked. Pure picture: guards and rules never see it.
+  setGhost(on) {
+    if (on && !this.ghost) {
+      const v = this.makeChar({ name: 'Your best', color: 0x7fd4ff, skin: 0xffd9b8, hat: 'beanie', x: 0, z: 0, heading: 0 });
+      v.mesh.material = new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.55, depthWrite: false });
+      v.mesh.castShadow = false;
+      v.outline.visible = false;
+      v.group.renderOrder = 5;
+      this.ghost = v;
+    }
+    if (this.ghost) this.ghost.group.visible = !!on;
+  }
+  ghostPose(p, dt) {
+    const v = this.ghost;
+    if (!v) return;
+    v.group.visible = !p.done;
+    if (p.done) return;
+    v.group.position.set(p.x, 0, p.z);
+    if (p.moving) {
+      let d = p.heading - v.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
+      v.heading += d * Math.min(1, dt * 12);
+      v.phase += dt * 11;
+    }
+    v.group.rotation.y = v.heading;
+    const sn = Math.sin(v.phase), w = p.moving ? 1 : 0, b = v.bones;
+    b.legL.rotation.x = sn * 0.75 * w; b.legR.rotation.x = -sn * 0.75 * w;
+    b.armL.rotation.set(-sn * 0.8 * w, 0, 0.12); b.armR.rotation.set(sn * 0.8 * w, 0, -0.12);
+    b.root.position.y = w * Math.abs(Math.sin(v.phase)) * 0.06;
+  }
+
   setGuards(guards) {
     for (const g of this.guards) this.scene.remove(g.group);
     this.guards = guards.map(() => {

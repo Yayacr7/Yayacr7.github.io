@@ -1,7 +1,7 @@
 // Caper Crew progression: XP, levels, unlocks and badges. Saved on this
 // device only (localStorage), versioned, and safe if storage is blocked.
 
-import { GADGETS, MAX_SLOTS } from './levels.js';
+import { GADGETS, MAX_SLOTS, HEIST_CHALLENGES, CH_TOTAL } from './levels.js';
 
 // ---------------- The Crew Shop ----------------
 // What the next step for a gadget costs: buy (level 0 -> 1) or upgrade (1 -> 2).
@@ -83,7 +83,7 @@ export function roundXp(h) {
 }
 
 const KEY = 'capercrew.save.v1';
-const DEFAULT = { v: 1, coins: 0, gear: {}, loadout: [], xp: 0, wins: 0, plays: 0, escapes: 0, best: null, campaign: {}, heistBest: {}, beat: false, solved: 0, bestScore: 0, daily: { key: '', done: [], played: false }, streak: { last: '', n: 0, best: 0, badges: [] }, goldDucks: {}, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy', music: true } };
+const DEFAULT = { v: 1, coins: 0, gear: {}, loadout: [], xp: 0, wins: 0, plays: 0, escapes: 0, best: null, campaign: {}, heistBest: {}, beat: false, solved: 0, bestScore: 0, daily: { key: '', done: [], played: false }, streak: { last: '', n: 0, best: 0, badges: [] }, goldDucks: {}, heistCh: {}, ghosts: {}, color: 'orange', hat: 'beanie', skin: null, seenIntro: false, settings: { volume: 0.7, gfx: 'auto', reduced: null, fps: false, difficulty: 'easy', music: true } };
 
 export function load(storage = safeStorage()) {
   try {
@@ -100,6 +100,12 @@ export function load(storage = safeStorage()) {
     if (!out.streak || typeof out.streak !== 'object' || !Array.isArray(out.streak.badges)) out.streak = clone(DEFAULT.streak);
     out.streak.n = Math.max(0, Math.floor(out.streak.n) || 0);
     if (!out.goldDucks || typeof out.goldDucks !== 'object') out.goldDucks = {};
+    const ch = {};
+    if (out.heistCh && typeof out.heistCh === 'object') for (const [k, v] of Object.entries(out.heistCh)) if (HEIST_CHALLENGES[k] && Array.isArray(v)) ch[k] = [...new Set(v.filter((id) => HEIST_CHALLENGES[k].some((c) => c.id === id)))];
+    out.heistCh = ch;
+    const gh = {};
+    if (out.ghosts && typeof out.ghosts === 'object') for (const [k, v] of Object.entries(out.ghosts)) { const g = cleanGhost(v); if (HEIST_CHALLENGES[k] && g) gh[k] = g; }
+    out.ghosts = gh;
     out.coins = Number.isFinite(out.coins) ? Math.max(0, Math.min(1e6, Math.floor(out.coins))) : 0;
     const gear = {};
     if (out.gear && typeof out.gear === 'object') for (const g of GADGETS) { const lv = Math.floor(out.gear[g.id]); if (lv >= 1) gear[g.id] = Math.min(2, lv); }
@@ -113,3 +119,42 @@ export function save(data, storage = safeStorage()) {
 }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function safeStorage() { try { return window.localStorage; } catch { return null; } }
+
+// ---------------- Heist challenges ----------------
+export function challengeCount(save) { return Object.values(save.heistCh || {}).reduce((s, l) => s + l.length, 0); }
+export function goldSuit(save) { return challengeCount(save) >= CH_TOTAL; }
+// Mark the challenges this run completed (each counts once, ever). Returns the new ones.
+export function claimChallenges(save, level, res) {
+  const list = HEIST_CHALLENGES[level];
+  if (!list || res.daily) return [];
+  const have = (save.heistCh[level] = save.heistCh[level] || []);
+  const got = list.filter((c) => !have.includes(c.id) && c.test(res));
+  for (const c of got) have.push(c.id);
+  return got;
+}
+
+// ---------------- Ghost of your fastest run ----------------
+// A ghost is { t: escape time, gem: when the real gem was grabbed (or null),
+// p: [x0*10, z0*10, x1*10, z1*10, ...] one point every GHOST_DT seconds }.
+export const GHOST_DT = 0.25;
+const GHOST_MAX = 2 * Math.ceil(900 / GHOST_DT);
+export function cleanGhost(g) {
+  if (!g || typeof g !== 'object' || !Array.isArray(g.p) || !(g.t > 0 && g.t < 900)) return null;
+  if (g.p.length < 4 || g.p.length > GHOST_MAX || g.p.length % 2 || !g.p.every((v) => Number.isInteger(v) && Math.abs(v) < 10000)) return null;
+  return { t: +g.t, gem: g.gem > 0 && g.gem < g.t ? +g.gem : null, p: g.p };
+}
+// Keep the run as the ghost if it is the first or the fastest escape on this heist.
+export function keepGhost(save, level, run) {
+  if (!HEIST_CHALLENGES[level] || !run) return false;
+  const g = cleanGhost(run); if (!g) return false;
+  const old = save.ghosts[level];
+  if (old && old.t <= g.t) return false;
+  save.ghosts[level] = g;
+  return true;
+}
+// Where the ghost is at time t (straight line between samples).
+export function ghostAt(g, t) {
+  const n = g.p.length / 2, f = Math.max(0, t / GHOST_DT), i = Math.min(n - 1, Math.floor(f)), j = Math.min(n - 1, i + 1), k = Math.min(1, f - i);
+  const x0 = g.p[i * 2] / 10, z0 = g.p[i * 2 + 1] / 10, x1 = g.p[j * 2] / 10, z1 = g.p[j * 2 + 1] / 10;
+  return { x: x0 + (x1 - x0) * k, z: z0 + (z1 - z0) * k, moving: Math.hypot(x1 - x0, z1 - z0) > 0.05, heading: Math.atan2(x1 - x0, z1 - z0), done: f >= n - 1 };
+}

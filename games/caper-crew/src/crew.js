@@ -42,6 +42,7 @@ export const COLORS = [
   { id: 'orange', name: 'Orange', hex: 0xff8a2a },
   { id: 'purple', name: 'Purple', hex: 0x9b6bff },
   { id: 'cyan', name: 'Cyan', hex: 0x2fd8e0 },
+  { id: 'gold', name: 'Gold', hex: 0xe8b923 }, // all 15 heist challenges
 ];
 export const HATS = ['beanie', 'cap', 'cat', 'headphones', 'tophat', 'propeller'];
 export const HAT_NAMES = { beanie: 'Beanie', cap: 'Cap', cat: 'Cat ears', headphones: 'Headphones', tophat: 'Top hat', propeller: 'Propeller' };
