@@ -221,7 +221,7 @@ async function solveMinigame(page) {
   // looks: a locked colour refuses, an open one is chosen and saved
   await page.click('#btn-style');
   const locked = await page.$$('#sw-colors .sw.locked');
-  check('some colours start locked', locked.length === 4);
+  check('some colours start locked (4 by level, plus the Gold suit for all 15 challenges)', locked.length === 5);
   await locked[0].click();
   check('locked colour shows how to unlock it', (await page.textContent('#toast')).includes('Reach level'));
   await page.click('#sw-colors .sw:nth-child(1)'); // red (so Byte can be blue)
