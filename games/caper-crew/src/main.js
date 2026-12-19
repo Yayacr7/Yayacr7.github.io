@@ -341,6 +341,7 @@ function startHeist(diff, level = 1, daily = false, ranked = null) {
   buildCrewBar();
   buildGearBar();
   renderGoal();
+  aimAlongPath();
   setFollowButton();
   track('heist_start', { difficulty: diff, level });
   playIntro(!save.seenIntro2);
@@ -1041,6 +1042,28 @@ function updateHud(dt) {
   }
   mapT -= dt;
   if (mapT <= 0) { mapT = 0.1; drawMinimap(); }
+}
+
+// Point the camera down the walkable path to the first goal, so a new player
+// who presses W walks along the glowing arrows (they used to face a wall).
+function aimAlongPath() {
+  const h = app.h, p = h && h.player, marks = (app.goal && app.goal.marks) || [];
+  let best = null, bestLen = Infinity;
+  for (const m of marks) {
+    const path = findPath(p.x, p.z, m.x, m.z);
+    if (!path || !path.length) continue;
+    let len = 0, prev = p;
+    for (const q of path) { len += Math.hypot(q.x - prev.x, q.z - prev.z); prev = q; }
+    if (len < bestLen) { bestLen = len; best = path; }
+  }
+  if (!best) return;
+  // a point about 4 m along the path
+  let walked = 0, prev = { x: p.x, z: p.z }, aim = best[best.length - 1];
+  for (const q of best) { walked += Math.hypot(q.x - prev.x, q.z - prev.z); prev = q; if (walked >= 4) { aim = q; break; } }
+  const dx = aim.x - p.x, dz = aim.z - p.z;
+  if (Math.hypot(dx, dz) < 0.5) return;
+  view.yaw = Math.atan2(-dx, -dz);
+  view.camSnap = true;
 }
 
 // ---------------- The arrow trail ----------------
