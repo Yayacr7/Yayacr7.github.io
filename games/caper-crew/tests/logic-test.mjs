@@ -371,9 +371,10 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   }
   {
     const h = new Heist({ seed: 41, difficulty: 'normal' });
-    for (const k of h.guards) { k.x = 70; k.z = 55; k.cool = 99; }
-    const a = h.chars[1]; a.x = 30; a.z = 45;
-    h.player.x = 60; h.player.z = 45; // far away
+    const f = S / 1.5; // fixture spots were picked on the 1.5x map
+    for (const k of h.guards) { k.x = 70 * f; k.z = 55 * f; k.cool = 99; }
+    const a = h.chars[1]; a.x = 30 * f; a.z = 45 * f;
+    h.player.x = 60 * f; h.player.z = 45 * f; // far away
     h.catchKid(a, 'guard');
     for (let i = 0; i < 30 * (NAB.time + 0.5); i++) h.update(1 / 30);
     check('nobody comes in time: the netted kid is sent back to the van', !(a.nabbed > 0) && a.x === SPAWNS[a.id].x && h.takeEvents().some((e) => e.type === 'sent'));
@@ -618,7 +619,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 }
 
 { // bigger map (players asked for more room): halls and doors are wider than a 3-kid crew
-  check('map: the museum is 1.5x the first layout', S === 1.5 && GW === 78 && GH === 60);
+  check('map: the museum is 1.75x the first layout (classmates asked for more room twice)', S === 1.75 && GW === 91 && GH === 70);
   check('map: the main hall is at least 4 m wide', LINKS[0].h >= 4);
   check('map: every door is at least 3 m wide', DOORS.every((d) => Math.max(d.w, d.h) >= 3));
   check('map: every room is at least 14 m across', ROOMS_ALL.every((r) => Math.min(r.w, r.h) >= 10 && Math.max(r.w, r.h) >= 14));

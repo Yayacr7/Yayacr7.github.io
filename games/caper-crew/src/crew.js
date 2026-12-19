@@ -56,7 +56,7 @@ export const CREW = [
 ];
 
 // the museum is 1.5x bigger than the first layout, so everyone moves a bit faster
-export const SPEED = 6.2;
+export const SPEED = 6.6;
 const FOLLOW_SPEED = 5.7;
 const MINI_SPEED = 6.6;
 const ACCEL = 48; // m/s each second: full speed in about 0.1 s
@@ -534,7 +534,7 @@ export class Heist {
           if (g.repath <= 0 || !g.path) { g.repath = 0.4; g.path = hid ? findPath(g.x, g.z, g.seenX, g.seenZ) : findPath(g.x, g.z, c.x, c.z); g.pi = 0; }
           // a guard inside the cloud coughs and gropes about at half speed
           const cough = this.smokes.some((m) => Math.hypot(g.x - m.x, g.z - m.z) < m.r) ? 0.5 : 1;
-          this.followPath(g, dt, (this.easy ? 4.0 : 4.9) * fast * cough); // slower than a kid (6.2), so you can get away
+          this.followPath(g, dt, (this.easy ? 4.25 : 5.2) * fast * cough); // slower than a kid (6.6), so you can get away
           if (d < 0.85 && !hid) { this.catchKid(c, 'guard'); g.state = 'return'; g.path = null; g.cool = 3; }
         }
       }

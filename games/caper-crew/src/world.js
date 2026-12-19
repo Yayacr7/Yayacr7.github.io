@@ -4,7 +4,7 @@
 // The museum was first laid out on a 52 x 40 grid; S scales that layout up
 // (players asked for more room to move). Rooms, halls and doors grow; furniture
 // keeps its size and moves with its room; spots next to things keep their offset.
-export const S = 1.5;
+export const S = 1.75;
 const sc = (v) => Math.round(v * S);
 const rect = (r) => ({ ...r, x: sc(r.x), z: sc(r.z), w: sc(r.x + r.w) - sc(r.x), h: sc(r.z + r.h) - sc(r.z) });
 const prop = (p) => ({ ...p, x: Math.round((p.x + p.w / 2) * S - p.w / 2), z: Math.round((p.z + p.h / 2) * S - p.h / 2) });
