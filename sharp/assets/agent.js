@@ -182,7 +182,14 @@ function submit(){
   var timer = setTimeout(function(){ if(ctrl) ctrl.abort(); }, 70000);
   var body = { page: page, messages: chat.map(function(m){ return { role: m.role, text: m.text }; }) };
   var hd = { 'content-type': 'application/json' }, tk = token(); if(tk) hd.authorization = 'Bearer ' + tk; if(window.SharpDevice) hd['x-sharp-device'] = window.SharpDevice; var wh = ''; try{ wh = localStorage.getItem('sharp-who') || ''; }catch(e){} if(wh === 'teen' || wh === 'adult') hd['x-sharp-who'] = wh;
-  fetch((window.SharpAPI || base) + 'api/agent', { method: 'POST', headers: hd, body: JSON.stringify(body), signal: ctrl ? ctrl.signal : undefined, credentials: 'same-origin' })
+  // 409 = someone else just asked the very same question (a whole class can tap one starter question together): wait, then get that
+  // answer from the cache instead of showing an error. Stops with the 70-second timer above.
+  function ask(){
+    return fetch((window.SharpAPI || base) + 'api/agent', { method: 'POST', headers: hd, body: JSON.stringify(body), signal: ctrl ? ctrl.signal : undefined, credentials: 'same-origin' })
+      .then(function(r){ return r.status === 409 && ++tries < 15 ? new Promise(function(ok){ setTimeout(ok, 3500 + Math.random() * 1500); }).then(ask) : r; });
+  }
+  var tries = 0;
+  ask()
     .then(function(r){ return r.json().catch(function(){ return { ok: false, message: 'Something went wrong. Please try again.' }; }); })
     .then(function(d){
       if(!d || !d.ok || typeof d.reply !== 'string'){
