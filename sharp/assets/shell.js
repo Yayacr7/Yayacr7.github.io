@@ -64,7 +64,10 @@ if(window.fetch) status(base).then(function(on){
 });
 ready(function(){ var v = document.createElement('script'); v.src = base + 'assets/voice.js'; v.defer = true; document.body.appendChild(v); });
 if('serviceWorker' in navigator && window.isSecureContext){
-  window.addEventListener('load', function(){ navigator.serviceWorker.register(base + 'sw.js').catch(function(){}); });
+  window.addEventListener('load', function(){ navigator.serviceWorker.register(base + 'sw.js', { updateViaCache: 'none' }).then(function(reg){
+    // Left open for days (or on the home screen): look for a newer version when it's opened again.
+    document.addEventListener('visibilitychange', function(){ if(!document.hidden) reg.update().catch(function(){}); });
+  }).catch(function(){}); });
 }
 // Gold coins at a real win.
 var popCss = false;
