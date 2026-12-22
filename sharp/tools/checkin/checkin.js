@@ -1,20 +1,16 @@
-/* Rome's weekly check-in (Builder, Founder and the free trial).
-   Rome saves the visitor's weekly plan (from the home Spending check) and, once a week, they tell Rome
-   what they spent. The chart shows their real weeks against the plan. Everything stays in this browser
-   (localStorage); only the plan check (which plan you have) talks to Supabase. Visitor text: textContent only. */
+/* Rome's weekly check-in (free for everyone since 2026-12-22).
+   Rome saves the visitor's weekly plan (from the home Spending check) and, once a week, they tell Rome what they spent.
+   The chart shows their real weeks against the plan. Everything stays in this browser (localStorage). textContent only. */
 (function(){
 "use strict";
-var CFG = window.NP_CONFIG || {}, AUTH = CFG.AUTH || {};
-var authReady = !!(AUTH.supabaseUrl && AUTH.supabaseAnonKey);
 var KEY = 'sharp-checkin', HANDOFF = 'sharp-budget-handoff';
-var DEMO_NUMS = { income: 3200, housing: 1100, bills: 280, food: 350, transport: 220, eat: 380, shop: 220, subs: 60, fun: 140, save: 200 };
 var STATUS = { good: ['✓', 'On plan'], warn: ['!', 'Close'], bad: ['✕', 'Went up'] };
-var demo = true, state = null;
+var state = null;
 function $(id){ return document.getElementById(id); }
 function money(v){ var neg = v < 0; v = Math.abs(v); return (neg ? '−$' : '$') + Math.round(v).toLocaleString(); }
 function el(tag, cls, text, parent){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; if(parent) parent.appendChild(e); return e; }
 function load(k){ try{ return JSON.parse(localStorage.getItem(k) || 'null'); }catch(e){ return null; } }
-function save(){ if(demo) return; try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
 
 // A plan is built from monthly numbers with the home Spending check's own rules (assets/tools.js).
 function makeState(nums){
@@ -23,7 +19,6 @@ function makeState(nums){
     weeks: p.plan.weeks.map(function(w){ return { n: w.n, v: w.v, focus: w.r ? w.r.name : '', tip: w.r ? w.r.tip : '', to: w.r ? w.r.target * 12 / 52 : 0, cut: w.cut || 0 }; }),
     logs: [] };
 }
-function demoState(){ var s = makeState(DEMO_NUMS); if(!s) return null; s.logs = [{ n: 1, v: 592 }, { n: 2, v: 549 }, { n: 3, v: 536 }]; return s; }
 function planAt(n){ var w = state.weeks; return n < w.length ? w[n].v : state.goal; }
 function weekInfo(n){ var w = state.weeks; return n < w.length ? w[n] : { n: n, v: state.goal, focus: '' }; }
 function statusOf(log, prev){ return log.v <= planAt(log.n) + 1 ? 'good' : log.v < prev ? 'warn' : 'bad'; }
@@ -115,10 +110,7 @@ function render(){
   $('ci-empty').hidden = L.length > 0;
   draw();
 }
-function setMode(isDemo, why){
-  demo = isDemo;
-  $('ci-lock').hidden = !isDemo; $('ci-form').hidden = isDemo; $('ci-tools').hidden = isDemo;
-  if(isDemo){ $('ci-why').textContent = why; $('ci-setup').hidden = true; $('ci-main').hidden = false; state = demoState(); render(); return; }
+function open(){
   state = load(KEY);
   var h = load(HANDOFF);
   if(h && (!state || location.hash === '#new')){ state = makeState(h); try{ localStorage.removeItem(HANDOFF); }catch(e){} save(); }
@@ -135,26 +127,8 @@ $('ci-form').addEventListener('submit', function(e){
   if(v <= planAt(state.logs.length) + 1 && window.SharpPop) SharpPop($('ci-head'), { n: 12, say: 'Under plan. Nice work!' });
 });
 $('ci-undo').addEventListener('click', function(){ if(state.logs.length){ state.logs.pop(); save(); render(); } });
-$('ci-reset').addEventListener('click', function(){ if(confirm('Start over? Your weeks will be cleared from this device.')){ try{ localStorage.removeItem(KEY); }catch(e){} setMode(false); } });
+$('ci-reset').addEventListener('click', function(){ if(confirm('Start over? Your weeks will be cleared from this device.')){ try{ localStorage.removeItem(KEY); }catch(e){} open(); } });
 addEventListener('resize', function(){ if(state && !$('ci-main').hidden) draw(); });
 
-// Who may use it: Builder, Founder or an active trial (checked with Supabase). Everyone else sees a demo.
-setMode(true, 'This is a demo with example numbers.');
-if(authReady){
-  var sc = document.createElement('script');
-  sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js';
-  sc.integrity = 'sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok'; sc.crossOrigin = 'anonymous';
-  sc.onload = function(){
-    var sb = window.supabase.createClient(AUTH.supabaseUrl, AUTH.supabaseAnonKey);
-    sb.auth.getSession().then(function(r){
-      if(!(r.data && r.data.session)){ setMode(true, 'Sign in with Builder or Founder to use your own numbers. This is a demo.'); return; }
-      return sb.rpc('np_access_level').then(function(x){
-        var lvl = x && x.data;
-        if(lvl === 'builder' || lvl === 'founder' || lvl === 'trial') setMode(false);
-        else setMode(true, 'The weekly check-in comes with Builder and Founder. This is a demo.');
-      });
-    }).catch(function(){ setMode(true, 'Couldn\'t check your plan just now. This is a demo.'); });
-  };
-  document.head.appendChild(sc);
-}
+open();
 })();

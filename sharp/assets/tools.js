@@ -178,7 +178,7 @@ window.SharpCherryPlan = function(h){
 var PAY_NAME = (function(){ try{ return localStorage.getItem('sharp-who') !== 'adult' ? 'Money in' : 'Take-home pay'; }catch(e){ return 'Money in'; } })();
 wire('f-spend', function(){
   var inc = pos('s-income'), out = $('s-out');
-  if(inc <= 0){ out.innerHTML = '<p class="sc-empty">Enter your monthly take-home pay to see your chart.</p>'; return; }
+  if(inc <= 0){ out.innerHTML = '<p class="sc-empty">Enter the money you get a month to see your chart.</p>'; return; }
   var sr = scRows(pos), rows = sr.rows, total = sr.total, left = sr.left;
 
   // All text below is numbers and fixed wording only (no visitor-typed text), so it is safe as HTML.
@@ -187,8 +187,7 @@ wire('f-spend', function(){
   // Simple limit chart: each row's line in the middle is that category's limit (a goal for saving).
   // Before the line = fine, past the line = too much. Plain dollars, no percent scale.
   // Toolbar: whose numbers these are, what the list's colours mean, and a switch between the growth chart and the list.
-  html += '<div class="sc-bar-row"><div class="sc-legend">' + scSrc() + '<span class="sc-stl"' + (SC_VIEW === 'list' ? '' : ' hidden') + ' aria-hidden="true"><span><i class="sc-ic good">✓</i>Fine</span><span><i class="sc-ic warn">!</i>A bit over</span><span><i class="sc-ic bad">✕</i>Too much</span></span></div>' +
-    '<div class="sc-switch" role="group" aria-label="What to show"><button type="button" data-scview="growth" aria-pressed="' + (SC_VIEW === 'growth') + '">Growth</button><button type="button" data-scview="list" aria-pressed="' + (SC_VIEW === 'list') + '">Spending</button></div></div>';
+  html += '<div class="sc-bar-row"><div class="sc-legend">' + scSrc() + '<span class="sc-stl"' + (SC_VIEW === 'list' ? '' : ' hidden') + ' aria-hidden="true"><span><i class="sc-ic good">✓</i>Fine</span><span><i class="sc-ic warn">!</i>A bit over</span><span><i class="sc-ic bad">✕</i>Too much</span></span></div></div>';
   html += '<div class="sc-tree" aria-live="off"' + (SC_VIEW === 'list' ? ' hidden' : '') + '></div>';
   html += '<div class="sc-listview"' + (SC_VIEW !== 'list' ? ' hidden' : '') + '>';
   html += '<div class="sc-axis" aria-hidden="true"><span></span><span><b style="left:0">$0</b><b class="lim" style="left:50%">Limit</b><b style="left:100%">2× limit</b></span><span>Spent / limit</span><span></span></div>';
@@ -213,15 +212,16 @@ wire('f-spend', function(){
     else todo.push('<li class="' + r.st + '"><b>' + r.name + ':</b> ' + (r.st === 'bad' ? 'cut back to about ' + money(r.target / 52 * 12) + ' a week (' + money(r.target) + ' a month). ' : 'a little high. ') + r.tip + '</li>');
   });
   // Rome gives the opinion. It's worked out right here in the browser from fixed guides; the numbers never leave the device.
-  html += '<div class="ch-take"><span class="ch-face" aria-hidden="true">R</span><div><h3 class="sc-h">Rome\'s take</h3><p>' + (left < 0 ? 'You\'re spending more than you earn. Let\'s fix the red ones first, one a week.' : todo.length ? 'Here\'s what I\'d change, biggest win first.' : 'Nice. You\'re inside every guide.') + '</p><a class="ch-track" href="tools/checkin/index.html" data-handoff>Track it weekly with Rome →</a></div><button type="button" class="ch-talk" data-cherry hidden>Talk to Rome</button></div>';
+  html += '<div class="ch-take"><span class="ch-face" aria-hidden="true">R</span><div><h3 class="sc-h">The coach\'s take</h3><p>' + (left < 0 ? 'You\'re spending more than you earn. Let\'s fix the red ones first, one a week.' : todo.length ? 'Here\'s what to change, biggest win first.' : 'Nice. You\'re inside every guide.') + '</p><a class="ch-track" href="tools/checkin/index.html" data-handoff>Track my spending weekly →</a></div></div>';
 
   html += todo.length ? '<ul class="sc-todo">' + todo.join('') + '</ul>' : '<p class="sc-ok"><span class="sc-ic good" aria-hidden="true">✓</span> Keep doing what you\'re doing. Got extra? Put it in savings.</p>';
   // Short version for wide screens, where the chart and the boxes share one screen.
   if(todo.length){
-    var mini = bad.map(function(r){ return '<li class="bad"><b>Rome says cut:</b> ' + (r.saving ? 'save about ' + money(r.target / 52 * 12) + ' a week' : r.name + ' to about ' + money(r.target / 52 * 12) + ' a week') + '.</li>'; });
+    var mini = bad.map(function(r){ return '<li class="bad"><b>Cut:</b> ' + (r.saving ? 'save about ' + money(r.target / 52 * 12) + ' a week' : r.name + ' to about ' + money(r.target / 52 * 12) + ' a week') + '.</li>'; });
     if(warn.length) mini.push('<li class="warn"><b>Think about:</b> ' + warn.map(function(r){ return r.name; }).join(', ') + '.</li>');
     html += '<ul class="sc-mini">' + mini.join('') + '</ul>';
   }
+  html += '<button type="button" class="sc-more" data-scview="' + (SC_VIEW === 'list' ? 'growth' : 'list') + '">' + (SC_VIEW === 'list' ? 'Back to the chart' : 'See where the money goes') + '</button>';
   out.innerHTML = html;
   SC_LAST = { rows: rows, inc: inc, left: left, total: total };
   if(SC_VIEW === 'list') grDetail(SC_LAST, dpPlan(SC_LAST), dpPlan(SC_LAST).saved > .5); else drawTree(true);
@@ -250,6 +250,8 @@ function grAt(d, plan, m){
   plan.weeks.forEach(function(k){ if(k.r) extra += k.cut * Math.max(0, w - (k.n - 1)); });
   return { now: now, plan: now + extra, extra: extra };
 }
+// For the goal box on the home page (assets/home.js): what the plan's cuts free up a month.
+window.SharpCut = function(){ return SC_LAST ? Math.max(0, dpPlan(SC_LAST).saved / WK) : 0; };
 // Money as time: hours of work at the pay you set in "Is it worth it?", else a plain guess (teen $15, adult $20), always shown.
 function hourPay(){
   try{ var s = (JSON.parse(localStorage.getItem('sharp-worth') || '{}') || {}).s; if(s && s.payFrom !== 'guess' && +s.pay > 0 && +s.pay <= 10000) return +s.pay; }catch(e){}
@@ -368,12 +370,12 @@ document.addEventListener('click', function(e){
   SC_VIEW = b.getAttribute('data-scview');
   var out = document.getElementById('s-out'), list = SC_VIEW === 'list';
   out.querySelector('.sc-tree').hidden = list; out.querySelector('.sc-listview').hidden = !list; out.querySelector('.sc-stl').hidden = !list;
-  Array.prototype.forEach.call(out.querySelectorAll('[data-scview]'), function(x){ x.setAttribute('aria-pressed', String(x === b)); });
+  b.setAttribute('data-scview', list ? 'growth' : 'list'); b.textContent = list ? 'Back to the chart' : 'See where the money goes';
   if(!list) drawTree(true);
 });
 // Which numbers the chart shows, until the visitor types their own: the example, or the demo's numbers (assets/who.js). Fixed text.
 (function(){ var f = $('f-spend'); if(f) f.addEventListener('input', function(e){ if(e.isTrusted) SC_EDITED = true; }, true); })();
-function scSrc(){ return SC_EDITED ? '<b class="sc-src mine">Your numbers</b>' : window.SharpDemoNums ? '<b class="sc-src">From your demo</b>' : '<b class="sc-src">Example numbers</b>'; }
+function scSrc(){ return SC_EDITED || (window.SharpHome && window.SharpHome.mine) ? '<b class="sc-src mine">Your numbers</b>' : window.SharpDemoNums ? '<b class="sc-src">From your demo</b>' : '<b class="sc-src">Example numbers</b>'; }
 // Redraw only when the blocks area itself changes size (not when the detail text below changes).
 if(!scRO) window.addEventListener('resize', function(){ drawTree(false); });
 
@@ -387,15 +389,6 @@ if(!scRO) window.addEventListener('resize', function(){ drawTree(false); });
     try{ localStorage.setItem('sharp-budget-handoff', JSON.stringify(h)); }catch(x){}
   });
 })();
-
-// Phone view of the home page: one panel at a time so nothing needs scrolling.
-Array.prototype.forEach.call(document.querySelectorAll('[data-sctab]'), function(b){
-  b.addEventListener('click', function(){
-    var box = document.querySelector('.sc-first'); if(!box) return;
-    box.setAttribute('data-view', b.getAttribute('data-sctab'));
-    Array.prototype.forEach.call(document.querySelectorAll('[data-sctab]'), function(x){ x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
-  });
-});
 
 /* ================= IDEA CHECK ================= */
 wire('f-idea', function(){

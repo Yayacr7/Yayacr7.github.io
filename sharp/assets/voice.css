@@ -87,3 +87,7 @@ html.vo-on .ag-launch{display:none}
 @keyframes co-b{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.co-dots i{animation:none}}
 html.ag-open .vo-launch{display:none}
+/* The ElevenLabs coach in Sharp's colours (its widget reads these; rules out here win over its own). */
+elevenlabs-convai{--el-base:#0d1020;--el-base-hover:#171b30;--el-base-active:#1e2440;--el-base-border:#2a3358;--el-base-subtle:#b6c2dc;--el-base-primary:#f2f6ff;--el-base-error:#ff8d7d;
+  --el-accent:#22d3ee;--el-accent-hover:#5ee9fb;--el-accent-active:#06b6d4;--el-accent-border:#06b6d4;--el-accent-subtle:#0a3a46;--el-accent-primary:#03222b}
+html.el-on .vo-launch,html.el-on .ag-launch{display:none!important}

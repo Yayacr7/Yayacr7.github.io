@@ -33,6 +33,17 @@ window.NP_CONFIG = {
      exactly as set in the Vapi dashboard. appBrain: true would go back to the app sending its own prompt and voice instead. */
   VOICE: { vapiPublicKey: "49361516-4f11-447c-bb58-8f4157741d77", assistantId: "f4edd544-1aaa-48c7-bd49-d46314e54e73", appBrain: false, voiceId: "Elliot" },
 
+  /* Sharp Basics Money Coach: the ElevenLabs voice coach (18+ for now).
+     ElevenLabs' rules (elevenlabs.io/use-policy, checked 2026-12-22): "Apps, products, or experiences directed at individuals
+     under 18 are prohibited unless we have assessed and approved them in writing." So only people who said they're 18+ get it;
+     teens get Rome. Set teens: true ONLY after ElevenLabs approves Sharp in writing (they also ask for parental consent records).
+     agentId "" switches the voice coach off for everyone. */
+  COACH: { agentId: "agent_2801maf00xp7fggb6g4jvmvb7661", teens: false },
+
+  /* Educator & Pilot Guide: the owner's Cloudflare widget in the "For Teachers & Youth Programs" section of the home page.
+     Its answers come from CHERRY_API + "/educator" (functions/_lib/educator.js), so they match the privacy policy. */
+  EDUCATOR: { widget: "https://sharpbasics-educator.contact-yayabuilds.workers.dev/widget.js", agentId: "sb-educator-pilot-v1" },
+
   /* Rome's brain server (cherry-worker/ in the repo), for when the AI can't run on this site's own server.
      The address Cloudflare gives the "cherry" Worker. Blank = off. */
   CHERRY_API: "https://cherry.contact-yayabuilds.workers.dev/",

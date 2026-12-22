@@ -80,6 +80,22 @@ function maths(q){
     }
     return { say: out, links: [['/learn/#money', 'Lesson 1: Your money'], ['/tools/money-plan/', 'Money plan']], next: ['What is compound interest?', 'Where should I keep my savings?'] };
   }
+  // "help me save for a $5,000 car": what it takes a week
+  m = t.match(/\bsav(?:e|ing) (?:up )?(?:for|to (?:buy|get)) (?:a |an |my |the )?.*?\$\s*(\d+(?:\.\d+)?k?)\b/);
+  if(m && num(m[1]) >= 20){
+    var g1 = num(m[1]), wk = function(w){ return usd(Math.ceil(g1 / w)) + ' a week'; };
+    return { say: [usd(g1) + ' takes ' + (g1 < 300 ? wk(6) + ' for 6 weeks, or ' + wk(12) + ' for 12 weeks.' : g1 < 1500 ? wk(12) + ' for 12 weeks, or ' + wk(26) + ' for 6 months.' : wk(52) + ' for a year, or ' + wk(104) + ' for two years.'),
+      'Pick the one you can really keep up, move it the day you get paid, and set it as your goal on the home page so you can check in every week.'].concat(/\bcar\b/.test(t) ? ['Before you buy, get a price for insurance and gas too. They cost money every month.'] : []),
+      links: [['/#goal', 'Set my goal'], ['/tools/first100/', 'First $100 Plan']], next: ['How do I make money as a teen?', 'How do I save money?'] };
+  }
+  // "split my first paycheck" (with or without an amount)
+  if(/\b(split|divide)\b.*\b(pay ?check|pay|wages|money|allowance)\b|\bfirst pay ?check\b/.test(t)){
+    m = t.match(/\$\s*(\d+(?:\.\d+)?k?)/); var pc = m ? num(m[1]) : 300, sv = Math.round(pc * .2);
+    return { say: ['Save 20% first, the day it lands. Then cover what you must pay. What\'s left is yours to spend.',
+      (m ? 'On ' : 'Example: on a ') + usd(pc) + (m ? '' : ' paycheck') + ', move ' + usd(sv) + ' to savings and live on ' + usd(pc - sv) + '. Every two weeks, that\'s ' + usd(sv * 26) + ' saved in a year.',
+      'Check the take-home amount, not the hourly pay: taxes may come out first.'],
+      links: [['/#check', 'Make my plan'], ['/tools/budget/', 'Budget & savings planner']], next: ['How do I save money?', 'What is a budget?'] };
+  }
   // "$1000 at 5% for 10 years"
   m = t.match(/\$?\s*(\d+(?:\.\d+)?k?)\b[^%]*?(?:at|with|earning|for)\s*(\d+(?:\.\d+)?)\s*%/);
   if(m && years){
@@ -179,7 +195,7 @@ var TOPICS = [
   T('parents', /\b(is (sharp|this app) (safe|ok|okay)|safe for (my )?(kids?|teens?|children|students|son|daughter)|poster)\b/i, [L.parents], ['How do I make money as a teen?'], {
     any: [["It's built for it: no sign-up, no card, no ads, and numbers typed into the money tools stay on the device.", "Teens are told to ask a parent before starting a business. The parents page has the details and a poster to print."],
           ["Typed questions to Rome go to an AI provider to be answered, with only the word teen or adult added: no name, no account. Card numbers, emails and passwords are stopped before they're sent."]] }),
-  T('time', /\b(rainy day|buy back (my |your )?time|time (is|vs\.?|or|versus|over) money|money (is|vs\.?|or|versus|over) time|(save|saves|saving|waste|wasting|more|enough) (me |my |some |any |so much |free )?(time|hours)|worth my time)\b/i, [L.worth, L.first], ['How should I price my work?', 'What should I do first?'], {
+  T('time', /\b(rainy day|buy back (my |your )?time|time (is|vs\.?|or|versus|over) money|money (is|vs\.?|or|versus|over) time|(save|saves|saving|waste|wasting|more|enough) (me |my |some |any |so much |free )?(time|hours)|worth my time|\d+ hours? (a|per|every|each) week)\b/i, [L.worth, L.first], ['How should I price my work?', 'What should I do first?'], {
     any: [["You can always earn more money. You can't earn more time. So use money as a tool: keep more of it, and you need fewer hours of work to live the way you want.", "Before you buy something, turn the price into hours of your work. If it isn't worth those hours, skip it."],
           ["Pick one thing that eats hours every week and fix it once: set up automatic savings, group your errands or jobs into one trip, or learn the skill that does it faster. Two hours a week is 104 hours a year.", "Then spend those hours on what matters today."]],
     how: [["Three ways. Cancel what you don't use, so you work fewer hours to pay for it. Batch the small stuff into one block a week. Raise your price, so each hour earns more.", "Start with the one that wastes the most hours this week."]],
@@ -336,7 +352,7 @@ var TOPICS = [
     any: [["School comes first. Pick a business that fits 3–4 hours a week, like weekend lawn jobs or one babysitting night."],
           ["Block one fixed time each week for your business, like Saturday 10–12. Small and steady beats big and random."]] }),
   T('sharp', /\b(sharp|this app|sharp'?s plans?|paid plans?|pay(ing)? for (the )?plans?|worth (it|paying)|free trial|learner|builder|founder|upgrade|subscription)\b/i, [L.pricing], [], {
-    any: [["Sharp's 22 lessons and the money tools are free, with no sign-up and no card. Rome answers up to 8 typed questions a day for free.", "Paid plans are optional and aren't open yet: Learner $19.99, Builder $29.99 and Founder $74.99, paid once. They add the Launch course, kits and more help from Rome."]] })
+    any: [["Sharp's 22 lessons and the money tools are free, with no sign-up and no card. Rome answers up to 8 typed questions a day for free.", "There are no paid plans to buy."]] })
 ];
 function qtype(q){
   if(/^why\b|\bwhy (is|do|does|should|would)\b/i.test(q)) return 'why';
@@ -524,6 +540,7 @@ function reply(q){
 function answerOf(q){
   var t = q.trim(), r, b, tp, m = mine();
   if(m.name && /^(hi|hey|hello|yo|sup|hiya)\b[\s!.]*$/i.test(t) && !USED.hiName){ USED.hiName = 1; return { say: ['Hey ' + m.name + '. ' + (progress(m) || 'What are we working on today?')], next: ['What should I do next?'], small: true }; }
+  if(/^help me (split|save)\b/i.test(t) && (r = maths(t))) return r;   // the home page's starter questions, before "help" small talk
   for(var i = 0; i < TALK.length; i++) if(TALK[i][0].test(t)){ var k = 'talk' + i; if(!USED[k] || !TALK[i][3]){ USED[k] = 1; return { say: TALK[i][1], next: TALK[i][2], small: true }; } return { say: TALK[i][3], next: TALK[i][2], small: true }; }
   if(more().test(t)){
     if(!last) return { say: ['More about what? Ask me about saving, pricing, your first customer or investing.'], next: SUGGEST.slice(0, 2) };

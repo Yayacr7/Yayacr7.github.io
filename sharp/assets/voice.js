@@ -1,5 +1,8 @@
-/* Rome: Sharp's voice receptionist (a Vapi voice assistant), on every page.
-   - Shows a "Speak with Rome" button only when a Vapi PUBLIC key is set in config.js (VOICE.vapiPublicKey).
+/* The "Sharp Basics Coach" button and panel, on every page.
+   - 18+ (picked "adult" or "college"): voice is the Sharp Basics Money Coach (ElevenLabs, config.js COACH). Its widget loads only
+     after a tap on a button that says 18+ and that it's recorded. ElevenLabs doesn't allow apps for under-18s without written approval.
+   - Everyone else: voice is Rome (a Vapi voice assistant). Typing is Rome for everyone (agent.js, or cherry-offline.js).
+   - Shows only when a Vapi PUBLIC key is set in config.js (VOICE.vapiPublicKey).
    - Nothing loads and no microphone is asked for until a visitor taps the button.
    - The Vapi Web SDK is bundled in assets/vendor/vapi.js (built from @vapi-ai/web), loaded on that first tap.
    - Everything shown is set with textContent only. */
@@ -18,16 +21,35 @@ function getConfig(){ return window.NP_CONFIG ? Promise.resolve(cfg()) : load(ba
 
 function el(tag, cls, text, parent){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; if(parent) parent.appendChild(e); return e; }
 
+// The ElevenLabs coach: exact version, checked by its fingerprint (integrity), from unpkg.com. To update: new version + new sha384.
+var EL = { src: 'https://unpkg.com/@elevenlabs/convai-widget-embed@0.32.0/dist/index.js', sri: 'sha384-Z4eTB9B/wAMH2sE+6jUwPtgGUXx/r88dND0wQQowiplWk+xxSoLcMVFjaRjTW2v7' };
+function coachId(){
+  var c = window.NP_CONFIG && window.NP_CONFIG.COACH, w = ''; try{ w = localStorage.getItem('sharp-who') || ''; }catch(e){}
+  return c && /^agent_[a-z0-9]+$/.test(c.agentId || '') && (w === 'adult' || c.teens === true) ? c.agentId : '';
+}
+var coachP = null;
+function coach(id, say){
+  if(document.querySelector('elevenlabs-convai')) return Promise.resolve();
+  if(!coachP) coachP = window.customElements && customElements.get('elevenlabs-convai') ? Promise.resolve() : new Promise(function(ok, bad){
+    var s = document.createElement('script'); s.src = EL.src; s.integrity = EL.sri; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
+  say('Loading the coach…');
+  return coachP.then(function(){
+    var e = document.createElement('elevenlabs-convai'), at = { 'agent-id': id, 'default-expanded': 'true', dismissible: 'true', 'avatar-orb-color-1': '#22d3ee', 'avatar-orb-color-2': '#ffd43b',
+      'action-text': 'Sharp Basics Coach', 'start-call-text': 'Start talking', 'worklet-path-raw-audio-processor': base + 'assets/vendor/el-mic.js', 'worklet-path-audio-concat-processor': base + 'assets/vendor/el-out.js', 'worklet-path-libsamplerate': base + 'assets/vendor/el-rate.js' };
+    Object.keys(at).forEach(function(k){ e.setAttribute(k, at[k]); }); document.body.appendChild(e); document.documentElement.classList.add('el-on');
+  }, function(){ coachP = null; throw new Error('load'); });
+}
+
 function build(){
   var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = base + 'assets/voice.css'; document.head.appendChild(css);
   var btn = el('button', 'vo-launch', null, document.body); btn.type = 'button';
   var lf = el('span', 'vo-lface', 'R', btn); lf.setAttribute('aria-hidden', 'true'); el('span', 'vo-dot', null, lf);
-  el('span', null, 'Ask Rome', btn);
+  el('span', null, 'Ask the Coach', btn);
   // Rome also sits in every page's top bar, so Rome is the first thing people see.
   var bar = document.querySelector('.site-head .wrap'), hb = null;
   if(bar){
-    hb = el('button', 'vo-head', null, null); hb.type = 'button'; hb.setAttribute('aria-label', 'Ask Rome: call or type');
-    el('span', 'vo-hface', 'R', hb).setAttribute('aria-hidden', 'true'); el('span', 'vo-ht', 'Rome', hb);
+    hb = el('button', 'vo-head', null, null); hb.type = 'button'; hb.setAttribute('aria-label', 'Sharp Basics Coach: talk or type');
+    el('span', 'vo-hface', 'R', hb).setAttribute('aria-hidden', 'true'); el('span', 'vo-ht', 'Coach', hb);
     var sp = bar.querySelector('.spacer'); bar.insertBefore(hb, sp ? sp.nextSibling : null);
   }
 
@@ -36,7 +58,7 @@ function build(){
   var top = el('div', 'vo-top', null, box);
   var face = el('div', 'vo-face', null, top); face.setAttribute('aria-hidden', 'true'); el('span', null, 'R', face);
   var tt = el('div', null, null, top);
-  el('p', 'vo-title', 'Rome', tt).id = 'vo-title';
+  el('p', 'vo-title', 'Sharp Basics Coach', tt).id = 'vo-title';
   var status = el('p', 'vo-status', 'Ready', tt); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   var clock = el('p', 'vo-clock', '0:00', top); clock.setAttribute('aria-hidden', 'true');
   var bars = el('div', 'vo-bars', null, box); bars.setAttribute('aria-hidden', 'true');
@@ -44,12 +66,14 @@ function build(){
   // Before a call: choose to call Rome or type to Rome (typing is the AI chat, assets/agent.js, when the AI is on).
   var pick = el('div', 'vo-row vo-pick', null, box);
   var call = el('button', 'vo-btn go', 'Call Rome', pick); call.type = 'button';
-  var type = el('button', 'vo-btn', 'Type to Rome', pick); type.type = 'button';
+  var cid = coachId(); if(cid) call.textContent = 'I\'m 18+: talk now';
+  var type = el('button', 'vo-btn', 'Type instead', pick); type.type = 'button';
   var shut = el('button', 'vo-btn', 'Close', pick); shut.type = 'button';
   var row = el('div', 'vo-row vo-live', null, box);
   var mute = el('button', 'vo-btn', 'Mute', row); mute.type = 'button'; mute.setAttribute('aria-pressed', 'false');
   var end = el('button', 'vo-btn end', 'End call', row); end.type = 'button';
-  el('p', 'vo-note', 'Your voice goes to Rome (Vapi) only during the call. Don\'t share private details.', box);
+  el('p', 'vo-note', cid ? 'Talking uses ElevenLabs. It records and stores what you say and may share it with its service providers. Don\'t share private details. AI can be wrong.' :
+    'Talking uses Vapi: your voice goes to Rome only during the call. Don\'t share private details. AI can be wrong.', box);
 
   function show(){
     if(!box.hidden && state === 'idle'){ box.hidden = true; return; }
@@ -60,14 +84,22 @@ function build(){
   // Any button marked data-cherry opens this panel; data-cherry-off hides while Rome is here (to make room).
   function wire(root){ [].forEach.call(root.querySelectorAll('[data-cherry]'), function(b){ if(b.__ch) return; b.__ch = true; b.hidden = false; b.addEventListener('click', function(e){ e.preventDefault(); show(); }); }); }
   wire(document); [].forEach.call(document.querySelectorAll('[data-cherry-off]'), function(b){ b.hidden = true; });
-  window.SharpCherry = { wire: wire, open: show };
-  call.addEventListener('click', start);
-  type.addEventListener('click', function(){
-    if(window.SharpAgent){ box.hidden = true; window.SharpAgent.open(); return; }
+  // Open the typed coach; with a question (the home page's starter buttons), ask it straight away.
+  function typed(q){
+    if(window.SharpAgent){ box.hidden = true; if(q) window.SharpAgent.ask(q); else window.SharpAgent.open(); return; }
     box.hidden = true;   // the AI is off: Rome answers from Sharp's own lessons on this device
-    if(window.SharpCherryOffline){ window.SharpCherryOffline.open(); return; }
+    var go = function(){ if(q) window.SharpCherryOffline.ask(q); else window.SharpCherryOffline.open(); };
+    if(window.SharpCherryOffline){ go(); return; }
     var sc = document.createElement('script'); sc.src = base + 'assets/cherry-offline.js';
-    sc.onload = function(){ window.SharpCherryOffline.open(); }; document.head.appendChild(sc);
+    sc.onload = go; document.head.appendChild(sc);
+  }
+  window.SharpCherry = { wire: wire, open: show, ask: typed };
+  type.addEventListener('click', function(){ typed(''); });
+  call.addEventListener('click', function(){
+    if(!cid){ start(); return; }
+    call.disabled = true;
+    coach(cid, function(t){ status.textContent = t; }).then(function(){ box.hidden = true; status.textContent = hello; }, function(){ status.textContent = navigator.onLine ? 'Couldn\'t load the coach. Try again, or type instead.' : 'You\'re offline. Connect to the internet, then try again.'; })
+      .then(function(){ call.disabled = false; });
   });
   shut.addEventListener('click', stop);
   end.addEventListener('click', stop);
@@ -80,16 +112,17 @@ function build(){
   var inPage = [].slice.call(document.querySelectorAll('[data-voice]'));
   inPage.forEach(function(b){ b.hidden = false; b.addEventListener('click', function(e){ e.preventDefault(); if(state === 'idle') start(); }); });
   // While a page's own Rome button is on screen, hide the floating one so there's only one.
-  inPage = inPage.concat([].slice.call(document.querySelectorAll('.hc-head [data-cherry]')));
+  inPage = inPage.concat([].slice.call(document.querySelectorAll('.hm-talk [data-cherry]')));
   if(inPage.length && 'IntersectionObserver' in window){
     var seen = new Set();
     var io = new IntersectionObserver(function(es){ es.forEach(function(x){ x.isIntersecting ? seen.add(x.target) : seen.delete(x.target); }); btn.classList.toggle('vo-hide', seen.size > 0 && state === 'idle'); });
     inPage.forEach(function(b){ io.observe(b); });
   }
   ui = { btn: btn, box: box, status: status, clock: clock, bars: [].slice.call(bars.children), mute: mute, end: end };
-  set('idle', 'Hi! I\'m Sharp\'s helper. Call me, or type to me.');
+  var hello = cid ? 'Talk out loud, or type your question.' : 'Rome is your coach. Call him, or type your question.';
+  set('idle', hello);
   document.documentElement.classList.add('vo-on');      // the chat button hides: Rome is the one helper
-  window.SharpVoice = { start: function(){ box.hidden = false; if(state === 'idle') start(); } };
+  window.SharpVoice = { start: function(){ box.hidden = false; if(cid){ call.focus(); return; } if(state === 'idle') start(); } };
 }
 // Count calls and minutes for the owner's daily report (totals only, nothing about the caller).
 function count(e, s){ try{ fetch(base + 'api/voice-stat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ e: e, s: s }), keepalive: true }).catch(function(){}); }catch(x){} }
@@ -114,7 +147,7 @@ function start(){
         vapi.on('speech-start', function(){ if(state !== 'idle') set('talking', 'Rome is talking…'); });
         vapi.on('speech-end', function(){ if(state !== 'idle') set('live', 'Listening…'); });
         vapi.on('volume-level', level);
-        vapi.on('call-end', function(){ ended('Call ended. Tap "Speak with Rome" to call again.'); });
+        vapi.on('call-end', function(){ ended('Call ended. Tap "Call Rome" to call again.'); });
         vapi.on('error', function(e){ console.warn('voice error', e); ended(message(e)); });
       }
       // The owner's own Rome assistant (VOICE.appBrain false): use its prompt, voice and first message exactly as set in Vapi.

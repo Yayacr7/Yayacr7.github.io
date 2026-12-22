@@ -49,7 +49,7 @@ var lvlEl = el('span', 'ag-lvl', null, titleEl);
 function showLevel(n){ if(typeof n !== 'string' || !/^Rome (Dan|Tutor|Coach|Pro)$/.test(n)) return; lvlEl.textContent = n === 'Rome' ? '' : n.split(' ')[1]; try{ sessionStorage.setItem('sharp-agent-level', n); }catch(e){} }
 try{ showLevel(sessionStorage.getItem('sharp-agent-level')); }catch(e){}
 el('p', 'ag-sub', 'Sharp\'s helper. Rome reads the lessons and takes you to the right tool.', ht);
-var callBtn = el('button', 'ag-icon ag-call', 'Call', head); callBtn.type = 'button'; callBtn.setAttribute('aria-label', 'Call Rome instead'); callBtn.hidden = true;
+var callBtn = el('button', 'ag-icon ag-call', 'Talk', head); callBtn.type = 'button'; callBtn.setAttribute('aria-label', 'Talk out loud instead'); callBtn.hidden = true;
 var newBtn = el('button', 'ag-icon', 'New', head); newBtn.type = 'button'; newBtn.setAttribute('aria-label', 'Start a new chat');
 var closeBtn = el('button', 'ag-icon', '✕', head); closeBtn.type = 'button'; closeBtn.setAttribute('aria-label', 'Close Rome');
 
@@ -159,7 +159,7 @@ addEventListener('scroll', later, { passive: true }); addEventListener('resize',
 launch.addEventListener('click', function(){ panel.hidden ? open() : close(); });
 closeBtn.addEventListener('click', close);
 callBtn.addEventListener('click', function(){ close(); if(window.SharpVoice) window.SharpVoice.start(); });
-window.SharpAgent = { open: open };
+window.SharpAgent = { open: open, ask: function(t){ open(); if(busy) return; q.value = String(t || '').slice(0, 500); submit(); } };
 newBtn.addEventListener('click', function(){ if(busy) return; chat = []; save(); say(''); draw(); q.focus(); });
 document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !panel.hidden) close(); });
 

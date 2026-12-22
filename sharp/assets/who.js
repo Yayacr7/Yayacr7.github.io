@@ -14,14 +14,42 @@ function halal(){ try{ return localStorage.getItem('sharp-halal') === 'on'; }cat
 window.SharpHalal = { on: halal, set: function(v){ try{ if(v) localStorage.setItem('sharp-halal', 'on'); else localStorage.removeItem('sharp-halal'); }catch(e){}
   if(v) document.documentElement.setAttribute('data-halal', 'on'); else document.documentElement.removeAttribute('data-halal'); } };
 if(halal()) document.documentElement.setAttribute('data-halal', 'on');
-// Home Spending check: a teen's month (money from jobs and allowance; no rent), before tools.js draws it.
-// Nothing picked = teen too (like the .who-teen lines), so a first visit never opens on rent and a $3,200 paycheck.
-if(who !== 'adult' && document.getElementById('s-income')){
-  // One big overspend (eating out) and two small ones, like the adult example, so Rome's plan stays short and clear.
-  var T = { 's-income': 400, 's-housing': 0, 's-bills': 30, 's-food': 0, 's-transport': 40, 's-eat': 80, 's-shop': 40, 's-subs': 15, 's-fun': 20, 's-save': 60 };
-  var L = { 's-income': 'Money you get a month ($)', 's-bills': 'Phone and bills', 's-food': 'Food at home' };
-  Object.keys(T).forEach(function(id){ var i = document.getElementById(id); if(i){ i.value = T[id]; i.defaultValue = T[id]; } });
-  Object.keys(L).forEach(function(id){ var i = document.getElementById(id), lb = i && i.parentNode; if(lb && lb.firstChild && lb.firstChild.nodeType === 3) lb.firstChild.nodeValue = L[id]; });
+// Home: which example fits (the 3 pills): teen / first job (the default), college, or full-time adult. Saved as 'sharp-preset'.
+// College uses the app's 18+ version everywhere else, with student-sized numbers here.
+var inc0 = document.getElementById('s-income'), HD = {}, preset = '', plan = '';
+var FIELDS = ['income', 'housing', 'bills', 'food', 'transport', 'eat', 'shop', 'subs', 'fun', 'save'];
+if(inc0){
+  try{ HD = JSON.parse(localStorage.getItem('sharp-home') || '{}'); if(!HD || typeof HD !== 'object' || Array.isArray(HD)) HD = {}; preset = localStorage.getItem('sharp-preset') || ''; }catch(e){ HD = {}; }
+  // A plan link (#plan=...): numbers only, checked one by one. On a new device it's saved there.
+  var m = /^#plan=(teen|college|adult)_(car|pay|college|fund|own)((?:_\d{1,7}(?:\.\d{1,2})?){12})$/.exec(location.hash);
+  if(m){
+    var v = m[3].slice(1).split('_').map(Number), has = HD.nums || HD.goal || (Array.isArray(HD.logs) && HD.logs.length);
+    // Never overwrite a plan this device already has (check-ins would be lost): then the link just opens the saved plan.
+    if(!has){
+      preset = m[1]; HD = { nums: {}, goal: { k: m[2], t: Math.max(1, v[0]), s: v[1] }, logs: [] };
+      HD.nums[preset] = {}; FIELDS.forEach(function(f, i){ HD.nums[preset][f] = Math.min(1e6, v[i + 2]); });
+      who = preset === 'teen' ? 'teen' : 'adult'; set(who);
+      try{ localStorage.setItem('sharp-preset', preset); localStorage.setItem('sharp-home', JSON.stringify(HD)); }catch(e){}
+    } else plan = 'kept';
+    try{ history.replaceState(null, '', location.pathname + '?home'); }catch(e){}
+  }
+  // The preset always follows the teen/adult choice made elsewhere (demo, footer).
+  if(who === 'adult'){ if(preset !== 'college') preset = 'adult'; } else preset = 'teen';
+  var EX = {
+    teen:    { income: 600, housing: 0, bills: 30, food: 0, transport: 60, eat: 120, shop: 60, subs: 20, fun: 30, save: 90 },
+    college: { income: 1000, housing: 300, bills: 50, food: 150, transport: 70, eat: 150, shop: 60, subs: 30, fun: 50, save: 60 }
+  }[preset];
+  var put = function(id, v){ var i = document.getElementById(id); if(i){ i.value = v; i.defaultValue = v; } };
+  if(EX) FIELDS.forEach(function(f){ put('s-' + f, EX[f]); });
+  var L = preset === 'teen' ? { income: 'Money you get a month ($)', bills: 'Phone and bills', food: 'Food at home' } : preset === 'college' ? { housing: 'Rent or dorm', income: 'Money you get a month ($)' } : {};
+  Object.keys(L).forEach(function(f){ var i = document.getElementById('s-' + f), lb = i && i.parentNode; if(lb && lb.firstChild && lb.firstChild.nodeType === 3) lb.firstChild.nodeValue = L[f]; });
+  var mine = HD.nums && HD.nums[preset];
+  if(mine && typeof mine === 'object' && mine.income > 0){
+    FIELDS.forEach(function(f){ var x = +mine[f]; put('s-' + f, isFinite(x) && x >= 0 ? Math.min(1e6, x) : 0); });
+    var n0 = document.getElementById('s-src'); if(n0) n0.textContent = 'Your saved numbers.';
+  } else mine = null;
+  var g = HD.goal; if(g && !(isFinite(g.t) && g.t > 0 && isFinite(g.s) && g.s >= 0)) delete HD.goal;
+  window.SharpHome = { data: HD, preset: preset, fields: FIELDS, mine: !!mine, kept: plan === 'kept' };
 }
 // The 60-second demo's numbers carry into the home Spending check (owner, 2026-11-28: "carry the demo's numbers into the app,
 // and clearly label any remaining example data"): the money a month and the one thing the visitor set in demo step 1. The other
@@ -30,10 +58,8 @@ if(who !== 'adult' && document.getElementById('s-income')){
 var D = null; try{ D = JSON.parse(localStorage.getItem('sharp-demo-nums') || 'null'); }catch(e){}
 var ROW = { food: 's-eat', eat: 's-eat', games: 's-fun', fun: 's-fun', clothes: 's-shop', shop: 's-shop', rides: 's-transport', subs: 's-subs' };
 var NAME = { food: 'food and snacks out', eat: 'eating out', games: 'games and apps', fun: 'going out and fun', clothes: 'clothes and shoes', shop: 'shopping', rides: 'rides and delivery', subs: 'subscriptions' };
-var inc0 = document.getElementById('s-income');
-if(inc0 && D && who && D.who === who && isFinite(D.inc) && D.inc > 0 && D.inc <= 1e6 && ROW.hasOwnProperty(D.cat) && isFinite(D.sp) && D.sp >= 0){
+if(inc0 && !window.SharpHome.mine && preset !== 'college' && D && who && D.who === who && isFinite(D.inc) && D.inc > 0 && D.inc <= 1e6 && ROW.hasOwnProperty(D.cat) && isFinite(D.sp) && D.sp >= 0){
   var inc = Math.round(D.inc), sp = Math.round(Math.min(D.sp, D.inc));
-  var put = function(id, v){ var i = document.getElementById(id); if(i){ i.value = v; i.defaultValue = v; } };
   // Scale the other example rows to the demo's money, but never past what's left after the demo's category, so the
   // example never invents overspending the visitor didn't choose (rounded down to $5).
   var rest = ['s-housing', 's-bills', 's-food', 's-transport', 's-eat', 's-shop', 's-subs', 's-fun', 's-save'].filter(function(id){ return id !== ROW[D.cat] && document.getElementById(id); });
