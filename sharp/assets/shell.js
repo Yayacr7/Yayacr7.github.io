@@ -132,6 +132,9 @@ ready(function(){
     r2.appendChild(b); return b;
   });
   foot.appendChild(r2);
+});
+ready(function(){
+  var site = document.querySelector('.site-foot .wrap'), box = site || document.querySelector('.mini-foot') || document.querySelector('main'); if(!box) return;
   // Everything is saved in this browser, so a shared computer needs one button that removes it all.
   var r4 = document.createElement('div'); r4.className = 'who-switch'; r4.setAttribute('role', 'group'); r4.setAttribute('aria-label', 'Saved on this device');
   var l4 = document.createElement('span'); l4.textContent = 'Your work saves on this device. Shared computer?'; r4.appendChild(l4);
@@ -143,7 +146,11 @@ ready(function(){
     try{ var hold = {}; ['sharp-visits', 'sharp-in-app', 'sharp-device'].forEach(function(k){ hold[k] = localStorage.getItem(k); }); localStorage.clear(); Object.keys(hold).forEach(function(k){ if(hold[k] != null) localStorage.setItem(k, hold[k]); }); sessionStorage.removeItem('sharp-agent-chat'); sessionStorage.removeItem('sharp-agent-level'); }catch(e){}
     location.replace(location.pathname + (/(^|[?&])home\b/.test(location.search) ? '?home' : ''));
   });
-  foot.appendChild(r4);
+  if(!site){   // the Courses and course pages don't use sharp.css's footer
+    r4.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:14px 16px 100px;font-size:.9rem;text-align:center';
+    b4.style.cssText = 'min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid currentColor;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer';
+  }
+  box.appendChild(r4);
 });
 // Home: tap Rome's logo and he hops, pops a few gold coins and opens.
 ready(function(){

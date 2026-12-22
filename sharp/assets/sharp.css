@@ -152,7 +152,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .crumbs a{color:var(--muted)}
 
 /* footer */
-.site-foot{border-top:1px solid var(--line);padding-block:44px 56px;color:var(--muted);font-size:.92rem}
+.site-foot{border-top:1px solid var(--line);padding-block:44px calc(100px + env(safe-area-inset-bottom));color:var(--muted);font-size:.92rem}
 .site-foot .cols{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:28px}
 .foot-partner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 24px;margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}.foot-partner p{margin:0}.foot-partner b{color:var(--ink)}.site-foot .foot-partner a{color:var(--accent-text);font-weight:800;padding:8px 0}
 .site-foot h4{font:700 .8rem var(--f-body);text-transform:uppercase;letter-spacing:.12em;color:var(--ink);margin:0 0 10px}
