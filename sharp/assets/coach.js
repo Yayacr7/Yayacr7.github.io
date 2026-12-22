@@ -1,14 +1,13 @@
-/* The two chat windows on every page (loaded by voice.js). Both are the owner's own widgets, both have Type | Talk:
-   - the Sharp Basics Coach, bottom right (Worker "sharpbasics-coach", config.js COACH.widget, window.SharpBasicsCoach)
-   - Rome, bottom left (Worker "sharpbasics-rome-bot", config.js ROME.widget, window.SharpBasicsRome)
-   This file sets them up so they follow Sharp's rules:
+/* The one chat window on every page (loaded by voice.js): the owner's "sharpbasics-coach" widget, with Type | Talk.
+   (Owner, 2026-12-22: "you can use just one chat button" and "the new Rome should replace the old Vapi calls".)
+   This file sets it up so it follows Sharp's rules:
    - Type: answers come from Sharp's own brain (agent.js: exact maths, private-details check, teen/adult, 8 a day, chat saved on this
      device), or Rome's on-device answers while the AI is off. The widget's own server got sums wrong and said chats "stay in your
      browser", which isn't true (tested 2026-12-22), so nothing typed is sent there.
-     The two windows share one chat and one daily allowance.
-   - Coach's Talk: 18+ gets ElevenLabs, only after the recording notice and a yes (exact pinned version). Everyone else calls Rome.
-   - Rome's Talk: the browser's own speech tools, any age, with a line saying who hears it. Never ElevenLabs, never Vapi.
-   - If the widget ever changes so this can't be done safely, it's removed and voice.js uses the built-in panel.
+   - Talk, 18+: ElevenLabs, only after the recording notice and a yes (exact pinned version).
+   - Talk, everyone else: Rome. The owner's "sharpbasics-rome-bot" widget is placed inside this window, showing only its Talk screen: the
+     browser's own speech tools, with a line saying who hears it. Same brain, same chat, same daily allowance as Type.
+   - If the coach widget ever changes so this can't be done safely, it's removed and voice.js uses the plain typed chat.
    Everything shown is set with textContent only. */
 (function(){
 "use strict";
@@ -26,14 +25,16 @@ var CSS = '.~root{font-family:"Karla","Helvetica Neue",Arial,system-ui,sans-seri
   'elevenlabs-convai{--el-base:#0d1020;--el-base-hover:#171b30;--el-base-active:#1e2440;--el-base-border:#2a3358;--el-base-subtle:#b6c2dc;--el-base-primary:#f2f6ff;--el-base-error:#ff8d7d;--el-accent:#22d3ee;--el-accent-hover:#5ee9fb;--el-accent-active:#06b6d4;--el-accent-border:#06b6d4;--el-accent-subtle:#0a3a46;--el-accent-primary:#03222b}' +
   '@media (max-width:480px){.~title{font-size:14px;white-space:normal;line-height:1.15}.~head{padding:10px;gap:8px}}';
 function el(tag, cls, text, parent){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; if(parent) parent.appendChild(e); return e; }
-var COACH_CSS = '.~launcher{right:max(16px,env(safe-area-inset-right))}.~sub{display:none}@media (max-width:480px){.~launcher .~lt{font-size:0}.~launcher .~lt::after{content:"Coach";font-size:16px}}';   // short on phones, so it never touches Ask Rome
-// Rome keeps his own logo (the gold laurel wreath), never a letter.
-var ROME_CSS = '.~launcher{left:max(16px,env(safe-area-inset-left))!important}.~sub{font-size:13px}.~logo,.~dot{background:url("BASE_assets/rome.svg") center/cover!important;color:transparent!important;box-shadow:none!important;border-radius:50%!important}.~logo{width:38px;height:38px}.~launcher .~dot{width:30px;height:30px}.~launcher{padding:8px 16px 8px 10px}' +
-  '.~talk-sub{font-size:14px;max-width:340px}.~status,.~note{font-size:14px}.~btn{min-height:40px;font-size:14px;border-radius:4px}.~talk>*{flex:none!important}.~mic{flex:none}.~mic:disabled{cursor:default}';
+var COACH_CSS = '.~launcher{right:max(16px,env(safe-area-inset-right));padding:8px 16px 8px 10px}.~sub{font-size:13px}@media (max-width:480px){.~launcher .~lt{font-size:0}.~launcher .~lt::after{content:"Coach";font-size:16px}}' +   // short on phones, so it covers less
+  // Rome's own logo (the gold laurel wreath), never a letter.
+  '.~logo,.~dot{background:url("BASE_assets/rome.svg") center/cover!important;color:transparent!important;box-shadow:none!important;border:0!important;border-radius:50%!important;animation:none!important}.~logo{width:38px;height:38px}.~launcher .~dot{width:30px;height:30px}' +
+  '#sb-rome-host{position:absolute;inset:0;overflow:auto}#sb-rome-host[hidden]{display:none}';
+// Rome's Talk screen inside the coach window: only that part of his widget shows.
+var ROME_CSS = '.~head,.~note,.~view:not(.~talk){display:none!important}.~panel{left:0!important;height:auto!important;min-height:100%;max-width:none!important;border:0!important;box-shadow:none!important;background:none!important}' +
+  '.~talk{padding:4px 4px 12px;background:none}.~talk-sub{font-size:14px;max-width:340px}.~status{font-size:14px}.~btn{min-height:40px;font-size:14px;border-radius:4px}.~talk>*{flex:none!important}.~mic{flex:none}.~mic:disabled{cursor:default}';
 function saved(){ try{ var v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v.filter(function(m){ return m && typeof m.text === 'string'; }) : []; }catch(e){ return []; } }
 
-// Two windows, one chat: opening one closes the other, so they never cover each other on a phone.
-var open = {}, realFetch = window.fetch, answers = {};
+var realFetch = window.fetch, answers = {};
 // Each widget posts to an address that doesn't exist (its data-api setting): the message is answered right here instead.
 window.fetch = function(u, opt){
   var f = typeof u === 'string' && answers[u]; if(!f) return realFetch.apply(window, arguments);
@@ -41,8 +42,8 @@ window.fetch = function(u, opt){
   return f(q).then(function(d){ return new Response(JSON.stringify(d), { status: 200, headers: { 'content-type': 'application/json' } }); });
 };
 
-function chatWindow(o){
-  var root = null, last = null, P = o.prefix, API = location.origin + '/' + o.name + '-window';
+window.SharpCoachWindow = function(o){
+  var root = null, last = null, rome = null, romeP = null, spoke = false, P = 'sbc-', API = location.origin + '/coach-window', ROME = location.origin + '/rome-window';
   function $(c){ return root.querySelector('.' + P + c); }
 
   /* ---------- Type: answer here instead of the widget's own server ---------- */
@@ -62,7 +63,12 @@ function chatWindow(o){
     return brain().then(function(a){ return a ? a.turn(q) : offline(q); })
       .then(function(m){ last = m; setTimeout(dress, 0, 0); return { reply: m.text }; }, function(e){ return { reply: (e && e.say) || 'Something went wrong. Please try again.' }; });
   }
-  answers[API + o.path] = answer;
+  answers[API + '/api/chat'] = answer;
+  // The same question asked out loud (or typed) on Rome's Talk screen. If the window was closed while he was thinking, he stays quiet.
+  answers[ROME + '/chat'] = function(q){
+    if(!spoke){ spoke = true; if(o.talked) o.talked(); }
+    return answer(q).then(function(d){ last = null; setTimeout(function(){ if(!talking()) quiet(); }, 80); return d; });
+  };
   // Adds the next steps and the buttons to Sharp's own pages under a reply.
   function extras(b, m){
     if(m.steps && m.steps.length){ var ol = el('ol', 'co-steps', null, b); m.steps.forEach(function(s){ el('li', null, s, ol); }); }
@@ -75,32 +81,64 @@ function chatWindow(o){
     extras(b, last); last = null; log.scrollTop = Math.max(0, b.offsetTop - log.offsetTop - 10);   // start of the answer, not its end
   }
 
-  /* ---------- Talk: 18+ with a notice, everyone else calls Rome ---------- */
+  /* ---------- Talk: 18+ with a notice, everyone else gets Rome ---------- */
   // The coach widget would load ElevenLabs by itself, any version, with no question asked. It waits for a script tag that's already on the
   // page, so this inert one (never fetched) holds it back; voice.js loads the pinned, checked version after a yes.
-  var hold = document.createElement('script'); if(o.voice){ hold.type = 'text/plain'; hold.setAttribute('src', '#convai-widget-embed'); document.head.appendChild(hold); }
+  var hold = document.createElement('script'); hold.type = 'text/plain'; hold.setAttribute('src', '#convai-widget-embed'); document.head.appendChild(hold);
+  function talking(){ return !$('panel').hidden && !$('talk').hidden && !o.id(); }
+  function quiet(){ try{ speechSynthesis.cancel(); }catch(e){} }
+  function script(url, api, tag, set){
+    var s = document.createElement('script'); s.src = url; s.setAttribute('data-api', api); s.setAttribute(tag, ''); Object.keys(set || {}).forEach(function(k){ s.setAttribute(k, set[k]); });
+    return new Promise(function(ok, bad){ s.onload = ok; s.onerror = bad; document.body.appendChild(s); });
+  }
+  // Rome's Talk screen, loaded the first time someone who isn't 18+ opens Talk.
+  function loadRome(){
+    if(!romeP) romeP = script(o.rome, ROME, 'data-sb-rome', { 'data-mode': 'inline' }).then(function(){
+      var h = document.getElementById('sb-rome-host'), r = h && h.shadowRoot, q = function(k){ return r.querySelector('.sb-rome-' + k); };
+      if(!r || !window.SharpBasicsRome || !['panel', 'talk', 'talk-sub', 'talk-title', 'mic'].every(q)){ if(h) h.remove(); throw new Error('changed'); }
+      el('style', null, (CSS + ROME_CSS).replace(/~/g, 'sb-rome-'), r);
+      if(/^Tap the mic/.test(q('talk-sub').textContent)) q('talk-sub').textContent = 'Tap the mic and ask out loud.';   // shorter, so the mic shows on small phones
+      // Above the microphone, so it's read first.
+      q('talk').insertBefore(el('p', 'co-heard', 'Your browser turns speech into text, and may send the sound to its maker (like Google or Apple). An AI answers and can be wrong. Don\'t share private details.'), q('talk-sub').nextSibling);
+      [].forEach.call(r.querySelectorAll('input'), function(i){ i.maxLength = 500; });
+      h.hidden = true; $('el').appendChild(h); rome = h; sync();
+    }).catch(function(e){ romeP = null; throw e; });
+    return romeP;
+  }
   function gate(){
     var box = $('el'), id = o.id(), w = box.querySelector('elevenlabs-convai'), g = box.querySelector('.co-gate');
     var sub = $('talk-sub'), title = $('talk-title'); title.hidden = sub.hidden = true; title.style.display = sub.style.display = 'none';
+    if(rome) rome.hidden = !!id;
     if(w && id) return; if(w) w.remove(); if(g) g.remove();
+    if(rome && !id) return;
     g = el('div', 'co-gate', null, box);
-    el('b', null, id ? 'Talk to your coach' : 'Call Rome, your coach', g);
-    var msg = el('p', null, id ? 'This voice runs on ElevenLabs. It records and stores what you say and may share it with its service providers. Don\'t share private details. AI can be wrong.' :
-      'Talking uses Vapi: your voice goes to Rome only during the call. Don\'t share private details. AI can be wrong.', g); msg.setAttribute('aria-live', 'polite');
-    var go = el('button', 'co-go', id ? 'I\'m 18+: talk now' : 'Call Rome', g); go.type = 'button';
+    el('b', null, id ? 'Talk to your coach' : 'Talk to Rome', g);
+    var msg = el('p', null, id ? 'This voice runs on ElevenLabs. It records and stores what you say and may share it with its service providers. Don\'t share private details. AI can be wrong.' : 'Getting Rome ready…', g); msg.setAttribute('aria-live', 'polite');
+    if(!id){   // sync() loads Rome when Talk is on screen
+      g.sharpFail = function(){ msg.textContent = navigator.onLine ? 'Talking couldn\'t load just now. Tap Type and ask your question there instead.' : 'You\'re offline. Connect to the internet to talk, or tap Type.'; };
+      return;
+    }
+    var go = el('button', 'co-go', 'I\'m 18+: talk now', g); go.type = 'button';
     go.addEventListener('click', function(){
-      if(!id){ window.SharpBasicsCoach.close(); o.call(); return; }
       go.disabled = true;
       o.voice(id, function(t){ msg.textContent = t; }, box).then(function(){ if(!o.id()){ gate(); return; } g.remove(); hold.dispatchEvent(new Event('load')); },
         function(){ go.disabled = false; msg.textContent = navigator.onLine ? 'Couldn\'t load the coach. Try again, or type instead.' : 'You\'re offline. Connect to the internet, then try again.'; });
     });
   }
-
+  // Runs when the window opens or closes, on Type | Talk, and on a teen/adult switch: Rome listens and speaks only while his screen shows.
+  var was = null;
+  function sync(){
+    var on = talking(), type = !$('panel').hidden && $('talk').hidden;
+    $('sub').hidden = !!o.id() && !$('talk').hidden;   // the 18+ voice isn't Rome
+    if(rome && on !== was){ window.SharpBasicsRome.setMode(on ? 'talk' : 'type'); was = on; if(!on) quiet(); }
+    if(on && !rome) loadRome().catch(function(){ var g = $('el').querySelector('.co-gate'); if(g && g.sharpFail) g.sharpFail(); });
+    if(type) fill();   // what was asked out loud is in the chat too
+  }
   function guard(){
-    gate(); addEventListener('sharp-who', gate);
+    gate(); addEventListener('sharp-who', function(){ gate(); sync(); });
     // Only the voice widget that voice.js made after a yes may be in there. Anything else goes, and the question comes back.
     var box = $('el');
-    new MutationObserver(function(){ [].forEach.call(box.querySelectorAll('elevenlabs-convai'), function(e){ if(!e.sharpOk || !o.id()) e.remove(); }); if(!box.querySelector('elevenlabs-convai,.co-gate')) gate(); }).observe(box, { childList: true });
+    new MutationObserver(function(){ [].forEach.call(box.querySelectorAll('elevenlabs-convai'), function(e){ if(!e.sharpOk || !o.id()) e.remove(); }); if(rome || !box.querySelector('elevenlabs-convai,.co-gate')){ if(o.id() ? !box.querySelector('elevenlabs-convai,.co-gate') : box.querySelector('.co-gate')) gate(); } }).observe(box, { childList: true });
   }
 
   /* ---------- The chat from last time ---------- */
@@ -117,30 +155,24 @@ function chatWindow(o){
   }
 
   function setUp(){
-    var host = document.getElementById(o.host); root = host && host.shadowRoot;
-    var need = ['launcher', 'panel', 'msgs', 'chips', 'input', 'foot', 'talk', 'talk-sub', 'talk-title'].concat(o.voice ? ['el'] : ['mic']);
-    if(!root || !window[o.api] || !need.every($)){ if(host) host.remove(); return null; }
-    el('style', null, (CSS + (o.voice ? COACH_CSS : ROME_CSS)).replace(/~/g, P).replace('BASE_', o.base), root);
+    var host = document.getElementById('sb-money-coach'); root = host && host.shadowRoot;
+    var need = ['launcher', 'panel', 'msgs', 'chips', 'input', 'foot', 'talk', 'talk-sub', 'talk-title', 'sub', 'el'];
+    if(!root || !window.SharpBasicsCoach || !need.every($)){ if(host) host.remove(); return null; }
+    el('style', null, (CSS + COACH_CSS).replace(/~/g, P).replace('BASE_', o.base), root);
     var foot = $('foot'); foot.textContent = 'AI can be wrong. What you type is sent to an AI to answer. Don\'t type private details. ';
     var nb = el('button', 'co-new', 'New chat', foot); nb.type = 'button'; nb.addEventListener('click', fresh);
-    $('input').maxLength = 500;
+    $('input').maxLength = 500; $('sub').textContent = 'with Rome';
     fill();
-    if(o.voice) guard(); else el('p', 'co-heard', 'Your browser turns your speech into text, and may use its maker\'s servers to do it (like Google or Apple). The words then go to an AI to answer. Don\'t share private details.', $('talk')).parentNode.insertBefore($('talk').lastChild, $('talk-sub').nextSibling);   // above the microphone, so it's read first
-    // Opening this window closes the other one, and shows the chat so far.
-    var panel = $('panel'), other = function(){ return open[o.name === 'coach' ? 'rome' : 'coach']; };
-    new MutationObserver(function(){ host.classList.toggle('co-open', !panel.hidden); document.documentElement.classList.toggle('co-' + o.name + '-open', !panel.hidden); if(!panel.hidden){ if(other()) other().close(); fill(); } }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
-    // These buttons hide while a window is open, and while the home page's big button is on screen.
-    var html = document.documentElement, hide = function(){ host.classList.toggle('co-hide', html.classList.contains('co-hide') || html.classList.contains('co-coach-open') || html.classList.contains('co-rome-open')); };
+    guard();
+    var panel = $('panel');
+    var ob = new MutationObserver(function(){ html.classList.toggle('co-coach-open', !panel.hidden); sync(); }), at = { attributes: true, attributeFilter: ['hidden'] }; ob.observe(panel, at); ob.observe($('talk'), at);
+    // The button hides while the window is open, and while the home page's big button is on screen.
+    var html = document.documentElement, hide = function(){ host.classList.toggle('co-hide', html.classList.contains('co-hide') || html.classList.contains('co-coach-open')); };
     new MutationObserver(hide).observe(html, { attributes: true, attributeFilter: ['class'] }); hide();
-    var w = window[o.api]; return open[o.name] = { open: function(m, q){ w.open(m, q); }, close: function(){ if(!panel.hidden) w.close(); }, shown: function(){ return !panel.hidden; } };
+    var w = window.SharpBasicsCoach; return { open: function(m, q){ w.open(m, q); }, close: function(){ if(!panel.hidden) w.close(); } };
   }
-  return new Promise(function(ok){
-    var s = document.createElement('script'); s.src = o.url; s.setAttribute('data-api', API); s.setAttribute('data-sb-' + o.name, '');
-    s.onload = function(){ var w = null; try{ w = setUp(); }catch(e){ console.warn('coach', e); var h = document.getElementById(o.host); if(h) h.remove(); } ok(w); };
-    s.onerror = function(){ ok(null); };
-    document.body.appendChild(s);
-  });
-}
-window.SharpCoachWindow = function(o){ return chatWindow(Object.assign({ name: 'coach', prefix: 'sbc-', path: '/api/chat', host: 'sb-money-coach', api: 'SharpBasicsCoach' }, o)); };
-window.SharpRomeWindow = function(o){ return chatWindow(Object.assign({ name: 'rome', prefix: 'sb-rome-', path: '/chat', host: 'sb-rome-host', api: 'SharpBasicsRome' }, o)); };
+  return script(o.url, API, 'data-sb-coach').then(function(){
+    try{ return setUp(); }catch(e){ console.warn('coach', e); var h = document.getElementById('sb-money-coach'); if(h) h.remove(); return null; }
+  }, function(){ return null; });
+};
 })();

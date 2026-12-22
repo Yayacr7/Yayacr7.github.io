@@ -1,7 +1,7 @@
 /* Runs on every page.
    1) Shows the AI helpers (anything marked data-ai) only when the server says they're switched on.
    2) Adds the Ask Rome agent button (assets/agent.js) to the page once the AI is on.
-   3) Adds the Rome voice button (assets/voice.js; it stays hidden until a Vapi public key is set in config.js).
+   3) Adds the Rome voice button (assets/voice.js; the Type | Talk coach window).
    4) Home: when Rome remembers you (saved on this device only), a small line under "Hi, I'm Rome." says your name and progress.
    5) Registers the service worker (sw.js), so Sharp can be added to the home screen and works offline.
    6) Gold coins at real wins: window.SharpPop(element, {n, big, say}) bursts a few little gold coins (assets/rome-pop.svg) from an element

@@ -29,7 +29,7 @@ function fv(perMonth, rate, years){ var r = rate / 12, n = years * 12; return r 
 /* ---------- 1. Small talk ---------- */
 var TALK = [
   [/^(hi|hey|hello|yo|sup|hiya|good (morning|afternoon|evening))\b[\s!.]*$/i, ['Hey! I\'m Rome, your money and business coach. What are you working on: saving, making money, or starting a business?'], ['How do I make money as a teen?', 'How do I save money?']],
-  [/\b(who are you|what are you|your name|are you (a )?(bot|ai|real|human))\b/i, ['I\'m Rome, Sharp\'s helper. Right now I answer from Sharp\'s lessons and do the maths for you on your device. You can also call me and talk out loud.'], ['What can you do?']],
+  [/\b(who are you|what are you|your name|are you (a )?(bot|ai|real|human))\b/i, ['I\'m Rome, Sharp\'s helper. Right now I answer from Sharp\'s lessons and do the maths for you on your device. You can also tap Talk and ask out loud.'], ['What can you do?']],
   [/\b(what can you do|help me|how does this work|what do you do)\b/i, ['I can work out money maths (try "if I save $15 a week for 3 years"), help you price your work, plan your first $100, and point you to the right lesson. Ask me anything about money or business.'], ['If I save $15 a week for 3 years?', 'How do I make money as a teen?']],
   [/^(thanks|thank you|thx|ty|cool|ok|okay|nice|great|awesome)\b[\s!.]*$/i, ['Any time. What\'s your next move?'], ['How do I get my first customer?']],
   [/^(bye|goodbye|see you|cya)\b/i, ['See you! Small steps every week beat one big plan.'], []],
@@ -568,8 +568,8 @@ function answerOf(q){
   }
   if(!r){
     r = freshLesson(t);
-    if(!r && USED.idk) return { idk: true, say: ['For questions like that, call me: on a call I can talk about anything. Typing, I\'m your money and business coach.'], next: SUGGEST.slice(0, 3) };
-    if(!r){ USED.idk = 1; return { idk: true, say: ['I can\'t answer that one by typing yet. Call me instead: tap Call, and on a call I can talk about anything, from homework to sports.', 'By typing, I\'m best at money and business: saving, pricing, getting customers, investing.'], next: SUGGEST.slice(0, 3) }; }
+    if(!r && USED.idk) return { idk: true, say: ['That one\'s outside what I can answer right now. I\'m best at money and business, so try me on one of these.'], next: SUGGEST.slice(0, 3) };
+    if(!r){ USED.idk = 1; return { idk: true, say: ['I can\'t answer that one right now: my full AI is off or you\'re offline.', 'Right now I\'m best at money and business: saving, pricing, getting customers, investing.'], next: SUGGEST.slice(0, 3) }; }
     r.next = ['Tell me more'];
   }
   last = { q: t, links: r.links, topic: tp || null, biz: b || null };

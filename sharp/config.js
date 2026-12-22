@@ -27,23 +27,17 @@ window.NP_CONFIG = {
      Use a business address, not a personal one. Blank = "listed here before launch". */
   CONTACT_EMAIL: "contact.yayabuilds@gmail.com",
 
-  /* Rome voice receptionist (Vapi). Vapi dashboard > API Keys: paste the PUBLIC key only.
-     NEVER paste the private key. Blank = the "Speak with Rome" button stays hidden.
-     assistantId = the owner's own "Rome" assistant (made in Vapi 2026-11-27). Calls use ITS prompt, voice and first message,
-     exactly as set in the Vapi dashboard. appBrain: true would go back to the app sending its own prompt and voice instead. */
-  VOICE: { vapiPublicKey: "49361516-4f11-447c-bb58-8f4157741d77", assistantId: "f4edd544-1aaa-48c7-bd49-d46314e54e73", appBrain: false, voiceId: "Elliot" },
-
   /* Sharp Basics Money Coach: the ElevenLabs voice coach (18+ for now).
      ElevenLabs' rules (elevenlabs.io/use-policy, checked 2026-12-22): "Apps, products, or experiences directed at individuals
      under 18 are prohibited unless we have assessed and approved them in writing." So only people who said they're 18+ get it;
-     teens get Rome. Set teens: true ONLY after ElevenLabs approves Sharp in writing (they also ask for parental consent records).
+     teens get Rome (below). Set teens: true ONLY after ElevenLabs approves Sharp in writing (they also ask for parental consent records).
      agentId "" switches the voice coach off for everyone. */
   /* widget = the owner's combined Type + Talk window (Cloudflare Worker "sharpbasics-coach"), set up by assets/coach.js:
      typing is answered by Sharp's own checked brain, and Talk follows the 18+ rule above. widget "" = the plain built-in panel. */
   COACH: { widget: "https://sharpbasics-coach.contact-yayabuilds.workers.dev/widget.js", agentId: "agent_2801maf00xp7fggb6g4jvmvb7661", teens: false },
 
-  /* Rome, bottom left on every page: the owner's own widget (Cloudflare Worker "sharpbasics-rome-bot"), set up by assets/coach.js.
-     Type is answered by Sharp's own checked brain; Talk uses the browser's own speech tools (no ElevenLabs, no Vapi). "" = off. */
+  /* Rome's voice, for everyone who isn't 18+: the Talk side of the coach window. The owner's own widget (Cloudflare Worker
+     "sharpbasics-rome-bot"), set up by assets/coach.js. It uses the browser's own speech tools; answers come from Sharp's own brain. */
   ROME: { widget: "https://sharpbasics-rome-bot.contact-yayabuilds.workers.dev/widget.js" },
 
   /* Educator & Pilot Guide: the owner's Cloudflare widget in the "For Teachers & Youth Programs" section of the home page.
