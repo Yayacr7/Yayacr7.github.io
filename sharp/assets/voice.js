@@ -34,6 +34,7 @@ function coach(id, say){
     var s = document.createElement('script'); s.src = EL.src; s.integrity = EL.sri; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
   say('Loading the coach…');
   return coachP.then(function(){
+    if(!coachId()) return;   // switched to teen while it was loading
     var e = document.createElement('elevenlabs-convai'), at = { 'agent-id': id, 'default-expanded': 'true', dismissible: 'true', 'avatar-orb-color-1': '#22d3ee', 'avatar-orb-color-2': '#ffd43b',
       'action-text': 'Sharp Basics Coach', 'start-call-text': 'Start talking', 'worklet-path-raw-audio-processor': base + 'assets/vendor/el-mic.js', 'worklet-path-audio-concat-processor': base + 'assets/vendor/el-out.js', 'worklet-path-libsamplerate': base + 'assets/vendor/el-rate.js' };
     Object.keys(at).forEach(function(k){ e.setAttribute(k, at[k]); }); document.body.appendChild(e); document.documentElement.classList.add('el-on');
@@ -66,14 +67,24 @@ function build(){
   // Before a call: choose to call Rome or type to Rome (typing is the AI chat, assets/agent.js, when the AI is on).
   var pick = el('div', 'vo-row vo-pick', null, box);
   var call = el('button', 'vo-btn go', 'Call Rome', pick); call.type = 'button';
-  var cid = coachId(); if(cid) call.textContent = 'I\'m 18+: talk now';
+  var cid = coachId();
   var type = el('button', 'vo-btn', 'Type instead', pick); type.type = 'button';
   var shut = el('button', 'vo-btn', 'Close', pick); shut.type = 'button';
   var row = el('div', 'vo-row vo-live', null, box);
   var mute = el('button', 'vo-btn', 'Mute', row); mute.type = 'button'; mute.setAttribute('aria-pressed', 'false');
   var end = el('button', 'vo-btn end', 'End call', row); end.type = 'button';
-  el('p', 'vo-note', cid ? 'Talking uses ElevenLabs. It records and stores what you say and may share it with its service providers. Don\'t share private details. AI can be wrong.' :
-    'Talking uses Vapi: your voice goes to Rome only during the call. Don\'t share private details. AI can be wrong.', box);
+  var note = el('p', 'vo-note', '', box), hello = '';
+  // Which coach: ElevenLabs is 18+ only, everyone else gets Rome. Runs again when someone switches teen/adult without a reload
+  // (the home page's pills), so a teen is never left with the 18+ coach.
+  function fit(){
+    cid = coachId(); call.textContent = cid ? 'I\'m 18+: talk now' : 'Call Rome';
+    note.textContent = cid ? 'Talking uses ElevenLabs. It records and stores what you say and may share it with its service providers. Don\'t share private details. AI can be wrong.' :
+      'Talking uses Vapi: your voice goes to Rome only during the call. Don\'t share private details. AI can be wrong.';
+    hello = cid ? 'Talk out loud, or type your question.' : 'Rome is your coach. Call him, or type your question.';
+    if(!cid){ var w = document.querySelector('elevenlabs-convai'); if(w){ w.remove(); document.documentElement.classList.remove('el-on'); } }
+    if(ui && state === 'idle') status.textContent = hello;
+  }
+  fit(); addEventListener('sharp-who', fit);
 
   function show(){
     if(!box.hidden && state === 'idle'){ box.hidden = true; return; }
@@ -119,7 +130,6 @@ function build(){
     inPage.forEach(function(b){ io.observe(b); });
   }
   ui = { btn: btn, box: box, status: status, clock: clock, bars: [].slice.call(bars.children), mute: mute, end: end };
-  var hello = cid ? 'Talk out loud, or type your question.' : 'Rome is your coach. Call him, or type your question.';
   set('idle', hello);
   document.documentElement.classList.add('vo-on');      // the chat button hides: Rome is the one helper
   window.SharpVoice = { start: function(){ box.hidden = false; if(cid){ call.focus(); return; } if(state === 'idle') start(); } };

@@ -107,6 +107,7 @@ ready(function(){
   [['teen', 'Teens'], ['adult', 'Adults']].forEach(function(o){
     var b = document.createElement('button'); b.type = 'button'; b.textContent = o[1]; b.setAttribute('aria-pressed', cur === o[0] ? 'true' : 'false');
     b.addEventListener('click', function(){ if(window.SharpWho.get() === o[0]) return; window.SharpWho.set(o[0]); location.reload(); });
+    addEventListener('sharp-who', function(){ b.setAttribute('aria-pressed', window.SharpWho.get() === o[0] ? 'true' : 'false'); });
     row.appendChild(b);
   });
   foot.appendChild(row);

@@ -242,12 +242,9 @@ section.block + section.block{border-top:1px solid var(--line)}
 .sc-legend span{display:inline-flex;align-items:center;gap:6px}
 .sc-ic{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font:800 .72rem/1 var(--f-body);font-style:normal;color:#0d1020;flex:none}
 .sc-ic.good{background:var(--st-good)}.sc-ic.warn{background:var(--st-warn)}.sc-ic.bad{background:var(--st-bad);color:#0d1020}
-.sc-chart{list-style:none;margin:0;padding:0;display:grid;gap:2px}
-.sc-chart,.sc-axis{--sc-cols:112px minmax(0,1fr) 120px 110px}
-.sc-chart li{display:grid;grid-template-columns:var(--sc-cols);align-items:center;gap:10px;padding:5px 8px;border-radius:10px;font-size:.9rem}
-.sc-chart li:hover,.sc-chart li:focus{background:var(--surface-2);outline:none}
+.sc-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.sc-list li{display:grid;grid-template-columns:minmax(0,1fr) auto 108px;align-items:center;gap:10px;padding:5px 8px;border-radius:10px;font-size:.9rem}
 .sc-name{font-weight:700}
-.sc-axt{margin:0;font-size:.8rem;color:var(--muted)}
 
 .sc-val{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
 .sc-val small{color:var(--muted);font-weight:600}
@@ -260,24 +257,13 @@ section.block + section.block{border-top:1px solid var(--line)}
 .sc-empty{color:var(--muted);margin:0}
 @media (max-width:900px){ .sc{grid-template-columns:1fr} }
 @media (max-width:560px){
-  .sc-chart li{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n v" "t t" "s s";row-gap:6px;padding:10px 8px;border-bottom:1px solid var(--line);border-radius:0}
-  .sc-name{grid-area:n}.sc-val{grid-area:v}.sc-track{grid-area:t}.sc-st{grid-area:s}
-  .sc-chart li .sc-aim{display:none}
+  .sc-list li{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n v" "s s";row-gap:6px;padding:10px 8px;border-bottom:1px solid var(--line);border-radius:0}
+  .sc-name{grid-area:n}.sc-val{grid-area:v}.sc-st{grid-area:s}
   .sc-sum b{font-size:1.1rem}
 }
 
 
-/* limit chart: one line per row = the limit; bar coloured by status */
-.sc-track{position:relative;height:20px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 1px,transparent 1px 25%)}
-.sc-track::before{content:"";position:absolute;left:0;right:0;top:5px;height:10px;border-radius:4px;background:rgba(255,255,255,.05)}
-.sc-track::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.7);border-radius:1px}
-.sc-track i{position:absolute;left:0;top:5px;height:10px;border-radius:0 4px 4px 0}
-.sc-axis{display:grid;grid-template-columns:var(--sc-cols);gap:10px;padding:0 8px;font:600 .7rem var(--f-body);color:var(--muted)}.sc-axis>span:nth-child(2){position:relative;height:12px}.sc-axis>span:nth-child(2) b{position:absolute;transform:translateX(-50%);font-weight:600;white-space:nowrap}.sc-axis>span:nth-child(2) b:first-child{transform:none}.sc-axis>span:nth-child(2) b:last-child{transform:translateX(-100%)}.sc-axis>span:nth-child(2) b.lim{color:var(--ink);font-weight:800}.sc-axis>span:nth-child(3){text-align:right}
-.sc-chart .good .sc-track i{background:var(--st-good)}.sc-chart .warn .sc-track i{background:var(--st-warn)}.sc-chart .bad .sc-track i{background:var(--st-bad)}
-.sc-track.over i{border-radius:0}.sc-track.over::before{background:transparent}.sc-cap{position:absolute;right:-6px;top:0;font:800 .95rem/20px var(--f-body);color:var(--st-bad)}
 .sc-val small{color:var(--muted);font-weight:600}
-.sc-mk{display:inline-block;width:2px;height:14px;background:rgba(255,255,255,.7);margin:0 4px}
-.sc-bar{display:inline-block;width:18px;height:8px;border-radius:0 3px 3px 0;background:var(--st-good);margin-right:2px}
 .sc-legend span{align-items:center}
 /* "Go further" box on free tools: points to the matching paid plan */
 .upsell{margin-top:40px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 24px;align-items:center;padding:22px 24px;border-radius:16px;border:1px solid rgba(34,211,238,.45);background:linear-gradient(135deg,var(--accent-soft),var(--surface) 70%)}
@@ -290,39 +276,8 @@ section.block + section.block{border-top:1px solid var(--line)}
 html:not(.ai-on) [data-ai]{display:none!important}
 html.ai-on [data-ai-off]{display:none!important}
 .ai-soon{margin-bottom:24px}.ai-soon h2{margin:0 0 8px}.ai-soon p{margin:0 0 12px;line-height:1.55}.ai-soon .btn{margin:4px 8px 4px 0}
-/* Spending check: the toolbar and the Growth chart (assets/tools.js drawGrowth): a clean two-line finance chart, no glow. */
-.sc-bar-row{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap}
-.sc-size{color:var(--muted)}.sc-src{color:var(--yellow,#ffd43b);font-weight:800}
-.sc-switch{display:inline-flex;background:rgba(255,255,255,.06);border-radius:10px;padding:3px;flex:none}
-.sc-switch button{border:0;background:transparent;color:var(--muted);font:700 .8rem var(--f-body);padding:5px 12px;border-radius:8px;cursor:pointer;min-height:30px}
-.sc-switch button[aria-pressed=true]{background:var(--ink);color:#0d1020}
-.sc-tree{position:relative;height:300px;border-radius:12px}
 .sc-src.mine{color:var(--muted)}.sc-stl{display:inline-flex;gap:6px 14px;flex-wrap:wrap}.sc-stl[hidden]{display:none}
-.gr-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.gr-hero{margin:0;display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
-.gr-hero b{font:800 clamp(1.5rem,2.6vw,2.2rem)/1.1 var(--f-display);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--yellow)}
-.gr-hero span{font-size:.9rem;font-weight:700;color:var(--muted)}
-.gr-range{display:flex;gap:2px;flex:none}
-.gr-range button{min-width:44px;min-height:32px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:700 .82rem var(--f-body);cursor:pointer}
-.gr-range button[aria-pressed=true]{background:rgba(34,211,238,.14);color:var(--accent-text)}
-.gr-key{margin:2px 0 4px;width:max-content;max-width:100%;display:flex;gap:16px;white-space:nowrap;font-size:.8rem;font-weight:700;color:var(--muted)}
-.gr-key[hidden]{display:none}.gr-top .gr-key{margin:4px auto 0 10px}
-.gr-k{display:inline-flex;align-items:center;gap:7px}
-.gr-k::before{content:"";width:16px;height:0;border-top:2px dashed #94a3b8;flex:none}.gr-k.k-plan::before,.gr-k.solo::before{border-top:2.5px solid var(--accent)}
-.gr-plot{position:relative;cursor:crosshair;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-.gr-plot:focus{outline:none}.gr-plot:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
-.gr-svg{display:block;overflow:visible}
-.gr-grid line{stroke:rgba(255,255,255,.09);stroke-width:1;stroke-dasharray:3 5;shape-rendering:crispEdges}.gr-grid line.zero{stroke:rgba(255,255,255,.2);stroke-dasharray:none}
-.gr-ax{fill:#8f97b8;font:600 11.5px var(--f-body);font-variant-numeric:tabular-nums}.gr-ax.y{text-anchor:end}.gr-ax.x{text-anchor:middle}
-.gr-line{fill:none;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round;stroke:var(--accent)}
-.gr-line.now:not(.solo){stroke:#94a3b8;stroke-width:1.75;stroke-dasharray:5 5;stroke-linecap:butt}
-.gr-svg.play .gr-line.plan{stroke-dasharray:1;animation:grdraw .9s cubic-bezier(.4,0,.2,1) both}.gr-svg.play .gr-area{animation:grfade .6s .35s both}
-@keyframes grdraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes grfade{from{opacity:0}to{opacity:1}}
-.gr-ch line{stroke:rgba(255,255,255,.45);stroke-width:1}.gr-ch circle{stroke:var(--surface);stroke-width:2;fill:#94a3b8}.gr-ch circle.plan,.gr-ch circle.solo{fill:var(--accent)}
-.gr-tip{position:absolute;pointer-events:none;display:grid;gap:3px;padding:8px 10px;border-radius:8px;background:#0b0f1d;border:1px solid rgba(255,255,255,.16);font-size:.8rem;line-height:1.3;white-space:nowrap;color:var(--muted)}
-.gr-tip[hidden]{display:none}.gr-tip b{color:var(--ink);font-variant-numeric:tabular-nums}.gr-tip .gr-k i{font-style:normal}.gr-tip .gr-k b{margin-left:auto;padding-left:10px}
-@media (max-width:480px){.gr-hero{gap:6px}.gr-hero b{font-size:1.45rem}.gr-hero span{font-size:.8rem}.gr-key{gap:12px;font-size:.75rem}.gr-tip{padding:6px 8px;font-size:.75rem}.gr-range button{min-width:40px}}
-@media (max-width:360px){.gr-hero span{font-size:.72rem}.gr-range button{min-width:34px}.gr-key{gap:8px;font-size:.7rem}}
+}}
 .sc-detail{margin:0;font-size:.86rem;line-height:1.45;color:var(--muted)}.sc-detail b{color:var(--ink)}
 /* Spending check: candles (money-flow chart in trading-chart style) */
 .fl-svg{position:absolute;inset:0;display:block}
@@ -407,8 +362,6 @@ html[data-who="adult"] .who-teen{display:none!important}html:not([data-who="adul
 @keyframes chhop{0%,100%{transform:none}35%{transform:translateY(-9px) rotate(-9deg) scale(1.08)}70%{transform:translateY(0) rotate(4deg)}}
 @media (hover:hover) and (prefers-reduced-motion:no-preference){.ch-btn:hover .ch-face,a:hover>.ch-face,button:hover>.ch-face{animation:chhop .6s cubic-bezier(.3,1.5,.5,1)}}
 
-@media (max-width:480px){.sc-switch button{padding:5px 8px}}
-@media (max-width:360px){.sc-switch button{padding:5px 4px;font-size:.72rem}}
 /* The money chart (home Spending check "Rome's plan", demo step 1): glowing, colourful, still a real chart. */
 .pc-hd{font:800 24px var(--f-display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .pc-hd.sm{font-size:16px}

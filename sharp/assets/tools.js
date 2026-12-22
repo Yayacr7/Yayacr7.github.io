@@ -134,11 +134,7 @@ wire('f-efund', function(){
 
 /* ================= SPENDING CHECK ================= */
 var WK = 12 / 52;   // monthly to weekly
-var SC_VIEW = 'growth', SC_LAST = null, SC_SIZE = '';   // which picture shows (growth or list) and the last numbers drawn
-var SC_EDITED = false;
-var GR_M = 12, GR_SEEN = '';   // months shown (12 or 60); which range has already played its opening line
-var scOff = null;              // hides the crosshair (set by the last chart drawn)
-var scWatched = null, scRO = window.ResizeObserver ? new ResizeObserver(function(){ drawTree(false); }) : null;
+var SC_LAST = null;   // the last numbers worked out
 // Each category is judged as a share of take-home pay. Guides, not laws: [green up to %, yellow up to %].
 var SPEND = [
   ['s-housing', 'Rent or mortgage', 30, 40, 'It\'s hard to change fast. At your next lease, look at a cheaper place or a roommate.'],
@@ -175,36 +171,28 @@ window.SharpCherryPlan = function(h){
   return d.inc > 0 ? { d: d, plan: dpPlan(d) } : null;
 };
 // Teens (assets/who.js) see "Money in" (jobs and allowance) instead of "Take-home pay".
-var PAY_NAME = (function(){ try{ return localStorage.getItem('sharp-who') !== 'adult' ? 'Money in' : 'Take-home pay'; }catch(e){ return 'Money in'; } })();
+function payName(){ try{ return localStorage.getItem('sharp-who') !== 'adult' ? 'Money in' : 'Take-home pay'; }catch(e){ return 'Money in'; } }
 wire('f-spend', function(){
   var inc = pos('s-income'), out = $('s-out');
-  if(inc <= 0){ out.innerHTML = '<p class="sc-empty">Enter the money you get a month to see your chart.</p>'; return; }
+  if(inc <= 0){ SC_LAST = null; out.innerHTML = '<p class="sc-empty">Enter the money you get a month to see your plan.</p>'; return; }
   var sr = scRows(pos), rows = sr.rows, total = sr.total, left = sr.left;
 
   // All text below is numbers and fixed wording only (no visitor-typed text), so it is safe as HTML.
-  var html = '<div class="sc-sum"><div><span>' + PAY_NAME + '</span><b>' + money(inc) + '</b></div><div><span>Spent + saved</span><b>' + money(total) + '</b></div>' + (left < 0 ? '<div class="sc-over"><span><i class="sc-ic bad" aria-hidden="true">✕</i> Over by</span><b class="neg">' + money(-left) + '</b></div>' : '<div><span>Left over</span><b>' + money(left) + '</b></div>') + '</div>';
+  var html = '<div class="sc-sum"><div><span>' + payName() + '</span><b>' + money(inc) + '</b></div><div><span>Spent + saved</span><b>' + money(total) + '</b></div>' + (left < 0 ? '<div class="sc-over"><span><i class="sc-ic bad" aria-hidden="true">✕</i> Over by</span><b class="neg">' + money(-left) + '</b></div>' : '<div><span>Left over</span><b>' + money(left) + '</b></div>') + '</div>';
   if(left < 0) html += '<p class="sc-alert"><span class="sc-ic bad" aria-hidden="true">✕</span><span><b>You spend ' + money(-left) + ' a month more than you earn.</b> <span class="sc-alert-more">Fix the red rows first.</span></span></p>';
-  // Simple limit chart: each row's line in the middle is that category's limit (a goal for saving).
-  // Before the line = fine, past the line = too much. Plain dollars, no percent scale.
-  // Toolbar: whose numbers these are, what the list's colours mean, and a switch between the growth chart and the list.
-  html += '<div class="sc-bar-row"><div class="sc-legend">' + scSrc() + '<span class="sc-stl"' + (SC_VIEW === 'list' ? '' : ' hidden') + ' aria-hidden="true"><span><i class="sc-ic good">✓</i>Fine</span><span><i class="sc-ic warn">!</i>A bit over</span><span><i class="sc-ic bad">✕</i>Too much</span></span></div></div>';
-  html += '<div class="sc-tree" aria-live="off"' + (SC_VIEW === 'list' ? ' hidden' : '') + '></div>';
-  html += '<div class="sc-listview"' + (SC_VIEW !== 'list' ? ' hidden' : '') + '>';
-  html += '<div class="sc-axis" aria-hidden="true"><span></span><span><b style="left:0">$0</b><b class="lim" style="left:50%">Limit</b><b style="left:100%">2× limit</b></span><span>Spent / limit</span><span></span></div>';
-  html += '<ul class="sc-chart" aria-label="What you spend in each category compared with your limit">';
+  // A plain list, no chart (owner, 2026-12-22): what you spend, the limit (a goal for saving), and an icon + word.
+  html += '<div class="sc-legend">' + scSrc() + '<span>Spent / limit a month</span></div>';
+  html += '<ul class="sc-list" aria-label="What you spend in each category compared with your limit">';
   rows.forEach(function(r){
     var S = STATUS[r.st], word = r.saving ? (r.st === 'good' ? 'Goal met' : 'Save more') : { good: 'Fine', warn: 'A bit over', bad: 'Too much' }[r.st];
-    var lim = Math.max(1, r.target), w = Math.min(100, r.v / (2 * lim) * 100);
     var label = r.saving ? 'goal' : 'limit';
-    html += '<li class="' + S.cls + '" tabindex="0" title="' + r.name + ': you spend ' + money(r.v) + '. Your ' + label + ' is ' + money(r.target) + '. ' + word + '.">' +
+    html += '<li class="' + S.cls + '" title="' + r.name + ': you spend ' + money(r.v) + '. Your ' + label + ' is ' + money(r.target) + '. ' + word + '.">' +
       '<span class="sc-name">' + r.name + '</span>' +
-      '<span class="sc-track' + (r.v > 2 * lim ? ' over' : '') + '"><i style="width:' + (r.v > 0 ? Math.max(1.5, w).toFixed(2) : 0) + '%"></i>' + (r.v > 2 * lim ? '<b class="sc-cap" aria-hidden="true">›</b>' : '') + '</span>' +
       '<span class="sc-val">' + money(r.v) + ' <small>/ ' + money(r.target) + '</small></span>' +
       '<span class="sc-st"><i class="sc-ic ' + S.cls + '" aria-hidden="true">' + S.icon + '</i><span class="sc-w">' + word + '</span></span></li>';
   });
   html += '</ul>';
-  html += '<p class="sc-axt">The line is your limit. A bar past the line means too much. For saving, the line is your goal: try to reach it.</p></div>';
-  html += '<p class="sc-detail" aria-live="polite"></p>';
+  html += '<p class="sc-detail"></p>';
   var bad = rows.filter(function(r){ return r.st === 'bad'; }), warn = rows.filter(function(r){ return r.st === 'warn'; });
   var todo = [];
   bad.concat(warn).forEach(function(r){
@@ -221,21 +209,15 @@ wire('f-spend', function(){
     if(warn.length) mini.push('<li class="warn"><b>Think about:</b> ' + warn.map(function(r){ return r.name; }).join(', ') + '.</li>');
     html += '<ul class="sc-mini">' + mini.join('') + '</ul>';
   }
-  html += '<button type="button" class="sc-more" data-scview="' + (SC_VIEW === 'list' ? 'growth' : 'list') + '">' + (SC_VIEW === 'list' ? 'Back to the chart' : 'See where the money goes') + '</button>';
   out.innerHTML = html;
   SC_LAST = { rows: rows, inc: inc, left: left, total: total };
-  if(SC_VIEW === 'list') grDetail(SC_LAST, dpPlan(SC_LAST), dpPlan(SC_LAST).saved > .5); else drawTree(true);
+  scDetail(SC_LAST, dpPlan(SC_LAST));
   if(window.SharpCherry) window.SharpCherry.wire(out);   // the "Talk to Rome" button (assets/voice.js)
 });
 
-/* ---------- Spending check: the "growth" chart (opens first) ----------
-   Owner, 2026-12-22: a clean, real-looking finance chart (think a stocks app), not glowing blocks or candles. Two lines of
-   money kept, adding up month by month: "Current pace" (dashed grey) = what you keep now; "With Sharp Basics plan" (cyan) =
-   the same, plus Rome's weekly cuts (dpPlan, biggest overspend first, one a week). The big number is the gap between them.
-   Straight sums of the visitor's own numbers: no made-up wiggles, no interest or growth counted. On this device only. */
-function scEl(tag, at, parent){ var e = document.createElementNS('http://www.w3.org/2000/svg', tag); for(var k in at) e.setAttribute(k, at[k]); if(parent) parent.appendChild(e); return e; }
-function scStep(span, n){ var raw = span / (n || 5), p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
-function grK(v){ var a = Math.abs(v), s = v < 0 ? '−$' : '$', t = function(x, u){ return s + String(+x.toFixed(2)) + u; }; return a >= 1e6 ? t(a / 1e6, 'M') : a >= 1000 ? t(a / 1000, 'k') : s + String(+a.toFixed(2)); }
+/* ---------- The plan behind the numbers (no chart: owner, 2026-12-22) ----------
+   The coach's weekly cuts: biggest overspend first, one a week. Straight sums of the visitor's own numbers, no interest or
+   growth counted. On this device only. */
 function dpPlan(d){
   var spend = d.rows.filter(function(r){ return !r.saving; }), now = spend.reduce(function(a, r){ return a + r.v; }, 0) * WK;
   var fix = spend.filter(function(r){ return r.st !== 'good' && r.v > r.target; }).sort(function(a, b){ return (b.v - b.target) - (a.v - a.target); });
@@ -250,113 +232,24 @@ function grAt(d, plan, m){
   plan.weeks.forEach(function(k){ if(k.r) extra += k.cut * Math.max(0, w - (k.n - 1)); });
   return { now: now, plan: now + extra, extra: extra };
 }
-// For the goal box on the home page (assets/home.js): what the plan's cuts free up a month.
-window.SharpCut = function(){ return SC_LAST ? Math.max(0, dpPlan(SC_LAST).saved / WK) : 0; };
+// For the home page's card and goal box (assets/home.js): what the plan frees up a month and in its first year, what's left over
+// (minus = overspending), the pay used to turn money into hours, and the first cut. Null with no income typed.
+window.SharpPlanNow = function(){
+  if(!SC_LAST) return null; var pl = dpPlan(SC_LAST), k = pl.weeks[1];
+  return { cut: Math.max(0, pl.saved / WK), year: grAt(SC_LAST, pl, 12).extra, left: SC_LAST.left, pay: hourPay(), first: k && k.r ? { name: k.r.name, from: k.r.v * WK, to: k.r.target * WK, month: k.r.v - k.r.target } : null };
+};
 // Money as time: hours of work at the pay you set in "Is it worth it?", else a plain guess (teen $15, adult $20), always shown.
 function hourPay(){
   try{ var s = (JSON.parse(localStorage.getItem('sharp-worth') || '{}') || {}).s; if(s && s.payFrom !== 'guess' && +s.pay > 0 && +s.pay <= 10000) return +s.pay; }catch(e){}
-  return PAY_NAME === 'Money in' ? 15 : 20;
+  return payName() === 'Money in' ? 15 : 20;
 }
-function grWhen(m){ var y = Math.floor(m / 12), r = m % 12; return m <= 12 ? m + (m === 1 ? ' month' : ' months') : y + (y === 1 ? ' year' : ' years') + (r ? ' ' + r + ' mo' : ''); }
-function drawTree(animate){
-  var box = document.querySelector('#s-out .sc-tree'); if(!box || !SC_LAST || box.hidden) return;
-  var W = box.clientWidth, H = box.clientHeight; if(W < 40 || H < 40) return;
-  if(!animate && W + 'x' + H === SC_SIZE && box.firstChild) return;   // same size as last time: nothing to redraw
-  SC_SIZE = W + 'x' + H;
-  if(scRO && box !== scWatched){ if(scWatched) scRO.unobserve(scWatched); scRO.observe(box); scWatched = box; }
-  drawGrowth(box, W, H);
-}
-function drawGrowth(box, W, H){
-  var d = SC_LAST, plan = dpPlan(d), cut = plan.saved > .5, N = GR_M, years = N > 12, narrow = W < 420;
-  var had = box.contains(document.activeElement) ? document.activeElement.getAttribute('data-gr') || 'plot' : '';
-  var h = function(tag, cls, text, parent){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; if(parent) parent.appendChild(e); return e; };
-  box.textContent = '';
-  // Header: the big number, the 12 months / 5 years switch, and which line is which.
-  var top = h('div', 'gr-top', null, box), hero = h('p', 'gr-hero', null, top), num = h('b', null, '', hero), cap = h('span', null, '', hero);
-  var rg = h('div', 'gr-range', null, top); rg.setAttribute('role', 'group'); rg.setAttribute('aria-label', 'How far ahead');
-  [[12, '1Y', '12 months'], [60, '5Y', '5 years']].forEach(function(o){
-    var b = h('button', null, o[1], rg); b.type = 'button'; b.setAttribute('data-gr', o[0]); b.setAttribute('aria-label', o[2]); b.setAttribute('aria-pressed', String(N === o[0]));
-    b.addEventListener('click', function(){ GR_M = o[0]; drawTree(true); });
-  });
-  var key = h('p', 'gr-key', null, box);
-  if(cut) h('span', 'gr-k k-plan', W < 330 ? 'With Sharp plan' : 'With Sharp Basics plan', key);
-  h('span', 'gr-k k-now' + (cut ? '' : ' solo'), 'Current pace', key);
-  var vals = []; for(var m = 0; m <= N; m++) vals.push(grAt(d, plan, m));
-  // Measure with the longest words this range can show, so nothing ever overlaps: shorter caption first, then the key on its own line.
-  var big = Math.max(Math.abs(vals[N].extra), Math.abs(vals[N].now)), CAPS = cut ? ['more kept in ', 'more in ', 'in '] : ['kept in ', 'in '], CAP = '', room = W - rg.offsetWidth - 14;
-  num.textContent = (cut ? '+' : '−') + money(big);
-  for(var ci = 0; ci < CAPS.length; ci++){ CAP = CAPS[ci]; cap.textContent = CAP + (years ? '4 years 11 mo' : '12 months'); if(num.offsetWidth + cap.offsetWidth + 10 <= room) break; }
-  var fmt = num.offsetWidth + cap.offsetWidth + 10 > room ? function(v){ return grK(+v.toPrecision(3)); } : money;   // millions on a tiny phone: $2.91M
-  if(num.offsetWidth + cap.offsetWidth + key.scrollWidth + 60 <= room) top.insertBefore(key, rg); else if(H < 150) key.hidden = true;
-  var plot = h('div', 'gr-plot', null, box), PHH = H - plot.offsetTop;
-  plot.style.height = PHH + 'px';
-  var end = vals[N], lo = Math.min(0, end.now, end.plan, vals[1].plan), hi = Math.max(0, end.now, end.plan); if(hi - lo < 1) hi = lo + 100;
-  var BOT = 22, TOP = 8, PH = PHH - BOT - TOP, step = scStep(hi - lo, PH < 90 ? 2 : PH < 170 ? 3 : 4), yMin = lo < 0 ? Math.floor(lo / step) * step : 0, yMax = Math.max(hi * 1.04, yMin + step);
-  if(PH < 24) return;
-  // The dollar labels sit on the right: leave exactly as much room as the longest one needs.
-  var ticks = []; for(var v = yMin; v <= yMax + step * 1e-6; v += step) ticks.push(Math.abs(v) < step * 1e-6 ? 0 : v);
-  var svg = scEl('svg', { width: W, height: PHH, viewBox: '0 0 ' + W + ' ' + PHH, 'aria-hidden': 'true', class: 'gr-svg' }, plot);
-  var wide = 0, labels = ticks.map(function(t){ var e = scEl('text', { x: W - 2, class: 'gr-ax y' }, svg); e.textContent = grK(t); var w = 0; try{ w = e.getComputedTextLength(); }catch(x){} wide = Math.max(wide, w || grK(t).length * 6.5); return e; });
-  var L = 2, R = W - wide - 14, half = years ? 20 : 27, X1 = R - half, X = function(m){ return L + (X1 - L) * m / N; }, Y = function(v){ return TOP + (yMax - v) / (yMax - yMin) * PH; };
-  var grid = scEl('g', { class: 'gr-grid' }, svg);
-  ticks.forEach(function(t, i){ scEl('line', { x1: L, x2: R, y1: Y(t).toFixed(1), y2: Y(t).toFixed(1), class: t === 0 ? 'zero' : '' }, grid); labels[i].setAttribute('y', (Y(t) + 4).toFixed(1)); });
-  // Time labels: every month when they fit, else fewer, always from the first to the last.
-  var px = (X1 - L) / N, sets = years ? [[12, 24, 36, 48, 60], [12, 36, 60]] : [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], [1, 3, 6, 9, 12], [1, 6, 12], [1, 12]], pick = sets[sets.length - 1];
-  for(var s = 0; s < sets.length; s++){ var gap = Infinity; for(var q = 1; q < sets[s].length; q++) gap = Math.min(gap, (sets[s][q] - sets[s][q - 1]) * px); if(gap >= (years ? 48 : 62)){ pick = sets[s]; break; } }
-  pick.forEach(function(k){ var x = X(k), t = scEl('text', { x: Math.max(half, x).toFixed(1), y: PHH - 5, class: 'gr-ax x' }, svg); t.textContent = years ? 'Year ' + k / 12 : 'Month ' + k; });
-  // The two lines, each with a soft see-through fill down to $0.
-  var defs = scEl('defs', {}, svg), path = function(f){ var a = []; for(var i = 0; i <= N; i += years ? 1 : .25){ var p = grAt(d, plan, i); a.push(X(i).toFixed(1) + ' ' + Y(p[f]).toFixed(1)); } return 'M' + a.join('L'); };
-  var fill = function(id, c, o){ var y0 = Y(hi), g = scEl('linearGradient', { id: id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: y0, y2: Math.max(y0 + 1, Y(lo)) }, defs); scEl('stop', { offset: 0, 'stop-color': c, 'stop-opacity': o }, g); scEl('stop', { offset: 1, 'stop-color': c, 'stop-opacity': 0 }, g); };
-  fill('grP', '#22d3ee', .26); fill('grN', '#94a3b8', .12);
-  var close = 'L' + X(N).toFixed(1) + ' ' + Y(0).toFixed(1) + 'L' + X(0).toFixed(1) + ' ' + Y(0).toFixed(1) + 'Z', pn = path('now'), pp = path('plan');
-  scEl('path', { d: pn + close, fill: 'url(#grN)' }, svg);
-  if(cut) scEl('path', { d: pp + close, fill: 'url(#grP)', class: 'gr-area' }, svg);
-  scEl('path', { d: pn, class: 'gr-line now' + (cut ? '' : ' solo') }, svg);
-  var line = cut ? scEl('path', { d: pp, class: 'gr-line plan', pathLength: 1 }, svg) : null;
-  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(line && !reduce && GR_SEEN !== 'r' + N){ svg.classList.add('play'); setTimeout(function(){ svg.classList.remove('play'); }, 1100); }
-  GR_SEEN = 'r' + N;
-  // Crosshair: a thin line, a dot on each line and a small box with both amounts. The big number follows it.
-  var ch = scEl('g', { class: 'gr-ch' }, svg), cv = scEl('line', { y1: TOP, y2: TOP + PH }, ch), cn = scEl('circle', { r: 3.5, class: 'now' + (cut ? '' : ' solo') }, ch), cp = cut ? scEl('circle', { r: 4.5, class: 'plan' }, ch) : null;
-  var tip = h('div', 'gr-tip', null, plot), t0 = h('b', 'gr-t0', '', tip), tp = cut ? h('span', 'gr-k k-plan', null, tip) : null, tpv, tn = h('span', 'gr-k k-now' + (cut ? '' : ' solo'), null, tip), tnv;
-  tip.setAttribute('aria-hidden', 'true');
-  if(tp){ if(!narrow || key.hidden) h('i', null, 'With plan', tp); tpv = h('b', null, '', tp); } if(!narrow || key.hidden) h('i', null, 'Current pace', tn); tnv = h('b', null, '', tn);
-  var at = N, on = false;
-  function say(m){
-    var p = vals[m];
-    num.textContent = cut ? '+' + fmt(p.extra) : fmt(p.now);
-    cap.textContent = (!cut && p.now < 0 ? 'in ' : CAP) + grWhen(m);
-    plot.setAttribute('aria-valuenow', m);
-    plot.setAttribute('aria-valuetext', 'After ' + grWhen(m) + ': ' + (cut ? money(p.plan) + ' with the Sharp Basics plan, ' : '') + money(p.now) + ' at your current pace');
-  }
-  function show(m){
-    at = m; on = true; say(m);
-    var p = vals[m], x = X(m); ch.style.display = ''; tip.hidden = false;
-    cv.setAttribute('x1', x); cv.setAttribute('x2', x); cn.setAttribute('cx', x); cn.setAttribute('cy', Y(p.now)); if(cp){ cp.setAttribute('cx', x); cp.setAttribute('cy', Y(p.plan)); }
-    t0.textContent = years ? grWhen(m) : 'Month ' + m; if(tpv) tpv.textContent = money(p.plan); tnv.textContent = money(p.now);
-    var tw = tip.offsetWidth, left = x - tw - 12; if(left < 0) left = x + 12; tip.style.left = Math.max(0, Math.min(W - tw, left)) + 'px';
-    tip.style.top = Math.max(0, Math.min(PHH - tip.offsetHeight, TOP)) + 'px';
-  }
-  function hide(){ on = false; at = N; ch.style.display = 'none'; tip.hidden = true; say(N); }
-  function move(e){ var r = plot.getBoundingClientRect(); show(Math.max(1, Math.min(N, Math.round((e.clientX - r.left - L) / (X1 - L) * N)))); }
-  plot.tabIndex = 0; plot.setAttribute('role', 'slider'); plot.setAttribute('aria-label', 'Money kept over time'); plot.setAttribute('aria-valuemin', 1); plot.setAttribute('aria-valuemax', N);
-  plot.addEventListener('pointermove', move); plot.addEventListener('pointerdown', move);
-  plot.addEventListener('pointerleave', function(e){ if(e.pointerType === 'mouse') hide(); });   // after a tap it stays, so you can read it
-  plot.addEventListener('blur', hide);
-  plot.addEventListener('keydown', function(e){
-    var k = { ArrowLeft: at - 1, ArrowDown: at - 1, ArrowRight: on ? at + 1 : N, ArrowUp: on ? at + 1 : N, Home: 1, End: N, PageDown: at - 12, PageUp: at + 12 }[e.key];
-    if(e.key === 'Escape'){ hide(); return; } if(k == null) return; e.preventDefault(); show(Math.max(1, Math.min(N, k)));
-  });
-  scOff = function(t){ if(on && !plot.contains(t)) hide(); };
-  hide(); grDetail(d, plan, cut);
-  if(had){ var f = had === 'plot' ? plot : box.querySelector('[data-gr="' + had + '"]'); if(f) f.focus({ preventScroll: true }); }
-}
-// Under the chart: what the plan is, what it's worth in hours of your life, and that it's an estimate.
-function grDetail(d, plan, cut){
+// Under the list: what the plan is, what it's worth in hours of your life, and that it's an estimate.
+function scDetail(d, plan){
+  var cut = plan.saved > .5;
   var p = document.querySelector('#s-out .sc-detail'); if(!p) return; p.textContent = '';
   var b = document.createElement('b'), pay = hourPay(), yr = grAt(d, plan, 12), hrs = Math.round(yr.extra / pay), first = plan.weeks[1], t;
   if(cut){
-    b.textContent = hrs >= 1 ? 'That\'s about ' + hrs.toLocaleString('en-US') + (hrs === 1 ? ' hour' : ' hours') + ' of work a year' : 'Rome\'s plan';
+    b.textContent = hrs >= 1 ? 'That\'s about ' + hrs.toLocaleString('en-US') + (hrs === 1 ? ' hour' : ' hours') + ' of work a year' : 'The coach\'s plan';
     t = (hrs >= 1 ? ' at $' + (+pay.toFixed(2)) + ' an hour. ' : ': ') + 'Start with ' + first.r.name.toLowerCase() + ': ' + money(first.r.v * WK) + ' to ' + money(first.r.target * WK) + ' a week. An estimate, if you stick to the plan.';
   } else {
     b.textContent = yr.now < 0 ? 'You spend more than you earn.' : 'You\'re inside every guide.';
@@ -364,21 +257,9 @@ function grDetail(d, plan, cut){
   }
   p.appendChild(b); p.appendChild(document.createTextNode(t));
 }
-document.addEventListener('pointerdown', function(e){ if(scOff) scOff(e.target); });
-document.addEventListener('click', function(e){
-  var b = e.target.closest && e.target.closest('[data-scview]'); if(!b) return;
-  SC_VIEW = b.getAttribute('data-scview');
-  var out = document.getElementById('s-out'), list = SC_VIEW === 'list';
-  out.querySelector('.sc-tree').hidden = list; out.querySelector('.sc-listview').hidden = !list; out.querySelector('.sc-stl').hidden = !list;
-  b.setAttribute('data-scview', list ? 'growth' : 'list'); b.textContent = list ? 'Back to the chart' : 'See where the money goes';
-  if(!list) drawTree(true);
-});
-// Which numbers the chart shows, until the visitor types their own: the example, or the demo's numbers (assets/who.js). Fixed text.
-(function(){ var f = $('f-spend'); if(f) f.addEventListener('input', function(e){ if(e.isTrusted) SC_EDITED = true; }, true); })();
-function scSrc(){ return SC_EDITED || (window.SharpHome && window.SharpHome.mine) ? '<b class="sc-src mine">Your numbers</b>' : window.SharpDemoNums ? '<b class="sc-src">From your demo</b>' : '<b class="sc-src">Example numbers</b>'; }
-// Redraw only when the blocks area itself changes size (not when the detail text below changes).
-if(!scRO) window.addEventListener('resize', function(){ drawTree(false); });
-
+// Whose numbers these are: the visitor's own, the demo's (assets/who.js) or the example. Fixed text.
+(function(){ var f = $('f-spend'); if(f) f.addEventListener('input', function(e){ if(e.isTrusted && window.SharpHome) window.SharpHome.mine = true; }, true); })();
+function scSrc(){ return window.SharpHome && window.SharpHome.mine ? '<b class="sc-src mine">Your numbers</b>' : window.SharpDemoNums ? '<b class="sc-src">From your demo</b>' : '<b class="sc-src">Example numbers</b>'; }
 
 // "See the full breakdown": hand this browser's numbers to the budget dashboard (stays on this device).
 (function(){
@@ -457,7 +338,7 @@ wire('f-mplan', function(){
 
   var A = free + (cut >= 5 ? round5(cut) : 0);
   var html = result('Money to put to work each month', money(Math.max(0, A)), [
-    [PAY_NAME, money(inc)], ['Must-pays', money(must) + ' · ' + pct(p(must), 0)], ['Nice-to-haves', money(wants) + ' · ' + pct(p(wants), 0)], ['Debt minimums', money(min)]
+    [payName(), money(inc)], ['Must-pays', money(must) + ' · ' + pct(p(must), 0)], ['Nice-to-haves', money(wants) + ' · ' + pct(p(wants), 0)], ['Debt minimums', money(min)]
   ], A > 0 ? (cut >= 5 ? 'That includes the ' + money(round5(cut)) + ' freed up by the cuts below.' : '') : '<b>No money left to plan with.</b> Make the cuts below first.');
 
   // What to spend on, and when

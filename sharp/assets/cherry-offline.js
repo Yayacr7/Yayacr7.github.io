@@ -12,7 +12,8 @@ var STOP = ('a an and are as at be but by can do does for from get got have how 
   'up was what when where which who why will with would you your yours we our should could much many more most any some about into ' +
   'than then them they there their just also very really want need make way best good help tell know start').split(' ').reduce(function(o, w){ o[w] = 1; return o; }, {});
 // Teen or adult (picked in the demo or a page footer; saved as 'sharp-who' on this device): adults get adult wording and prices.
-var ADULT = (function(){ try{ return localStorage.getItem('sharp-who') === 'adult'; }catch(e){ return false; } })();
+function isAdult(){ try{ return localStorage.getItem('sharp-who') === 'adult'; }catch(e){ return false; } }
+var ADULT = isAdult(); addEventListener('sharp-who', function(){ ADULT = isAdult(); });   // the home page's pills switch it without a reload
 var FIT = [[/How do I make money as a teen\?/g, 'How do I make money on the side?'], [/Tell a parent before you send anyone money\./g, 'Talk to someone you trust before you send anyone money.'],
   [/Ask a parent or a trusted adult about this one/g, 'Check with an accountant or a trusted professional about this one'], [/For small teen jobs/g, 'For a small side business'],
   [/ \(with a parent's okay\)/g, ''], [/Then, with a parent, open an account/g, 'Then open a low-cost account'],

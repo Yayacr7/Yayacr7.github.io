@@ -27,37 +27,86 @@
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/sharp.css">
 <style>
-/* ===== Home (rebuilt 2026-12-22): student first, one coach button, one chart, a reason to come back, a teachers section ===== */
-.hm-hero{position:relative;overflow:hidden;background:var(--hero-bg);color:#fff;padding-block:30px 26px}
-.hm-hero::before{content:"";position:absolute;inset:-20%;background:radial-gradient(34% 45% at 82% 24%,rgba(59,130,246,.36),transparent 70%),radial-gradient(34% 45% at 16% 20%,rgba(34,211,238,.26),transparent 70%);filter:blur(10px);pointer-events:none}
-.hm-top{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:20px 40px;align-items:center}
-.hm-top h1{font-size:clamp(2rem,4.3vw,3.4rem);line-height:1.02;letter-spacing:-.035em;margin:0;color:#fff}
-.hm-top h1 span{display:block}
-.grad{background:linear-gradient(90deg,#22d3ee,#ffd43b);-webkit-background-clip:text;background-clip:text;color:transparent}
-.hm-sub{margin:12px 0 0;font-size:1.04rem;line-height:1.5;color:rgba(255,255,255,.86);max-width:54ch}
-.hm-free{display:inline-block;margin-right:6px;padding:2px 9px;border-radius:999px;background:rgba(34,211,238,.16);border:1px solid rgba(34,211,238,.5);color:#a5f3fc;font-weight:800;font-size:.8em;white-space:nowrap}
-.hm-talk{display:grid;gap:10px;justify-items:start}
-.hm-talk .btn{min-height:54px;padding:14px 24px;font-size:1.1rem;border-radius:999px;background:linear-gradient(135deg,#5ee9fb,#22d3ee 45%,#06b6d4)!important}
-.hm-talk .btn .ch-face{width:28px;height:28px}
-.hm-ask{display:flex;flex-wrap:wrap;gap:8px}
-.hm-ask button{min-height:44px;padding:9px 15px;border-radius:999px;border:1px solid rgba(255,255,255,.26);background:rgba(255,255,255,.07);color:#fff;font:700 .92rem var(--f-body);cursor:pointer}
-.hm-ask button:hover{border-color:#22d3ee;background:rgba(34,211,238,.14)}
-.hm-main{background:var(--hero-bg);padding-block:0 56px}
-.hm-main .wrap{display:grid;gap:16px}
-.hm-back{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px;margin:0;padding:12px 16px;border-radius:14px;background:#0a2530;border:1px solid #17566a;color:#ecfeff}
-.hm-back[hidden]{display:none}.hm-back b{color:var(--yellow)}.hm-back p{margin:0}.hm-back a{color:#a5f3fc;font-weight:800;padding:8px 0}
-.hm-pills{display:flex;gap:6px;padding:5px;border-radius:14px;background:rgba(255,255,255,.06);width:fit-content;max-width:100%}
-.hm-pills button{min-height:44px;padding:8px 18px;border:0;border-radius:10px;background:transparent;color:#e8eef9;font:800 .95rem var(--f-body);cursor:pointer;white-space:nowrap}
-.hm-pills button[aria-pressed=true]{background:#fff;color:#0d1020}
-.hm-main .sc.sc-first{grid-template-columns:minmax(0,1.35fr) minmax(0,.9fr);gap:16px;align-items:stretch}
-.hm-main .sc-out{padding:18px;align-content:start;color:var(--ink);display:flex;flex-direction:column}
-.hm-main .sc-tree{flex:1 1 300px;min-height:300px;height:auto}
-.hm-main .sc form{padding:18px;color:var(--ink)}
-.hm-main .sc-h,.hm-main .sc-todo{display:none}
+/* ===== Home (redesigned 2026-12-22): "the cut". Square edges, flat navy, solid cyan and yellow. The picture is a price sliced in two:
+   the money on one side, the hours of work behind it on the other. No chart. Then the numbers, the goal and the teachers section ===== */
+.hn{position:sticky;top:0;z-index:30;background:var(--bg);padding-top:env(safe-area-inset-top,0px)}
+.hn-in{display:flex;align-items:center;gap:8px 28px;max-width:1204px;margin:0 auto;padding:14px 32px}
+.hn .logo{margin-right:auto;color:#fff;white-space:nowrap}
+.hn-l{display:flex;gap:6px}
+.hn-l a,.hn-m a,.hn-m summary{display:flex;align-items:center;min-height:44px;padding:0 14px;color:#c9d0e4;font:600 1rem var(--f-body);text-decoration:none}
+.hn-l a:hover,.hn-m a:hover{color:#22d3ee}
+.hn-m{display:none;position:relative}.hn-m summary{list-style:none;cursor:pointer;color:#fff}.hn-m summary::-webkit-details-marker{display:none}
+.hn-m div{position:absolute;right:0;top:50px;min-width:200px;padding:8px 4px;background:#171d36;border-top:3px solid #22d3ee}
+.hm-hero{background:var(--bg);color:#fff}
+.hm-in{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:40px clamp(40px,6vw,96px);align-items:center;max-width:1204px;min-height:min(calc(100svh - 74px),760px);margin:0 auto;padding:32px 32px 56px}
+.hm-back{display:inline-flex;flex-wrap:wrap;gap:2px 10px;margin:0 0 22px;padding:8px 0 8px 14px;border-left:3px solid #ffd43b;color:#e8eef9;font:600 .95rem/1.45 var(--f-body);text-decoration:none}
+.hm-back[hidden]{display:none}.hm-back b{color:#ffd43b}.hm-back u{color:#67e8f9;font-weight:700;text-underline-offset:3px}
+.hm-mid h1{margin:0;font-size:clamp(2.6rem,6.1vw,5.4rem);line-height:.95;letter-spacing:-.042em;color:#fff}
+.hm-mid h1 span{display:block;white-space:nowrap;padding-bottom:.05em}.hm-mid h1 .t{color:#22d3ee}
+.hm-sub{margin:26px 0 0;font-size:clamp(1.06rem,1.45vw,1.28rem);line-height:1.5;color:#b9c0d8;max-width:36ch}
+.hm-talk{display:flex;flex-wrap:wrap;align-items:center;gap:12px 26px;margin-top:34px}
+.hm-talk .btn.ch-btn{min-height:60px;padding:14px 28px;border-radius:2px;background:#22d3ee!important;box-shadow:none!important;color:#03222b;font-size:1.12rem;transition:background .2s ease}
+.hm-talk .btn.ch-btn:hover{background:#67e8f9!important}.hm-talk .btn.ch-btn .ch-face{width:28px;height:28px}
+.hm-two-l{display:inline-flex;align-items:center;min-height:48px;color:#fff;font:700 1.05rem var(--f-body);text-decoration:underline;text-decoration-color:#ffd43b;text-decoration-thickness:2px;text-underline-offset:7px}
+.hm-two-l:hover{color:#ffd43b}
+/* The cut */
+.ct{display:grid;gap:18px;margin:0;min-width:0}
+.ct-p{position:relative;aspect-ratio:1/1;width:100%;max-height:520px;color:#0d1020;font-family:var(--f-display)}
+.ct-p>div{position:absolute;inset:0;display:flex;flex-direction:column;padding:clamp(18px,2.4vw,34px)}
+.ct-p .m{background:#22d3ee;clip-path:polygon(0 0,100% 0,100% 33%,0 61%)}
+.ct-p .h{background:#ffd43b;clip-path:polygon(0 65%,100% 37%,100% 100%,0 100%);justify-content:flex-end;align-items:flex-end;text-align:right}
+.ct-p b{font-weight:800;font-size:clamp(3.4rem,7.4vw,6.6rem);line-height:.9;letter-spacing:-.04em;white-space:nowrap}
+.ct-p span{font:700 clamp(1rem,1.4vw,1.22rem)/1.3 var(--f-body);margin-top:8px}
+.ct-b{display:flex;flex-wrap:wrap;gap:4px 22px}
+.ct-b button{min-height:44px;padding:0;border:0;border-bottom:3px solid transparent;background:none;color:#a9b1cb;font:700 1rem var(--f-body);cursor:pointer}
+.ct-b button:hover{color:#fff}.ct-b button[aria-pressed=true]{color:#fff;border-bottom-color:#ffd43b}
+.ct figcaption{color:#a9b1cb;font-size:.92rem;line-height:1.5}.ct figcaption a{color:#67e8f9;font-weight:700}
+.hn a:focus-visible,.hn summary:focus-visible,.hm-hero a:focus-visible,.hm-hero button:focus-visible{outline:3px solid #ffd43b;outline-offset:4px}
+@media (prefers-reduced-motion:no-preference){
+  .ct-p .m{animation:ctM .6s cubic-bezier(.22,1,.36,1) both}.ct-p .h{animation:ctH .6s cubic-bezier(.22,1,.36,1) both}
+  .ct-p.again .m{animation-name:ctM2}.ct-p.again .h{animation-name:ctH2}
+  @keyframes ctM{from{transform:translate(-7%,5%)}}@keyframes ctM2{from{transform:translate(-7%,5%)}}
+  @keyframes ctH{from{transform:translate(7%,-5%)}}@keyframes ctH2{from{transform:translate(7%,-5%)}}
+}
+/* Below the first screen: the same square edges */
+.hm-main .sc-out,.hm-main .sc form,.hm-goal,.hm-go a,.hm-card,.hm-tip,.hm-main .btn,.hm-edu .btn,.hm-up .btn{border-radius:4px!important}
+.hm-main input,.hm-main select,.hm-pills,.hm-pills button,.hm-prog,.hm-prog i,.hm-ask button,.hm-main .sc-mini li,.hm-main .sc-todo,.hm-up input{border-radius:2px!important}
+.hm-ask{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.hm-ask b{margin-right:8px}
+.hm-ask button{min-height:46px;padding:9px 16px;border:1px solid #3a4468;background:none;color:#eef2fb;font:600 .96rem var(--f-body);cursor:pointer}.hm-ask button:hover{border-color:#22d3ee;color:#67e8f9}
+.hm-main .sc-legend{justify-content:space-between}
+/* The glass card */
+.hm-card{position:relative;display:grid;gap:26px;padding:clamp(18px,2vw,28px);border-radius:30px;border:1px solid rgba(255,255,255,.1);background:linear-gradient(155deg,rgba(255,255,255,.11),rgba(255,255,255,.035) 48%,rgba(255,255,255,.05));-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+.hm-card p{margin:0}
+.hm-card{align-self:start}
+.hm-pills{display:grid;grid-template-columns:1.25fr .9fr .95fr;gap:4px;padding:4px;border-radius:999px;background:rgba(6,9,22,.42)}
+.hm-pills button{min-height:44px;padding:8px 6px;border:0;border-radius:999px;background:transparent;color:#b9c0d8;font:700 .9rem var(--f-body);cursor:pointer;white-space:nowrap;transition:background .25s ease,color .25s ease}
+.hm-pills button:hover{color:#fff}
+.hm-pills button[aria-pressed=true]{background:rgba(255,255,255,.94);color:#0d1020}
+.hm-two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:16px}
+.hm-l{color:#a9b1cb;font-size:.9rem;font-weight:600}
+.hm-big{display:flex;white-space:nowrap;align-items:baseline;gap:0 6px;margin-top:4px!important}
+.hm-big b{font:800 clamp(2rem,3.1vw,2.75rem)/1.05 var(--f-display);letter-spacing:-.045em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hm-big .m{color:var(--yellow)}.hm-big span{color:#a9b1cb;font-weight:600;font-size:.92rem}
+.hm-gl{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:700}.hm-gl span{color:#a9b1cb;font-weight:600;font-size:.92rem}
+.hm-prog{height:10px;margin:12px 0 10px;border-radius:999px;background:rgba(255,255,255,.09)}
+.hm-prog i{display:block;height:100%;width:0;min-width:10px;border-radius:999px;background:linear-gradient(90deg,#22d3ee,#ffd43b);box-shadow:0 0 18px rgba(34,211,238,.38);transition:width .7s cubic-bezier(.22,1,.36,1)}
+.hm-tip{padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.055);color:#eef2fb;font-weight:600;line-height:1.45;font-size:.98rem}
+.hm-note{color:#98a1bd;font-size:.8rem;line-height:1.45}.hm-note a{color:#a5f3fc;font-weight:700}
+.hm-card .hm-note{margin-top:-10px}
+.hm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.hm-prog i,.hm-pills button{transition:none}}
+/* Below the first screen */
+.hm-main{padding-block:clamp(48px,8vh,84px) 64px;border-top:1px solid var(--line);scroll-margin-top:60px}
+.hm-goal{scroll-margin-top:100px}
+.hm-main>.wrap{display:grid;gap:20px}
+.hm-h{font-size:clamp(1.7rem,3vw,2.4rem)}.hm-h+p{margin:-10px 0 0;color:var(--muted)}
+.hm-main .sc.sc-first{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);grid-template-areas:"f c" "f o";grid-template-rows:auto 1fr;gap:20px;align-items:start}.sc-first form{grid-area:f}.sc-first .hm-card{grid-area:c}.sc-first .sc-out{grid-area:o}
+.hm-main .sc-out{padding:20px;align-content:start;color:var(--ink)}
+.hm-main .sc form{padding:20px;color:var(--ink)}
+.hm-main .sc-todo{display:none}
 .sc-mini{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .sc-mini li{padding:8px 11px;border-radius:8px;background:var(--surface-2);border-left:4px solid var(--st-warn);font-size:.9rem}
 .sc-mini li.bad{border-left-color:var(--st-bad)}
-.sc-more{align-self:start;min-height:40px;padding:6px 0;border:0;background:none;color:#67e8f9;font:800 .92rem var(--f-body);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .hm-goal{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 28px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
 .hm-goal h2{font-size:1.35rem;margin:0 0 4px}.hm-goal p{margin:0}
 .hm-goal .fine{color:var(--muted);font-size:.88rem}
@@ -89,62 +138,84 @@
 .wl-inline .wl-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.wl-inline .wl-lead{font-weight:700}
 .wl-inline input[type=email]{width:240px;max-width:100%}.wl-inline .msg{margin:6px 0 0}
 @media (max-width:900px){
-  .hm-top,.hm-main .sc.sc-first,.hm-goal,.hm-edu .wrap{grid-template-columns:minmax(0,1fr)}
-  .hm-hero{padding-block:22px 20px}
+  .hm-goal,.hm-edu .wrap{grid-template-columns:minmax(0,1fr)}
+  .hm-main .sc.sc-first{grid-template-columns:minmax(0,1fr);grid-template-areas:"c" "f" "o";grid-template-rows:none}
+  .hn-in{padding:12px 20px}
+  .hm-in{gap:32px;min-height:0;padding:52px 20px 64px}.hm-mid h1{font-size:7vw}
+}
+@media (max-width:760px){
+  .hm-in{grid-template-columns:minmax(0,1fr);gap:40px}
+  .hm-mid h1{font-size:clamp(2.6rem,10.5vw,5rem)}
+  .ct-p{aspect-ratio:16/10}.ct-p b{font-size:clamp(3.2rem,13vw,6rem)}
 }
 @media (max-width:640px){
-  .hm-talk{justify-items:stretch}.hm-talk .btn{width:100%;padding-inline:14px}
-  .hm-long{display:none}.hm-sub{font-size:.98rem;margin-top:8px}
-  .hm-ask button{flex:1 1 auto;padding:8px 11px;font-size:.88rem}
-  .hm-pills{width:100%}.hm-pills button{flex:1 1 auto;padding:8px 6px;font-size:.86rem}
+  .hn-l{display:none}.hn-m{display:block}.hn-m summary{padding-right:0}
+  .hm-in{padding-top:20px;gap:30px}.hm-back{margin-bottom:14px;font-size:.88rem}
+  .hm-mid h1{font-size:clamp(2.1rem,12.2vw,4.2rem)}.hm-sub{margin-top:16px}
+  .hm-talk{margin-top:22px;gap:4px 26px}.hm-talk .btn.ch-btn{width:100%;padding-inline:12px;min-height:58px;font-size:1.06rem}
+  .ct{gap:12px}.ct-p{aspect-ratio:5/4}
+  .hm-card{gap:22px}.hm-pills button{font-size:.84rem}
   .hm-main .sc-out,.hm-main .sc form,.hm-goal{padding:14px}
-  .hm-main .sc-tree{flex-basis:270px;min-height:270px}
-  .hm-go{grid-template-columns:minmax(0,1fr)}.hm-cta .btn{width:100%}
+  .hm-go{grid-template-columns:minmax(0,1fr)}.hm-cta .btn{width:100%}.hm-ask button{flex:1 1 100%}
 }
-@media (max-width:350px){.hm-pills button{font-size:.78rem;padding-inline:3px}}
+@media (max-width:360px){.ct-p{aspect-ratio:1/1}.ct-p b{font-size:2.8rem}.hm-in{padding-top:10px}.hm-sub{font-size:1rem;margin-top:12px}.hm-talk{margin-top:16px}.hm-card{padding:14px}.hm-pills button{font-size:.75rem;padding-inline:2px}.hm-big b{font-size:1.6rem}.hm-two{grid-template-columns:minmax(0,1fr);gap:12px}}
 </style>
 </head>
 <body>
 <div id="app">
-<header class="site-head">
-  <div class="wrap">
-    <a class="logo" href="index.html" aria-label="Sharp home"><img src="icon.svg" width="30" height="30" alt="" class="logo-mark">Sharp</a>
-    <nav class="main-nav" aria-label="Main">
-      <a href="learn/index.html">Courses</a>
-      <a href="tools/index.html">Tools</a>
-      <a href="#teachers">For teachers</a>
-    </nav>
-    <div class="spacer"></div>
+<header class="hn">
+  <div class="hn-in">
+    <a class="logo" href="index.html" aria-label="Sharp Basics home"><img src="icon.svg" width="30" height="30" alt="" class="logo-mark">Sharp Basics</a>
+    <nav class="hn-l" aria-label="Main"><a href="learn/index.html">Courses</a><a href="tools/index.html">Tools</a><a href="#teachers">For Teachers</a></nav>
     <button class="signin" id="signinBtn" type="button" data-needs-accounts>Sign in</button>
+    <details class="hn-m"><summary>Menu</summary><div><a href="learn/index.html">Courses</a><a href="tools/index.html">Tools</a><a href="#teachers">For Teachers</a></div></details>
   </div>
 </header>
 <main>
-<section class="hm-hero">
-  <div class="wrap hm-top">
-    <div>
-      <h1><span>Earn more. Keep more.</span><span class="grad">Buy back your time.</span></h1>
-      <p class="hm-sub"><span class="hm-free">Free · no sign-up</span> Save money and hours today, not just for a distant rainy day.<span class="hm-long"> For students and young adults.</span></p>
-    </div>
-    <div class="hm-talk">
-      <button class="btn ch-btn" type="button" data-cherry><span class="ch-face" aria-hidden="true">R</span>Talk to Sharp Basics Coach</button>
-      <div class="hm-ask" role="group" aria-label="Ask the coach">
-        <button type="button" data-ask="Help me split my first paycheck.">Split my first paycheck</button>
-        <button type="button" data-ask="Help me save for a $5,000 car.">Save for a $5,000 car</button>
-        <button type="button" data-ask="How can I save 5 hours a week?">Save 5 hours a week</button>
+<section class="hm-hero" aria-label="Start here">
+  <div class="hm-in">
+    <div class="hm-mid">
+      <a class="hm-back" id="h-back" href="#goal" hidden><span id="h-back-t"></span><u id="h-back-a">Weekly check-in →</u></a>
+      <h1><span>Earn more.</span><span>Keep more.</span><span class="t">Buy back<br>your time.</span></h1>
+      <p class="hm-sub">Free AI money &amp; time coach for students and young adults. Zero sign-up.</p>
+      <div class="hm-talk">
+        <button class="btn ch-btn" type="button" data-cherry><span class="ch-face" aria-hidden="true">R</span>Talk to Sharp Basics Coach</button>
+        <a class="hm-two-l" href="#teachers">For Teachers &amp; Pilots →</a>
       </div>
     </div>
+    <figure class="ct">
+      <div class="ct-p" id="ct" role="status"><div class="m"><b id="ct-m">$90</b><span id="ct-n">hoodie</span></div><div class="h"><b id="ct-h">6 hours</b><span>of your work</span></div></div>
+      <div class="ct-b" role="group" aria-label="Pick something to cut into hours">
+        <button type="button" data-cut="90|hoodie" aria-pressed="true">Hoodie</button><button type="button" data-cut="30|takeout order" aria-pressed="false">Takeout</button><button type="button" data-cut="900|new phone" aria-pressed="false">New phone</button>
+      </div>
+      <figcaption><span id="ct-w">Example prices, at $15 an hour.</span> <a href="tools/worth/index.html">Try your own price</a></figcaption>
+    </figure>
   </div>
 </section>
-<section class="hm-main" id="check" aria-label="Your money plan">
+<section class="hm-main" id="check" aria-labelledby="h-nums">
   <div class="wrap">
-    <div class="hm-back" id="h-back" hidden><p id="h-back-t"></p><a href="#goal">Weekly check-in →</a></div>
-    <div class="hm-pills" role="group" aria-label="Start with numbers for">
-      <button type="button" data-preset="teen" aria-pressed="true">Teen / First Job</button>
-      <button type="button" data-preset="college" aria-pressed="false">College</button>
-      <button type="button" data-preset="adult" aria-pressed="false">Full-Time Adult</button>
-    </div>
+    <h2 class="hm-h" id="h-nums">Make it yours</h2>
+    <p>Pick a starting point, then type your own numbers. Your plan updates as you go.</p>
     <div class="sc sc-first">
-      <div class="sc-out" id="s-out" aria-live="polite"></div>
+    <section class="hm-card" aria-label="What your plan could do">
+      <div class="hm-pills" role="group" aria-label="Show numbers for">
+        <button type="button" data-preset="teen" aria-pressed="true">Teen / First Job</button>
+        <button type="button" data-preset="college" aria-pressed="false">College</button>
+        <button type="button" data-preset="adult" aria-pressed="false">Full-Time</button>
+      </div>
+      <div class="hm-two">
+        <div><p class="hm-l" id="c-kept-l">Money kept</p><p class="hm-big"><b class="m" id="c-kept"></b><span>/ yr</span></p></div>
+        <div><p class="hm-l">Time bought back</p><p class="hm-big"><b id="c-time"></b><span id="c-time-u">hrs / wk</span></p></div>
+      </div>
+      <div>
+        <p class="hm-gl"><b id="c-goal"></b><span id="c-amt"></span></p>
+        <div class="hm-prog" id="c-bar" role="img" aria-label="Goal progress"><i></i></div>
+        <p class="hm-l" id="c-when"></p>
+      </div>
+      <p class="hm-tip" id="c-tip"></p>
+      <p class="hm-note"><span id="c-note"></span></p>
+      <p class="hm-sr" id="c-live" role="status"></p>
+    </section>
       <form id="f-spend" novalidate aria-label="Your monthly spending">
         <div class="fields">
 <label for="s-income" class="full">Take-home pay a month ($)<input type="number" id="s-income" value="3200" min="0" step="any" inputmode="decimal"></label>
@@ -160,6 +231,7 @@
         </div>
         <p class="fine" style="margin-top:12px"><span id="s-src">Example numbers: change them to yours.</span> These numbers stay on this device. Guides, not rules, and not financial advice. <a href="tools/budget/index.html#from-check" id="s-full">See the full breakdown →</a></p>
       </form>
+      <div class="sc-out" id="s-out"></div>
     </div>
     <section class="hm-goal" id="goal" aria-labelledby="h-goal-h">
       <div>
@@ -187,6 +259,12 @@
         <p class="fine" style="margin-top:8px">The link holds your numbers, so only share it with people you trust.</p>
       </div>
     </section>
+    <div class="hm-ask" role="group" aria-label="Ask the coach">
+      <b>Ask the coach:</b>
+      <button type="button" data-ask="Help me split my first paycheck.">Split my first paycheck</button>
+      <button type="button" data-ask="Help me save for a $5,000 car.">Save for a $5,000 car</button>
+      <button type="button" data-ask="How can I save 5 hours a week?">Save 5 hours a week</button>
+    </div>
     <nav class="hm-go" aria-label="Next steps">
       <a href="tools/first100/index.html"><b>Earn more →</b><span>Plan your first $100, step by step.</span></a>
       <a href="tools/scam/index.html"><b>Keep more →</b><span>Check a message for scam signs.</span></a>
@@ -234,7 +312,7 @@
 </section>
 <!--FOOT--><footer class="site-foot">
   <div class="wrap cols">
-    <div><a class="logo" href="index.html" style="display:inline-flex;margin-bottom:10px"><img src="icon.svg" width="30" height="30" alt="" class="logo-mark">Sharp</a><p>Earn more. Keep more. Own more of your time. Always free for students. Education, not financial advice.</p><p style="margin-top:8px">© 2026 Sharp</p></div>
+    <div><a class="logo" href="index.html" style="display:inline-flex;margin-bottom:10px"><img src="icon.svg" width="30" height="30" alt="" class="logo-mark">Sharp Basics</a><p>Earn more. Keep more. Own more of your time. Always free for students. Education, not financial advice.</p><p style="margin-top:8px">© 2026 Sharp</p></div>
     <div><h4>Courses</h4><a href="learn/index.html#money">Finance</a><a href="learn/index.html#business">Business</a><a href="learn/index.html#mkt-basics">Marketing</a><a href="learn/index.html#negotiation">Negotiation</a><a href="learn/index.html#pitching">Investors</a></div>
     <div><h4>Tools</h4><a href="tools/match/index.html">Side hustle match</a><a href="tools/million/index.html">Road to $1 million</a><a href="tools/ladder/index.html">Money ladder</a><a href="tools/tracker/index.html">Wealth tracker</a><a href="tools/worth/index.html">Is it worth it?</a><a href="tools/scam/index.html">Scam check</a><a href="tools/marketing/index.html">Marketing calculators</a><a href="index.html#check">Spending check</a><a href="tools/idea-check/index.html">Idea check</a><a href="tools/ai/index.html">AI at work</a><a href="tools/money-plan/index.html">Money plan</a><a href="tools/budget/index.html">Budget planner</a><a href="tools/business-plan/index.html">Business plan &amp; pricing</a><a href="tools/negotiation/index.html">Negotiation prep</a><a href="tools/investors/index.html">Investor pressure drill</a></div>
     <div><h4>Sharp</h4><a href="demo/index.html">60-second demo</a><a href="start/index.html">Start a business</a><a href="index.html#teachers">For teachers &amp; programs</a><a href="parents/index.html">For parents</a><a href="ask/index.html" data-ai>Ask Rome (AI)</a><a href="plan/index.html" data-ai>Idea to Plan (AI)</a><a href="pricing/index.html">Is it really free?</a><a href="books/index.html">Book notes</a><a href="learn/index.html#prompts">AI prompts</a><a href="learn/index.html#glossary">Glossary</a><a href="about/index.html">About</a><a href="about/index.html#contact">Contact</a><a href="about/index.html#install">Install the app</a><a href="privacy/index.html">Privacy</a><a href="terms/index.html">Terms</a></div>
