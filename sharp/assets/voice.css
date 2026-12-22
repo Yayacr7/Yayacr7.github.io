@@ -63,3 +63,4 @@ html.ag-open .vo-launch{display:none}
 /* The combined Type + Talk coach window is ready (coach.js): its own button replaces these two. */
 html.co-on .vo-launch,html.co-on .ag-launch{display:none!important}
 @media print{#sb-money-coach{display:none!important}}
+.vo-wait{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;max-width:calc(100vw - 32px);box-sizing:border-box;padding:14px 20px;background:#22d3ee;color:#03222b;border-radius:4px;font:700 16px/1.35 "Karla",system-ui,sans-serif;text-align:center}

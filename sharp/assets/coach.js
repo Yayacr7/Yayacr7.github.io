@@ -95,15 +95,39 @@ window.SharpCoachWindow = function(o){
   function loadRome(){
     if(!romeP) romeP = script(o.rome, ROME, 'data-sb-rome', { 'data-mode': 'inline' }).then(function(){
       var h = document.getElementById('sb-rome-host'), r = h && h.shadowRoot, q = function(k){ return r.querySelector('.sb-rome-' + k); };
-      if(!r || !window.SharpBasicsRome || !['panel', 'talk', 'talk-sub', 'talk-title', 'mic'].every(q)){ if(h) h.remove(); throw new Error('changed'); }
+      if(!r || !window.SharpBasicsRome || !['panel', 'talk', 'talk-sub', 'talk-title', 'mic', 'status'].every(q)){ if(h) h.remove(); throw new Error('changed'); }
       el('style', null, (CSS + ROME_CSS).replace(/~/g, 'sb-rome-'), r);
       if(/^Tap the mic/.test(q('talk-sub').textContent)) q('talk-sub').textContent = 'Tap the mic and ask out loud.';   // shorter, so the mic shows on small phones
       // Above the microphone, so it's read first.
       q('talk').insertBefore(el('p', 'co-heard', 'Your browser turns speech into text, and may send the sound to its maker (like Google or Apple). An AI answers and can be wrong. Don\'t share private details.'), q('talk-sub').nextSibling);
       [].forEach.call(r.querySelectorAll('input'), function(i){ i.maxLength = 500; });
-      h.hidden = true; $('el').appendChild(h); rome = h; sync();
+      ears(r, q); h.hidden = true; $('el').appendChild(h); rome = h; sync();
     }).catch(function(e){ romeP = null; throw e; });
     return romeP;
+  }
+  // The microphone never fails quietly. iPads and iPhones can: ignore the tap (apps with their own browser), send the words but never mark
+  // them "final", or refuse to speak because the answer comes a few seconds after the tap.
+  function ears(r, q){
+    var mic = q('mic'), st = q('status'), form = r.querySelector('.sb-rome-talk form'), box = r.querySelector('.sb-rome-talk input'), t = 0, was = false, got = false;
+    if(!st || !form || !box) return;
+    var OWN = /^(|Tap to talk.*|Listening.*|Starting.*|Rome is thinking.*|I didn't.*|Microphone .*|Voice .*|Couldn't .*|Your browser .*)$/;
+    function unlock(){ try{ var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }catch(e){} }
+    form.addEventListener('submit', unlock, true);
+    mic.addEventListener('click', function(){   // runs after the widget's own click, which starts listening
+      if(mic.classList.contains('listening') || was) return;
+      unlock(); got = false; if(/^Tap to talk/.test(st.textContent)) st.textContent = 'Starting… tap Allow if it asks for the microphone.';
+      clearTimeout(t); t = setTimeout(function(){ if(!got && /^Starting/.test(st.textContent)) st.textContent = 'Your browser isn\'t letting me listen. Type your question below, or open sharpbasics.com in Safari or Chrome.'; }, 6000);
+    });
+    new MutationObserver(function(){
+      var on = mic.classList.contains('listening'); if(on === was) return; was = on;
+      if(on){ got = true; clearTimeout(t); return; }
+      setTimeout(function(){   // finished listening: the widget sends the final words by itself, if there were any
+        if(was || mic.disabled || !talking()) return;
+        var words = st.textContent.trim();
+        if(/^Tap to talk$/.test(words)) st.textContent = 'I didn\'t catch that. Tap the mic and try again, or type below.';
+        else if(!OWN.test(words)){ box.value = words; form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })); }
+      }, 300);
+    }).observe(mic, { attributes: true, attributeFilter: ['class'] });
   }
   function gate(){
     var box = $('el'), id = o.id(), w = box.querySelector('elevenlabs-convai'), g = box.querySelector('.co-gate');

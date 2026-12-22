@@ -53,17 +53,23 @@ function build(){
   var c = window.NP_CONFIG, win = null, winP = /^https:\/\//.test(c.COACH.widget || '') ? load(base + 'assets/coach.js').then(function(){
     return window.SharpCoachWindow({ url: c.COACH.widget, rome: (c.ROME && c.ROME.widget) || '', base: base, id: coachId, voice: coach, talked: talked });
   }).then(function(w){ win = w; if(w) document.documentElement.classList.add('co-on'); return w; }).catch(function(){ return null; }) : Promise.resolve(null);
-  // Open the coach on Type; with a question (the home page's starter buttons), ask it straight away. Waits up to 3 seconds for the window.
+  // Open the coach on Type; with a question (the home page's starter buttons), ask it straight away. Waits up to 2 seconds for the window,
+  // saying "Opening your coach…" so a tap never looks like it did nothing.
+  function wait(t){
+    if(window.SharpWait){ window.SharpWait(t); return; }
+    var d = document.getElementById('sharp-wait'); if(!t){ if(d) d.remove(); return; }
+    if(!d){ d = el('div', 'vo-wait', null, document.body); d.id = 'sharp-wait'; d.setAttribute('role', 'status'); } d.textContent = t;
+  }
   function typed(q){
     var use = function(w){ if(w) w.open('type', q || undefined); else plain(q); };
     if(win){ use(win); return; }
-    var t, late = new Promise(function(ok){ t = setTimeout(function(){ ok(null); }, 3000); });
-    Promise.race([winP, late]).then(function(w){ clearTimeout(t); use(w); });
+    var t, late = new Promise(function(ok){ t = setTimeout(function(){ ok(null); }, 2000); }); wait('Opening your coach…');
+    Promise.race([winP, late]).then(function(w){ clearTimeout(t); wait(''); use(w); });
   }
   function plain(q){
     if(window.SharpAgent){ if(q) window.SharpAgent.ask(q); else window.SharpAgent.open(); return; }
     // The AI is off: Rome answers from Sharp's own lessons on this device.
-    (window.SharpCherryOffline ? Promise.resolve() : load(base + 'assets/cherry-offline.js')).then(function(){ if(q) window.SharpCherryOffline.ask(q); else window.SharpCherryOffline.open(); }, function(){});
+    (window.SharpCherryOffline ? Promise.resolve() : load(base + 'assets/cherry-offline.js')).then(function(){ if(q) window.SharpCherryOffline.ask(q); else window.SharpCherryOffline.open(); }, function(){ wait('Couldn\'t open the coach. Check your internet, then tap again.'); setTimeout(wait, 6000, ''); });
   }
   function show(){ typed(''); }
   btn.addEventListener('click', show);
@@ -72,6 +78,7 @@ function build(){
   function wire(root){ [].forEach.call(root.querySelectorAll('[data-cherry]'), function(b){ if(b.__ch) return; b.__ch = true; b.hidden = false; b.addEventListener('click', function(e){ e.preventDefault(); show(); }); }); }
   wire(document); [].forEach.call(document.querySelectorAll('[data-cherry-off]'), function(b){ b.hidden = true; });
   window.SharpCherry = { wire: wire, open: show, ask: typed };
+  if(window.SharpTapped){ window.SharpTapped = false; wait(''); show(); }   // tapped before this file was ready (first.js)
   // While the home page's own big button is on screen, hide the floating one so there's only one.
   var big = document.querySelectorAll('.hm-talk [data-cherry]');
   if(big.length && 'IntersectionObserver' in window){
