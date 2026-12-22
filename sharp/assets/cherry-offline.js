@@ -614,5 +614,10 @@ function build(){
 }
 function open(){ if(!panel) build(); panel.hidden = false; input.focus(); }
 function close(){ panel.hidden = true; var b = document.querySelector('.vo-head, .vo-launch'); if(b) b.focus(); }
-window.SharpCherryOffline = { open: open, ask: function(q){ open(); answer(q); }, _reply: reply, _load: function(d){ DOCS = d; } };
+// One answer without opening this window (the Sharp Basics Coach window, coach.js, shows it).
+function quick(q){
+  return (DOCS ? Promise.resolve() : fetch(base + 'assets/cherry-index.json').then(function(r){ return r.json(); }).then(function(d){ DOCS = d; }).catch(function(){ DOCS = []; }))
+    .then(function(){ var r = reply(q); return { text: r.say.map(fit).join('\n'), steps: [], links: (r.links || []).map(function(l){ return { url: '/' + l[0].replace(/^\//, ''), label: l[1] }; }) }; });
+}
+window.SharpCherryOffline = { quick: quick, open: open, ask: function(q){ open(); answer(q); }, _reply: reply, _load: function(d){ DOCS = d; } };
 })();

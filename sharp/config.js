@@ -38,7 +38,13 @@ window.NP_CONFIG = {
      under 18 are prohibited unless we have assessed and approved them in writing." So only people who said they're 18+ get it;
      teens get Rome. Set teens: true ONLY after ElevenLabs approves Sharp in writing (they also ask for parental consent records).
      agentId "" switches the voice coach off for everyone. */
-  COACH: { agentId: "agent_2801maf00xp7fggb6g4jvmvb7661", teens: false },
+  /* widget = the owner's combined Type + Talk window (Cloudflare Worker "sharpbasics-coach"), set up by assets/coach.js:
+     typing is answered by Sharp's own checked brain, and Talk follows the 18+ rule above. widget "" = the plain built-in panel. */
+  COACH: { widget: "https://sharpbasics-coach.contact-yayabuilds.workers.dev/widget.js", agentId: "agent_2801maf00xp7fggb6g4jvmvb7661", teens: false },
+
+  /* Rome, bottom left on every page: the owner's own widget (Cloudflare Worker "sharpbasics-rome-bot"), set up by assets/coach.js.
+     Type is answered by Sharp's own checked brain; Talk uses the browser's own speech tools (no ElevenLabs, no Vapi). "" = off. */
+  ROME: { widget: "https://sharpbasics-rome-bot.contact-yayabuilds.workers.dev/widget.js" },
 
   /* Educator & Pilot Guide: the owner's Cloudflare widget in the "For Teachers & Youth Programs" section of the home page.
      Its answers come from CHERRY_API + "/educator" (functions/_lib/educator.js), so they match the privacy policy. */

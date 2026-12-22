@@ -2,6 +2,8 @@
    - 18+ (picked "adult" or "college"): voice is the Sharp Basics Money Coach (ElevenLabs, config.js COACH). Its widget loads only
      after a tap on a button that says 18+ and that it's recorded. ElevenLabs doesn't allow apps for under-18s without written approval.
    - Everyone else: voice is Rome (a Vapi voice assistant). Typing is Rome for everyone (agent.js, or cherry-offline.js).
+   - Both live in one window, Type | Talk: the owner's "sharpbasics-coach" widget, set up by coach.js. This file's own panel is the
+     call screen for Rome, and the fallback when that widget can't load.
    - Shows only when a Vapi PUBLIC key is set in config.js (VOICE.vapiPublicKey).
    - Nothing loads and no microphone is asked for until a visitor taps the button.
    - The Vapi Web SDK is bundled in assets/vendor/vapi.js (built from @vapi-ai/web), loaded on that first tap.
@@ -28,16 +30,17 @@ function coachId(){
   return c && /^agent_[a-z0-9]+$/.test(c.agentId || '') && (w === 'adult' || c.teens === true) ? c.agentId : '';
 }
 var coachP = null;
-function coach(id, say){
-  if(document.querySelector('elevenlabs-convai')) return Promise.resolve();
+function coach(id, say, into){
+  if((into || document).querySelector('elevenlabs-convai')) return Promise.resolve();
   if(!coachP) coachP = window.customElements && customElements.get('elevenlabs-convai') ? Promise.resolve() : new Promise(function(ok, bad){
     var s = document.createElement('script'); s.src = EL.src; s.integrity = EL.sri; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
   say('Loading the coach…');
   return coachP.then(function(){
     if(!coachId()) return;   // switched to teen while it was loading
-    var e = document.createElement('elevenlabs-convai'), at = { 'agent-id': id, 'default-expanded': 'true', dismissible: 'true', 'avatar-orb-color-1': '#22d3ee', 'avatar-orb-color-2': '#ffd43b',
+    var e = document.createElement('elevenlabs-convai'), at = { 'agent-id': id, 'avatar-orb-color-1': '#22d3ee', 'avatar-orb-color-2': '#ffd43b',
       'action-text': 'Sharp Basics Coach', 'start-call-text': 'Start talking', 'worklet-path-raw-audio-processor': base + 'assets/vendor/el-mic.js', 'worklet-path-audio-concat-processor': base + 'assets/vendor/el-out.js', 'worklet-path-libsamplerate': base + 'assets/vendor/el-rate.js' };
-    Object.keys(at).forEach(function(k){ e.setAttribute(k, at[k]); }); document.body.appendChild(e); document.documentElement.classList.add('el-on');
+    if(into) at['always-expanded'] = 'true'; else { at['default-expanded'] = 'true'; at.dismissible = 'true'; }
+    Object.keys(at).forEach(function(k){ e.setAttribute(k, at[k]); }); e.sharpOk = true; (into || document.body).appendChild(e); if(!into) document.documentElement.classList.add('el-on');
   }, function(){ coachP = null; throw new Error('load'); });
 }
 
@@ -86,17 +89,39 @@ function build(){
   }
   fit(); addEventListener('sharp-who', fit);
 
-  function show(){
+  // The combined Type + Talk window (coach.js). Until it's ready, wait a moment; if it can't load (offline, blocked), this panel is used.
+  // Rome's own window (bottom left) opens for every "Talk to Rome" button; the coach's (bottom right) for every coach button.
+  var win = null, romeWin = null, winP = new Promise(function(ok){
+    var c = window.NP_CONFIG && window.NP_CONFIG.COACH; if(!c || !/^https:\/\//.test(c.widget || '')){ ok(null); return; }
+    var s = document.createElement('script'); s.src = base + 'assets/coach.js'; s.onerror = function(){ ok(null); };
+    s.onload = function(){ window.SharpCoachWindow({ url: c.widget, base: base, id: coachId, voice: coach, call: function(){ window.SharpVoice.start(); } }).then(function(w){ win = w; if(w) document.documentElement.classList.add('co-on'); ok(w); }, function(){ ok(null); }); };
+    document.head.appendChild(s);
+  });
+  winP.then(function(){
+    var r = window.NP_CONFIG && window.NP_CONFIG.ROME;
+    if(window.SharpRomeWindow && r && /^https:\/\//.test(r.widget || '')) window.SharpRomeWindow({ url: r.widget, base: base }).then(function(w){ romeWin = w; });
+  });
+  function coachWin(use, plain){
+    if(state !== 'idle'){ plain(); return; }   // on a call with Rome: show the call, with End call
+    if(win){ use(win); return; }
+    var t, late = new Promise(function(ok){ t = setTimeout(function(){ ok(null); }, 3000); });
+    Promise.race([winP, late]).then(function(w){ clearTimeout(t); if(w) use(w); else plain(); });
+  }
+  function show(e){
+    var b = e && e.currentTarget; if(romeWin && state === 'idle' && b && b.matches && b.matches('[data-cherry]') && /\bRome\b/.test(b.textContent)){ box.hidden = true; romeWin.open('type'); return; }
+    coachWin(function(w){ box.hidden = true; w.open('type'); }, panelShow); }
+  function panelShow(){
     if(!box.hidden && state === 'idle'){ box.hidden = true; return; }
     box.hidden = false; (state === 'idle' ? call : end).focus();
   }
   btn.addEventListener('click', show);
   if(hb) hb.addEventListener('click', show);
   // Any button marked data-cherry opens this panel; data-cherry-off hides while Rome is here (to make room).
-  function wire(root){ [].forEach.call(root.querySelectorAll('[data-cherry]'), function(b){ if(b.__ch) return; b.__ch = true; b.hidden = false; b.addEventListener('click', function(e){ e.preventDefault(); show(); }); }); }
+  function wire(root){ [].forEach.call(root.querySelectorAll('[data-cherry]'), function(b){ if(b.__ch) return; b.__ch = true; b.hidden = false; b.addEventListener('click', function(e){ e.preventDefault(); show(e); }); }); }
   wire(document); [].forEach.call(document.querySelectorAll('[data-cherry-off]'), function(b){ b.hidden = true; });
   // Open the typed coach; with a question (the home page's starter buttons), ask it straight away.
-  function typed(q){
+  function typed(q){ coachWin(function(w){ box.hidden = true; w.open('type', q || undefined); }, function(){ typedPlain(q); }); }
+  function typedPlain(q){
     if(window.SharpAgent){ box.hidden = true; if(q) window.SharpAgent.ask(q); else window.SharpAgent.open(); return; }
     box.hidden = true;   // the AI is off: Rome answers from Sharp's own lessons on this device
     var go = function(){ if(q) window.SharpCherryOffline.ask(q); else window.SharpCherryOffline.open(); };
@@ -126,7 +151,7 @@ function build(){
   inPage = inPage.concat([].slice.call(document.querySelectorAll('.hm-talk [data-cherry]')));
   if(inPage.length && 'IntersectionObserver' in window){
     var seen = new Set();
-    var io = new IntersectionObserver(function(es){ es.forEach(function(x){ x.isIntersecting ? seen.add(x.target) : seen.delete(x.target); }); btn.classList.toggle('vo-hide', seen.size > 0 && state === 'idle'); });
+    var io = new IntersectionObserver(function(es){ es.forEach(function(x){ x.isIntersecting ? seen.add(x.target) : seen.delete(x.target); }); btn.classList.toggle('vo-hide', seen.size > 0 && state === 'idle'); document.documentElement.classList.toggle('co-hide', seen.size > 0); });
     inPage.forEach(function(b){ io.observe(b); });
   }
   ui = { btn: btn, box: box, status: status, clock: clock, bars: [].slice.call(bars.children), mute: mute, end: end };

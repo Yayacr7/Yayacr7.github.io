@@ -168,16 +168,19 @@ q.addEventListener('input', grow);
 q.addEventListener('keydown', function(e){ if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); submit(); } });
 form.addEventListener('submit', function(e){ e.preventDefault(); submit(); });
 
-function submit(){
-  if(busy) return;
-  var text = q.value.replace(/\s+/g, ' ').trim();
-  if(text.length < 2){ say('Type a message first.', 'err'); q.focus(); return; }
+// One message: checks it, sends the chat, saves both sides. Gives back the reply, or throws { say } (nothing is saved then).
+// Used by this window and by the Sharp Basics Coach window (coach.js), so both follow the same rules.
+function turn(raw){
+  var text = String(raw || '').replace(/\s+/g, ' ').trim(), no = function(t){ return Promise.reject({ say: t }); };
+  if(busy) return no('Still answering your last message. Give it a few seconds.');
+  if(text.length < 2) return no('Type a message first.');
   var pd = privateDetail(text);
-  if(pd){ say('Your message looks like it has ' + pd + ' in it. Please take it out. Sharp never needs private details.', 'err'); return; }
-  if(!navigator.onLine){ say("You're offline. Connect to the internet, then try again.", 'err'); return; }
+  if(pd) return no('Your message looks like it has ' + pd + ' in it, so it wasn\'t sent. Please take it out. Sharp never needs private details.');
+  if(!navigator.onLine) return no("You're offline. Connect to the internet, then try again.");
+  chat = load();   // another tab may have added to it
+  if(chat.length && chat[chat.length - 1].role === 'user') chat.pop();   // a question that never got its answer
   chat.push({ role: 'user', text: text }); chat = chat.slice(-MAX); save();
-  q.value = ''; grow();
-  busy = true; send.disabled = true; say('Rome is thinking…'); draw();
+  busy = true;
   var ctrl = 'AbortController' in window ? new AbortController() : null;
   var timer = setTimeout(function(){ if(ctrl) ctrl.abort(); }, 70000);
   var body = { page: page, messages: chat.map(function(m){ return { role: m.role, text: m.text }; }) };
@@ -188,23 +191,28 @@ function submit(){
     return fetch((window.SharpAPI || base) + 'api/agent', { method: 'POST', headers: hd, body: JSON.stringify(body), signal: ctrl ? ctrl.signal : undefined, credentials: 'same-origin' })
       .then(function(r){ return r.status === 409 && ++tries < 15 ? new Promise(function(ok){ setTimeout(ok, 3500 + Math.random() * 1500); }).then(ask) : r; });
   }
-  var tries = 0;
-  ask()
-    .then(function(r){ return r.json().catch(function(){ return { ok: false, message: 'Something went wrong. Please try again.' }; }); })
+  var tries = 0, done = function(){ clearTimeout(timer); busy = false; };
+  return ask()
+    .then(function(r){ return r.json().catch(function(){ return null; }); })
     .then(function(d){
-      if(!d || !d.ok || typeof d.reply !== 'string'){
-        chat.pop(); q.value = text; grow();                    // give the message back so it can be sent again
-        say((d && d.message) || 'Something went wrong. Please try again.', 'err'); return;
-      }
+      if(!d || !d.ok || typeof d.reply !== 'string') throw { say: (d && d.message) || 'Something went wrong. Please try again.' };
       showLevel(d.level);
-      chat.push({ role: 'assistant', text: d.reply, covered: !!d.covered,
-        steps: Array.isArray(d.steps) ? d.steps.slice(0, 7) : [], links: Array.isArray(d.links) ? d.links.slice(0, 3) : [] });
-      chat = chat.slice(-MAX); animate = chat.length - 1; save(); say('');
+      var m = { role: 'assistant', text: d.reply, covered: !!d.covered, steps: Array.isArray(d.steps) ? d.steps.slice(0, 7) : [], links: Array.isArray(d.links) ? d.links.slice(0, 3) : [] };
+      chat.push(m); chat = chat.slice(-MAX); done(); save(); return m;
     })
     .catch(function(e){
-      chat.pop(); q.value = text; grow();
-      say(e && e.name === 'AbortError' ? 'That took too long. Please try again.' : "Couldn't reach Sharp. Check your connection and try again.", 'err');
-    })
-    .then(function(){ clearTimeout(timer); busy = false; send.disabled = false; save(); draw(); });
+      if(busy){ chat.pop(); save(); } done();
+      throw e && e.say ? e : { say: e && e.name === 'AbortError' ? 'That took too long. Please try again.' : "Couldn't reach Sharp. Check your connection and try again." };
+    });
+}
+window.SharpAgent.turn = turn;
+window.SharpAgent.forget = function(){ if(busy) return false; chat = []; save(); return true; };
+
+function submit(){
+  if(busy) return;
+  var text = q.value, p = turn(text);
+  if(busy){ q.value = ''; grow(); send.disabled = true; say('Rome is thinking…'); draw(); }
+  p.then(function(){ animate = chat.length - 1; say(''); }, function(e){ q.value = text; grow(); say(e.say, 'err'); q.focus(); })
+    .then(function(){ send.disabled = false; draw(); });
 }
 })();
