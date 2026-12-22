@@ -376,6 +376,7 @@ html.ai-on [data-ai-off]{display:none!important}
 @media (max-height:700px) and (max-width:900px){.sc-first[data-view="todo"] .sc-todo{display:none}.sc-first[data-view="todo"] .sc-mini{display:grid}}
 .ch-track{display:inline-block;margin-top:2px;font-size:.84rem;font-weight:700;color:#67e8f9}
 /* Teen or adult (assets/who.js sets html[data-who]): lines only for one of them. Nothing picked = the teen version. */
+.keep-line{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:10px 0 0}.keep-line button{background:none;border:0;padding:8px 0;min-height:36px;color:var(--accent-text);font:700 1em var(--f-body);text-decoration:underline;cursor:pointer}.keep-line button[hidden]{display:none}
 .who-switch{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:.88rem;color:var(--muted)}.who-switch button{min-height:36px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:700 .85rem var(--f-body);cursor:pointer}.who-switch button[aria-pressed=true]{border-color:#22d3ee;background:rgba(34,211,238,.14);color:#ecfeff}
 html[data-who="adult"] .who-teen{display:none!important}html:not([data-who="adult"]) .who-adult{display:none!important}html:not([data-halal="on"]) .halal-on{display:none!important}html[data-halal="on"] .halal-off{display:none!important}
 /* Every device equal: on touch screens (iPad, iPhone, touch Chromebooks) text boxes are at least 16px, so Safari doesn't zoom in

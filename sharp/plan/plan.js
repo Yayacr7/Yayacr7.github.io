@@ -5,9 +5,11 @@
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
 var form = $('pl-form'), btn = $('pl-btn'), status = $('pl-status'), out = $('pl-out');
-var KEY = 'sharp-plan', busy = false, cur = null;
+var KEY = 'sharp-idea-plan', OLD = 'sharp-plan', busy = false, cur = null;
 var F = ['idea','customer','stage','hours','price','cost','goal','worry'];
 
+// Until 2026-12-22 this shared the name 'sharp-plan' with the Business plan tool, and each wiped the other. Move old plans over.
+try{ var o = JSON.parse(localStorage.getItem(OLD) || 'null'); if(o && o.plan){ if(!localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify(o)); localStorage.removeItem(OLD); } }catch(e){}
 function load(){ try{ return JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){ return null; } }
 function store(v){ try{ localStorage.setItem(KEY, JSON.stringify(v)); return true; }catch(e){ return false; } }
 function mk(tag, cls, text){ var n = document.createElement(tag); if(cls) n.className = cls; if(text != null) n.textContent = text; return n; }

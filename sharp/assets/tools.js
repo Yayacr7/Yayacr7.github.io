@@ -608,7 +608,9 @@ function buildPlan(){
   try{ var d = {}; PLAN_FIELDS.forEach(function(f){ d[f[0]] = txt(f[0]); }); localStorage.setItem('sharp-plan', JSON.stringify(d)); }catch(e){}
 }
 if($('f-plan')){
-  try{ var saved = JSON.parse(localStorage.getItem('sharp-plan') || 'null'); if(saved) PLAN_FIELDS.forEach(function(f){ if(saved[f[0]] && $(f[0])) $(f[0]).value = saved[f[0]]; }); }catch(e){}
+  try{ var saved = JSON.parse(localStorage.getItem('sharp-plan') || 'null');
+    if(saved && saved.plan){ if(!localStorage.getItem('sharp-idea-plan')) localStorage.setItem('sharp-idea-plan', JSON.stringify(saved)); saved = null; }   // an old Idea to Plan plan (plan/plan.js)
+    if(saved) PLAN_FIELDS.forEach(function(f){ if(saved[f[0]] && $(f[0])) $(f[0]).value = saved[f[0]]; }); }catch(e){}
   wire('f-plan', buildPlan);
   $('pl-copy').addEventListener('click', function(){
     var lines = []; PLAN_FIELDS.forEach(function(f){ var v = txt(f[0]); if(v) lines.push(f[0] === 'pl-name' ? v.toUpperCase() + ': ONE-PAGE PLAN' : f[1] + ':\n' + v); });

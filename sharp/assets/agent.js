@@ -9,8 +9,8 @@ var base = me ? me.replace(/assets\/agent\.js(\?.*)?$/, '') : '/';
 var KEY = 'sharp-agent-chat', MAX = 8, busy = false;
 var chat = load();
 
-function load(){ try{ var v = JSON.parse(sessionStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v.slice(-MAX) : []; }catch(e){ return []; } }
-function save(){ try{ sessionStorage.setItem(KEY, JSON.stringify(chat.slice(-MAX))); }catch(e){} }
+function load(){ try{ var v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v.slice(-MAX) : []; }catch(e){ return []; } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(chat.slice(-MAX))); }catch(e){} }
 
 /* Same privacy checks as the server (functions/_lib/guard.js), so private details never leave the device. */
 function luhn(d){ var s = 0, alt = false; for(var i = d.length - 1; i >= 0; i--){ var n = +d[i]; if(alt){ n *= 2; if(n > 9) n -= 9; } s += n; alt = !alt; } return s % 10 === 0; }

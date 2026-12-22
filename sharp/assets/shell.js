@@ -132,6 +132,18 @@ ready(function(){
     r2.appendChild(b); return b;
   });
   foot.appendChild(r2);
+  // Everything is saved in this browser, so a shared computer needs one button that removes it all.
+  var r4 = document.createElement('div'); r4.className = 'who-switch'; r4.setAttribute('role', 'group'); r4.setAttribute('aria-label', 'Saved on this device');
+  var l4 = document.createElement('span'); l4.textContent = 'Your work saves on this device. Shared computer?'; r4.appendChild(l4);
+  var b4 = document.createElement('button'); b4.type = 'button'; b4.textContent = 'Clear my data'; r4.appendChild(b4);
+  b4.addEventListener('click', function(){
+    if(!confirm('Clear everything Sharp saved on this device? Your numbers, goals, check-ins, lesson progress and chats will be gone. This can\'t be undone.')) return;
+    window.SharpClearing = true;
+    // Kept: the visit count (so the demo doesn't start again) and the random device code (daily AI limits). Neither says anything about you.
+    try{ var hold = {}; ['sharp-visits', 'sharp-in-app', 'sharp-device'].forEach(function(k){ hold[k] = localStorage.getItem(k); }); localStorage.clear(); Object.keys(hold).forEach(function(k){ if(hold[k] != null) localStorage.setItem(k, hold[k]); }); sessionStorage.removeItem('sharp-agent-chat'); sessionStorage.removeItem('sharp-agent-level'); }catch(e){}
+    location.replace(location.pathname + (/(^|[?&])home\b/.test(location.search) ? '?home' : ''));
+  });
+  foot.appendChild(r4);
 });
 // Home: tap Rome's logo and he hops, pops a few gold coins and opens.
 ready(function(){

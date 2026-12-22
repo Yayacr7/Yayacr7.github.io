@@ -63,7 +63,9 @@ window.SharpMatch = { Q: Q, KEYS: KEYS, SLUG: SLUG, pick: pick, maths: maths };
 /* ---------- The page ---------- */
 var root = document.getElementById('mt'); if(!root) return;
 var WHO = window.SharpWho ? window.SharpWho.get() : '';
-var ans = [], at = 0, R = null;
+var ans = [], at = 0, R = null, KEY = 'sharp-match';   // answers are kept on this device, so your match is here when you come back
+function keep(){ try{ localStorage.setItem(KEY, JSON.stringify(ans)); }catch(e){} }
+try{ var old = JSON.parse(localStorage.getItem(KEY) || '[]'); if(Array.isArray(old)) for(var oi = 0; oi < Q.length && oi < old.length && Q[oi].a[old[oi]] && typeof old[oi] === 'number'; oi++) ans.push(old[oi]); at = ans.length; }catch(e){}
 function $(id){ return document.getElementById(id); }
 function el(tag, cls, text, parent){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; if(parent) parent.appendChild(e); return e; }
 function money(v){ return '$' + Math.round(v).toLocaleString(); }
@@ -80,11 +82,11 @@ function ask(){
   q.a.forEach(function(a, i){
     var b = el('button', 'mt-opt' + (ans[at] === i ? ' on' : ''), a[0], box); b.type = 'button';
     if(ans[at] === i) b.setAttribute('aria-pressed', 'true');
-    b.addEventListener('click', function(){ ans[at] = i; ans.length = at + 1; at++; if(at < Q.length) ask(); else show(); if(at < Q.length) $('mt-h').focus(); });
+    b.addEventListener('click', function(){ ans[at] = i; ans.length = at + 1; at++; keep(); if(at < Q.length) ask(); else show(); if(at < Q.length) $('mt-h').focus(); });
   });
   $('mt-back').hidden = at === 0;
 }
-function show(){
+function show(quiet){
   R = pick(ans, WHO);
   var top = R.rows[0], m = maths(top.key, R.hours, WHO), b = m.b;
   $('mt-quiz').hidden = true; $('mt-out').hidden = false; $('mt-bar').style.width = '100%';
@@ -116,10 +118,10 @@ function show(){
   });
   $('mt-alt-wrap').hidden = !alt.children.length;
   makeShare(b, m);
-  $('mt-head').focus();
+  if(!quiet) $('mt-head').focus();
 }
 $('mt-back').addEventListener('click', function(){ if(at > 0){ at--; ask(); $('mt-h').focus(); } });
-$('mt-again').addEventListener('click', function(){ ans = []; at = 0; ask(); $('mt-h').focus(); });
+$('mt-again').addEventListener('click', function(){ ans = []; at = 0; keep(); ask(); $('mt-h').focus(); });
 
 /* ---------- Share my match: a picture drawn on this device, shared only when the visitor taps ---------- */
 var SHARE = { file: null, url: '' };
@@ -181,5 +183,5 @@ $('mt-sharebtn').addEventListener('click', function(){
   var a = document.createElement('a'); a.href = SHARE.url; a.download = 'my-side-hustle.jpg'; document.body.appendChild(a); a.click(); a.remove();
   msg.textContent = 'Saved as my-side-hustle.jpg. Post it anywhere, with sharpbasics.com/tools/match.';
 });
-ask();
+if(at >= Q.length) show(true); else ask();
 })();
