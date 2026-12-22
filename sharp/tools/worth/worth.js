@@ -13,8 +13,9 @@ var d = R.load(KEY) || {};
 var s = d.s && typeof d.s === 'object' ? d.s : (ADULT ? { what: 'New phone', price: 800, often: 'once', years: 10 } : { what: 'New sneakers', price: 180, often: 'once', years: 10 });
 s.a = s.a && typeof s.a === 'object' ? s.a : {};
 var list = Array.isArray(d.list) ? d.list.filter(function(x){ return x && +x.p > 0; }).slice(-20) : [];
+var tw = +d.tw >= 0 && +d.tw <= 100 && d.tw != null ? +d.tw : 3;   // hours a week you could stop wasting
 var kept = +d.kept || 0, skipped = +d.skipped || 0;
-function save(){ R.save(KEY, { s: s, list: list, kept: kept, skipped: skipped }); }
+function save(){ R.save(KEY, { s: s, list: list, kept: kept, skipped: skipped, tw: tw }); }
 
 // Pay an hour from the First $100 Plan: (price - costs) / hours a job. Null when there's no plan with a profit.
 function planPay(){
@@ -96,7 +97,7 @@ function render(){
     : 'A guess. Change it to what you really earn an hour, after costs.';
   $('wi-mine').hidden = !(PP && s.payFrom !== 'plan');
   moves(c, v);
-  waitList();
+  waitList(); time();
   ['use', 'have', 'still'].forEach(function(q){
     [].forEach.call(document.querySelectorAll('[data-q="' + q + '"]'), function(b){ b.setAttribute('aria-pressed', s.a[q] === b.getAttribute('data-v') ? 'true' : 'false'); });
   });
@@ -159,6 +160,12 @@ function waitList(){
     });
   });
 }
+// Hours saved a week, over a year: simple sums (x 52, 16 waking hours a day), valued at the pay typed above.
+function time(){
+  var y = tw * 52;
+  $('wi-ty').textContent = y > 0 ? hoursText(y) + ' a year' : '–';
+  $('wi-tn').textContent = y > 0 ? 'back, or about ' + R.plural(Math.max(1, Math.round(y / 16)), 'full waking day') + (s.pay > 0 ? '. At ' + money(s.pay) + ' an hour, that time is worth about ' + money(y * s.pay) + ' of work.' : '.') : 'Type the hours to see your year.';
+}
 function say(t){ $('wi-msg').textContent = t; }
 
 function read(){
@@ -167,8 +174,9 @@ function read(){
   s.years = [5, 10, 20, 30, 40].indexOf(+$('wi-years').value) >= 0 ? +$('wi-years').value : 10;
   save(); render();
 }
-function fill(){ $('wi-what').value = s.what || ''; $('wi-price').value = s.price || ''; $('wi-often').value = s.often; $('wi-pay').value = s.pay; $('wi-years').value = String(s.years); }
+function fill(){ $('wi-what').value = s.what || ''; $('wi-price').value = s.price || ''; $('wi-often').value = s.often; $('wi-pay').value = s.pay; $('wi-years').value = String(s.years); $('wi-tw').value = tw; }
 ['wi-what', 'wi-price'].forEach(function(id){ $(id).addEventListener('input', read); });
+$('wi-tw').addEventListener('input', function(){ tw = R.num('wi-tw', 0, 100, 0); save(); time(); });
 ['wi-often', 'wi-years'].forEach(function(id){ $(id).addEventListener('change', read); });
 $('wi-pay').addEventListener('input', function(){ var p = R.num('wi-pay', 0, 10000, 0); if(p > 0){ s.pay = p; s.payFrom = 'you'; save(); render(); } });
 $('wi-mine').addEventListener('click', function(){ PP = planPay(); if(!PP) return; s.pay = Math.round(PP.hour * 100) / 100; s.payFrom = 'plan'; fill(); save(); render(); });

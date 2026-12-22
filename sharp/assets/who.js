@@ -15,7 +15,8 @@ window.SharpHalal = { on: halal, set: function(v){ try{ if(v) localStorage.setIt
   if(v) document.documentElement.setAttribute('data-halal', 'on'); else document.documentElement.removeAttribute('data-halal'); } };
 if(halal()) document.documentElement.setAttribute('data-halal', 'on');
 // Home Spending check: a teen's month (money from jobs and allowance; no rent), before tools.js draws it.
-if(who === 'teen' && document.getElementById('s-income')){
+// Nothing picked = teen too (like the .who-teen lines), so a first visit never opens on rent and a $3,200 paycheck.
+if(who !== 'adult' && document.getElementById('s-income')){
   // One big overspend (eating out) and two small ones, like the adult example, so Rome's plan stays short and clear.
   var T = { 's-income': 400, 's-housing': 0, 's-bills': 30, 's-food': 0, 's-transport': 40, 's-eat': 80, 's-shop': 40, 's-subs': 15, 's-fun': 20, 's-save': 60 };
   var L = { 's-income': 'Money you get a month ($)', 's-bills': 'Phone and bills', 's-food': 'Food at home' };

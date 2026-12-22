@@ -179,6 +179,11 @@ var TOPICS = [
   T('parents', /\b(is (sharp|this app) (safe|ok|okay)|safe for (my )?(kids?|teens?|children|students|son|daughter)|poster)\b/i, [L.parents], ['How do I make money as a teen?'], {
     any: [["It's built for it: no sign-up, no card, no ads, and numbers typed into the money tools stay on the device.", "Teens are told to ask a parent before starting a business. The parents page has the details and a poster to print."],
           ["Typed questions to Rome go to an AI provider to be answered, with only the word teen or adult added: no name, no account. Card numbers, emails and passwords are stopped before they're sent."]] }),
+  T('time', /\b(rainy day|buy back (my |your )?time|time (is|vs\.?|or|versus|over) money|money (is|vs\.?|or|versus|over) time|(save|saves|saving|waste|wasting|more|enough) (me |my |some |any |so much |free )?(time|hours)|worth my time)\b/i, [L.worth, L.first], ['How should I price my work?', 'What should I do first?'], {
+    any: [["You can always earn more money. You can't earn more time. So use money as a tool: keep more of it, and you need fewer hours of work to live the way you want.", "Before you buy something, turn the price into hours of your work. If it isn't worth those hours, skip it."],
+          ["Pick one thing that eats hours every week and fix it once: set up automatic savings, group your errands or jobs into one trip, or learn the skill that does it faster. Two hours a week is 104 hours a year.", "Then spend those hours on what matters today."]],
+    how: [["Three ways. Cancel what you don't use, so you work fewer hours to pay for it. Batch the small stuff into one block a week. Raise your price, so each hour earns more.", "Start with the one that wastes the most hours this week."]],
+    should: [["Don't hoard every dollar for a rainy day while it's pouring now. Keep an emergency fund first, then use money to cut wasted hours and money stress.", "Time matters more than money: you can earn money back, but not hours."]] }),
   T('drop', /\bdropship\w*\b/i, [L.first], ['How do I make money as a teen?'], {
     any: [["Not as your first business. Most beginners lose money on ads before they make a sale, and you don't control the product or delivery.", "Start with a service near you instead: you get paid on day one with almost no costs."],
           ["If you try it later, test with a tiny ad budget you can afford to lose, and work out your profit per order after ads and refunds first."]] }),
@@ -410,7 +415,7 @@ function freshLesson(q, intro, urls){
   return null;
 }
 // Specific topics win over broad ones ("should I get investors" is about investors, not shopping).
-var FIRST = /^(zakat|riba|halalcrypto|halalsave|halalinv|halalbiz|halal|parents|scam|drop|crypto|investors|debt|comp|objection|partner|tax|neg|web|name|cash|compound|inflation|sharp)$/;
+var FIRST = /^(time|zakat|riba|halalcrypto|halalsave|halalinv|halalbiz|halal|parents|scam|drop|crypto|investors|debt|comp|objection|partner|tax|neg|web|name|cash|compound|inflation|sharp)$/;
 function topicOf(q){
   var i;
   for(i = 0; i < TOPICS.length; i++) if(FIRST.test(TOPICS[i].id) && TOPICS[i].re.test(q)) return TOPICS[i];

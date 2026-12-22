@@ -134,7 +134,10 @@ wire('f-efund', function(){
 
 /* ================= SPENDING CHECK ================= */
 var WK = 12 / 52;   // monthly to weekly
-var SC_VIEW = 'cherry', SC_LAST = null, SC_SIZE = '', SC_WORD = { good: 'Fine', warn: 'A bit over', bad: 'Too much' }, SC_SHORT = { 'Rent or mortgage': 'Rent', 'Subscriptions': 'Subs', 'Fun & hobbies': 'Fun', 'Groceries': 'Food', 'Transport': 'Travel', 'Eating out': 'Eat out', 'Shopping': 'Shop', 'Left over': 'Left' };  // blocks picture state (see drawTree below)
+var SC_VIEW = 'growth', SC_LAST = null, SC_SIZE = '';   // which picture shows (growth or list) and the last numbers drawn
+var SC_EDITED = false;
+var GR_M = 12, GR_SEEN = '';   // months shown (12 or 60); which range has already played its opening line
+var scOff = null;              // hides the crosshair (set by the last chart drawn)
 var scWatched = null, scRO = window.ResizeObserver ? new ResizeObserver(function(){ drawTree(false); }) : null;
 // Each category is judged as a share of take-home pay. Guides, not laws: [green up to %, yellow up to %].
 var SPEND = [
@@ -172,7 +175,7 @@ window.SharpCherryPlan = function(h){
   return d.inc > 0 ? { d: d, plan: dpPlan(d) } : null;
 };
 // Teens (assets/who.js) see "Money in" (jobs and allowance) instead of "Take-home pay".
-var PAY_NAME = (function(){ try{ return localStorage.getItem('sharp-who') === 'teen' ? 'Money in' : 'Take-home pay'; }catch(e){ return 'Take-home pay'; } })();
+var PAY_NAME = (function(){ try{ return localStorage.getItem('sharp-who') !== 'adult' ? 'Money in' : 'Take-home pay'; }catch(e){ return 'Money in'; } })();
 wire('f-spend', function(){
   var inc = pos('s-income'), out = $('s-out');
   if(inc <= 0){ out.innerHTML = '<p class="sc-empty">Enter your monthly take-home pay to see your chart.</p>'; return; }
@@ -183,10 +186,10 @@ wire('f-spend', function(){
   if(left < 0) html += '<p class="sc-alert"><span class="sc-ic bad" aria-hidden="true">✕</span><span><b>You spend ' + money(-left) + ' a month more than you earn.</b> <span class="sc-alert-more">Fix the red rows first.</span></span></p>';
   // Simple limit chart: each row's line in the middle is that category's limit (a goal for saving).
   // Before the line = fine, past the line = too much. Plain dollars, no percent scale.
-  // Toolbar: what the colours mean, and a switch between the blocks picture and the bar list.
-  html += '<div class="sc-bar-row"><div class="sc-legend"><span aria-hidden="true"><i class="sc-ic good">✓</i>Fine</span><span aria-hidden="true"><i class="sc-ic warn">!</i>A bit over</span><span aria-hidden="true"><i class="sc-ic bad">✕</i>Too much</span><span class="sc-size">' + scSrc() + '<span class="sc-key" aria-hidden="true">' + scKey() + '</span></span></div>' +
-    '<div class="sc-switch" role="group" aria-label="Chart style"><button type="button" data-scview="cherry" aria-pressed="' + (SC_VIEW === 'cherry') + '">Rome\'s plan</button><button type="button" data-scview="jar" aria-pressed="' + (SC_VIEW === 'jar') + '">Jar</button><button type="button" data-scview="flow" aria-pressed="' + (SC_VIEW === 'flow') + '">Candles</button><button type="button" data-scview="blocks" aria-pressed="' + (SC_VIEW === 'blocks') + '">Blocks</button><button type="button" data-scview="list" aria-pressed="' + (SC_VIEW === 'list') + '">List</button></div></div>';
-  html += '<div class="sc-tree" role="group" aria-label="Where your take-home pay goes"' + (SC_VIEW === 'list' ? ' hidden' : '') + '></div>';
+  // Toolbar: whose numbers these are, what the list's colours mean, and a switch between the growth chart and the list.
+  html += '<div class="sc-bar-row"><div class="sc-legend">' + scSrc() + '<span class="sc-stl"' + (SC_VIEW === 'list' ? '' : ' hidden') + ' aria-hidden="true"><span><i class="sc-ic good">✓</i>Fine</span><span><i class="sc-ic warn">!</i>A bit over</span><span><i class="sc-ic bad">✕</i>Too much</span></span></div>' +
+    '<div class="sc-switch" role="group" aria-label="What to show"><button type="button" data-scview="growth" aria-pressed="' + (SC_VIEW === 'growth') + '">Growth</button><button type="button" data-scview="list" aria-pressed="' + (SC_VIEW === 'list') + '">Spending</button></div></div>';
+  html += '<div class="sc-tree" aria-live="off"' + (SC_VIEW === 'list' ? ' hidden' : '') + '></div>';
   html += '<div class="sc-listview"' + (SC_VIEW !== 'list' ? ' hidden' : '') + '>';
   html += '<div class="sc-axis" aria-hidden="true"><span></span><span><b style="left:0">$0</b><b class="lim" style="left:50%">Limit</b><b style="left:100%">2× limit</b></span><span>Spent / limit</span><span></span></div>';
   html += '<ul class="sc-chart" aria-label="What you spend in each category compared with your limit">';
@@ -221,259 +224,18 @@ wire('f-spend', function(){
   }
   out.innerHTML = html;
   SC_LAST = { rows: rows, inc: inc, left: left, total: total };
-  drawTree(true);
+  if(SC_VIEW === 'list') grDetail(SC_LAST, dpPlan(SC_LAST), dpPlan(SC_LAST).saved > .5); else drawTree(true);
   if(window.SharpCherry) window.SharpCherry.wire(out);   // the "Talk to Rome" button (assets/voice.js)
 });
 
-/* ---------- Spending check: the "blocks" picture (a treemap) ----------
-   Each block's area is its share of the money. Colour + icon + word give the status.
-   Squarified layout keeps blocks close to square so they're easy to compare. */
-function scWorst(row, side){ var s = 0, mx = 0, mn = Infinity; row.forEach(function(r){ s += r.a; mx = Math.max(mx, r.a); mn = Math.min(mn, r.a); }); return Math.max(side * side * mx / (s * s), s * s / (side * side * mn)); }
-function squarify(items, W, H){
-  var total = items.reduce(function(a, it){ return a + it.v; }, 0), rects = [], x = 0, y = 0, w = W, h = H;
-  var rest = items.map(function(it){ return { it: it, a: it.v / total * W * H }; });
-  while(rest.length){
-    var side = Math.min(w, h), row = [], best = Infinity, i = 0;
-    while(i < rest.length){ var cand = row.concat([rest[i]]), r = scWorst(cand, side); if(r <= best){ row = cand; best = r; i++; } else break; }
-    var sum = row.reduce(function(a, r){ return a + r.a; }, 0), thick = sum / side;
-    if(w >= h){ var yy = y; row.forEach(function(r){ var hh = r.a / thick; rects.push({ it: r.it, x: x, y: yy, w: thick, h: hh }); yy += hh; }); x += thick; w -= thick; }
-    else { var xx = x; row.forEach(function(r){ var ww = r.a / thick; rects.push({ it: r.it, x: xx, y: y, w: ww, h: thick }); xx += ww; }); y += thick; h -= thick; }
-    rest = rest.slice(row.length);
-  }
-  return rects;
-}
-function scInfo(r, inc){
-  if(r.pay) return { title: PAY_NAME, line: money(r.v) + ' comes in each month. Every candle after it is money going out.' };
-  if(r.more) return { title: r.name, line: money(r.v) + ' in ' + r.more.length + ' smaller ones: ' + r.more.map(function(m){ return (SC_SHORT[m.name] || m.name) + ' ' + money(m.v); }).join(', ') + '. Tap it, or tap List, to check each one.' };
-  if(r.left) return { title: 'Left over', line: money(r.v) + ' · ' + pct(r.v / inc * 100, 0) + ' of your pay not spent or saved yet. Give it a job: savings or debt.' };
-  var word = r.saving ? (r.st === 'good' ? 'Goal met' : 'Save more') : SC_WORD[r.st];
-  var base = money(r.v) + ' · ' + pct(r.share, 0) + ' of pay · ' + (r.saving ? 'goal ' : 'limit ') + money(r.target) + ' · ' + word;
-  var tip = r.saving ? (r.st === 'good' ? 'Nice: you save at least 15% of your pay.' : 'Aim for about ' + money(r.target) + ' a month (15% of your pay), moved automatically on payday.')
-    : r.st === 'good' ? 'Inside the guide. Keep it there.' : r.tip;
-  return { title: r.name, line: base + '. ' + tip };
-}
-// Which numbers the chart shows, until the visitor types their own: the example, or the demo's numbers (assets/who.js). Fixed text.
-var SC_EDITED = false;
-(function(){ var f = $('f-spend'); if(f) f.addEventListener('input', function(e){ if(e.isTrusted) SC_EDITED = true; }, true); })();
-function scSrc(){ return SC_EDITED ? '' : window.SharpDemoNums ? '<b class="sc-src">From your demo</b> · ' : '<b class="sc-src">Example numbers</b> · '; }
-function scKey(){ return SC_VIEW === 'jar' ? 'Gold = kept · cyan = Rome\'s plan' : SC_VIEW === 'cherry' ? 'Per week · cyan = spending down' : SC_VIEW === 'blocks' ? 'Bigger block = more money' : 'Line = limit'; }
-function scShow(r, inc){
-  var p = document.querySelector('#s-out .sc-detail'); if(!p) return;
-  var info = scInfo(r, inc); p.textContent = '';
-  var b = document.createElement('b'); b.textContent = info.title + ': '; p.appendChild(b); p.appendChild(document.createTextNode(info.line));
-  Array.prototype.forEach.call(document.querySelectorAll('#s-out [data-name]'), function(t){ t.classList.toggle('on', t.getAttribute('data-name') === info.title || (t.getAttribute('data-has') || '').split('|').indexOf(info.title) >= 0); });
-}
-function drawTree(animate){
-  var box = document.querySelector('#s-out .sc-tree'); if(!box || !SC_LAST || box.hidden) return;
-  var W = box.clientWidth, H = box.clientHeight; if(W < 40 || H < 40) return;
-  if(!animate && SC_VIEW + W + 'x' + H === SC_SIZE && box.firstChild) return;  // same size as last time: nothing to redraw
-  SC_SIZE = SC_VIEW + W + 'x' + H;
-  if(scRO && box !== scWatched){ if(scWatched) scRO.unobserve(scWatched); scRO.observe(box); scWatched = box; }
-  box.classList.toggle('flow', SC_VIEW === 'flow');
-  var key = document.querySelector('#s-out .sc-key'); if(key) key.textContent = scKey();
-  box.classList.toggle('cherry', SC_VIEW === 'cherry'); box.classList.toggle('jar', SC_VIEW === 'jar'); box.setAttribute('aria-label', 'Where your take-home pay goes');
-  if(SC_VIEW === 'jar'){ drawJar(box, W, H, animate); return; }
-  if(SC_VIEW === 'cherry'){ drawCherry(box, W, H, animate); return; }
-  if(SC_VIEW === 'flow'){ drawFlow(box, W, H, animate); return; }
-  var d = SC_LAST, items = d.rows.filter(function(r){ return r.v > 0; }).map(function(r){ return r; });
-  if(d.left > 0) items.push({ name: 'Left over', v: d.left, left: true });
-  items.sort(function(a, b){ return b.v - a.v; });
-  // Narrow screens: blocks under 7.5% of the total would be too small to read, so they share one "More" block.
-  var sum = items.reduce(function(a, r){ return a + r.v; }, 0), small = W < 480 ? items.filter(function(r){ return r.v / sum < 0.075; }) : [];
-  if(small.length >= 2){
-    var rank = { bad: 3, warn: 2, good: 1 }, worstSt = small.reduce(function(a, r){ return !r.left && rank[r.st] > rank[a] ? r.st : a; }, 'good');
-    items = items.filter(function(r){ return small.indexOf(r) < 0; });
-    items.push({ name: small.length + ' more', v: small.reduce(function(a, r){ return a + r.v; }, 0), more: small, st: worstSt });
-    items.sort(function(a, b){ return b.v - a.v; });
-  }
-  box.textContent = '';
-  if(!items.length){ var e = document.createElement('p'); e.className = 'sc-empty'; e.textContent = 'Enter what you spend to see your blocks.'; box.appendChild(e); return; }
-  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  squarify(items, W, H).forEach(function(rc, i){
-    var r = rc.it, st = r.left ? 'left' : r.st, t = document.createElement('button');
-    t.type = 'button'; t.className = 'sc-tile st-' + st; t.setAttribute('data-name', r.left ? 'Left over' : r.name);
-    t.style.left = rc.x + 'px'; t.style.top = rc.y + 'px'; t.style.width = Math.max(0, rc.w - 3) + 'px'; t.style.height = Math.max(0, rc.h - 3) + 'px';
-    var info = scInfo(r, d.inc); t.setAttribute('aria-label', info.title + ': ' + info.line);
-    if(r.more){ t.classList.add('more'); t.setAttribute('data-has', r.more.map(function(m){ return m.name; }).join('|')); }
-    var size = rc.w >= 118 && rc.h >= 74 ? 'l' : rc.w >= 76 && rc.h >= 46 ? 'm' : rc.w >= 44 && rc.h >= 28 ? 's' : 'xs';
-    t.classList.add('sz-' + size);
-    var top = document.createElement('span'); top.className = 't-top';
-    if(!r.left){ var ic = document.createElement('i'); ic.className = 'sc-ic ' + r.st; ic.setAttribute('aria-hidden', 'true'); ic.textContent = STATUS[r.st].icon; top.appendChild(ic); }
-    if(size !== 'xs'){ var full = r.left ? 'Left over' : r.name, nm = document.createElement('b'); nm.className = 't-name';
-      // Short names in narrow blocks so nothing gets cut off; the full name is in the detail line and for screen readers.
-      nm.textContent = (rc.w < 130 || size === 's') && SC_SHORT[full] ? SC_SHORT[full] : full; top.appendChild(nm); }
-    t.appendChild(top);
-    if(size === 'l' || size === 'm' || (size === 's' && rc.h >= 76)){ var v = document.createElement('b'); v.className = 't-val'; v.textContent = money(r.v); t.appendChild(v); }
-    // Short "l" blocks drop the sub-line first, then the word, so nothing is cut in half (the icon and detail line still say it).
-    if(size === 'l' && rc.h >= 112){ var sub = document.createElement('span'); sub.className = 't-sub';
-      sub.textContent = r.left || r.more || rc.w < 165 ? pct((r.left || r.more ? r.v / d.inc * 100 : r.share), 0) + ' of pay' : pct(r.share, 0) + ' of pay · ' + (r.saving ? 'goal ' : 'limit ') + money(r.target); t.appendChild(sub); }
-    if(size === 'l' && rc.h >= 96){
-      if(!r.left){ var w = document.createElement('span'); w.className = 't-word'; w.textContent = r.more ? (r.st === 'good' ? 'All fine' : 'Worst: ' + SC_WORD[r.st]) : r.saving ? (r.st === 'good' ? 'Goal met' : 'Save more') : SC_WORD[r.st]; t.appendChild(w); } }
-    if(animate && !reduce){ t.style.animationDelay = (i * 35) + 'ms'; t.classList.add('grow'); }
-    var show = function(){ scShow(r, d.inc); };
-    t.addEventListener('click', r.more ? function(){ var lb = document.querySelector('#s-out [data-scview="list"]'); if(lb) lb.click(); } : show); t.addEventListener('focus', show); t.addEventListener('pointerenter', function(e){ if(e.pointerType === 'mouse') show(); });
-    box.appendChild(t);
-  });
-  // Start on the most useful block: the biggest overspend, else the biggest block.
-  var worst = d.rows.filter(function(r){ return r.st === 'bad' && !r.saving; }).sort(function(a, b){ return (b.v - b.target) - (a.v - a.target); })[0] || d.rows.filter(function(r){ return r.st !== 'good'; })[0] || items[0];
-  scShow(worst, d.inc);
-}
-document.addEventListener('click', function(e){
-  var b = e.target.closest && e.target.closest('[data-scview]'); if(!b) return;
-  SC_VIEW = b.getAttribute('data-scview');
-  var out = document.getElementById('s-out');
-  out.querySelector('.sc-tree').hidden = SC_VIEW === 'list'; out.querySelector('.sc-listview').hidden = SC_VIEW !== 'list';
-  Array.prototype.forEach.call(out.querySelectorAll('[data-scview]'), function(x){ x.setAttribute('aria-pressed', String(x === b)); });
-  if(SC_VIEW !== 'list') drawTree(true);
-});
-/* ---------- Spending check: the "candles" picture (a money-flow chart in trading-chart style) ----------
-   Pay is one green candle going up. Each thing you spend on is a candle stepping down from where the money was,
-   coloured by its status (colour + icon under it + word in the detail line). The thin line under each candle
-   reaches down as far as its limit; a white notch marks the limit when the candle goes past it.
-   The dotted line and tag on the right show what's left over, like the price line on a trading chart. */
+/* ---------- Spending check: the "growth" chart (opens first) ----------
+   Owner, 2026-12-22: a clean, real-looking finance chart (think a stocks app), not glowing blocks or candles. Two lines of
+   money kept, adding up month by month: "Current pace" (dashed grey) = what you keep now; "With Sharp Basics plan" (cyan) =
+   the same, plus Rome's weekly cuts (dpPlan, biggest overspend first, one a week). The big number is the gap between them.
+   Straight sums of the visitor's own numbers: no made-up wiggles, no interest or growth counted. On this device only. */
 function scEl(tag, at, parent){ var e = document.createElementNS('http://www.w3.org/2000/svg', tag); for(var k in at) e.setAttribute(k, at[k]); if(parent) parent.appendChild(e); return e; }
-function scStep(span){ var raw = span / 5, p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
-function scK(v){ var a = Math.abs(v), s = v < 0 ? '−$' : '$'; return a >= 1000 ? s + (a / 1000).toFixed(a % 1000 ? 1 : 0).replace(/\.0$/, '') + 'k' : s + Math.round(a); }
-function drawFlow(box, W, H, animate){
-  var d = SC_LAST, inc = d.inc;
-  var spend = d.rows.filter(function(r){ return r.v > 0 && !r.saving; }).sort(function(a, b){ return b.v - a.v; });
-  var saving = d.rows.filter(function(r){ return r.saving && r.v > 0; });
-  var cols = [{ name: PAY_NAME, short: 'Pay', pay: true, v: inc, open: 0, close: inc }], lvl = inc;
-  spend.concat(saving).forEach(function(r){ cols.push({ r: r, name: r.name, short: SC_SHORT[r.name] || r.name, v: r.v, open: lvl, close: lvl - r.v }); lvl -= r.v; });
-  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var AX = W < 420 ? 44 : 54, TOP = 34, narrow = (W - AX) / (cols.length + 1) < 46, BOT = narrow ? 24 : 40;
-  var PW = W - AX - 8, PH = H - TOP - BOT; box.textContent = '';
-  if(PH < 50){ return; }
-  var lo = Math.min(0, d.left), step = scStep(inc - lo), yMin = Math.floor(lo / step) * step, yMax = Math.ceil(inc * 1.06 / (step / 2)) * (step / 2);   // a little headroom above the pay candle
-  var Y = function(v){ return TOP + (yMax - v) / (yMax - yMin) * PH; }, cw = PW / (cols.length + 1), bw = Math.max(6, Math.min(34, cw * .56));
-  var X = function(i){ return 8 + cw * (i + .5); };
-  var svg = scEl('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true', class: 'fl-svg' }, box);
-  // Grid: horizontal at each price step, vertical at each candle (faint, like a trading chart).
-  var grid = scEl('g', { class: 'fl-grid' }, svg);
-  for(var v = yMin; v <= yMax + 1e-6; v += step){
-    scEl('line', { x1: 0, x2: W - AX, y1: Y(v), y2: Y(v), class: v === 0 ? 'zero' : '' }, grid);
-    var t = scEl('text', { x: W - AX + 8, y: Y(v) + 4, class: 'fl-ax' }, svg); t.textContent = scK(v);
-  }
-  cols.concat([{}]).forEach(function(c, i){ scEl('line', { x1: X(i), x2: X(i), y1: TOP - 6, y2: TOP + PH }, grid); });
-  scEl('line', { x1: W - AX, x2: W - AX, y1: 0, y2: H, class: 'fl-edge' }, svg);
-  // Header, like a ticker: what's left and what share of pay that is.
-  var hd = scEl('text', { x: 10, y: 21, class: 'fl-hd' }, svg), hv = scEl('tspan', { class: d.left < 0 ? 'neg' : 'pos' }, hd);
-  hv.textContent = (d.left < 0 ? '' : '+') + money(d.left) + ' (' + (d.left < 0 ? '' : '+') + pct(d.left / inc * 100, 1) + ')';
-  var hl = scEl('tspan', { class: 'fl-hl', dx: 8 }, hd); hl.textContent = d.left < 0 ? 'over your pay' : 'left over this month';
-  // Candles.
-  var layer = scEl('g', {}, svg);
-  cols.forEach(function(c, i){
-    var st = c.pay ? 'pay' : c.r.st, g = scEl('g', { class: 'fl-c st-' + st, 'data-name': c.name }, layer), x = X(i);
-    var y1 = Y(Math.max(c.open, c.close)), y2 = Y(Math.min(c.open, c.close));
-    if(!c.pay){
-      var lim = c.open - c.r.target;   // where the money would be if this spend sat exactly on its limit
-      scEl('line', { x1: x, x2: x, y1: Y(c.open) - 6, y2: Math.max(Y(lim), y2), class: 'wick' }, g);
-      if(c.r.target < c.v) scEl('line', { x1: x - bw / 2 - 3, x2: x + bw / 2 + 3, y1: Y(lim), y2: Y(lim), class: 'notch' }, g);
-    }
-    var body = scEl('rect', { x: x - bw / 2, y: y1, width: bw, height: Math.max(2, y2 - y1), rx: 2, class: 'body' }, g);
-    if(c.r && c.r.target < c.v) g.appendChild(g.querySelector('.notch'));   // keep the limit notch on top of the body
-    if(animate && !reduce){ body.style.animationDelay = (i * 70) + 'ms'; g.classList.add('grow', c.pay ? 'up' : 'down'); }
-    // Axis label and status icon under each candle.
-    if(!narrow){ var lb = scEl('text', { x: x, y: TOP + PH + 16, class: 'fl-x' }, svg); lb.textContent = c.short; }
-    if(c.pay){ var pt = scEl('text', { x: x, y: H - 7, class: 'fl-x pay' }, svg); pt.textContent = narrow ? 'Pay' : ''; }
-    else { var ic = scEl('g', { class: 'fl-ic ' + st, transform: 'translate(' + x + ',' + (H - 12) + ')' }, svg);
-      scEl('circle', { r: 7.5 }, ic); var it = scEl('text', { y: 3.5 }, ic); it.textContent = STATUS[st].icon; }
-  });
-  // White trend line from the top of pay, then down step by step, ending in an arrow at what's left.
-  var pts = [[X(0), Y(inc)]];
-  cols.slice(1).forEach(function(c, i){ pts.push([X(i + 1), Y(c.close)]); });
-  var end = [X(cols.length) - 4, Y(d.left)]; pts.push(end);
-  var path = scEl('polyline', { points: pts.map(function(p){ return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' '), class: 'fl-trend', pathLength: 1 }, svg);
-  var prev = pts[pts.length - 2], ang = Math.atan2(end[1] - prev[1], end[0] - prev[0]);
-  var head = function(a){ return (end[0] - 11 * Math.cos(ang + a)).toFixed(1) + ',' + (end[1] - 11 * Math.sin(ang + a)).toFixed(1); };
-  var arrow = scEl('polyline', { points: head(.5) + ' ' + end[0].toFixed(1) + ',' + end[1].toFixed(1) + ' ' + head(-.5), class: 'fl-arrow' }, svg);
-  if(animate && !reduce){ path.classList.add('draw'); arrow.classList.add('pop'); arrow.style.animationDelay = (cols.length * 70 + 450) + 'ms'; }
-  // Left-over price line + tag on the axis.
-  scEl('line', { x1: 0, x2: W - AX, y1: Y(d.left), y2: Y(d.left), class: 'fl-now ' + (d.left < 0 ? 'neg' : 'pos') }, svg);
-  scEl('circle', { cx: end[0] + 4, cy: Y(d.left), r: 3.5, class: 'fl-dot ' + (d.left < 0 ? 'neg' : 'pos') }, svg);
-  var tag = scEl('g', { class: 'fl-tag ' + (d.left < 0 ? 'neg' : 'pos'), transform: 'translate(' + (W - AX + 2) + ',' + Y(d.left) + ')' }, svg);
-  scEl('rect', { x: 0, y: -10, width: AX - 4, height: 20, rx: 3 }, tag); var tt = scEl('text', { x: (AX - 4) / 2, y: 4 }, tag); tt.textContent = scK(d.left);
-  // Crosshair that follows the finger or mouse, with its own price tag.
-  var ch = scEl('g', { class: 'fl-ch' }, svg); ch.style.display = 'none';
-  var chv = scEl('line', { y1: TOP - 6, y2: TOP + PH }, ch), chh = scEl('line', { x1: 0, x2: W - AX }, ch), cht = scEl('g', {}, ch);
-  scEl('rect', { x: W - AX + 2, y: -10, width: AX - 4, height: 20, rx: 3 }, cht); var chx = scEl('text', { x: W - AX + 2 + (AX - 4) / 2, y: 4 }, cht);
-  var pick = function(i){ var c = cols[i]; scShow(c.pay ? { left: false, name: PAY_NAME, pay: true, v: inc } : c.r, inc); chv.setAttribute('x1', X(i)); chv.setAttribute('x2', X(i)); };
-  box.onpointermove = function(e){
-    var rc = box.getBoundingClientRect(), px = e.clientX - rc.left, py = Math.max(TOP, Math.min(TOP + PH, e.clientY - rc.top));
-    var i = Math.max(0, Math.min(cols.length - 1, Math.floor((px - 8) / cw)));
-    ch.style.display = ''; chh.setAttribute('y1', py); chh.setAttribute('y2', py); cht.setAttribute('transform', 'translate(0,' + py + ')');
-    chx.textContent = scK(Math.round(yMax - (py - TOP) / PH * (yMax - yMin))); pick(i);
-  };
-  box.onpointerdown = box.onpointermove;   // a tap on a touch screen shows it too
-  box.onpointerleave = function(e){ if(e.pointerType === 'mouse') ch.style.display = 'none'; };
-  // Invisible buttons over each candle so keyboards and screen readers can use the chart too.
-  cols.forEach(function(c, i){
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'fl-hit'; b.setAttribute('data-name', c.name);
-    b.style.left = (X(i) - cw / 2) + 'px'; b.style.width = cw + 'px'; b.style.top = TOP + 'px'; b.style.height = PH + 'px';
-    var info = c.pay ? { title: PAY_NAME, line: money(inc) + ' comes in.' } : scInfo(c.r, inc); b.setAttribute('aria-label', info.title + ': ' + info.line);
-    b.addEventListener('focus', function(){ ch.style.display = ''; chh.setAttribute('y1', Y(c.close)); chh.setAttribute('y2', Y(c.close)); cht.setAttribute('transform', 'translate(0,' + Y(c.close) + ')'); chx.textContent = scK(c.close); pick(i); });
-    b.addEventListener('click', function(){ pick(i); });
-    box.appendChild(b);
-  });
-  var worst = d.rows.filter(function(r){ return r.st === 'bad' && !r.saving; }).sort(function(a, b){ return (b.v - b.target) - (a.v - a.target); })[0] || d.rows.filter(function(r){ return r.st !== 'good'; })[0] || d.rows[0];
-  scShow(worst, inc);
-}
-/* ---------- Spending check: the money jar (opens first) ----------
-   The jar holds what you keep each month: your pay minus what you spend (so saving + left over). Gold = kept now,
-   the cyan layer on top = what Rome's plan adds, the dashed line = keep 20% of your pay (the same goal as the Wealth
-   tracker). Words always say it too. Worked out on this device; nothing leaves it. Drawing: assets/jar.js. */
-var JAR_LAST = null, JAR_KEPT = 0;   // last fill and amount, so the jar rises or drops from where it was instead of from empty
-function jarData(d){
-  var plan = dpPlan(d), spend = d.rows.reduce(function(a, r){ return a + (r.saving ? 0 : r.v); }, 0);
-  var kept = d.inc - spend, extra = plan.saved / WK, withPlan = kept + extra, goal = d.inc * .2;
-  var cap = Math.max(d.inc * .3, withPlan * 1.12, kept * 1.12, 1), rate = kept / d.inc;
-  var st = kept < 0 ? 'bad' : rate >= .2 ? 'good' : rate >= .1 ? 'warn' : 'bad';
-  var word = kept < 0 ? 'Leaking' : { good: 'On track', warn: 'Getting there', bad: 'Fill it up' }[st];
-  return { kept: kept, extra: extra, withPlan: withPlan, goal: goal, cap: cap, rate: rate, st: st, word: word, save: d.rows.filter(function(r){ return r.saving; })[0].v, plan: plan };
-}
-function jarLine(j, d){
-  if(j.kept < 0) return 'You spend ' + money(-j.kept) + ' a month more than you earn, so your jar is leaking. ' + (j.extra > .5 ? 'My plan fixes the biggest overspends first, one a week. Tap Rome\'s plan to see it.' : 'Cut the red ones first.');
-  var a = 'You keep ' + money(j.kept) + ' a month' + (d.left > 0 && j.save > 0 ? ' (' + money(j.save) + ' saved + ' + money(d.left) + ' left over)' : '') + ': ' + pct(j.rate * 100, 0) + ' of your pay. ';
-  if(j.extra > .5) return a + 'My plan adds ' + money(j.extra) + ' a month, so your jar fills with ' + money(j.withPlan * 12) + ' a year. Tap Rome\'s plan to see it week by week.';
-  return a + (j.st === 'good' ? 'That\'s 20% or more. Move it to savings on payday so it stays kept.' : 'Aim for 20% (' + money(j.goal) + ' a month). Spend less or earn more to fill it.');
-}
-function drawJar(box, W, H, animate){
-  var d = SC_LAST, j = jarData(d), fill = Math.max(0, j.kept) / j.cap;
-  var aw = Math.round(Math.min(H * 200 / 260, W * (W < 420 ? .4 : .42))), iw = W - aw - (W < 420 ? 22 : 30), labels = aw >= 135;
-  var sm = H < 175 || iw < 230, xs = H < 150 || iw < 190;
-  // A resize (or the caption below changing height) only resizes the jar and rewrites the words, so the coins keep falling.
-  var wrap = box.querySelector('.jar-wrap'), key = [fill, j.withPlan, j.goal, j.kept < 0, labels].join('|'), same = !animate && wrap && box.__jar === key;
-  if(!same){
-    box.textContent = ''; box.__jar = key;
-    wrap = document.createElement('div'); wrap.className = 'jar-wrap'; box.appendChild(wrap);
-    var art = document.createElement('div'); art.className = 'jar-art'; wrap.appendChild(art);
-    var info = document.createElement('div'); info.className = 'jar-info'; wrap.appendChild(info);
-  }
-  art = wrap.querySelector('.jar-art'); info = wrap.querySelector('.jar-info');
-  art.style.width = aw + 'px'; wrap.classList.toggle('sm', sm); wrap.classList.toggle('xs', xs); wrap.classList.toggle('lg', H >= 300 && iw >= 300);
-  info.textContent = '';
-  var p = function(cls){ var e = document.createElement('p'); e.className = cls; info.appendChild(e); return e; };
-  var line = function(parent, tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; parent.appendChild(e); return e; };
-  p('jar-k').textContent = 'Your money jar';
-  var big = p('jar-big'), num = line(big, 'b'); line(big, 'span', null, 'kept a month');
-  num.__jv = same ? Math.max(0, j.kept) : JAR_KEPT; SharpJar.count(num, Math.max(0, j.kept), money); JAR_KEPT = Math.max(0, j.kept);
-  p('jar-sub').textContent = j.kept < 0 ? 'You spend more than you earn' : money(j.kept * 12) + ' a year · ' + pct(j.rate * 100, 0) + ' of your pay';
-  var stl = p('jar-st'); line(stl, 'i', 'sc-ic ' + j.st, STATUS[j.st].icon).setAttribute('aria-hidden', 'true'); line(stl, 'span', null, xs ? j.word : j.word + ' · goal 20%');
-  if(j.extra > .5){ var pl = p('jar-plan'); line(pl, 'i').setAttribute('aria-hidden', 'true'); line(pl, 'span', null, sm ? '+' + money(j.extra) + ' a month with Rome\'s plan' : 'Rome\'s plan: +' + money(j.extra) + ' a month → ' + money(j.withPlan * 12) + ' a year'); }
-  if(!same){
-    SharpJar.draw(art, { fill: fill, plan: j.extra > .5 ? Math.max(0, j.withPlan) / j.cap : null, goal: j.goal / j.cap, goalText: labels ? '20% goal' : '', planText: labels ? '+' + money(j.extra) : '', leak: j.kept < 0,
-      from: JAR_LAST == null ? 0 : JAR_LAST, animate: animate, coins: JAR_LAST == null || fill > JAR_LAST + .004 ? 5 : 0, icon: 'assets/rome.svg' });
-    JAR_LAST = fill;
-  }
-  box.setAttribute('aria-label', 'Your money jar: you keep ' + money(Math.max(0, j.kept)) + ' a month. ' + j.word + '.');
-  var dt = document.querySelector('#s-out .sc-detail');
-  if(dt){ dt.textContent = ''; var b = document.createElement('b'); b.textContent = 'Rome · Your jar: '; dt.appendChild(b); dt.appendChild(document.createTextNode(jarLine(j, d))); }
-}
-/* ---------- Spending check: "Rome's plan" (weekly candles) ----------
-   Rome's weekly plan: each week Rome changes one thing, biggest overspend first, until every category sits on its limit.
-   Week candles step down from what you spend a week now; a glowing cyan candle means spending went down that week.
-   The dashed line is Rome's goal. It's a plan worked out from fixed guides (a goal, not a forecast), on this device only. */
-
+function scStep(span, n){ var raw = span / (n || 5), p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+function grK(v){ var a = Math.abs(v), s = v < 0 ? '−$' : '$', t = function(x, u){ return s + String(+x.toFixed(2)) + u; }; return a >= 1e6 ? t(a / 1e6, 'M') : a >= 1000 ? t(a / 1000, 'k') : s + String(+a.toFixed(2)); }
 function dpPlan(d){
   var spend = d.rows.filter(function(r){ return !r.saving; }), now = spend.reduce(function(a, r){ return a + r.v; }, 0) * WK;
   var fix = spend.filter(function(r){ return r.st !== 'good' && r.v > r.target; }).sort(function(a, b){ return (b.v - b.target) - (a.v - a.target); });
@@ -482,124 +244,136 @@ function dpPlan(d){
   while(weeks.length < 5){ weeks.push({ n: weeks.length, v: lvl, open: lvl, hold: true }); }
   return { now: now, goal: lvl, weeks: weeks, saved: now - lvl };
 }
-function dpLine(w, plan, d){
-  if(w.n === 0) return { t: 'Now', l: 'You spend about ' + money(plan.now) + ' a week (' + money(plan.now / WK) + ' a month). ' + (plan.saved > 0.5 ? 'My plan gets that to ' + money(plan.goal) + ' a week, one change at a time.' : 'That\'s inside every guide. Keep it there.') };
-  if(w.hold) return { t: 'Week ' + w.n, l: plan.saved > 0.5 ? 'Keep it at ' + money(w.v) + ' a week. Move the ' + money(plan.saved) + ' a week you freed into savings: that\'s ' + money(plan.saved * 52) + ' a year.' : 'Keep going. Any extra money? Put it in savings on payday.' };
-  return { t: 'Week ' + w.n + ' · ' + w.r.name, l: 'Cut ' + money(w.cut) + ' a week: from ' + money(w.r.v * WK) + ' to ' + money(w.r.target * WK) + '. ' + w.r.tip + ' You\'d spend ' + money(w.v) + ' a week.' };
+// Money kept after m months: now = pay minus spending; plan = that, plus each week's cut from the week it starts.
+function grAt(d, plan, m){
+  var spend = d.rows.reduce(function(a, r){ return a + (r.saving ? 0 : r.v); }, 0), now = (d.inc - spend) * m, w = m / WK, extra = 0;
+  plan.weeks.forEach(function(k){ if(k.r) extra += k.cut * Math.max(0, w - (k.n - 1)); });
+  return { now: now, plan: now + extra, extra: extra };
 }
-function dpShow(w, plan, d){
-  var p = document.querySelector('#s-out .sc-detail'); if(!p) return;
-  var info = dpLine(w, plan, d); p.textContent = '';
-  var b = document.createElement('b'); b.textContent = 'Rome · ' + info.t + ': '; p.appendChild(b); p.appendChild(document.createTextNode(info.l));
-  Array.prototype.forEach.call(document.querySelectorAll('#s-out .dp-c'), function(g){ g.classList.toggle('on', +g.getAttribute('data-n') === w.n); });
+// Money as time: hours of work at the pay you set in "Is it worth it?", else a plain guess (teen $15, adult $20), always shown.
+function hourPay(){
+  try{ var s = (JSON.parse(localStorage.getItem('sharp-worth') || '{}') || {}).s; if(s && s.payFrom !== 'guess' && +s.pay > 0 && +s.pay <= 10000) return +s.pay; }catch(e){}
+  return PAY_NAME === 'Money in' ? 15 : 20;
 }
-var PC_N = 0;
-function scTW(t, est){ try{ var w = t.getComputedTextLength(); return w > 0 ? w : est; }catch(e){ return est; } }   // measured text width
-function scGrad(defs, id, at, list){ var g = scEl('linearGradient', Object.assign({ id: id }, at), defs); list.forEach(function(s){ scEl('stop', { offset: s[0], 'stop-color': s[1], 'stop-opacity': s[2] == null ? 1 : s[2] }, g); }); return g; }
-function drawCherry(box, W, H, animate){
-  var d = SC_LAST, plan = dpPlan(d), ws = plan.weeks, n = ws.length, cut = plan.saved > 0.5;
-  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, big = H >= 220 && W >= 420;
-  var AX = W < 420 ? 52 : 64, TOP = big ? 58 : 36, BOT = 40, PW = W - AX - 8, PH = H - TOP - BOT; box.textContent = '';
-  if(PH < 50) return;
-  var hi = plan.now, lo = plan.goal, pad = Math.max((hi - lo) * .22, hi * .05, 5);
-  var step = scStep(hi - lo + 2 * pad), yMin = Math.max(0, Math.floor((lo - pad) / step) * step), yMax = Math.ceil((hi + pad) / step) * step;
-  var Y = function(v){ return TOP + (yMax - v) / (yMax - yMin) * PH; }, cw = PW / n, bw = Math.max(10, Math.min(46, cw * .48));
-  var X = function(i){ return 8 + cw * (i + .5); }, id = 'pc' + (++PC_N), url = function(k){ return 'url(#' + id + k + ')'; };
-  var nowSt = d.left < 0 ? 'bad' : cut ? 'warn' : 'good', nowCol = { bad: '#ff5a6e', warn: '#ffd43b', good: '#22d3ee' }[nowSt];
-  var svg = scEl('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true', class: 'fl-svg pc' }, box), defs = scEl('defs', {}, svg);
-  // Colours run from where you are now (orange: spending too much) to Rome's goal (green).
-  scGrad(defs, id + 'l', { gradientUnits: 'userSpaceOnUse', x1: X(0), x2: X(n - 1), y1: 0, y2: 0 }, cut ? [[0, nowCol], [.4, '#c6f26b'], [.72, '#5eead4'], [1, '#22d3ee']] : [[0, '#22d3ee'], [1, '#a5f3fc']]);
-  scGrad(defs, id + 'b', { x1: 0, x2: 0, y1: 0, y2: 1 }, [[0, '#a5f3fc'], [.45, '#22d3ee'], [1, '#0e7490']]);
-  scGrad(defs, id + 'g', { x1: 0, x2: 1, y1: 0, y2: 0 }, cut ? [[0, nowCol, .1], [.45, '#c6f26b', .06], [1, '#22d3ee', .13]] : [[0, '#22d3ee', .08], [1, '#22d3ee', .13]]);
-  scGrad(defs, id + 'f', { x1: 0, x2: 0, y1: 0, y2: 1 }, [[0, '#fff', .5], [1, '#fff', 0]]);
-  var mask = scEl('mask', { id: id + 'm' }, defs); scEl('rect', { x: 0, y: Y(hi), width: W, height: TOP + PH - Y(hi), fill: url('f') }, mask);
-  // Backdrop: warm where you are, cool where Rome takes you.
-  scEl('rect', { x: 0, y: TOP - 14, width: W - AX, height: PH + 14, rx: 12, fill: url('g') }, svg);
-  var grid = scEl('g', { class: 'fl-grid' }, svg);
-  for(var v = yMin; v <= yMax + 1e-6; v += step){
-    scEl('line', { x1: 0, x2: W - AX, y1: Y(v), y2: Y(v) }, grid);
-    if(Math.abs(Y(v) - Y(plan.goal)) < 15 || (cut && Math.abs(Y(v) - Y(plan.now)) < 15)) continue;   // leave room for the price tags
-    scEl('text', { x: W - AX + 8, y: Y(v) + 4, class: 'fl-ax' }, svg).textContent = scK(v);
+function grWhen(m){ var y = Math.floor(m / 12), r = m % 12; return m <= 12 ? m + (m === 1 ? ' month' : ' months') : y + (y === 1 ? ' year' : ' years') + (r ? ' ' + r + ' mo' : ''); }
+function drawTree(animate){
+  var box = document.querySelector('#s-out .sc-tree'); if(!box || !SC_LAST || box.hidden) return;
+  var W = box.clientWidth, H = box.clientHeight; if(W < 40 || H < 40) return;
+  if(!animate && W + 'x' + H === SC_SIZE && box.firstChild) return;   // same size as last time: nothing to redraw
+  SC_SIZE = W + 'x' + H;
+  if(scRO && box !== scWatched){ if(scWatched) scRO.unobserve(scWatched); scRO.observe(box); scWatched = box; }
+  drawGrowth(box, W, H);
+}
+function drawGrowth(box, W, H){
+  var d = SC_LAST, plan = dpPlan(d), cut = plan.saved > .5, N = GR_M, years = N > 12, narrow = W < 420;
+  var had = box.contains(document.activeElement) ? document.activeElement.getAttribute('data-gr') || 'plot' : '';
+  var h = function(tag, cls, text, parent){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; if(parent) parent.appendChild(e); return e; };
+  box.textContent = '';
+  // Header: the big number, the 12 months / 5 years switch, and which line is which.
+  var top = h('div', 'gr-top', null, box), hero = h('p', 'gr-hero', null, top), num = h('b', null, '', hero), cap = h('span', null, '', hero);
+  var rg = h('div', 'gr-range', null, top); rg.setAttribute('role', 'group'); rg.setAttribute('aria-label', 'How far ahead');
+  [[12, '1Y', '12 months'], [60, '5Y', '5 years']].forEach(function(o){
+    var b = h('button', null, o[1], rg); b.type = 'button'; b.setAttribute('data-gr', o[0]); b.setAttribute('aria-label', o[2]); b.setAttribute('aria-pressed', String(N === o[0]));
+    b.addEventListener('click', function(){ GR_M = o[0]; drawTree(true); });
+  });
+  var key = h('p', 'gr-key', null, box);
+  if(cut) h('span', 'gr-k k-plan', W < 330 ? 'With Sharp plan' : 'With Sharp Basics plan', key);
+  h('span', 'gr-k k-now' + (cut ? '' : ' solo'), 'Current pace', key);
+  var vals = []; for(var m = 0; m <= N; m++) vals.push(grAt(d, plan, m));
+  // Measure with the longest words this range can show, so nothing ever overlaps: shorter caption first, then the key on its own line.
+  var big = Math.max(Math.abs(vals[N].extra), Math.abs(vals[N].now)), CAPS = cut ? ['more kept in ', 'more in ', 'in '] : ['kept in ', 'in '], CAP = '', room = W - rg.offsetWidth - 14;
+  num.textContent = (cut ? '+' : '−') + money(big);
+  for(var ci = 0; ci < CAPS.length; ci++){ CAP = CAPS[ci]; cap.textContent = CAP + (years ? '4 years 11 mo' : '12 months'); if(num.offsetWidth + cap.offsetWidth + 10 <= room) break; }
+  var fmt = num.offsetWidth + cap.offsetWidth + 10 > room ? function(v){ return grK(+v.toPrecision(3)); } : money;   // millions on a tiny phone: $2.91M
+  if(num.offsetWidth + cap.offsetWidth + key.scrollWidth + 60 <= room) top.insertBefore(key, rg); else if(H < 150) key.hidden = true;
+  var plot = h('div', 'gr-plot', null, box), PHH = H - plot.offsetTop;
+  plot.style.height = PHH + 'px';
+  var end = vals[N], lo = Math.min(0, end.now, end.plan, vals[1].plan), hi = Math.max(0, end.now, end.plan); if(hi - lo < 1) hi = lo + 100;
+  var BOT = 22, TOP = 8, PH = PHH - BOT - TOP, step = scStep(hi - lo, PH < 90 ? 2 : PH < 170 ? 3 : 4), yMin = lo < 0 ? Math.floor(lo / step) * step : 0, yMax = Math.max(hi * 1.04, yMin + step);
+  if(PH < 24) return;
+  // The dollar labels sit on the right: leave exactly as much room as the longest one needs.
+  var ticks = []; for(var v = yMin; v <= yMax + step * 1e-6; v += step) ticks.push(Math.abs(v) < step * 1e-6 ? 0 : v);
+  var svg = scEl('svg', { width: W, height: PHH, viewBox: '0 0 ' + W + ' ' + PHH, 'aria-hidden': 'true', class: 'gr-svg' }, plot);
+  var wide = 0, labels = ticks.map(function(t){ var e = scEl('text', { x: W - 2, class: 'gr-ax y' }, svg); e.textContent = grK(t); var w = 0; try{ w = e.getComputedTextLength(); }catch(x){} wide = Math.max(wide, w || grK(t).length * 6.5); return e; });
+  var L = 2, R = W - wide - 14, half = years ? 20 : 27, X1 = R - half, X = function(m){ return L + (X1 - L) * m / N; }, Y = function(v){ return TOP + (yMax - v) / (yMax - yMin) * PH; };
+  var grid = scEl('g', { class: 'gr-grid' }, svg);
+  ticks.forEach(function(t, i){ scEl('line', { x1: L, x2: R, y1: Y(t).toFixed(1), y2: Y(t).toFixed(1), class: t === 0 ? 'zero' : '' }, grid); labels[i].setAttribute('y', (Y(t) + 4).toFixed(1)); });
+  // Time labels: every month when they fit, else fewer, always from the first to the last.
+  var px = (X1 - L) / N, sets = years ? [[12, 24, 36, 48, 60], [12, 36, 60]] : [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], [1, 3, 6, 9, 12], [1, 6, 12], [1, 12]], pick = sets[sets.length - 1];
+  for(var s = 0; s < sets.length; s++){ var gap = Infinity; for(var q = 1; q < sets[s].length; q++) gap = Math.min(gap, (sets[s][q] - sets[s][q - 1]) * px); if(gap >= (years ? 48 : 62)){ pick = sets[s]; break; } }
+  pick.forEach(function(k){ var x = X(k), t = scEl('text', { x: Math.max(half, x).toFixed(1), y: PHH - 5, class: 'gr-ax x' }, svg); t.textContent = years ? 'Year ' + k / 12 : 'Month ' + k; });
+  // The two lines, each with a soft see-through fill down to $0.
+  var defs = scEl('defs', {}, svg), path = function(f){ var a = []; for(var i = 0; i <= N; i += years ? 1 : .25){ var p = grAt(d, plan, i); a.push(X(i).toFixed(1) + ' ' + Y(p[f]).toFixed(1)); } return 'M' + a.join('L'); };
+  var fill = function(id, c, o){ var y0 = Y(hi), g = scEl('linearGradient', { id: id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: y0, y2: Math.max(y0 + 1, Y(lo)) }, defs); scEl('stop', { offset: 0, 'stop-color': c, 'stop-opacity': o }, g); scEl('stop', { offset: 1, 'stop-color': c, 'stop-opacity': 0 }, g); };
+  fill('grP', '#22d3ee', .26); fill('grN', '#94a3b8', .12);
+  var close = 'L' + X(N).toFixed(1) + ' ' + Y(0).toFixed(1) + 'L' + X(0).toFixed(1) + ' ' + Y(0).toFixed(1) + 'Z', pn = path('now'), pp = path('plan');
+  scEl('path', { d: pn + close, fill: 'url(#grN)' }, svg);
+  if(cut) scEl('path', { d: pp + close, fill: 'url(#grP)', class: 'gr-area' }, svg);
+  scEl('path', { d: pn, class: 'gr-line now' + (cut ? '' : ' solo') }, svg);
+  var line = cut ? scEl('path', { d: pp, class: 'gr-line plan', pathLength: 1 }, svg) : null;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(line && !reduce && GR_SEEN !== 'r' + N){ svg.classList.add('play'); setTimeout(function(){ svg.classList.remove('play'); }, 1100); }
+  GR_SEEN = 'r' + N;
+  // Crosshair: a thin line, a dot on each line and a small box with both amounts. The big number follows it.
+  var ch = scEl('g', { class: 'gr-ch' }, svg), cv = scEl('line', { y1: TOP, y2: TOP + PH }, ch), cn = scEl('circle', { r: 3.5, class: 'now' + (cut ? '' : ' solo') }, ch), cp = cut ? scEl('circle', { r: 4.5, class: 'plan' }, ch) : null;
+  var tip = h('div', 'gr-tip', null, plot), t0 = h('b', 'gr-t0', '', tip), tp = cut ? h('span', 'gr-k k-plan', null, tip) : null, tpv, tn = h('span', 'gr-k k-now' + (cut ? '' : ' solo'), null, tip), tnv;
+  tip.setAttribute('aria-hidden', 'true');
+  if(tp){ if(!narrow || key.hidden) h('i', null, 'With plan', tp); tpv = h('b', null, '', tp); } if(!narrow || key.hidden) h('i', null, 'Current pace', tn); tnv = h('b', null, '', tn);
+  var at = N, on = false;
+  function say(m){
+    var p = vals[m];
+    num.textContent = cut ? '+' + fmt(p.extra) : fmt(p.now);
+    cap.textContent = (!cut && p.now < 0 ? 'in ' : CAP) + grWhen(m);
+    plot.setAttribute('aria-valuenow', m);
+    plot.setAttribute('aria-valuetext', 'After ' + grWhen(m) + ': ' + (cut ? money(p.plan) + ' with the Sharp Basics plan, ' : '') + money(p.now) + ' at your current pace');
   }
-  ws.forEach(function(w, i){ scEl('line', { x1: X(i), x2: X(i), y1: TOP - 6, y2: TOP + PH }, grid); });
-  scEl('line', { x1: W - AX, x2: W - AX, y1: 0, y2: H, class: 'fl-edge' }, svg);
-  // Ticker header: how much a week Rome's plan frees up (big when there's room).
-  var head = cut ? '−' + money(plan.saved) + '/wk' : 'On track', sub = cut ? money(plan.saved * 52) + ' a year back' : '';
-  var hv = scEl('text', { x: 10, y: big ? 30 : 22, class: 'pc-hd pc-v' + (big ? '' : ' sm') }, svg); hv.textContent = head;
-  var hx = 10 + scTW(hv, head.length * (big ? 14 : 9.5)) + 10;
+  function show(m){
+    at = m; on = true; say(m);
+    var p = vals[m], x = X(m); ch.style.display = ''; tip.hidden = false;
+    cv.setAttribute('x1', x); cv.setAttribute('x2', x); cn.setAttribute('cx', x); cn.setAttribute('cy', Y(p.now)); if(cp){ cp.setAttribute('cx', x); cp.setAttribute('cy', Y(p.plan)); }
+    t0.textContent = years ? grWhen(m) : 'Month ' + m; if(tpv) tpv.textContent = money(p.plan); tnv.textContent = money(p.now);
+    var tw = tip.offsetWidth, left = x - tw - 12; if(left < 0) left = x + 12; tip.style.left = Math.max(0, Math.min(W - tw, left)) + 'px';
+    tip.style.top = Math.max(0, Math.min(PHH - tip.offsetHeight, TOP)) + 'px';
+  }
+  function hide(){ on = false; at = N; ch.style.display = 'none'; tip.hidden = true; say(N); }
+  function move(e){ var r = plot.getBoundingClientRect(); show(Math.max(1, Math.min(N, Math.round((e.clientX - r.left - L) / (X1 - L) * N)))); }
+  plot.tabIndex = 0; plot.setAttribute('role', 'slider'); plot.setAttribute('aria-label', 'Money kept over time'); plot.setAttribute('aria-valuemin', 1); plot.setAttribute('aria-valuemax', N);
+  plot.addEventListener('pointermove', move); plot.addEventListener('pointerdown', move);
+  plot.addEventListener('pointerleave', function(e){ if(e.pointerType === 'mouse') hide(); });   // after a tap it stays, so you can read it
+  plot.addEventListener('blur', hide);
+  plot.addEventListener('keydown', function(e){
+    var k = { ArrowLeft: at - 1, ArrowDown: at - 1, ArrowRight: on ? at + 1 : N, ArrowUp: on ? at + 1 : N, Home: 1, End: N, PageDown: at - 12, PageUp: at + 12 }[e.key];
+    if(e.key === 'Escape'){ hide(); return; } if(k == null) return; e.preventDefault(); show(Math.max(1, Math.min(N, k)));
+  });
+  scOff = function(t){ if(on && !plot.contains(t)) hide(); };
+  hide(); grDetail(d, plan, cut);
+  if(had){ var f = had === 'plot' ? plot : box.querySelector('[data-gr="' + had + '"]'); if(f) f.focus({ preventScroll: true }); }
+}
+// Under the chart: what the plan is, what it's worth in hours of your life, and that it's an estimate.
+function grDetail(d, plan, cut){
+  var p = document.querySelector('#s-out .sc-detail'); if(!p) return; p.textContent = '';
+  var b = document.createElement('b'), pay = hourPay(), yr = grAt(d, plan, 12), hrs = Math.round(yr.extra / pay), first = plan.weeks[1], t;
   if(cut){
-    var pc = '−' + pct(plan.saved / Math.max(1, plan.now) * 100, 0), chip = scEl('g', { class: 'pc-chip', transform: 'translate(' + hx + ',' + (big ? 23 : 17) + ')' }, svg);
-    scEl('rect', { x: 0, y: -10, width: 10, height: 20, rx: 10 }, chip); var ct = scEl('text', { x: 0, y: 4 }, chip); ct.textContent = pc;
-    var cwid = scTW(ct, pc.length * 7) + 16; chip.firstChild.setAttribute('width', cwid); ct.setAttribute('x', cwid / 2);
-    hx += cwid + 10;
+    b.textContent = hrs >= 1 ? 'That\'s about ' + hrs.toLocaleString('en-US') + (hrs === 1 ? ' hour' : ' hours') + ' of work a year' : 'Rome\'s plan';
+    t = (hrs >= 1 ? ' at $' + (+pay.toFixed(2)) + ' an hour. ' : ': ') + 'Start with ' + first.r.name.toLowerCase() + ': ' + money(first.r.v * WK) + ' to ' + money(first.r.target * WK) + ' a week. An estimate, if you stick to the plan.';
+  } else {
+    b.textContent = yr.now < 0 ? 'You spend more than you earn.' : 'You\'re inside every guide.';
+    t = yr.now < 0 ? ' Earn more or cut the biggest cost first.' : ' Keep this pace, and put what\'s left over into savings on payday. An estimate.';
   }
-  // "Rome's plan · $5,040 a year back": on its own line when there's room, else beside the number if it fits.
-  var ht = scEl('text', { x: big ? 10 : hx, y: big ? 50 : 22, class: 'pc-sub' }, svg);
-  scEl('tspan', {}, ht).textContent = W < 420 && !big ? '' : 'Rome\'s plan' + (cut ? ' · ' : '');
-  if(cut) scEl('tspan', { class: 'pc-gold' }, ht).textContent = W < 420 && !big ? money(plan.saved * 52) + '/yr' : sub;
-  if(!big && hx + scTW(ht, 0) > W - AX - 6) ht.remove();
-  // Price tags on the right: where you are now, and Rome's goal.
-  function tag(v, cls, text){
-    var g = scEl('g', { class: 'pc-tag ' + cls, transform: 'translate(' + (W - AX + 1) + ',' + Y(v) + ')' }, svg);
-    scEl('path', { d: 'M0 0L7-10H' + (AX - 4) + 'V10H7Z' }, g); scEl('text', { x: (AX + 3) / 2, y: 4 }, g).textContent = text;
-  }
-  if(cut){ scEl('line', { x1: X(0), x2: W - AX, y1: Y(plan.now), y2: Y(plan.now), class: 'pc-nowl' }, svg); }
-  scEl('line', { x1: 0, x2: W - AX, y1: Y(plan.goal), y2: Y(plan.goal), class: 'pc-goal' }, svg);
-  // The glow under the line.
-  var area = 'M' + ws.map(function(w, i){ return X(i).toFixed(1) + ',' + Y(w.v).toFixed(1); }).join('L') + 'L' + X(n - 1).toFixed(1) + ',' + (TOP + PH) + 'L' + X(0).toFixed(1) + ',' + (TOP + PH) + 'Z';
-  scEl('path', { d: area, fill: url('l'), mask: url('m'), class: animate && !reduce ? 'pc-area' : '' }, svg);
-  // Week candles: shiny green when spending goes down; "Now" is a glowing dot.
-  ws.forEach(function(w, i){
-    var x = X(i), st = w.n === 0 ? nowSt : w.hold ? 'hold' : 'good', g = scEl('g', { class: 'dp-c fl-c pc-c st-' + st, 'data-n': w.n }, svg);
-    if(w.n === 0){
-      scEl('circle', { cx: x, cy: Y(w.v), r: 6, fill: nowCol, class: 'pc-pulse' }, g);
-      scEl('circle', { cx: x, cy: Y(w.v), r: 6.5, class: 'body', style: 'fill:' + nowCol + ';filter:drop-shadow(0 0 7px ' + nowCol + ')' }, g);
-    } else {
-      var y1 = Y(Math.max(w.open, w.v)), y2 = Y(Math.min(w.open, w.v));
-      var body = scEl('rect', { x: x - bw / 2, y: y1, width: bw, height: Math.max(3, y2 - y1), rx: Math.min(5, bw / 4), class: 'body' }, g);
-      if(!w.hold) body.style.fill = url('b');
-      if(animate && !reduce){ body.style.animationDelay = (i * 90) + 'ms'; g.classList.add('grow', 'down'); }
-    }
-    scEl('text', { x: x, y: TOP + PH + 16, class: 'fl-x' }, svg).textContent = w.n === 0 ? 'Now' : (cw < 46 ? 'W' : 'Wk ') + w.n;
-    // Icon under each candle, so the colour is never the only signal (✓ = spending down or on track).
-    var ist = st === 'hold' ? 'good' : st, ic = scEl('g', { class: 'fl-ic ' + ist, transform: 'translate(' + x + ',' + (H - 12) + ')' }, svg);
-    scEl('circle', { r: 7.5 }, ic); scEl('text', { y: 3.5 }, ic).textContent = STATUS[ist].icon;
-  });
-  // Trend line through each week's close, ending at Rome's goal, with a live dot at the end.
-  var pts = ws.map(function(w, i){ return X(i).toFixed(1) + ',' + Y(w.v).toFixed(1); }).join(' ');
-  var path = scEl('polyline', { points: pts, class: 'fl-trend pc-line', pathLength: 1, style: 'stroke:' + url('l') }, svg);
-  if(animate && !reduce) path.classList.add('draw');
-  var ex = X(n - 1), ey = Y(ws[n - 1].v);
-  scEl('circle', { cx: ex, cy: ey, r: 5, fill: '#22d3ee', class: 'pc-pulse' }, svg);
-  scEl('circle', { cx: ex, cy: ey, r: 5, class: 'pc-end' }, svg);
-  // What each week cuts, under its candle.
-  ws.forEach(function(w, i){
-    if(!w.r) return;
-    // Under the candle if there's room above the week labels, else just above it.
-    var name = SC_SHORT[w.r.name] || w.r.name, py = Y(w.v) + 19;
-    if(py + 10 > TOP + PH - 2) py = Y(w.open) - 15;
-    if(py - 10 < TOP - 12) return;
-    var g = scEl('g', { class: 'pc-pill', transform: 'translate(' + X(i) + ',' + py + ')' }, svg);
-    var r = scEl('rect', { y: -10, height: 20, rx: 10 }, g), t = scEl('text', { y: 4 }, g);
-    t.textContent = '−' + money(w.cut) + ' ' + name; var pw = scTW(t, t.textContent.length * 6.4) + 16;
-    if(pw > cw - 6){ t.textContent = '−' + money(w.cut); pw = scTW(t, t.textContent.length * 6.4) + 16; }
-    if(pw > cw - 2){ g.remove(); return; }
-    r.setAttribute('x', -pw / 2); r.setAttribute('width', pw);
-    if(animate && !reduce) g.style.animationDelay = (600 + i * 90) + 'ms';
-  });
-  if(cut) tag(plan.now, nowSt === 'bad' ? 'bad' : 'now', scK(plan.now));
-  tag(plan.goal, 'good', scK(plan.goal));
-  // Buttons over each week for touch, keyboard and screen readers.
-  ws.forEach(function(w, i){
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'fl-hit';
-    b.style.left = (X(i) - cw / 2) + 'px'; b.style.width = cw + 'px'; b.style.top = TOP + 'px'; b.style.height = PH + 'px';
-    var info = dpLine(w, plan, d); b.setAttribute('aria-label', 'Rome, ' + info.t + ': ' + info.l);
-    var pick = function(){ dpShow(w, plan, d); };
-    b.addEventListener('click', pick); b.addEventListener('focus', pick); b.addEventListener('pointerenter', function(e){ if(e.pointerType === 'mouse') pick(); });
-    box.appendChild(b);
-  });
-  dpShow(ws[cut ? 1 : 0], plan, d);
+  p.appendChild(b); p.appendChild(document.createTextNode(t));
 }
+document.addEventListener('pointerdown', function(e){ if(scOff) scOff(e.target); });
+document.addEventListener('click', function(e){
+  var b = e.target.closest && e.target.closest('[data-scview]'); if(!b) return;
+  SC_VIEW = b.getAttribute('data-scview');
+  var out = document.getElementById('s-out'), list = SC_VIEW === 'list';
+  out.querySelector('.sc-tree').hidden = list; out.querySelector('.sc-listview').hidden = !list; out.querySelector('.sc-stl').hidden = !list;
+  Array.prototype.forEach.call(out.querySelectorAll('[data-scview]'), function(x){ x.setAttribute('aria-pressed', String(x === b)); });
+  if(!list) drawTree(true);
+});
+// Which numbers the chart shows, until the visitor types their own: the example, or the demo's numbers (assets/who.js). Fixed text.
+(function(){ var f = $('f-spend'); if(f) f.addEventListener('input', function(e){ if(e.isTrusted) SC_EDITED = true; }, true); })();
+function scSrc(){ return SC_EDITED ? '<b class="sc-src mine">Your numbers</b>' : window.SharpDemoNums ? '<b class="sc-src">From your demo</b>' : '<b class="sc-src">Example numbers</b>'; }
 // Redraw only when the blocks area itself changes size (not when the detail text below changes).
 if(!scRO) window.addEventListener('resize', function(){ drawTree(false); });
 
