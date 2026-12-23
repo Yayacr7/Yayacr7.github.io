@@ -29,9 +29,11 @@ var COACH_CSS = '.~launcher{right:max(16px,env(safe-area-inset-right));padding:8
   // Rome's own logo (the gold laurel wreath), never a letter.
   '.~logo,.~dot{background:url("BASE_assets/rome.svg") center/cover!important;color:transparent!important;box-shadow:none!important;border:0!important;border-radius:50%!important;animation:none!important}.~logo{width:38px;height:38px}.~launcher .~dot{width:30px;height:30px}' +
   '#sb-rome-host{position:absolute;inset:0;overflow:auto}#sb-rome-host[hidden]{display:none}';
-// Rome's Talk screen inside the coach window: only that part of his widget shows.
+// Rome's Talk screen inside the coach window: only that part of his widget shows, with just the latest question and answer (the whole
+// chat is on Type).
 var ROME_CSS = '.~head,.~note,.~view:not(.~talk){display:none!important}.~panel{left:0!important;height:auto!important;min-height:100%;max-width:none!important;border:0!important;box-shadow:none!important;background:none!important}' +
-  '.~talk{padding:4px 4px 12px;background:none}.~talk-sub{font-size:14px;max-width:340px}.~status{font-size:14px}.~btn{min-height:40px;font-size:14px;border-radius:4px}.~talk>*{flex:none!important}.~mic{flex:none}.~mic:disabled{cursor:default}';
+  '.~talk{padding:4px 4px 12px;background:none}.~talk-sub{font-size:14px;max-width:340px}.~status{font-size:14px}.~btn{min-height:40px;font-size:14px;border-radius:4px}.~talk>*{flex:none!important}.~mic{flex:none}.~mic:disabled{cursor:default}' +
+  '.~transcript{max-height:none!important;overflow:visible!important}.~transcript>.~msg:nth-last-child(n+3){display:none}.co-said .~talk-title,.co-said .~talk-sub{display:none!important}';
 function saved(){ try{ var v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v.filter(function(m){ return m && typeof m.text === 'string'; }) : []; }catch(e){ return []; } }
 
 var realFetch = window.fetch, answers = {};
@@ -43,7 +45,7 @@ window.fetch = function(u, opt){
 };
 
 window.SharpCoachWindow = function(o){
-  var root = null, last = null, rome = null, romeP = null, spoke = false, P = 'sbc-', API = location.origin + '/coach-window', ROME = location.origin + '/rome-window';
+  var root = null, last = null, rome = null, romeP = null, spoke = false, deaf = function(){}, P = 'sbc-', API = location.origin + '/coach-window', ROME = location.origin + '/rome-window';
   function $(c){ return root.querySelector('.' + P + c); }
 
   /* ---------- Type: answer here instead of the widget's own server ---------- */
@@ -105,29 +107,69 @@ window.SharpCoachWindow = function(o){
     }).catch(function(e){ romeP = null; throw e; });
     return romeP;
   }
-  // The microphone never fails quietly. iPads and iPhones can: ignore the tap (apps with their own browser), send the words but never mark
-  // them "final", or refuse to speak because the answer comes a few seconds after the tap.
+  // Rome's ears. The widget's own listening waits for the browser to say "final" and "finished", and iPad/iPhone Safari often never does, so
+  // questions were heard but never sent (owner, 2026-12-23: "it doesn't respond"). Safari can also go deaf if the page makes any speech
+  // sound as the mic starts. So: this code listens instead, nothing is spoken while the mic is on, and 1.5 quiet seconds after the last
+  // word the question is sent. A second tap sends it straight away.
   function ears(r, q){
-    var mic = q('mic'), st = q('status'), form = r.querySelector('.sb-rome-talk form'), box = r.querySelector('.sb-rome-talk input'), t = 0, was = false, got = false;
-    if(!st || !form || !box) return;
-    var OWN = /^(|Tap to talk.*|Listening.*|Starting.*|Rome is thinking.*|I didn't.*|Microphone .*|Voice .*|Couldn't .*|Your browser .*)$/;
-    function unlock(){ try{ var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }catch(e){} }
-    form.addEventListener('submit', unlock, true);
-    mic.addEventListener('click', function(){   // runs after the widget's own click, which starts listening
-      if(mic.classList.contains('listening') || was) return;
-      unlock(); got = false; if(/^Tap to talk/.test(st.textContent)) st.textContent = 'Starting… tap Allow if it asks for the microphone.';
-      clearTimeout(t); t = setTimeout(function(){ if(!got && /^Starting/.test(st.textContent)) st.textContent = 'Your browser isn\'t letting me listen. Type your question below, or open sharpbasics.com in Safari or Chrome.'; }, 6000);
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = q('mic'), st = q('status'), form = r.querySelector('.sb-rome-talk form'), box = form && form.querySelector('input');
+    var rec = null, words = '', timers = [];
+    if(!SR || !st || !form || !box) return;
+    function say(t){ st.textContent = t; }
+    function later(f, ms){ timers.push(setTimeout(f, ms)); }
+    function calm(){ timers.forEach(clearTimeout); timers = []; }
+    function stop(){   // let go of the microphone; anything this one still reports is ignored
+      calm(); var x = rec; rec = null; mic.classList.remove('listening'); mic.setAttribute('aria-label', 'Tap to talk to Rome');
+      if(x){ x.onstart = x.onresult = x.onerror = x.onend = null; try{ x.abort(); }catch(e){} }
+    }
+    function done(why){
+      if(!rec) return; var t = words.trim(); stop();
+      if(!t){ say(why || 'I didn\'t catch that. Tap the mic and try again, or type below.'); return; }
+      box.value = t.slice(0, 500); form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
+    var WHY = {
+      'not-allowed': 'The microphone is blocked. Allow it for sharpbasics.com in your browser\'s settings, then tap again. Or type below.',
+      'service-not-allowed': 'This browser won\'t turn speech into text. Open sharpbasics.com in Safari, and on iPad or iPhone turn on Siri or Dictation in Settings. Or type below.',
+      'audio-capture': 'I can\'t reach your microphone. Close other apps that use it, then tap again. Or type below.',
+      'network': 'Your browser couldn\'t reach its speech service. Check your internet and tap again, or type below.',
+      'no-speech': 'I didn\'t hear anything. Tap the mic and try again, or type below.'
+    };
+    function listen(){
+      var x, wait = 0; words = ''; calm();
+      // Tapped while he was still talking: he stops, and the mic opens a moment later (Safari goes deaf if the two overlap).
+      try{ if(speechSynthesis.speaking || speechSynthesis.pending){ speechSynthesis.cancel(); wait = 400; } }catch(e){}
+      try{ x = new SR(); }catch(e){ say(WHY['service-not-allowed']); return; }
+      rec = x; x.lang = 'en-US'; x.interimResults = true; x.continuous = false; x.maxAlternatives = 1;
+      x.onstart = function(){
+        calm(); mic.classList.add('listening'); mic.setAttribute('aria-label', 'Listening. Tap to send'); say('Listening… ask your question.');
+        later(function(){ done('I can\'t hear you. Check your microphone isn\'t muted, then tap again. Or type below.'); }, 9000);
+      };
+      x.onresult = function(ev){
+        var t = ''; for(var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript + ' ';
+        t = t.replace(/\s+/g, ' ').trim(); if(!t || t === words) return;
+        words = t; say(t); calm(); later(done, 1500);
+      };
+      x.onerror = function(ev){ var e = ev && ev.error; if(words) done(); else done(WHY[e]); };
+      x.onend = function(){ done(); };
+      say('Starting… tap Allow if it asks for the microphone.');
+      later(function(){ say('Still waiting for the microphone. If nothing asked you to allow it, open sharpbasics.com in Safari or Chrome, or type below.'); }, 7000);
+      function go(){ if(rec === x) try{ x.start(); }catch(e){ done(WHY['audio-capture']); } }
+      if(wait) later(go, wait); else go();
+    }
+    // Taps are caught before the widget's own click code sees them.
+    mic.parentNode.addEventListener('click', function(e){
+      if(!mic.contains(e.target) || mic.disabled) return; e.stopImmediatePropagation(); e.preventDefault();
+      if(rec) done(); else listen();
+    }, true);
+    form.addEventListener('submit', stop, true);
+    // Some browsers only speak straight after a tap, and the answer comes later. This button always works.
+    var play = el('button', 'sb-rome-btn', '▶ Play answer'); play.type = 'button'; play.hidden = true; st.parentNode.insertBefore(play, st.nextSibling);
+    play.addEventListener('click', function(){
+      var b = r.querySelectorAll('.sb-rome-transcript .bot:not(.err)'), last = b[b.length - 1]; if(!last) return; stop();
+      try{ speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(last.textContent); u.lang = 'en-US'; speechSynthesis.speak(u); }catch(e){}
     });
-    new MutationObserver(function(){
-      var on = mic.classList.contains('listening'); if(on === was) return; was = on;
-      if(on){ got = true; clearTimeout(t); return; }
-      setTimeout(function(){   // finished listening: the widget sends the final words by itself, if there were any
-        if(was || mic.disabled || !talking()) return;
-        var words = st.textContent.trim();
-        if(/^Tap to talk$/.test(words)) st.textContent = 'I didn\'t catch that. Tap the mic and try again, or type below.';
-        else if(!OWN.test(words)){ box.value = words; form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })); }
-      }, 300);
-    }).observe(mic, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(function(){ var a = r.querySelector('.sb-rome-transcript .bot:not(.err)'); play.hidden = !a || !('speechSynthesis' in window); if(a) q('talk').classList.add('co-said'); }).observe(r.querySelector('.sb-rome-transcript'), { childList: true });
+    deaf = function(){ if(rec){ stop(); say('Tap to talk'); } };
   }
   function gate(){
     var box = $('el'), id = o.id(), w = box.querySelector('elevenlabs-convai'), g = box.querySelector('.co-gate');
@@ -154,7 +196,7 @@ window.SharpCoachWindow = function(o){
   function sync(){
     var on = talking(), type = !$('panel').hidden && $('talk').hidden;
     $('sub').hidden = !!o.id() && !$('talk').hidden;   // the 18+ voice isn't Rome
-    if(rome && on !== was){ window.SharpBasicsRome.setMode(on ? 'talk' : 'type'); was = on; if(!on) quiet(); }
+    if(rome && on !== was){ window.SharpBasicsRome.setMode(on ? 'talk' : 'type'); was = on; if(!on){ deaf(); quiet(); } }
     if(on && !rome) loadRome().catch(function(){ var g = $('el').querySelector('.co-gate'); if(g && g.sharpFail) g.sharpFail(); });
     if(type) fill();   // what was asked out loud is in the chat too
   }
