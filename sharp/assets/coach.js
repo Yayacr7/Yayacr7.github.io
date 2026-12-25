@@ -13,7 +13,7 @@
 "use strict";
 var KEY = 'sharp-agent-chat';
 var CSS = '.~root{font-family:"Karla","Helvetica Neue",Arial,system-ui,sans-serif;font-size:16px}.~panel,.~launcher,.~msg,.~chip,.~input,.~send,.~switch,.~switch button,.~iconbtn,.~logo{border-radius:4px!important}.~title{white-space:normal;line-height:1.15;font-size:16px}' +
-  '.~input{font-size:16px!important}.~launcher{min-height:52px;font-size:16px;bottom:max(16px,env(safe-area-inset-bottom));transition:opacity .2s,visibility .2s}' +
+  '.~input{font-size:16px!important}.~launcher{min-height:52px;font-size:16px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + var(--co-lift,0px));transition:opacity .2s,visibility .2s}' +
   ':host(.co-hide) .~launcher{opacity:0;visibility:hidden}.~floating .~panel{bottom:max(16px,env(safe-area-inset-bottom))!important;height:min(640px,calc(100vh - 32px));height:min(640px,calc(100dvh - 32px))}' +
   'button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}.~iconbtn{width:40px;height:40px}.~switch button{min-height:36px;font-size:14px}.~chip{min-height:40px;font-size:14px}.~send{min-height:44px;font-size:16px}' +
   '.~msg p{margin:0}.~msg p+p{margin-top:8px}.co-steps{margin:10px 0 0;padding:0 0 0 20px}.co-steps li{margin:4px 0}.co-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}' +
@@ -235,6 +235,18 @@ window.SharpCoachWindow = function(o){
     // The button hides while the window is open, and while the home page's big button is on screen.
     var html = document.documentElement, hide = function(){ host.classList.toggle('co-hide', html.classList.contains('co-hide') || html.classList.contains('co-coach-open')); };
     new MutationObserver(hide).observe(html, { attributes: true, attributeFilter: ['class'] }); hide();
+    // Keep the button above bars stuck to the bottom of the page (a lesson's Previous / Next, the budget summary), so it never covers them.
+    var raf = 0, up = 0;
+    function lift(){
+      raf = 0; var r = $('launcher').getBoundingClientRect(), need = 0; if(!r.width) return;
+      [r.left + 4, r.left + r.width / 2].forEach(function(x){ document.elementsFromPoint(x, innerHeight - 6).some(function(e){
+        for(var n = e; n && n !== document.body && n !== html; n = n.parentElement){ if(n === host || n.id === 'sharp-wait') return false;
+          if(/fixed|sticky/.test(getComputedStyle(n).position)){ var b = n.getBoundingClientRect(); if(b.bottom >= innerHeight - 40 && b.height < innerHeight / 3) need = Math.max(need, innerHeight - b.top - 4); return true; } }
+        return false; }); });
+      if(need !== up){ up = need; host.style.setProperty('--co-lift', up + 'px'); }
+    }
+    function later(){ if(!raf) raf = requestAnimationFrame(lift); }
+    addEventListener('scroll', later, { passive: true }); addEventListener('resize', later); addEventListener('hashchange', function(){ setTimeout(later, 60); }); setTimeout(later, 100); setTimeout(later, 800);
     var w = window.SharpBasicsCoach; return { open: function(m, q){ w.open(m, q); }, close: function(){ if(!panel.hidden) w.close(); } };
   }
   return script(o.url, API, 'data-sb-coach').then(function(){

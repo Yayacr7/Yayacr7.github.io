@@ -78,9 +78,9 @@ function build(){
   function wire(root){ [].forEach.call(root.querySelectorAll('[data-cherry]'), function(b){ if(b.__ch) return; b.__ch = true; b.hidden = false; b.addEventListener('click', function(e){ e.preventDefault(); show(); }); }); }
   wire(document); [].forEach.call(document.querySelectorAll('[data-cherry-off]'), function(b){ b.hidden = true; });
   window.SharpCherry = { wire: wire, open: show, ask: typed };
-  if(window.SharpTapped){ window.SharpTapped = false; wait(''); show(); }   // tapped before this file was ready (first.js)
-  // While the home page's own big button is on screen, hide the floating one so there's only one.
-  var big = document.querySelectorAll('.hm-talk [data-cherry]');
+  var tap = window.SharpTapped; if(tap){ window.SharpTapped = false; wait(''); typed(tap === true ? '' : tap); }   // tapped before this file was ready (tap.js)
+  // While the home page's big button, or the main screen's coach button, is on screen, hide the floating one so there's only one.
+  var big = document.querySelectorAll('.hm-talk .ch-btn, .go-c [data-cherry]');
   if(big.length && 'IntersectionObserver' in window){
     var seen = new Set();
     var io = new IntersectionObserver(function(es){ es.forEach(function(x){ x.isIntersecting ? seen.add(x.target) : seen.delete(x.target); }); btn.classList.toggle('vo-hide', seen.size > 0); document.documentElement.classList.toggle('co-hide', seen.size > 0); });

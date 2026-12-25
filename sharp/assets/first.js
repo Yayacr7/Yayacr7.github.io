@@ -15,18 +15,3 @@ var SHARP_DEMO_VISITS = 0;   // owner, 2026-12-22: the redesigned first screen i
     location.replace('demo/index.html');
   }catch(e){}
 })();
-// A tap on the coach button before the page has finished loading is never lost: it says "Opening…" at once, and voice.js opens the
-// window as soon as it's ready. SharpWait('words') shows the little line, SharpWait('') takes it away.
-window.SharpWait = function(t){
-  var d = document.getElementById('sharp-wait');
-  if(!t){ if(d) d.remove(); return; }
-  if(!d){ d = document.createElement('div'); d.id = 'sharp-wait'; d.setAttribute('role', 'status');
-    d.style.cssText = 'position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;max-width:calc(100vw - 32px);box-sizing:border-box;padding:14px 20px;background:#22d3ee;color:#03222b;border-radius:4px;font:700 16px/1.35 Karla,system-ui,sans-serif;text-align:center'; document.body.appendChild(d); }
-  d.textContent = t;
-};
-document.addEventListener('click', function(e){
-  if(window.SharpCherry) return;
-  var b = e.target.closest && e.target.closest('.hm-talk [data-cherry]'); if(!b) return;
-  e.preventDefault(); window.SharpTapped = true; window.SharpWait('Opening your coach…');
-  setTimeout(function(){ if(!window.SharpCherry) window.SharpWait('Your internet is slow or off. Still trying…'); }, 8000);
-}, true);

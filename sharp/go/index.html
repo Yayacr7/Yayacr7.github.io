@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="../assets/tap.js"></script>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d1020">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Sharp">
+<link rel="canonical" href="https://sharpbasics.com/go/">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://unpkg.com https://sharpbasics-educator.contact-yayabuilds.workers.dev https://sharpbasics-coach.contact-yayabuilds.workers.dev https://sharpbasics-rome-bot.contact-yayabuilds.workers.dev; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://storage.googleapis.com; connect-src 'self' https://cherry.contact-yayabuilds.workers.dev https://cloudflareinsights.com https://*.elevenlabs.io wss://*.elevenlabs.io https://sharpbasics-educator.contact-yayabuilds.workers.dev https://sharpbasics-coach.contact-yayabuilds.workers.dev https://sharpbasics-rome-bot.contact-yayabuilds.workers.dev; form-action 'none'; worker-src 'self' blob:; media-src 'self' blob:; base-uri 'self'; object-src 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Main screen · Sharp Basics</title>
+<meta name="description" content="Sharp Basics, all in one place: ask the free AI money coach, or start one of 22 free lessons. No sign-up.">
+<meta property="og:title" content="Main screen · Sharp Basics">
+<meta property="og:description" content="Sharp Basics, all in one place: ask the free AI money coach, or start one of 22 free lessons. No sign-up.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sharpbasics.com/go/">
+<meta property="og:image" content="https://sharpbasics.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sharp: Earn more. Keep more. Rome, your AI money coach. Free, no sign-up.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/fonts.css">
+<link rel="stylesheet" href="../assets/sharp.css">
+<style>
+.tool-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+.tool-grid .result{margin-top:0;position:sticky;top:90px}
+.tool h2{margin-bottom:4px}
+@media (max-width:860px){ .tool-grid{grid-template-columns:1fr} .tool-grid .result{position:static} }
+
+.crumbs,.page-head .eyebrow{display:none!important}.page-head{padding-block:clamp(20px,5vh,48px) 0!important}.page-head h1{margin:0 0 clamp(14px,3vh,28px);font-size:clamp(1.7rem,4.4vw,3.2rem);letter-spacing:-.035em}
+.go{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.go section{display:flex;flex-direction:column;align-items:flex-start;padding:clamp(18px,2.6vw,34px);border-radius:4px;background:#171d36;border-top:5px solid #22d3ee}.go .go-l{border-top-color:#ffd43b}
+.go h2{display:flex;align-items:center;gap:12px;margin:0;font-size:clamp(1.35rem,2.6vw,2.1rem);letter-spacing:-.03em;color:#fff}.go .ch-face{flex:none;width:44px;height:44px;border-radius:50%}
+.go p{margin:8px 0 16px;color:#b9c0d8;font-size:1.05rem}
+.go .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;border:0;border-radius:2px;background:#22d3ee;box-shadow:none;color:#03222b;font-size:1.1rem}.go .btn:hover{background:#67e8f9}.go .go-l .btn{background:#ffd43b;color:#0d1020}.go .go-l .btn:hover{background:#ffe27a}
+.go-q{display:grid;gap:10px;width:100%;margin-top:18px}.go-q button{min-height:48px;padding:10px 16px;border:1px solid #3a4468;border-radius:2px;background:none;color:#eef2fb;font:600 1rem var(--f-body);text-align:left;cursor:pointer}.go-q button:hover{border-color:#22d3ee;color:#67e8f9}
+.go ul{width:100%;margin:12px 0 0;padding:0;list-style:none}.go li a{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px;border-bottom:1px solid #2b3355;color:#eef2fb;text-decoration:none}.go li:last-child a{border:0}.go li a:hover b{color:#ffd43b}.go li span{color:#a9b1cb;font-size:.94rem;white-space:nowrap}.go li span.on{color:#ffd43b}
+.go-t{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;margin-top:22px;color:#a9b1cb}.go-t a{display:inline-flex;align-items:center;min-height:44px;color:#67e8f9;font-weight:700}
+.go a:focus-visible,.go button:focus-visible{outline:3px solid #ffd43b;outline-offset:3px}.go .go-l .btn:focus-visible{outline-color:#fff}
+@media (max-width:760px){.go{grid-template-columns:1fr;gap:14px}.go p{margin:4px 0 12px;font-size:1rem}.go .btn{min-height:52px}.go .ch-face{width:36px;height:36px}.go-q{display:none}}
+@media (max-width:360px){.page-head{padding-top:14px!important}.page-head h1{margin-bottom:12px;font-size:1.5rem}.go{gap:10px}.go section{padding:14px 14px 12px}.go p{margin:2px 0 10px;font-size:.95rem}.go .btn{min-height:48px;font-size:1rem}.go .ch-face{width:30px;height:30px}}
+</style>
+</head>
+<body>
+<header class="site-head">
+  <div class="wrap">
+    <a class="logo" href="../index.html" aria-label="Sharp Basics home"><img src="../icon.svg" width="30" height="30" alt="" class="logo-mark">Sharp Basics</a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="../learn/index.html">Courses</a>
+      <a href="../tools/index.html">Tools</a>
+      <a href="../index.html#teachers">For teachers</a>
+    </nav>
+    <div class="spacer"></div>
+    <a class="signin" href="../index.html#signin" style="text-decoration:none" data-needs-accounts>Sign in</a>
+  </div>
+</header>
+<main>
+  <div class="wrap page-head">
+    <p class="crumbs"><a href="../index.html">Sharp</a> / Main screen</p>
+    <span class="eyebrow" style="display:block;margin-top:18px"></span>
+    <h1>What do you want to do?</h1>
+    
+  </div>
+  <div class="wrap" style="padding-bottom:80px">
+    <div class="go">
+      <section class="go-c" aria-labelledby="go-ch">
+        <h2 id="go-ch"><span class="ch-face" aria-hidden="true">R</span>Sharp Basics Coach</h2>
+        <p>Ask anything about money. Type or talk.</p>
+        <button class="btn" type="button" data-cherry>Ask the coach →</button>
+        <div class="go-q" role="group" aria-label="Questions to try">
+          <button type="button" data-ask="How do I make my first $100?">How do I make my first $100?</button>
+          <button type="button" data-ask="Is a $90 hoodie worth it?">Is a $90 hoodie worth it?</button>
+        </div>
+      </section>
+      <section class="go-l" aria-labelledby="go-lh">
+        <h2 id="go-lh">Courses</h2>
+        <p id="go-n">22 free lessons. The coach is in every one.</p>
+        <a class="btn" id="go-next" href="../learn/index.html">See the courses →</a>
+        <ul><li><a href="../learn/index.html#money"><b>Finance</b><span data-go="finance"></span></a></li><li><a href="../learn/index.html#business"><b>Business</b><span data-go="business"></span></a></li><li><a href="../learn/index.html#mkt-basics"><b>Marketing</b><span data-go="marketing"></span></a></li><li><a href="../learn/index.html#negotiation"><b>Negotiation</b><span data-go="negotiation"></span></a></li><li><a href="../learn/index.html#pitching"><b>Investors (advanced)</b><span data-go="investors"></span></a></li></ul>
+      </section>
+    </div>
+    <nav class="go-t" aria-label="Tools"><b>Or open a tool:</b><a href="../tools/first100/index.html">First $100 Plan</a><a href="../tools/worth/index.html">Is it worth it?</a><a href="../tools/index.html">All tools</a></nav>
+  </div>
+</main>
+<footer class="site-foot">
+  <div class="wrap cols">
+    <div><a class="logo" href="../index.html" style="display:inline-flex;margin-bottom:10px"><img src="../icon.svg" width="30" height="30" alt="" class="logo-mark">Sharp Basics</a><p>Earn more. Keep more. Own more of your time. Always free for students. Education, not financial advice.</p><p style="margin-top:8px">© 2026 Sharp</p></div>
+    <div><h4>Courses</h4><a href="../learn/index.html#money">Finance</a><a href="../learn/index.html#business">Business</a><a href="../learn/index.html#mkt-basics">Marketing</a><a href="../learn/index.html#negotiation">Negotiation</a><a href="../learn/index.html#pitching">Investors</a></div>
+    <div><h4>Tools</h4><a href="../tools/match/index.html">Side hustle match</a><a href="../tools/million/index.html">Road to $1 million</a><a href="../tools/ladder/index.html">Money ladder</a><a href="../tools/tracker/index.html">Wealth tracker</a><a href="../tools/worth/index.html">Is it worth it?</a><a href="../tools/scam/index.html">Scam check</a><a href="../tools/marketing/index.html">Marketing calculators</a><a href="../index.html#check">Spending check</a><a href="../tools/idea-check/index.html">Idea check</a><a href="../tools/ai/index.html">AI at work</a><a href="../tools/money-plan/index.html">Money plan</a><a href="../tools/budget/index.html">Budget planner</a><a href="../tools/business-plan/index.html">Business plan &amp; pricing</a><a href="../tools/negotiation/index.html">Negotiation prep</a><a href="../tools/investors/index.html">Investor pressure drill</a></div>
+    <div><h4>Sharp</h4><a href="../go/index.html">Main screen</a><a href="../demo/index.html">60-second demo</a><a href="../start/index.html">Start a business</a><a href="../index.html#teachers">For teachers &amp; programs</a><a href="../parents/index.html">For parents</a><a href="../ask/index.html" data-ai>Ask Rome (AI)</a><a href="../plan/index.html" data-ai>Idea to Plan (AI)</a><a href="../pricing/index.html">Is it really free?</a><a href="../books/index.html">Book notes</a><a href="../learn/index.html#prompts">AI prompts</a><a href="../learn/index.html#glossary">Glossary</a><a href="../about/index.html">About</a><a href="../about/index.html#contact">Contact</a><a href="../about/index.html#install">Install the app</a><a href="../privacy/index.html">Privacy</a><a href="../terms/index.html">Terms</a></div>
+  </div>
+  <div class="wrap foot-partner"><p><b>Always free for students.</b> Schools, nonprofits and community sponsors can help keep it that way.</p><a href="../about/index.html#partner">Partner with us or sponsor →</a></div>
+</footer>
+<script src="../config.js"></script>
+<script src="../assets/who.js"></script><script src="../go/go.js"></script><script src="../assets/shell.js"></script>
+</body>
+</html>

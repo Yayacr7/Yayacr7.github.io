@@ -31,6 +31,7 @@ var PRACTICE = {
   'investor-interest':['Write the three numbers an investor would ask about first for an idea you like.', '../tools/investors/index.html', 'Investor pressure drill'],
   'best-of-investors':['Write two questions you would ask an investor before taking their money.', '../tools/investors/index.html', 'Investor pressure drill']
 };
+window.SharpPractice = PRACTICE;   // the coach uses these when the AI is off (assets/cherry-offline.js)
 var REFLECT = [
   'What is one money decision you made this week? Would you make it again?',
   'What is one thing you learned today that you could teach a friend in one minute?',

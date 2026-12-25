@@ -230,19 +230,20 @@ function el(tag, attrs, html){ var n = document.createElement(tag); if(attrs) fo
 function fmt(n, d){ return Number(n).toLocaleString(undefined, {minimumFractionDigits:d||0, maximumFractionDigits:d||0}); }
 
 var LESSON_ORDER = ['money','investing','funding','business','statements','why-business','buy-back-time','ai-at-work','automate-ai','mkt-basics','mkt-channels','mkt-measure','mkt-words','mkt-social','negotiation','scripts','persuasion','pitching','pressure','voice','investor-interest','best-of-investors'];
-/* ---------- Ask Rome: a small "stuck?" box above each lesson's Previous/Next bar ---------- */
-LESSON_ORDER.concat(['glossary']).forEach(function(id){
-  var sec = document.getElementById(id), pager = sec && sec.querySelector(':scope > .pager');
-  if(!sec || !pager) return;
-  var box = document.createElement('aside'); box.className = 'ask-cta'; box.setAttribute('aria-label', 'Ask Rome about this lesson'); box.setAttribute('data-ai', ''); // hidden until Ask Rome is switched on (assets/shell.js)
-  var t = document.createElement('p'); var b = document.createElement('b'); b.textContent = 'Stuck on something? '; t.appendChild(b);
-  t.appendChild(document.createTextNode('Ask Rome, our AI helper. It answers from these lessons only.'));
-  var row = document.createElement('div'); row.className = 'ask-cta-row';
-  [['', 'Ask a question'], ['simpler', 'Explain it simpler'], ['example', 'Give me an example']].forEach(function(x){
-    var a = document.createElement('a'); a.className = 'btn sm ghost';
-    a.href = '../ask/index.html?lesson=' + id + (x[0] ? '&mode=' + x[0] : ''); a.textContent = x[1]; row.appendChild(a);
-  });
-  box.appendChild(t); box.appendChild(row); sec.insertBefore(box, pager);
+/* ---------- The coach beside you in every lesson: three buttons that open the coach window and ask about this lesson (assets/tap.js) ---------- */
+function lessonTitle(id){ return document.querySelector('#' + id + ' .lesson-head h1').textContent; }
+function askBtn(text, q){ var b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('data-ask', q); return b; }
+LESSON_ORDER.forEach(function(id){
+  var sec = document.getElementById(id), after = sec.querySelector(':scope > .tldr'), name = '"' + lessonTitle(id) + '"';
+  var box = document.createElement('aside'); box.className = 'lc'; box.setAttribute('aria-label', 'Your coach for this lesson');
+  var h = document.createElement('p'); h.className = 'lc-h'; var f = document.createElement('span'); f.className = 'ch-face'; f.setAttribute('aria-hidden', 'true'); f.textContent = 'R'; h.appendChild(f);
+  var t = document.createElement('span'), b = document.createElement('b'); b.textContent = 'Your coach is here.'; t.appendChild(b); t.appendChild(document.createTextNode(' Tap one, or ask your own.')); h.appendChild(t);
+  var row = document.createElement('div'); row.className = 'lc-row';
+  row.appendChild(askBtn('Explain it simply', 'Explain the lesson ' + name + ' simply.'));
+  row.appendChild(askBtn('Show me an example', 'Show me an example from the lesson ' + name + '.'));
+  row.appendChild(askBtn('How do I use this today?', 'How can I use the lesson ' + name + ' today?'));
+  var n = document.createElement('p'); n.className = 'lc-f'; n.setAttribute('data-ai', ''); n.textContent = 'Free: up to 8 questions a day. AI can be wrong, so check anything big.';
+  box.appendChild(h); box.appendChild(row); box.appendChild(n); after.parentNode.insertBefore(box, after.nextSibling);
 });
 var TOPIC_LESSONS = { finance: ['money','investing','funding'], business: ['business','statements','why-business','buy-back-time','ai-at-work','automate-ai'], marketing: ['mkt-basics','mkt-channels','mkt-measure','mkt-words','mkt-social'], negotiation: ['negotiation','scripts','persuasion'], investors: ['pitching','pressure','voice','investor-interest','best-of-investors'] };
 function updateProgressUI(){
@@ -399,6 +400,12 @@ function buildQuiz(container){
         row.appendChild(a); });
       review.appendChild(row); review.hidden = false;
     } else review.hidden = true;
+    var old = result.querySelector('.lc-next'); if(old) old.remove();
+    if(passed){   // what to do next: the next lesson, or put this one to use with the coach
+      var nx = LESSON_ORDER[LESSON_ORDER.indexOf(id) + 1], go = tx('div', 'lc-next');
+      if(nx){ var na = tx('a', null, 'Next: ' + lessonTitle(nx) + ' →'); na.href = '#' + nx; go.appendChild(na); }
+      go.appendChild(askBtn('Ask the coach how to use this', 'How can I use the lesson "' + lessonTitle(id) + '" today?')); result.appendChild(go);
+    }
     reset.hidden = false;
     var prev = progress[id] || {};
     progress[id] = {best: Math.max(prev.best || 0, pct), passed: !!(prev.passed || passed)};
@@ -416,6 +423,7 @@ function buildQuiz(container){
     });
     layout();
     Array.prototype.forEach.call(dots.children, function(d){ d.className = ''; });
+    var nxt = result.querySelector('.lc-next'); if(nxt) nxt.remove();
     scoreEl.textContent = ''; stampEl.hidden = true; reset.hidden = true; review.hidden = true;
     boxes[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
@@ -649,7 +657,7 @@ if(track) track.innerHTML += track.innerHTML.replace(/<span>/g, '<span aria-hidd
   names.sort(function(a, b){ return b.length - a.length; });
   var esc = function(x){ return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
   var re = new RegExp('\\b(' + names.map(esc).join('|') + ')s?\\b', 'gi');
-  var SKIP = 'h1,h2,h3,.tldr,.quiz,.ask-cta,.formula,.pager,a,button,.lesson-head,th,code,.callout > b,.zopa,.eyebrow';
+  var SKIP = 'h1,h2,h3,.tldr,.quiz,.lc,.formula,.pager,a,button,.lesson-head,th,code,.callout > b,.zopa,.eyebrow';
   var MAX = 8;
   document.querySelectorAll('section.page').forEach(function(sec){
     if(!sec.querySelector('.quiz')) return;

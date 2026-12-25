@@ -538,10 +538,23 @@ function reply(q){
   }
   return r;
 }
+// 'Explain the lesson "Investing" simply.' and the other two lesson buttons (learn/app.js): answered from that lesson's own words.
+function lessonReply(q){
+  var m = q.match(/\blesson "([^"]+)"/i); if(!m) return null;
+  var ds = (DOCS || []).filter(function(d){ return d.title.replace(/^Lesson \d+: /, '').indexOf(m[1]) === 0 && /^Lesson /.test(d.title); }); if(!ds.length) return null;
+  var ds2 = ds.filter(function(d){ return d.url === ds[0].url; }), key = ds2[0].text.replace(/^>\s*/, '').replace(/^The 30-second version\s*/, '').split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/), link = [[ds2[0].url, m[1]]], out = null;
+  if(/example/i.test(q)) ds2.slice(1).some(function(d){ var s = sentences(d.text).filter(function(x){ return /\$\d|for example|\d%/i.test(x) && x.length < 260; }); if(s.length){ out = ['From the lesson:'].concat(s.slice(0, 3)); } return !!out; });
+  var todo = /\btoday\b/i.test(q) && window.SharpPractice && window.SharpPractice[ds[0].url.split('#')[1]];   // the 10-minute task from learn/today.js
+  if(todo){ out = ['Try this today, about 10 minutes:', todo[0]]; link = link.concat([[todo[1].replace(/^\.\.\//, '/').replace('index.html', ''), todo[2]]]); }
+  if(!out) out = ['The short version:'].concat(key.slice(0, 5));
+  last = { q: m[1], links: link, topic: null, biz: null };
+  return { say: out, links: link, next: ['Tell me more'] };
+}
 function answerOf(q){
   var t = q.trim(), r, b, tp, m = mine();
   if(m.name && /^(hi|hey|hello|yo|sup|hiya)\b[\s!.]*$/i.test(t) && !USED.hiName){ USED.hiName = 1; return { say: ['Hey ' + m.name + '. ' + (progress(m) || 'What are we working on today?')], next: ['What should I do next?'], small: true }; }
   if(/^help me (split|save)\b/i.test(t) && (r = maths(t))) return r;   // the home page's starter questions, before "help" small talk
+  if((r = lessonReply(t))) return r;   // the buttons inside each lesson, before small talk
   for(var i = 0; i < TALK.length; i++) if(TALK[i][0].test(t)){ var k = 'talk' + i; if(!USED[k] || !TALK[i][3]){ USED[k] = 1; return { say: TALK[i][1], next: TALK[i][2], small: true }; } return { say: TALK[i][3], next: TALK[i][2], small: true }; }
   if(more().test(t)){
     if(!last) return { say: ['More about what? Ask me about saving, pricing, your first customer or investing.'], next: SUGGEST.slice(0, 2) };

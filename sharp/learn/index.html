@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="../assets/tap.js"></script>
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0d1020">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -493,6 +494,14 @@ section.page > .pager a:hover{background:var(--paper-2)}
 .notes-box textarea:focus{outline:none;border-color:var(--note)}.notes-st{font-size:.85rem;color:var(--muted)}
 .notes-box + .ask-cta{margin-top:18px}
 /* Ask Rome box at the end of each lesson */
+.lc{margin:0 0 28px;padding:16px 18px;border:1px solid #17566a;border-left:4px solid #22d3ee;border-radius:4px;background:#0a2530}
+.lc-h{display:flex;align-items:center;gap:12px;margin:0;color:#d4f6fb}.lc-h b{color:#fff}.lc .ch-face{flex:none;width:36px;height:36px;border-radius:50%;background:url(../assets/rome.svg) center/cover no-repeat,#0891b2;color:transparent}
+.lc-row,.lc-next{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.lc-row button,.lc-next>*{min-height:44px;padding:9px 16px;border:1px solid #22d3ee;border-radius:2px;background:none;color:#a5f3fc;font:600 .96rem/1.3 var(--f-body);text-decoration:none;cursor:pointer}
+.lc-row button:hover,.lc-next button:hover{background:#0f3d4c;color:#fff}.lc-next a{background:#22d3ee;color:#03222b;font-weight:700}.lc-next a:hover{background:#67e8f9}
+.lc button:focus-visible,.lc-next>*:focus-visible{outline:3px solid #ffd43b;outline-offset:3px}
+.lc-f{margin:12px 0 0;color:#a9c6cf;font-size:.9rem}
+@media (max-width:560px){.lc-row button,.lc-next>*{width:100%}}
 .ask-cta{margin-top:36px;background:var(--paper-2);border:1px solid var(--rule);border-radius:14px;padding:16px 18px;display:grid;gap:10px}.ask-cta p{margin:0;color:var(--muted)}.ask-cta b{color:var(--ink)}.ask-cta-row{display:flex;flex-wrap:wrap;gap:8px}.ask-cta-row .btn{min-height:44px}
 </style>
 </head>

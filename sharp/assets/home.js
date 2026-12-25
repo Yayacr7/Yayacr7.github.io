@@ -154,14 +154,6 @@ $('g-cal').addEventListener('click', function(){
   $('g-msg').textContent = 'Open the file to add a 5-minute reminder every week. Delete it any time.';
 });
 
-/* ---------- starter questions: opens the typed coach and asks ---------- */
-[].forEach.call(document.querySelectorAll('[data-ask]'), function(b){
-  b.addEventListener('click', function(){
-    var q = b.getAttribute('data-ask'), n = 0;
-    (function go(){ if(window.SharpCherry && window.SharpCherry.ask) window.SharpCherry.ask(q); else if(n++ < 40) setTimeout(go, 100); })();
-  });
-});
-
 /* ---------- teachers and youth programs ---------- */
 $('e-copy').addEventListener('click', function(){ copy('https://sharpbasics.com/?home', $('e-msg'), 'Copied: sharpbasics.com/?home. It opens straight on this page.'); });
 var mail = window.NP_CONFIG && window.NP_CONFIG.CONTACT_EMAIL;

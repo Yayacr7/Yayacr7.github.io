@@ -2,7 +2,7 @@
    Lets Sharp work offline: pages, scripts and styles come from the internet when possible (and are saved), otherwise from the saved copy.
    They must always match: on 2026-12-22 a new page ran with old saved scripts, and its call button could only fail.
    Never touches /api/ (AI helpers) or /course/ (paid content). Nothing a visitor types is ever sent or stored here. */
-var VERSION = 'sharp-6611bbba2314';
+var VERSION = 'sharp-abaa94755630';
 var FILES = [
 "./404.html",
 "./about/",
@@ -42,6 +42,7 @@ var FILES = [
 "./assets/rome.svg",
 "./assets/sharp.css",
 "./assets/shell.js",
+"./assets/tap.js",
 "./assets/tools.js",
 "./assets/vendor/el-mic.js",
 "./assets/vendor/el-out.js",
@@ -53,6 +54,8 @@ var FILES = [
 "./demo/demo.js",
 "./demo/",
 "./demo/world.js",
+"./go/go.js",
+"./go/",
 "./icon-192.png",
 "./icon-512.png",
 "./icon-maskable-512.png",

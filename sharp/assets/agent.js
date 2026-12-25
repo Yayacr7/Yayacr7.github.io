@@ -30,7 +30,8 @@ function token(){ try{ for(var i = 0; i < localStorage.length; i++){ var k = loc
 function el(tag, cls, text, parent){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; if(parent) parent.appendChild(e); return e; }
 
 // The page path the server knows ("/tools/budget/"), so the agent knows where the visitor is.
-var page = location.pathname.replace(/index\.html$/, '');
+// In Courses it also sends which lesson is open ("/learn/#money"), so "explain this" means that lesson.
+function page(){ var p = location.pathname.replace(/index\.html$/, ''), l = /\/learn\/$/.test(p) && document.querySelector('section.page.show .lesson-head'); return l ? p + '#' + l.parentNode.id : p; }
 
 var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = base + 'assets/agent.css'; document.head.appendChild(css);
 
@@ -180,7 +181,7 @@ function turn(raw){
   busy = true;
   var ctrl = 'AbortController' in window ? new AbortController() : null;
   var timer = setTimeout(function(){ if(ctrl) ctrl.abort(); }, 70000);
-  var body = { page: page, messages: chat.map(function(m){ return { role: m.role, text: m.text }; }) };
+  var body = { page: page(), messages: chat.map(function(m){ return { role: m.role, text: m.text }; }) };
   var hd = { 'content-type': 'application/json' }, tk = token(); if(tk) hd.authorization = 'Bearer ' + tk; if(window.SharpDevice) hd['x-sharp-device'] = window.SharpDevice; var wh = ''; try{ wh = localStorage.getItem('sharp-who') || ''; }catch(e){} if(wh === 'teen' || wh === 'adult') hd['x-sharp-who'] = wh;
   // 409 = someone else just asked the very same question (a whole class can tap one starter question together): wait, then get that
   // answer from the cache instead of showing an error. Stops with the 70-second timer above.
