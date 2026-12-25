@@ -1,0 +1,99 @@
+// How the cheese rolls, steers, bounces and jumps. Centimetres; X forward, Y right, Z up.
+const PI = Math.PI, { sin, cos, exp, abs, min, max, sqrt, hypot } = Math;
+export const clamp = (v, a, b) => min(b, max(a, v)), sat = v => clamp(v, 0, 1), mix = (a, b, t) => a + (b - a) * t;
+const toward = (v, g, s) => v < g ? min(g, v + s) : max(g, v - s), ease = (v, g, r, d) => g + (v - g) * exp(-r * d);
+// ---- the course: an endless line of floating pads. Same seed, same course. ----
+export const PADS = [];
+let seed = 7, last = { x: 0, y: 0, top: 0, yaw: 0, len: 900, wide: 560, small: false };
+const rnd = (a, b) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return a + (b - a) * (seed >>> 8) / 16777216; };
+function nextPad() {
+  const i = PADS.length; if (!i) return last;
+  const hard = sat(i / 45), small = i % 8 >= 5, extra = rnd(-30, 60), pick = rnd(0, 1), up = rnd(-1, 1), turn = rnd(-1, 1), quick = small || last.small; // three little pads in every eight, for quick hops
+  const len = small ? mix(330, 280, hard) : mix(620, 460, hard) + extra, wide = small ? 340 : mix(480, 340, hard), gap = quick ? mix(150, 185, hard) : mix(150, mix(230, 400, hard), pick);
+  const rise = i < 4 || quick ? 0 : clamp(up * mix(35, 110, hard) - last.top * .15, -110, 110), yaw = small ? last.yaw : clamp(last.yaw * .8 + turn * mix(3, 15, hard) * PI / 180, -.7, .7);
+  const l = last.len / 2, a = gap + len / 2; return { x: last.x + cos(last.yaw) * l + cos(yaw) * a, y: last.y + sin(last.yaw) * l + sin(yaw) * a, top: last.top + rise, yaw, len, wide, small };
+}
+export function pad(i) { while (PADS.length <= i) PADS.push(last = nextPad()); return PADS[i]; }
+const boxes = [], box = i => boxes[i] ||= (p => ({ c: [p.x, p.y, p.top - 30], h: [p.len / 2, p.wide / 2, 30], ax: [[cos(p.yaw), sin(p.yaw), 0], [-sin(p.yaw), cos(p.yaw), 0], [0, 0, 1]] }))(pad(i));
+const R = 55, WALK = 700, BRAKE = 980, TOP = 900, BACK = 480, G = 1960, HOP = 400, FULL = 1060;
+export let S;
+export function respawn(i = 0) { // back on the last big pad, with room for a run-up
+  while (pad(i).small) i--;
+  const q = pad(i), b = q.len / 2 - 80;
+  S = { on: i, floor: i, soon: 0, p: [q.x - cos(q.yaw) * b, q.y - sin(q.yaw) * b, q.top + 80], speed: 0, heading: q.yaw, vz: 0, ground: false, n: [0, 0, 1], air: 0, facing: 0, goal: 0, jumping: false, was: false, hug: 0, charge: 0, hold: 0, pedal: 0,
+    roll: 0, lean: 0, squash: 0, sv: 0, steer: 0, airAmt: 0, w: [1, 0, 0, 0, 0, 0], ph: [0, 0, 0, 0, 0, 0], jumped: false, landed: 0, bonk: 0 };
+}
+function velocity() {
+  const fx = cos(S.heading), fy = sin(S.heading); if (!S.ground) return [fx * S.speed, fy * S.speed, S.vz];
+  const fz = -(S.n[0] * fx + S.n[1] * fy) / max(S.n[2], .2), k = S.speed / (1 + .5 * fz * fz); return [fx * k, fy * k, fz * k];
+}
+function think(pedal, steer, jump, d) {
+  S.jumped = false; S.landed = S.bonk = 0; S.air = S.ground ? 0 : S.air + d; const push = S.air <= .1 && !S.jumping;
+  if (jump && !S.was) S.charge = 0;
+  const hugging = jump || S.jumping || S.hold > 0; S.hold = max(0, S.hold - d); S.hug = toward(S.hug, hugging ? 1 : 0, d / .17);
+  if (jump && push && S.hug > .6) S.charge = sat(S.charge + d / .75);
+  const go = !jump && S.was; S.soon = go && !push ? .16 : jump ? 0 : toward(S.soon, 0, d); // a tap just before landing still counts
+  if (go || (S.soon > 0 && S.ground)) {
+    if (push) {
+      S.soon = 0; if (S.facing < PI / 2 && pedal > -.15) S.speed = S.speed > TOP ? S.speed : clamp(S.speed + mix(70, 230, S.charge), 420, TOP); // every hop throws him forward
+      S.vz = max(S.vz, 0) * .5 + mix(HOP, FULL, S.charge); S.jumping = S.jumped = true; S.ground = false; S.air = 9; S.sv = -3.2 - 3 * S.charge;
+    }
+    S.charge = 0;
+  }
+  S.was = jump; const stand = S.hug < .35;
+  if (stand) { if (abs(pedal) > .15) S.goal = pedal > 0 ? 0 : PI; S.facing = toward(S.facing, S.goal, PI / .34 * d); }
+  else S.facing = toward(S.facing, S.goal = S.facing > PI / 2 ? PI : 0, PI / .2 * d); // never hug the cheese sideways
+  S.pedal = ease(S.pedal, stand ? abs(pedal) : 0, 12, d);
+  if (S.ground) { // he pushes the way he faces, so braking only starts once he has turned around
+    const f = stand ? cos(S.facing) * abs(pedal) : 0;
+    if (f * S.speed < 0) S.speed += f * BRAKE * d; else { const u = abs(S.speed) / (f >= 0 ? TOP : BACK); if (u < 1) S.speed += f * WALK * (1 - u * u) * d; }
+    S.speed += G * S.n[2] * (S.n[0] * cos(S.heading) + S.n[1] * sin(S.heading)) * .75 * d; S.speed -= S.speed * .16 * d;
+    if (abs(pedal) < .1 && S.n[2] > .995) S.speed = toward(S.speed, 0, 14 * d);
+  }
+  S.speed = clamp(S.speed, -BACK * 1.6, TOP * 1.5); S.steer = ease(S.steer, steer, 9, d);
+  S.heading += S.steer * mix(125, 78, sat(abs(S.speed) / TOP)) * PI / 180 * (S.ground ? mix(1, .7, S.hug) : .45) * d;
+  if (!S.ground) S.vz -= G * d;
+}
+function wall(nx, ny) {
+  const fx = cos(S.heading), fy = sin(S.heading), into = (fx * nx + fy * ny) * S.speed; if (into >= 0) return;
+  const straight = abs(fx * nx + fy * ny); S.bonk = max(S.bonk, -into);
+  if (straight > .72) S.speed *= -.38; else { S.heading += (fx * ny - fy * nx > 0 ? 1 : -1) * (S.speed >= 0 ? 1 : -1) * straight * .55; S.speed *= 1 - .45 * straight; }
+  if (-into > 150) S.sv += sat(-into / 900) * 1.6;
+}
+function touch(b, p) {
+  const d = p.map((v, i) => v - b.c[i]), o = [0, 0, 0];
+  b.ax.forEach((a, i) => { const q = d[0] * a[0] + d[1] * a[1] + d[2] * a[2], e = q - clamp(q, -b.h[i], b.h[i]); for (let k = 0; k < 3; k++) o[k] += a[k] * e; });
+  const l = hypot(...o); return l > R || l < 1e-4 ? null : { n: o.map(v => v / l), d: R - l };
+}
+function settle(on, n, d) {
+  if (on && (S.vz <= 1 || S.ground)) {
+    if (!S.ground) { S.landed = -S.vz; S.sv += sat(-S.vz / 1000) * 5; if (S.jumping) S.hold = .1; S.jumping = false; }
+    S.ground = true; S.n = n; S.vz = velocity()[2];
+  } else { S.ground = false; S.n = [0, 0, 1]; }
+  const fast = sat(abs(S.speed) / TOP), wrap = v => v - Math.floor(v); S.roll = (S.roll + S.speed / R * d) % (2 * PI);
+  S.lean = ease(S.lean, S.steer * mix(.05, .34, fast) * (S.ground ? 1 : .6), 8, d);
+  S.sv += ((.17 * S.charge - S.squash) * 420 - S.sv * 19) * d; S.squash = clamp(S.squash + S.sv * d, -.13, .24);
+  S.airAmt = toward(S.airAmt, S.ground ? 0 : 1, d / .12);
+  const move = S.ground ? (S.pedal > .08 ? mix(.3, 1, fast) * sat(S.pedal * 1.5) : fast * .7) : .25, a = sat(move / .22), r = sat((move - .5) / .28), h = S.hug, u = 1 - h;
+  const air = h * S.airAmt, ch = (h - air) * sat(S.charge * 1.6); S.w = [u * (1 - a), u * a * (1 - r), u * a * r, h - air - ch, ch, air];
+  const step = wrap(S.ph[1] + ((S.pedal > .08 ? 1.7 : .9) + 2.1 * fast) * d);
+  S.ph = [wrap(S.ph[0] + d / 2.4), step, step, wrap(S.ph[3] + d / 1.6), wrap(S.ph[4] + d * mix(1.5, 3.2, S.charge)), wrap(S.ph[5] + d / .6)];
+}
+export function step(pedal, steer, jump, d) {
+  think(pedal, steer, jump, d); let v = velocity(), on = false, gn = [0, 0, 1]; const was = S.ground, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  for (let k = 0; k < 4; k++) {
+    S.p = S.p.map((q, i) => q + v[i] * d / 4);
+    for (let i = max(0, S.on - 1); i < S.on + 4; i++) {
+      const t = touch(box(i), S.p); if (!t) continue; S.p = S.p.map((q, k) => q + t.n[k] * t.d); const into = min(0, dot(v, t.n)), slide = () => { v = v.map((q, k) => q - t.n[k] * into); };
+      if (t.n[2] >= .6) { if (!on || t.n[2] < gn[2]) gn = t.n; on = true; S.floor = i; if (!was) slide(); }
+      else if (t.n[2] < -.5) { S.vz = min(S.vz, 0); v[2] = min(v[2], 0); }
+      else { const l = hypot(t.n[0], t.n[1]); wall(t.n[0] / l, t.n[1] / l); slide(); }
+    }
+  }
+  if (!on && was && !S.jumped) for (let drop = 1; drop <= 10 && !on; drop++) for (let i = max(0, S.on - 1); i < S.on + 4; i++) { // stay on the floor over small dips
+    const t = touch(box(i), [S.p[0], S.p[1], S.p[2] - drop]); if (t && t.n[2] >= .6) { S.p[2] -= drop - 1; gn = t.n; on = true; break; }
+  }
+  settle(on && !S.jumped, gn, d); S.fresh = 0; if (S.ground && S.floor > S.on) { S.fresh = S.floor - S.on; S.on = S.floor; }
+  if (S.p[2] < pad(S.on).top - 450) { respawn(S.on); return true; }
+  return false;
+}

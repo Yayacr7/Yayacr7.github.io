@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Cheese Rider</title>
+<meta name="description" content="Ride a rolling cheese wheel as a very cute mouse. Hug the cheese, charge, and hop from pad to pad for as long as you can.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@800&display=swap">
+<style>
+:root{--cheese:#ffc22e;--rind:#ef7d17;--ink:#3a2140;--cream:#fff4dc}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#8fd3ee;color:var(--ink);font:800 16px/1.3 Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+header{position:fixed;left:18px;right:14px;top:calc(12px + env(safe-area-inset-top));display:flex;justify-content:space-between;pointer-events:none}
+h1{margin:0;font:400 clamp(26px,6vw,40px)/1 "Lilita One",system-ui,sans-serif;color:var(--cream);text-shadow:0 3px 0 var(--ink),0 0 2px var(--ink)}
+#again{pointer-events:auto;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:var(--cream);color:var(--ink);font:inherit;box-shadow:0 3px 0 #3a214055;cursor:pointer}
+#say{position:fixed;left:50%;top:calc(182px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:88vw;padding:9px 18px;border-radius:20px;background:#3a2140d9;color:var(--cream);text-align:center;transition:opacity .4s;pointer-events:none}
+#stick,#jump{position:fixed;bottom:calc(78px + env(safe-area-inset-bottom));border-radius:50%;touch-action:none}
+#stick{left:22px;width:136px;height:136px;background:#fff4dc66;border:3px solid #fff4dccc}
+#stick i{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:var(--cream);box-shadow:0 4px 0 #3a214044}
+#stick b{position:absolute;left:0;right:0;top:6px;text-align:center;font-size:13px}#stick b+b{top:auto;bottom:6px}
+#jump{right:22px;width:116px;height:116px;border:0;padding:0;background:conic-gradient(#ff4b2b calc(var(--c,0)*1turn),#fff4dc88 0);cursor:pointer}
+#jump span{position:absolute;inset:11px;border-radius:50%;display:grid;place-items:center;background:var(--cheese);color:var(--ink);font:400 22px/1 "Lilita One",system-ui,sans-serif;box-shadow:inset 0 -6px 0 var(--rind)}
+#keys{position:fixed;left:18px;bottom:18px;max-width:calc(100vw - 240px);padding:9px 16px;border-radius:18px;background:#3a2140d9;color:var(--cream);font-size:15px;display:none}
+@media (hover:hover) and (pointer:fine){#stick{display:none}#keys{display:block}}
+#hops{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);font:400 clamp(58px,15vw,92px)/1 "Lilita One",system-ui,sans-serif;color:var(--cream);text-shadow:0 5px 0 var(--ink),0 0 3px var(--ink);text-align:center;pointer-events:none}
+#hops small{display:block;font:800 16px/1.2 Nunito,system-ui,sans-serif;color:var(--ink);text-shadow:none}
+#hops.pop{animation:pop .22s}@keyframes pop{40%{transform:translateX(-50%) scale(1.25)}}
+@media (prefers-reduced-motion:reduce){#hops.pop{animation:none}}
+</style></head><body>
+<canvas id="view" aria-label="Cheese Rider game"></canvas>
+<header><h1>Cheese Rider</h1><button id="again" type="button">Restart</button></header>
+<div id="hops" aria-live="off">0<small id="best">Best 0</small></div>
+<div id="say" role="status">Rolling out the cheese</div>
+<div id="stick" aria-hidden="true"><b>Walk</b><b>Brake</b><i></i></div>
+<button id="jump" type="button" aria-label="Hold to charge a jump"><span>Hop</span></button>
+<div id="keys">Space hops (hold for longer), A D steer, W walk, S brake, R restart</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+<script type="module" src="game.js"></script>
+</body></html>
