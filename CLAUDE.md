@@ -159,3 +159,4 @@
 - Dec 25, 2026: attached more Cheese Rider recordings. Now in the game: Duchess and Sal (their recorded lines; everything newer is still a stand-in).
 - Dec 25, 2026: attached more Cheese Rider recordings. Now in the game: Pip (their recorded lines; everything newer is still a stand-in).
 - Dec 25, 2026: attached more Cheese Rider recordings. Now in the game: Nonna (their recorded lines; everything newer is still a stand-in).
+- Dec 25, 2026: said the challenge needs to grow alongside the player. Rebuilt the Cheese Rider difficulty: a real climb over the 25 missions, each chapter adds one idea (street weaves, rooftops go up and down, bridge has long gaps, last chapter has more tiny pads and mixes them), a hidden skill reading adjusts courses, clocks and rivals to the player, a Challenge setting (Easy, Grows with me, Hard), and Endless keeps getting harder. Tested with pretend players from weak to strong; all could finish. Not tested with real people.

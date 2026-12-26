@@ -1,6 +1,6 @@
 // The settings area. Everything is remembered on this device.
 export const touchy = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1;
-const FRESH = { style: 'stick', walk: touchy ? 'on' : 'off', help: touchy ? 'some' : 'off', edge: touchy ? 'on' : 'off', turn: 1, size: touchy && Math.min(screen.width, screen.height) > 700 ? 1.3 : 1, side: 'right', balance: 'normal', bright: 1, quality: 'auto', far: 1, shake: 'on', music: .7, voice: 1, fx: .8, subs: 'normal' };
+const FRESH = { style: 'stick', walk: touchy ? 'on' : 'off', help: touchy ? 'some' : 'off', edge: touchy ? 'on' : 'off', turn: 1, size: touchy && Math.min(screen.width, screen.height) > 700 ? 1.3 : 1, side: 'right', balance: 'normal', level: 'auto', bright: 1, quality: 'auto', far: 1, shake: 'on', music: .7, voice: 1, fx: .8, subs: 'normal' };
 export const opt = { ...FRESH }; try { const s = JSON.parse(localStorage.getItem('cheese-settings')) || {}; for (const k in FRESH) if (typeof s[k] === typeof FRESH[k]) opt[k] = s[k]; } catch {}
 const pick = (...o) => o, YES = pick(['on', 'On'], ['off', 'Off']), PAGE = [
   ['Controls', [
@@ -11,7 +11,7 @@ const pick = (...o) => o, YES = pick(['on', 'On'], ['off', 'Off']), PAGE = [
     ['turn', 'Turning', [.6, 1.4, .1], '', '', ['Gentle', 'Sharp']],
     ['size', 'Button size', [.8, 1.5, .1], 'touch', '', ['Small', 'Big']],
     ['side', 'Hop button', pick(['left', 'Left'], ['right', 'Right']), 'touch']]],
-  ['Riding', [['balance', 'Balance', pick(['off', 'Never falls'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']), '', 'Turn too much and the cheese tips over']]],
+  ['Riding', [['level', 'Challenge', pick(['easy', 'Easy'], ['auto', 'Grows with me'], ['hard', 'Hard']), '', 'Used from the next mission on'], ['balance', 'Balance', pick(['off', 'Never falls'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']), '', 'Turn too much and the cheese tips over']]],
   ['Picture', [
     ['bright', 'Brightness', [.6, 1.7, .05], '', '', ['Dark', 'Bright']],
     ['far', 'Camera', [.8, 1.35, .05], '', '', ['Close', 'Far']],

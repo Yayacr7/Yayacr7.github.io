@@ -13,17 +13,19 @@ export class Missions {
     this.rivals = {}; this.load = {};
   }
   rival(who) { return this.rivals[who] ||= (() => { const a = new Actor(this.kit, who, { scale: who === 'sal' ? 1.5 : 1.15, shadow: true }); this.box.add(a.group); return a; })(); }
-  /** Begin a mission. Every failed try makes the clock and the rivals a little kinder. */
-  open(c, tries = 0) {
-    this.close(); this.c = c; if (!c) return; const kind = Math.min(4, tries); this.box.visible = true; this.got = new Set(); this.n = 0; this.going = false; this.t = c.sec ? c.sec * (1 + .15 * kind) : 0; this.pace = (c.pace || 0) * (1 - .08 * kind); this.falls = 0; this.hops = 0; this.along = [0]; this.last = -1; this.over = false; this.want = (c.n || 0) + (c.kind === 'careful' ? Math.min(3, tries) : 0);
+  /** Begin a mission. Better riders get faster rivals; every failed try makes the clock and the rivals a little kinder. */
+  open(c, tries = 0, skill = .35) {
+    this.close(); this.c = c; if (!c) return; const kind = Math.min(4, tries); this.box.visible = true; this.got = new Set(); this.n = 0; this.going = false; this.t = c.sec ? Math.round(c.sec * (1 + .15 * kind) * (c.fixed ? 1 : 1 - .5 * Math.max(0, skill - .35))) : 0; this.pace = (c.pace || 0) * (1 - .08 * kind) * (1 + .9 * (skill - .35)); this.falls = 0; this.hops = 0; this.along = [0]; this.last = -1; this.over = false; this.want = (c.n || 0) + (c.kind === 'careful' ? Math.min(3, tries) : 0);
     this.r = c.kind === 'chase' ? -1000 : c.kind === 'race' ? 120 : 0; this.foe = c.kind === 'chase' ? this.rival('duchess') : c.kind === 'race' ? this.rival(c.who) : null; if (this.foe) { this.foe.free(); this.foe.group.visible = true; this.foe.play('Idle', 0); }
     if (c.carry) { this.pack = this.load[c.carry] ||= (() => { const m = new T.Mesh(this.geo[c.carry], this.city); m.scale.setScalar(.36); m.castShadow = true; this.box.add(m); return m; })(); this.pack.visible = true; }
     this.show();
   }
+  /** The goal in words, with the clock he really gets. */
+  goal() { return this.c.goal.replace('{s}', this.t); }
   close() { this.c = null; this.box.visible = false; for (const b of this.bits) { b.i = -1; b.visible = false; } for (const a of this.rats) { a.i = -1; a.group.visible = a.gift.visible = false; } for (const w in this.rivals) this.rivals[w].group.visible = false; for (const w in this.load) this.load[w].visible = false; this.foe = this.pack = null; }
   /** Is there something on pad i, and where? */
   thing(i) {
-    const c = this.c, s = c && SPOTS[c.kind]; if (!s || i < 2 || !s.includes(i % 8)) return null; const p = pad(i), feed = c.kind === 'feed', side = hash(i, c.seed) < .5 ? -1 : 1, off = side * p.wide * (feed ? .36 : p.small ? .06 : .1 + .16 * hash(i, 3)), on = feed ? p.len * .12 : 0;
+    const c = this.c, s = c && SPOTS[c.kind]; if (!s || i < 2 || !s.includes(i % 8)) return null; const p = pad(i), feed = c.kind === 'feed'; if (feed && p.small) return null; const side = hash(i, c.seed) < .5 ? -1 : 1, off = side * p.wide * (feed ? .36 : p.small ? .06 : .1 + .16 * hash(i, 3)), on = feed ? p.len * .12 : 0;
     return [p.x - Math.sin(p.yaw) * off + Math.cos(p.yaw) * on, p.y + Math.cos(p.yaw) * off + Math.sin(p.yaw) * on, p.top, side, p.yaw];
   }
   aim(i) { // steering help leans toward the cheese: first the bit on this pad, then the one on the next

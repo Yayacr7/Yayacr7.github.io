@@ -6,18 +6,22 @@ const toward = (v, g, s) => v < g ? min(g, v + s) : max(g, v - s), ease = (v, g,
 // Trains and traffic run straight (side = how far they stray left and right), rooftops bend and climb. fall = how far below a pad counts as falling off.
 export const PLACES = { subway: { side: 55, rise: 18, fall: 70 }, street: { side: 120, rise: 25, fall: 225 }, bridge: { side: 120, rise: 25, fall: 225 }, roof: { side: 0, rise: 0, fall: 450 } };
 export let PADS = [], END = 0, PLACE = PLACES.roof;
-let seed = 7, last, boxes = [], tough = 0;
-export function begin(place = 'roof', s = 7, count = 0, start = 0) { // count 0 = endless; start = how many pads in it already feels
-  tough = start;
+let seed = 7, last, boxes = [], tough = 0, twist = {};
+// start: how many pads in it already feels. mixin: what this mission is about, each 0 to 1:
+// long (gaps that need a held hop), weave (pads swing side to side), steps (up and down), tiny (longer runs of little pads).
+export function begin(place = 'roof', s = 7, count = 0, start = 0, mixin = {}) { // count 0 = endless
+  tough = start; twist = mixin;
   PLACE = PLACES[place]; seed = s; END = count ? count - 1 : 1e9; PADS = []; boxes = []; last = { x: 0, y: 0, top: 0, yaw: 0, len: 900, wide: place === 'subway' ? 420 : 560, small: false }; respawn(0);
 }
 const rnd = (a, b) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return a + (b - a) * (seed >>> 8) / 16777216; };
 function nextPad() {
   const i = PADS.length; if (!i) return last;
-  const hard = sat((i + tough) / 45), small = i % 8 >= 5, extra = rnd(-30, 60), pick = rnd(0, 1), up = rnd(-1, 1), turn = rnd(-1, 1), quick = small || last.small; // three little pads in every eight, for quick hops
-  const len = small ? mix(330, 280, hard) : mix(620, 460, hard) + extra, wide = small ? 340 : mix(480, 340, hard), gap = quick ? mix(150, 185, hard) : mix(150, mix(230, 400, hard), pick);
-  if (PLACE.side) return { x: last.x + last.len / 2 + gap + len / 2, y: small ? last.y : clamp(last.y * .4 + turn * PLACE.side, -PLACE.side, PLACE.side), top: i < 4 || quick ? last.top : clamp(last.top + up * PLACE.rise, -PLACE.rise, PLACE.rise), yaw: 0, len, wide: wide, small };
-  const rise = i < 4 || quick ? 0 : clamp(up * mix(35, 110, hard) - last.top * .15, -110, 110), yaw = small ? last.yaw : clamp(last.yaw * .8 + turn * mix(3, 15, hard) * PI / 180, -.7, .7);
+  const far = max(0, i + tough - 45), hard = sat((i + tough) / 45), more = END > 1e6 ? sat(far / 130) : 0, { long = 0, weave = 0, steps = 0, tiny = 0 } = twist, L = max(long, more), W = max(weave, more), Z = max(steps, more), run = 5 - Math.round(2 * max(tiny, more)); // endless keeps growing past pad 45
+  const small = i % 8 >= run, extra = rnd(-30, 60), pick = rnd(0, 1), up = rnd(-1, 1), turn = rnd(-1, 1), quick = small || last.small; // three little pads in every eight, for quick hops
+  const len = small ? mix(330, 262, hard) : mix(620, 440, hard) + extra, wide = small ? mix(340, 270, hard) : mix(480, 320, hard), leap = !quick && L && (i % 8 === 2 || i % 8 === 4) ? 170 * L : 0, gap = min(395, quick ? mix(150, 205, hard) + 45 * L * pick : mix(150, mix(230, 400, hard), pick) + leap); // never further than a full hop from standing still
+  const flip = (i >> 1) % 2 ? 1 : -1, sway = W ? flip * W * (.55 + .45 * abs(turn)) : 0;
+  if (PLACE.side) { const s = PLACE.side * (1 + .55 * W), z = PLACE.rise + 60 * Z; return { x: last.x + last.len / 2 + gap + len / 2, y: small ? clamp(last.y + (last.small ? sway * 60 : 0), -s, s) : clamp(last.y * .4 * (1 - W) + mix(turn, sway / max(W, .01), W) * s, -s, s), top: i < 4 || (quick && !Z) ? last.top : clamp(last.top + up * z * (quick ? .5 : 1), -z, z), yaw: 0, len, wide, small }; }
+  const rise = i < 4 || quick ? 0 : clamp(up * mix(35, 110, hard) * (1 + .35 * Z) - last.top * .15, -130, 130), yaw = small ? last.yaw : clamp(last.yaw * .8 + (W ? mix(turn, sway / W, .6 * W) : turn) * mix(3, 15, hard) * PI / 180, -.7, .7);
   const l = last.len / 2, a = gap + len / 2; return { x: last.x + cos(last.yaw) * l + cos(yaw) * a, y: last.y + sin(last.yaw) * l + sin(yaw) * a, top: last.top + rise, yaw, len, wide, small };
 }
 export function pad(i) { while (PADS.length <= i) PADS.push(last = nextPad()); return PADS[i]; }
