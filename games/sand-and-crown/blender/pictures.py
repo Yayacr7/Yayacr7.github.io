@@ -6,8 +6,8 @@ from human import BONES
 from mathutils import Matrix, Vector
 A, AR, PR, OUT, which = sys.argv[1:6]; J = json.load(open(A + '/joints.json'))
 ar = json.load(open(AR + '/arena.json')); sc = None
-def open_arena():
-    global sc; bpy.ops.wm.open_mainfile(filepath=AR + '/colosseum.blend'); sc = bpy.context.scene
+def open_arena(lit=.03):  # lit: how bright the torches behind the arches are
+    global sc; bpy.ops.wm.open_mainfile(filepath=AR + '/colosseum.blend'); sc = bpy.context.scene; bpy.data.objects['hypo'].hide_render = True; bpy.data.materials['glow'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = lit
 def empty():
     global sc; bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 def who(n, clip, t, at, turn, held=(), face=None):  # turn: degrees, 0 = facing the camera side (-Y)
@@ -38,6 +38,7 @@ def crowd(n=9000):
         d, z, k = random.choice(ar['seats']); th = random.random() * 2 * math.pi; x, y, a = pt(d, th)
         if abs(th - math.pi / 2) < .16 and k == 0: continue
         if k == 0 and (abs(math.sin(th)) < .09): continue
+        if any(g[0] == k and g[1] <= math.degrees(th) < g[2] for g in ar.get('gaps', [])): continue
         u = random.random(); col = random.choice(pal); sk = random.choice([(.55, .36, .24), (.42, .26, .16), (.25, .14, .08), (.65, .45, .32)]); h = .75 + .5 * (u > .6); up = u > .85
         def blob(cx, cy, z0, z1, r0, r1, c):
             i = len(V)
@@ -62,7 +63,8 @@ if which == 'arena':
     open_arena(); crowd(); sky(47, -150, sun=3.6)
     who('cassia', 'atk1', 0, (-1.3, -12, 0), 150, [('R', 'gladius'), ('L', 'parma')]); who('ferrox', 'raise', .3, (-2.3, -7.2, 0), 10, [('R', 'longsword')])
     cam((-2.9, -15.6, 1.2), (-.9, 0, 5.2), 25, R(1600, 900), N, 4, (-1.3, -12, 1.2)); shoot('colosseum_inside')
-if which == 'out': open_arena(); sky(24, -100); cam((-150, -205, 78), (0, 0, 14), 33, R(1600, 900), N); shoot('colosseum_outside')
+if which == 'out': open_arena(1.0); sky(9, 200, sun=2.2); n = sc.world.node_tree.nodes; e = next(x for x in n if x.type == 'VALTORGB').color_ramp.elements; e[0].color = (1, .36, .12, 1); e[1].color = (.62, .22, .16, 1); e[2].color = (.16, .17, .27, 1); cam((4, -214, 2.6), (-2, 0, 27), 24, R(1500, 1000), N); shoot('colosseum_outside')
+if which == 'air': open_arena(); crowd(); sky(40, -150, sun=3.4); cam((62, -78, 58), (-6, 10, 10), 24, R(1600, 900), N); shoot('colosseum_above')
 if which == 'box':
     open_arena(); crowd(3500); sky(34, -70); z = ar['box']['z']; tx, ty, tz = ar['box']['throne']; who('valerius', 'sitbored', .2, (tx, ty - .1, tz), 0); who('guard', 'spearstand', 0, (-2.7, ty - 1.9, z + .02), 0, [('R', 'spear')]); who('guard', 'spearstand', .5, (2.9, ty - 1.9, z + .02), 0, [('R', 'spear')]); cam((-2.4, ty - 8.2, z + 1.7), (0.1, ty, z + 1.9), 30, R(1600, 900), N); shoot('emperors_box')
 if which in ('cast1', 'cast2'):

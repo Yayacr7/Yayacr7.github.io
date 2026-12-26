@@ -50,6 +50,8 @@ def mat_for(slot, who=None):
     s = slot.split('.')[0].lower()
     if s.startswith('gear') or s == 'plain': return material('M_gear', tex('gear_color'), tex('gear_normal'), tex('gear_orm'))
     if s.startswith('stone'): return material('M_stone', tex('stone_color'), tex('stone_normal'), None, .85)
+    if s.startswith('brick'): return material('M_brick', tex('brick_color'), tex('brick_normal'), None, .92)
+    if s.startswith('glow'): return material('M_dark_arch', tex('brick_color'), tex('brick_normal'), None, 1)  # behind the arches; the game lights these like torches
     if s.startswith('sand'): return material('M_sand', tex('sand_color'), tex('sand_normal'), None, .95)
     if s.startswith('eyes'): return material('M_eyes_' + EYES.get(who, 'brown'), tex('eyes_' + EYES.get(who, 'brown')), None, None, .12)
     if s.startswith('teeth'): return material('M_teeth', tex('teeth'), None, None, .3)

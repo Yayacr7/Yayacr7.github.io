@@ -1,7 +1,7 @@
 // Menus, saves, the story order, the on-screen bars and the main loop.
 import { E, THREE, V3, clamp, initEngine, setQuality, resize, mood, render, damp } from './engine.js';
 import { loadMoves, loadProps, loadPerson, cullSetup } from './actors.js';
-import { W, loadWorld, stepWorld, outside, cheer } from './world.js';
+import { W, loadWorld, stepWorld, outside, under, cheer } from './world.js';
 import { I, initInput, initTouch, pollInput, unlock } from './input.js';
 import { audioOn, setVol, vol, music, sfx, stepAudio, crowdLevel, mute } from './audio.js';
 import { GAMES } from './events.js';
@@ -77,5 +77,5 @@ async function boot() {
   try { await Promise.all([up(loadMoves()), up(loadProps()), up(loadWorld()), up(loadPerson('cassia')), up(loadPerson('ferrox')), document.fonts?.ready]); } catch (e) { console.error(e); $('#load p').textContent = location.protocol === 'file:' ? 'This game has to be opened from a web address, not from a file.' : 'Something did not load. Check your connection and reload the page.'; return; }
   $('#load').hidden = true; menu(); requestAnimationFrame(frame);
 }
-window.__game = { E, W, I, S, H, GAMES, SCENES, loop, brief, play, playCut, next, menu, list, step, save, choose, pause, get mode() { return mode; }, get cur() { return cur; }, get cut() { return cut; }, setFree: v => { free = v; }, THREE };
+window.__game = { E, W, I, S, H, GAMES, SCENES, loop, brief, play, playCut, next, menu, list, step, save, choose, pause, get mode() { return mode; }, get cur() { return cur; }, get cut() { return cut; }, setFree: v => { free = v; }, THREE, mood, outside, under };
 boot();

@@ -1,7 +1,7 @@
 // The eight games of the Colosseum. Each one has: people to load, start, step, camera, and how it is won or lost.
 import { E, THREE, V3, clamp, damp, dampA, lerp, wrap, rand, pick, bump, mood } from './engine.js';
 import { Person, Beast, prop, propParts, clipLen } from './actors.js';
-import { W, keepIn, inside, rim, GATES, dust, sparks, splash, ember, puff, cheer, wave, water, fire, noFires, brazier } from './world.js';
+import { W, keepIn, inside, rim, GATES, dust, sparks, splash, ember, puff, cheer, wave, water, under, fire, noFires, brazier } from './world.js';
 import { Fighter, Brawl, Control, ring, MOVES } from './combat.js';
 import { sfx, music } from './audio.js';
 import { I, look } from './input.js';
@@ -19,7 +19,7 @@ class Game { // shared helpers
   hold(dt, max) { if (this.over) { this.over += dt; if (this.over > max) { const o = this.over; this.over = 0; this.fin?.(); } return true; } }
   win(fin) { if (this.over) return; this.over = .001; this.won = true; cheer(1); wave(); sfx('cheer'); sfx('horn'); this.fin = () => this.g.win(clamp(Math.round(this.score), 0, 1000)); fin?.(); }
   lose(why) { if (this.over) return; this.over = .001; sfx('gasp'); this.fin = () => this.g.lose(why); }
-  end() { this.B?.dispose(); for (const o of this.things) o.removeFromParent(); noFires(); }
+  end() { this.B?.dispose(); for (const o of this.things) o.removeFromParent(); noFires(); under(false); }
 }
 // 1 ------------------------------------------------------------ a hundred fighters, one oval of sand
 class Hundred extends Game {
@@ -123,7 +123,7 @@ class Wheels extends Game {
 class Floor extends Game {
   static need = ['cassia', 'nilo', 'murmillo', 'thraex', 'retiarius', 'hoplo', 'amazon', 'archer'];
   start() {
-    mood('storm'); music('dread'); W.want = .45; this.NX = 11; this.NZ = 7; this.H = 7; this.tiles = []; const n = this.NX * this.NZ, tp = propParts.tile || (prop('tile'), propParts.tile); this.im = tp.map(q => { const m = new THREE.InstancedMesh(q.geo, q.mat, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; E.scene.add(m); this.things.push(m); return m; }); const cg = new THREE.CylinderGeometry(1.05, 1.5, this.H, 10); cg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(cg.attributes.position.count * 3).fill(.82), 3)); const st = tp.find(q => q.mat.roughnessMap === null)?.mat || tp[0].mat; this.cm = new THREE.InstancedMesh(cg, st, n); this.cm.castShadow = this.cm.receiveShadow = true; this.cm.frustumCulled = false; E.scene.add(this.cm); this.things.push(this.cm);
+    mood('storm'); music('dread'); W.want = .45; under(true); this.NX = 11; this.NZ = 7; this.H = 7; this.tiles = []; const n = this.NX * this.NZ, tp = propParts.tile || (prop('tile'), propParts.tile); this.im = tp.map(q => { const m = new THREE.InstancedMesh(q.geo, q.mat, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; E.scene.add(m); this.things.push(m); return m; }); const cg = new THREE.CylinderGeometry(1.05, 1.5, this.H, 10); cg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(cg.attributes.position.count * 3).fill(.82), 3)); const st = tp.find(q => q.mat.roughnessMap === null)?.mat || tp[0].mat; this.cm = new THREE.InstancedMesh(cg, st, n); this.cm.castShadow = this.cm.receiveShadow = true; this.cm.frustumCulled = false; E.scene.add(this.cm); this.things.push(this.cm);
     for (let i = 0; i < this.NX; i++) for (let j = 0; j < this.NZ; j++) { const e = (i === 0 || i === this.NX - 1) && (j === 0 || j === this.NZ - 1); this.tiles.push({ i, j, x: (i - (this.NX - 1) / 2) * 4, z: (j - (this.NZ - 1) / 2) * 4, y: e ? -40 : 0, st: e ? 3 : 0, t: 0, v: 0, r: V3() }); }
     const B = this.brawl({ ffa: true }); B.sink = false; B.bounds = f => this.land(f); this.me = B.add(this.cassia(), 0, 4, Math.PI); this.c = new Control(this.me); this.c.dist = 6.4; this.c.pitch = .5; this.c.yaw = Math.PI; const K = ['nilo', 'murmillo', 'thraex', 'retiarius', 'hoplo', 'amazon', 'archer', 'murmillo', 'thraex', 'hoplo', 'amazon']; K.forEach((k, i) => { const t = this.tiles[((i * 13 + 9) % n)]; const u = t.st ? this.tiles[24] : t, f = B.add(new Fighter(k, { weapon: 'gladius', team: 0, hp: 200, speed: 4.4, name: k === 'nilo' ? 'Nilo' : '' }), u.x, u.z, rand(6)); f.p.hold('R', null); f.puppet = true; f.wit = k === 'nilo' ? .97 : rand(.3, .85); if (k === 'nilo') ring(f, BLUE); }); this.me.p.hold('R', null); for (const f of B.list) { f.pos.y = this.H; f.calm = true; } this.next = 3; this.n = B.list.length; this.d = new THREE.Object3D(); this.fell = 0; this.h.set({ obj: 'Be one of the last four. Red stones fall.' }); this.col = new THREE.Color();
   }
@@ -131,7 +131,7 @@ class Floor extends Game {
   solid(x, z) { const t = this.at(x, z); return t && t.st < 2 && Math.abs(x - t.x) < 2.0 && Math.abs(z - t.z) < 2.0 ? t : null; }
   jump(f, d, k = 1) { if (f.air || !f.alive || (f.st !== 'free' && f.st !== 'atk')) return; f.air = true; f.vy = 7.4; const l = d.length(); f.av = l > .1 ? d.clone().normalize().multiplyScalar(5.7 * k) : f.vel.clone().multiplyScalar(.4); f.st = 'air'; f.t = 0; f.p.play('jump', { again: true, fade: .1 }); if (l > .1) f.yaw = f.body = f.want = Math.atan2(d.x, d.z); sfx('roll', .7, f.pos); }
   land(f) {
-    const dt = this.dt; if (f.lost) { f.pos.y += (f.vy -= 20 * dt) * dt; if (f.pos.y <= .1 && !f.crash) { f.crash = true; f.pos.y = .1; f.vy = 0; dust(f.pos, 18, 1.8); sfx('fall', 1, f.pos); f.p.play('diebk', { t: .7, fade: .1 }); } if (f.crash) f.pos.y = .1, f.vy = 0; return; }
+    const dt = this.dt; if (f.lost) { f.pos.z = damp(f.pos.z, Math.round(f.pos.z / 4) * 4, 7, dt); f.pos.y += (f.vy -= 20 * dt) * dt; if (f.pos.y <= .1 && !f.crash) { f.crash = true; f.pos.y = .1; f.vy = 0; dust(f.pos, 18, 1.8); sfx('fall', 1, f.pos); f.p.play('diebk', { t: .7, fade: .1 }); } if (f.crash) f.pos.y = .1, f.vy = 0; return; }
     if (f.air) { f.vy -= 18 * dt; f.pos.y += f.vy * dt; if (f.player && !this.bot) { const d = this.c.dir().multiplyScalar(5.4); f.av.x = damp(f.av.x, d.x, 2.6, dt); f.av.z = damp(f.av.z, d.z, 2.6, dt); } f.pos.x += f.av.x * dt; f.pos.z += f.av.z * dt; if (f.pos.y <= this.H && f.vy < 0) { const t = this.solid(f.pos.x, f.pos.z); if (t && f.pos.y > this.H - 1.1) { f.air = false; f.pos.y = this.H + t.y; f.st = 'free'; f.p.play('idle', { fade: .12 }); f.vel.copy(f.av).multiplyScalar(.5); sfx('step', 2, f.pos); dust(f.pos, 4, .7); } else if (f.pos.y < this.H - 1.1) this.gone(f); } return; }
     const t = this.solid(f.pos.x, f.pos.z); if (t) { f.pos.y = damp(f.pos.y, this.H + t.y, 20, dt); f.tile = t; t.w += dt; if (t.w > 3.4 && t.st === 0) this.mark(t, 1.3); } else { f.air = true; f.vy = 0; f.av = f.vel.clone(); f.st = 'air'; f.p.play('jump', { fade: .15 }); }
   }
@@ -145,7 +145,7 @@ class Floor extends Game {
     for (const f of al) { if (f.player) continue; f.mv.set(0, 0, 0); if (f.st !== 'free') continue; f.th = (f.th || 0) - dt; const c = this.at(f.pos.x, f.pos.z); if (!c) continue; if (f.th <= 0 || c.st === 1) { f.th = rand(.4, 1) / f.wit; let b = null, bs = -1e9; for (const t of this.tiles) { if (t.st !== 0) continue; const d = Math.max(Math.abs(t.i - c.i), Math.abs(t.j - c.j)), man = Math.abs(t.i - c.i) + Math.abs(t.j - c.j); if (d > 2 || man > 2) continue; let nb = 0; for (const u of this.tiles) if (u.st === 0 && Math.abs(u.i - t.i) < 2 && Math.abs(u.j - t.j) < 2) nb++; const s = nb * .7 - man * 1.1 - (t.w || 0) * 1.2 - al.filter(q => q !== f && this.at(q.pos.x, q.pos.z) === t).length * 1.5 + rand(-3.4, 3.4) * (1.1 - f.wit) + (t === c ? 1.2 : 0); if (s > bs) { bs = s; b = t; } } f.to = b; } const g = f.to; if (!g) continue; const dx = g.x - f.pos.x, dz = g.z - f.pos.z, L = Math.hypot(dx, dz); if (L > .7) { f.want = Math.atan2(dx, dz); f.mv.set(dx / L, 0, dz / L).multiplyScalar(f.speed); const p = 1.0; if (!this.solid(f.pos.x + dx / L * p, f.pos.z + dz / L * p)) this.jump(f, f.mv, clamp(L / 4.3, .55, 1.05) * (Math.random() < (.12 + .5 * (1 - f.wit)) * (ok.length < 28 ? 2 : 1) ? .42 : 1)); } }
     const f = this.me; if (f.alive) { const d = this.c.dir(); f.mv.copy(d).multiplyScalar(5); if (d.length() > .1) f.want = Math.atan2(d.x, d.z); if (I.p.dodge) this.jump(f, d); if ((I.p.attack || I.p.heavy) && f.st === 'free') { f.attack('bash', 1.2); f.pow = 1; } } B.step(dt); this.bars(); const nA = B.list.filter(q => q.alive).length; this.h.set({ hp: null, fav: null, st: f.stam / 100, count: nA, countL: 'still up', prog: (12 - nA) / 8 }); if (nA <= 4 && f.alive && !this.over) { this.score = 560 + clamp((110 - this.t) / 110) * 160 + this.tiles.filter(t => t.st === 0).length * 12; this.win(); }
   }
-  cam(dt) { this.c.cam(dt); }
+  cam(dt) { this.c.cam(dt); if (this.me.lost) { const p = this.me.pos, C = E.cam; C.position.set(p.x + 2, Math.max(C.position.y, this.H + 4), p.z + 7); C.lookAt(p.x, p.y + .5, p.z); } } // watch the fall from above the walls
 }
 // 5 ------------------------------------------------------------ the beasts
 class Lion {
