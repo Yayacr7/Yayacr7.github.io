@@ -2,19 +2,25 @@
 const PI = Math.PI, { sin, cos, exp, abs, min, max, sqrt, hypot } = Math;
 export const clamp = (v, a, b) => min(b, max(a, v)), sat = v => clamp(v, 0, 1), mix = (a, b, t) => a + (b - a) * t;
 const toward = (v, g, s) => v < g ? min(g, v + s) : max(g, v - s), ease = (v, g, r, d) => g + (v - g) * exp(-r * d);
-// ---- the course: an endless line of floating pads. Same seed, same course. ----
-export const PADS = [];
-let seed = 7, last = { x: 0, y: 0, top: 0, yaw: 0, len: 900, wide: 560, small: false };
+// ---- the course: a line of things to hop on. Same place and seed, same course. ----
+// Trains and traffic run straight (side = how far they stray left and right), rooftops bend and climb. fall = how far below a pad counts as falling off.
+export const PLACES = { subway: { side: 55, rise: 18, fall: 70 }, street: { side: 120, rise: 25, fall: 225 }, roof: { side: 0, rise: 0, fall: 450 } };
+export let PADS = [], END = 0, PLACE = PLACES.roof;
+let seed = 7, last, boxes = [];
+export function begin(place = 'roof', s = 7, count = 0) { // count 0 = endless
+  PLACE = PLACES[place]; seed = s; END = count ? count - 1 : 1e9; PADS = []; boxes = []; last = { x: 0, y: 0, top: 0, yaw: 0, len: 900, wide: place === 'subway' ? 420 : 560, small: false }; respawn(0);
+}
 const rnd = (a, b) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return a + (b - a) * (seed >>> 8) / 16777216; };
 function nextPad() {
   const i = PADS.length; if (!i) return last;
   const hard = sat(i / 45), small = i % 8 >= 5, extra = rnd(-30, 60), pick = rnd(0, 1), up = rnd(-1, 1), turn = rnd(-1, 1), quick = small || last.small; // three little pads in every eight, for quick hops
   const len = small ? mix(330, 280, hard) : mix(620, 460, hard) + extra, wide = small ? 340 : mix(480, 340, hard), gap = quick ? mix(150, 185, hard) : mix(150, mix(230, 400, hard), pick);
+  if (PLACE.side) return { x: last.x + last.len / 2 + gap + len / 2, y: small ? last.y : clamp(last.y * .4 + turn * PLACE.side, -PLACE.side, PLACE.side), top: i < 4 || quick ? last.top : clamp(last.top + up * PLACE.rise, -PLACE.rise, PLACE.rise), yaw: 0, len, wide: wide, small };
   const rise = i < 4 || quick ? 0 : clamp(up * mix(35, 110, hard) - last.top * .15, -110, 110), yaw = small ? last.yaw : clamp(last.yaw * .8 + turn * mix(3, 15, hard) * PI / 180, -.7, .7);
   const l = last.len / 2, a = gap + len / 2; return { x: last.x + cos(last.yaw) * l + cos(yaw) * a, y: last.y + sin(last.yaw) * l + sin(yaw) * a, top: last.top + rise, yaw, len, wide, small };
 }
 export function pad(i) { while (PADS.length <= i) PADS.push(last = nextPad()); return PADS[i]; }
-const boxes = [], box = i => boxes[i] ||= (p => ({ c: [p.x, p.y, p.top - 30], h: [p.len / 2, p.wide / 2, 30], ax: [[cos(p.yaw), sin(p.yaw), 0], [-sin(p.yaw), cos(p.yaw), 0], [0, 0, 1]] }))(pad(i));
+const box = i => boxes[i] ||= (p => ({ c: [p.x, p.y, p.top - 30], h: [p.len / 2, p.wide / 2, 30], ax: [[cos(p.yaw), sin(p.yaw), 0], [-sin(p.yaw), cos(p.yaw), 0], [0, 0, 1]] }))(pad(i));
 const R = 55, WALK = 700, BRAKE = 980, TOP = 900, BACK = 480, G = 1960, HOP = 400, FULL = 1060;
 export let S;
 export function respawn(i = 0) { // back on the last big pad, with room for a run-up
@@ -83,17 +89,18 @@ export function step(pedal, steer, jump, d) {
   think(pedal, steer, jump, d); let v = velocity(), on = false, gn = [0, 0, 1]; const was = S.ground, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   for (let k = 0; k < 4; k++) {
     S.p = S.p.map((q, i) => q + v[i] * d / 4);
-    for (let i = max(0, S.on - 1); i < S.on + 4; i++) {
+    for (let i = max(0, S.on - 1); i < S.on + 4 && i <= END; i++) {
       const t = touch(box(i), S.p); if (!t) continue; S.p = S.p.map((q, k) => q + t.n[k] * t.d); const into = min(0, dot(v, t.n)), slide = () => { v = v.map((q, k) => q - t.n[k] * into); };
       if (t.n[2] >= .6) { if (!on || t.n[2] < gn[2]) gn = t.n; on = true; S.floor = i; if (!was) slide(); }
       else if (t.n[2] < -.5) { S.vz = min(S.vz, 0); v[2] = min(v[2], 0); }
       else { const l = hypot(t.n[0], t.n[1]); wall(t.n[0] / l, t.n[1] / l); slide(); }
     }
   }
-  if (!on && was && !S.jumped) for (let drop = 1; drop <= 10 && !on; drop++) for (let i = max(0, S.on - 1); i < S.on + 4; i++) { // stay on the floor over small dips
+  if (!on && was && !S.jumped) for (let drop = 1; drop <= 10 && !on; drop++) for (let i = max(0, S.on - 1); i < S.on + 4 && i <= END; i++) { // stay on the floor over small dips
     const t = touch(box(i), [S.p[0], S.p[1], S.p[2] - drop]); if (t && t.n[2] >= .6) { S.p[2] -= drop - 1; gn = t.n; on = true; break; }
   }
   settle(on && !S.jumped, gn, d); S.fresh = 0; if (S.ground && S.floor > S.on) { S.fresh = S.floor - S.on; S.on = S.floor; }
-  if (S.p[2] < pad(S.on).top - 450) { respawn(S.on); return true; }
+  if (S.p[2] < pad(S.on).top - PLACE.fall) { respawn(S.on); return true; }
   return false;
 }
+begin();
