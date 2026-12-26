@@ -49,6 +49,7 @@ body.subs-off #sub{display:none}body.subs-big #sub{font-size:clamp(23px,6vw,30px
 :focus-visible{outline:3px solid #fff;outline-offset:2px}@media (min-aspect-ratio:1/1){#title{align-items:flex-start;padding-left:7vw;text-align:left;background:linear-gradient(90deg,#0b1024cc,#0b102400 60%)}#the{margin-left:0;max-width:18em}}
 @media (max-height:480px){#hops{top:calc(8px + env(safe-area-inset-top));font-size:44px}#road{top:calc(70px + env(safe-area-inset-top))}#say{top:calc(92px + env(safe-area-inset-top))}body[data-mode=ride] #sub{top:calc(100px + env(safe-area-inset-top))}#title{padding-top:16px;padding-bottom:12px}h1{font-size:44px}#the{font-size:14px;margin-top:4px}#menu{gap:7px}#menu>button,#menu>#endless{min-height:44px;font-size:18px}#stick,#jump,#arrows{bottom:20px}}
 @media (prefers-reduced-motion:reduce){#hops.pop #num{animation:none}}
+@media(min-width:1500px) and (min-height:820px){#menu>*,#keys,#card>*,#sub{zoom:1.45}:is(#panel,#board){zoom:1.25}}
 </style></head><body data-mode="title">
 <canvas id="view" aria-label="Cheese Rider game"></canvas>
 <div class="bar a"></div><div class="bar b"></div><div id="cap" class="big"></div>

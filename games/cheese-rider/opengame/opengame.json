@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "Cheese Rider",
+  "tagline": "auto",
+  "description": "You are Nico, a New York rat riding a giant wheel of cheese. Hop across subway trains, taxis, a bridge and the rooftops in 25 story missions, dodge Duchess the cat, race a pigeon, and get breakfast home before sunrise.",
+  "genre": "auto",
+  "kind": "game",
+  "controls": "auto",
+  "players": {
+    "mode": "single"
+  }
+}
