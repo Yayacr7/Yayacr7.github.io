@@ -6,7 +6,7 @@ import json, math, os, unreal
 HERE = os.path.dirname(os.path.abspath(__file__)); SRC = os.path.join(HERE, 'Source'); D = json.load(open(os.path.join(HERE, 'scenes.json'))); RIG = json.load(open(os.path.join(HERE, 'rigs.json'))); ROOT = '/Game/Sand'
 AT = unreal.AssetToolsHelpers.get_asset_tools(); EAL = unreal.EditorAssetLibrary; MEL = unreal.MaterialEditingLibrary
 unreal.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.FBX 0')  # use the classic FBX importer, which reads the options below
-EYES = {'cassia': 'green', 'bastian': 'blue', 'nilo': 'brown', 'valerius': 'ice', 'ferrox': 'green', 'lucan': 'green', 'titus': 'brownlight', 'zaria': 'brown', 'murmillo': 'brown', 'secutor': 'brown', 'thraex': 'brown', 'retiarius': 'brown', 'hoplo': 'brown', 'archer': 'brown', 'amazon': 'brown', 'guard': 'brown'}
+EYES = {'azan': 'amber', 'nyra': 'amber', 'ishan': 'ice', 'brann': 'ice', 'cassia': 'green', 'bastian': 'blue', 'nilo': 'brown', 'valerius': 'ice', 'ferrox': 'green', 'lucan': 'green', 'titus': 'brownlight', 'zaria': 'brown', 'murmillo': 'brown', 'secutor': 'brown', 'thraex': 'brown', 'retiarius': 'brown', 'hoplo': 'brown', 'archer': 'brown', 'amazon': 'brown', 'guard': 'brown'}
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem); levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 
 def load(p): return unreal.load_asset(p) if EAL.does_asset_exist(p) else None
@@ -46,6 +46,12 @@ def material(name, colour, normal=None, orm=None, rough=.6, masked=False):
     else: r = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -350, 200); r.set_editor_property('r', rough); MEL.connect_material_property(r, '', P.MP_ROUGHNESS)
     for u in (unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH, unreal.MaterialUsage.MATUSAGE_MORPH_TARGETS): MEL.set_base_material_usage(m, u) if hasattr(MEL, 'set_base_material_usage') else None
     MEL.recompile_material(m); EAL.save_loaded_asset(m); return m
+def glowing():  # rune signs, crystals and blades that light up in their own colour
+    have = load(f'{ROOT}/Mat/M_rune')
+    if have: return have
+    m = AT.create_asset('M_rune', ROOT + '/Mat', unreal.Material, unreal.MaterialFactoryNew()); v = MEL.create_material_expression(m, unreal.MaterialExpressionVertexColor, -700, 0); x = MEL.create_material_expression(m, unreal.MaterialExpressionMultiply, -350, 0); x.set_editor_property('const_b', 8.0); MEL.connect_material_expressions(v, '', x, 'A'); MEL.connect_material_property(x, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    for u in (unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH, unreal.MaterialUsage.MATUSAGE_MORPH_TARGETS): MEL.set_base_material_usage(m, u) if hasattr(MEL, 'set_base_material_usage') else None
+    MEL.recompile_material(m); EAL.save_loaded_asset(m); return m
 def mat_for(slot, who=None):
     s = slot.split('.')[0].lower()
     if s.startswith('gear') or s == 'plain': return material('M_gear', tex('gear_color'), tex('gear_normal'), tex('gear_orm'))
@@ -54,6 +60,7 @@ def mat_for(slot, who=None):
     if s.startswith('glow'): return material('M_dark_arch', tex('brick_color'), tex('brick_normal'), None, 1)  # behind the arches; the game lights these like torches
     if s.startswith('sand'): return material('M_sand', tex('sand_color'), tex('sand_normal'), None, .95)
     if s.startswith('eyes'): return material('M_eyes_' + EYES.get(who, 'brown'), tex('eyes_' + EYES.get(who, 'brown')), None, None, .12)
+    if s.startswith('rune'): return glowing()
     if s.startswith('teeth'): return material('M_teeth', tex('teeth'), None, None, .3)
     if s.startswith('lash'): return material('M_lash', tex('lash'), None, None, .7, True)
     return material(f'M_{s}_{who}', tex(f'{s}_{who}'), None, None, .45 if s == 'skin' else .55, s in ('hair', 'brow'))
@@ -65,7 +72,7 @@ def dress(mesh, who=None):
 # ---- numbers: the game uses metres with y up; Unreal uses centimetres with z up
 V = lambda p: unreal.Vector(p[0] * 100, p[2] * 100, p[1] * 100)
 yaw = lambda r: -math.degrees(r)
-MOOD = dict(day=(50, -40, 7.0, (1, .95, .86)), gold=(14, -60, 6.0, (1, .72, .45)), noon=(66, -30, 8.0, (1, .97, .9)), night=(38, 30, .35, (.55, .68, 1)), war=(26, -70, 6.5, (1, .8, .6)))
+MOOD = dict(day=(50, -40, 7.0, (1, .95, .86)), gold=(14, -60, 6.0, (1, .72, .45)), noon=(66, -30, 8.0, (1, .97, .9)), night=(38, 30, .35, (.55, .68, 1)), war=(26, -70, 6.5, (1, .8, .6)), dusk=(9, -60, 4.5, (1, .6, .35)), storm=(34, -40, 4.0, (.8, .85, 1)), sea=(48, -40, 6.5, (1, .96, .9)))
 people = {}
 def person(who):
     if who in people: return people[who]
@@ -78,8 +85,8 @@ def spawn(cls, at=(0, 0, 0), rot=(0, 0, 0), label=None):
 def spawn_mesh(mesh, at=(0, 0, 0), label=None): a = actors.spawn_actor_from_object(mesh, V(at)); a.set_actor_label(label or mesh.get_name()); return a
 LIN = unreal.MovieSceneKeyInterpolation.LINEAR; STEP = unreal.MovieSceneKeyInterpolation.CONSTANT; UNIT = unreal.MovieSceneTimeUnit.DISPLAY_RATE
 def key(ch, f, v, how=LIN): ch.add_key(unreal.FrameNumber(int(f)), float(v), 0.0, UNIT, how)
-def move_track(bind, end):
-    t = bind.add_track(unreal.MovieScene3DTransformTrack); s = t.add_section(); s.set_range(0, end); c = s.get_all_channels(); [key(q, 0, 1) for q in c[6:9]]; return c
+def move_track(bind, end, big=1):
+    t = bind.add_track(unreal.MovieScene3DTransformTrack); s = t.add_section(); s.set_range(0, end); c = s.get_all_channels(); [key(q, 0, big) for q in c[6:9]]; return c
 def prop(name): m = bring(os.path.join(SRC, 'props', name + '.fbx'), ROOT + '/Props', fbx('static')); dress(m); return m
 def hold(actor, bone, name, q):
     # the person is still in the pose they were modelled in, so put the prop in its place in the world and then attach it to the hand
@@ -91,11 +98,12 @@ def scene(sid, S):
     el, az, power, col = MOOD.get(S['mood'], MOOD['day']); sun = spawn(unreal.DirectionalLight, (0, 60, 0), (0, -el, az), 'Sun'); L = sun.light_component; L.set_mobility(unreal.ComponentMobility.MOVABLE); L.set_intensity(power); L.set_light_color(unreal.LinearColor(*col, 1)); spawn(unreal.SkyAtmosphere, label='Sky'); sk = spawn(unreal.SkyLight, (0, 30, 0), label='SkyLight'); sk.light_component.set_mobility(unreal.ComponentMobility.MOVABLE); sk.light_component.set_editor_property('real_time_capture', True); spawn(unreal.ExponentialHeightFog, label='Haze')
     if S['mood'] == 'night' or S['gate']:
         for x, z in ((50, 6), (50, -6), (-45.2, -1.1)): spawn_mesh(prop('brazier'), (x, 0, z)); f = spawn(unreal.PointLight, (x, 1.9, z), label='Fire'); f.light_component.set_mobility(unreal.ComponentMobility.MOVABLE); f.light_component.set_intensity(9000); f.light_component.set_light_color(unreal.LinearColor(1, .45, .15, 1)); f.light_component.set_attenuation_radius(1800)
+    for n, x, y, z in S.get('props', []): spawn_mesh(prop(n), (x, y, z))
     seq = AT.create_asset(sid, ROOT + '/Scenes', unreal.LevelSequence, unreal.LevelSequenceFactoryNew()); seq.set_display_rate(unreal.FrameRate(30, 1)); seq.set_playback_start(0); seq.set_playback_end(end)
     for k, P in S['people'].items():
         mesh, clips = person(P['who']); a = spawn_mesh(mesh, label=k)
         for hand, name in P['held'].items(): hold(a, 'grip' + hand, name, RIG[P['who']][hand + ('s' if name in ('parma', 'scutum', 'aspis') else '')])
-        b = seq.add_possessable(a); c = move_track(b, end); first = P['pos'][0][0]
+        b = seq.add_possessable(a); c = move_track(b, end, S.get('scale', {}).get(k, 1)); first = P['pos'][0][0]
         if first > 0: key(c[2], 0, -5000, STEP)  # not in the scene yet: wait under the ground
         old = None; turn = 0
         for f, x, y, z, r in P['pos']:

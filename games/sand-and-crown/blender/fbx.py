@@ -6,7 +6,7 @@ KW = dict(use_selection=True, apply_unit_scale=True, apply_scale_options='FBX_SC
 def save(obs, path, **k):
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active = obs[0]; bpy.ops.export_scene.fbx(filepath=path, **{**KW, **k})
 if what == 'props':
-    bpy.ops.wm.open_mainfile(filepath=props); os.makedirs(out + '/props', exist_ok=True); used = {h for s in D.values() for p in s['people'].values() for h in p['held'].values()} | {'portcullis', 'brazier'}; n = 0
+    bpy.ops.wm.open_mainfile(filepath=props); os.makedirs(out + '/props', exist_ok=True); used = {h for s in D.values() for p in s['people'].values() for h in p['held'].values()} | {q[0] for s in D.values() for q in s.get('props', [])} | {'portcullis', 'brazier'}; n = 0
     for o in list(bpy.data.objects):
         if o.type == 'MESH' and o.name in used: o.location = (0, 0, 0); save([o], f'{out}/props/{o.name}.fbx', object_types={'MESH'}, bake_anim=False); n += 1
     for k in ('lion',): r = bpy.data.objects[k + '_rig']; r.location = (0, 0, 0); save([r, bpy.data.objects[k]], f'{out}/props/{k}.fbx', object_types={'MESH', 'ARMATURE'}, bake_anim=False); n += 1

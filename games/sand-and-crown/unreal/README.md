@@ -9,5 +9,5 @@ The game's own cutscenes run in the browser. This kit is for making film version
 3. Open **Content > Sand > Scenes**. Each scene has a level (`s5_Level`) and a sequence (`s5`). Open the level, then the sequence, and press play.
 4. To save a video: **Window > Cinematics > Movie Render Queue**, add the sequence, press Render.
 
-What you get: 11 scenes, 76 shots, every person with their moves, props in their hands, cameras, cuts and lights. The spoken lines are in `subtitles/`.
+What you get: 18 scenes, 119 shots, every person with their moves, props in their hands, cameras, cuts and lights. The spoken lines are in `subtitles/`.
 What you do not get: moving faces, the crowd, sound, voices and particles. Those are only in the browser game for now.

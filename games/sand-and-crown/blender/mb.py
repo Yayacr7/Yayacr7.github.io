@@ -7,7 +7,7 @@ class MB:
     def __init__(s): s.V = []; s.F = []; s.U = []; s.C = []; s.M = []; s.S = []; s.n = 0
     def add(s, V, F, cell, col=(1, 1, 1), period=None, uv=None, smooth=False, flip=False):
         V = np.asarray(V, float).reshape(-1, 3); col = np.asarray(col, float); col = np.tile(col, (len(V), 1)) if col.ndim == 1 else col
-        tile = cell in ('stone', 'sand', 'brick', 'glow'); per = period or (4.0 if tile else 1.0)
+        tile = cell in ('stone', 'sand', 'brick', 'glow', 'rune'); per = period or (4.0 if tile else 1.0)
         for f in F:
             f = [int(i) for i in f]; f = f[::-1] if flip else f; n = np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]]) if len(f) == 3 else np.cross(V[f[2]] - V[f[0]], V[f[3]] - V[f[1]])
             if uv is not None: q = uv[f] / per

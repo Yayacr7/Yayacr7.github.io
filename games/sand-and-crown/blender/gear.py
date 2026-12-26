@@ -40,7 +40,7 @@ class Geo:  # growing gear mesh
         return len(V)
 class Body:  # the surface gear is fitted to
     def __init__(s, V, F, W, J, P=None):
-        s.lo = len(V) < 3000; s.V = V; s.F = F; s.W = W; s.J = J; s.N = vnorm(V, F); s.tree = cKDTree(V); s.hide = np.zeros(len(V), bool); s.P = P; s.geo = Geo()
+        s.lo = len(V) < 3000; s.V = V; s.F = F; s.W = W; s.J = J; s.N = vnorm(V, F); s.tree = cKDTree(V); s.hide = np.zeros(len(V), bool); s.P = P; s.geo = Geo(); s.rune = Geo()
         s.w = {b: W[:, i] for b, i in BI.items()}
         s.ground = V[:, 2].min(); s.legs = np.maximum.reduce([s.w[k + S] for k in ('thigh', 'shin', 'foot', 'toe') for S in 'LR'])
         s.arms = np.maximum.reduce([s.w[k + S] for k in ('uarm', 'farm', 'hand', 'fingA', 'fingB', 'thumb') for S in 'LR'])
@@ -118,7 +118,7 @@ class Body:  # the surface gear is fitted to
         uv = np.stack([np.tile(np.arange(n) / n * 2 * math.pi * R[0].mean(), 4), np.repeat([0, 0, width, width], n)], 1)
         s.geo.add(V, F, cell, col, W if W is not None else s.near(V), period, uv); return V[n:3*n], d
     # ---- hanging leather strips (pteruges) or a skirt ----
-    def skirt(s, z0, ln, cell, col, strips=0, off=.012, flare=.22, tip=None, period=.2, n=None, rows=6, front=None, wave=0, gap=.12):
+    def skirt(s, z0, ln, cell, col, strips=0, off=.012, flare=.22, tip=None, period=.2, n=None, rows=6, front=None, wave=0, gap=.12, open=0):
         c = np.array([0, s.J['hips'][1], 0]); k = (s.legs + s.torso > .5) & (s.arms < .3)
         X = np.vstack([s.V[k]] + s.geo.V) if s.geo.V else s.V[k]
         d, i = s.tree.query(X); X = X[(s.arms[i] < .3)]
@@ -139,11 +139,11 @@ class Body:  # the surface gear is fitted to
             t = np.clip((z0 - V[:, 2]) / max(ln, .01), 0, 1); W = np.zeros((len(V), NBN)); L = ss(-.09, .09, V[:, 0]); k2 = .15 + .62 * ss(0, .8, t)
             W[:, BI['thighL']] = k2 * L; W[:, BI['thighR']] = k2 * (1 - L); W[:, BI['hips']] = 1 - k2; return W
         if not strips:
-            V = np.vstack([c + D * R[j][:, None] + [0, 0, z0 - hs[j] * ln] for j in range(rows)]); F = [(j*ns + i, (j+1)*ns + i, (j+1)*ns + (i+1) % ns, j*ns + (i+1) % ns) for j in range(rows-1) for i in range(ns)]
+            V = np.vstack([c + D * R[j][:, None] + [0, 0, z0 - hs[j] * ln] for j in range(rows)]); keep = [i for i in range(ns) if abs((ang[i] + math.pi / ns + math.pi / 2 + math.pi) % (2 * math.pi) - math.pi) > open]; F = [(j*ns + i, (j+1)*ns + i, (j+1)*ns + (i+1) % ns, j*ns + (i+1) % ns) for j in range(rows-1) for i in keep]
             uv = np.stack([np.tile(np.arange(ns) / ns * 2*math.pi * R[0].mean(), rows), np.repeat(-hs * ln, ns)], 1); C = np.tile(np.asarray(col, float), (len(V), 1))
             if tip is not None: C[-2*ns:] = tip
             m = len(V); V2 = np.vstack([V, V - np.tile(D, (rows, 1)) * .006]); F2 = F + [(a_ + m, d_ + m, c_ + m, b_ + m) for a_, b_, c_, d_ in F]; C2 = np.vstack([C, C * .35])
-            s.geo.add(V2, F2, cell, C2, wt(V2), period, np.vstack([uv, uv]))
+            s.geo.add(V2, F2, cell, C2, wt(V2), period, np.vstack([uv, uv])); return lambda a, t: c + np.array([math.cos(a), math.sin(a), 0]) * np.interp(t, hs, [np.interp(a % (2*math.pi), ang, r_, period=2*math.pi) for r_ in R]) + np.array([0, 0, z0 - t * ln]), wt
         else:
             for i in range(strips):
                 a0 = ang[(2*i) % ns]; w = 2*math.pi / strips * (1 - gap) / 2; VV = []; 

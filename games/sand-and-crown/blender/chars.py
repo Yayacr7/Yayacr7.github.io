@@ -2,7 +2,7 @@
 #   python chars.py OUT [names|all] [render]
 import bpy, sys, os, math, json, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import human as H, cast as C, gear as G
+import human as H, cast as C, gear as G, heroes
 from human import BI, BONES, W0, TEX
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -79,14 +79,17 @@ def build(name):
         px = H.Proxy('body_male1591' if r['sex'] == 'male' else 'body_female1605'); V = H.conv(px.fit(P)) + sh; F, U = px.faces(); F = [tuple(int(i) for i in f) for f in F]; FUv = [px.uv[list(u)] for u in U]; W = px.weights(W0)
     b = G.Body(V, F, W, J, P); C.OUT[r['out']](b); geo = b.geo; GV = np.vstack(geo.V)
     bvh = BVHTree.FromPolygons([Vector(v) for v in np.vstack([V, GV])], [f for f in F if not all(b.hide[i] for i in f)] + [tuple(i + len(V) for i in f) for f in geo.F])
-    F2, U2 = zip(*[(f, u) for f, u in zip(F, FUv) if not all(b.hide[i] for i in f)]); used = np.unique(np.concatenate([np.array(f) for f in F2])); ix = -np.ones(len(V), int); ix[used] = np.arange(len(used)); F2 = [tuple(int(ix[i]) for i in f) for f in F2]
+    vis = [(f, u) for f, u in zip(F, FUv) if not all(b.hide[i] for i in f)]
+    if r.get('rock'): vis = list(zip(F, FUv))[:1]
+    F2, U2 = zip(*vis); used = np.unique(np.concatenate([np.array(f) for f in F2])); ix = -np.ones(len(V), int); ix[used] = np.arange(len(used)); F2 = [tuple(int(ix[i]) for i in f) for f in F2]
     N = b.N; a = ao(V[used], N[used], bvh, 20 if r['hi'] else 28); face = (b.headw[used] > .6); a = np.where(face, .35 + .65 * a, a); a = np.clip(a * 1.12, 0, 1); col = np.stack([a ** .8, a, a * (.97 + .03 * a)], 1)
     keys = None
     if r['hi']:
         E = {k: H.conv(H.expr(P, k)) + sh for k in H.EXPR}; keys = {k: e[:H.NB][used] for k, e in E.items()}
-    objs = [obj('skin', V[used], F2, U2, col, W[used], mat('skin', skin_tex(name, r), rough=.5, sss=.25), keys=keys)]
+    objs = [] if r.get('rock') else [obj('skin', V[used], F2, U2, col, W[used], mat('skin', heroes.marks(skin_tex(name, r), r, b, V, F, FUv), rough=.5, sss=.25), keys=keys)]
     GN = G.vnorm(GV, geo.F); ga = ao(GV, GN, bvh, 18 if r['hi'] else 24, .3); gc = np.vstack(geo.C) * ga[:, None]
     objs.append(obj('gear', GV, geo.F, geo.U, gc, np.vstack(geo.W), mat('gear', OUT + '/tex/gear_color.png', gearmaps=True), smooth=geo.smooth))
+    if b.rune.n: RV = np.vstack(b.rune.V); m_ = mat('rune'); p_ = m_.node_tree.nodes['Principled BSDF']; a_ = [n for n in m_.node_tree.nodes if n.type == 'VERTEX_COLOR'][0]; m_.node_tree.links.new(a_.outputs['Color'], p_.inputs['Emission Color']); p_.inputs['Emission Strength'].default_value = 3; objs.append(obj('rune', RV, b.rune.F, b.rune.U, np.vstack(b.rune.C), np.vstack(b.rune.W), m_))
     def prox(f, nm, material, keyed=True, colr=1.0):
         px = H.Proxy(f); v = H.conv(px.fit(P)) + sh; f_, u_ = px.faces(); ks = {k: H.conv(px.fit(H.expr(P, k))) + sh for k in H.EXPR} if keyed and r['hi'] else None
         w = px.weights(W0)
@@ -97,11 +100,11 @@ def build(name):
         if nm == 'hair': aa = ao(v, G.vnorm(v, f_), bvh, 12, .1); cc = cc * (.55 + .45 * aa)[:, None]
         return obj(nm, v, [tuple(int(i) for i in q) for q in f_], [px.uv[list(q)] for q in u_], cc, w, material, keys=ks)
     ep = f"{OUT}/tex/eyes_{r['eyes']}.png"
-    if not os.path.exists(ep): Image.open(TEX + f"eyes_{r['eyes']}.png").convert('RGB').resize((256, 256), Image.LANCZOS).save(ep)
-    if r['out'] not in ('ferrox', 'murmillo', 'secutor', 'hoplo', 'amazon'): objs.append(prox('eyes_high-poly' if r['hi'] else 'eyes_low-poly', 'eyes', mat('eyes', ep, rough=.08), keyed=False))
+    if not os.path.exists(ep): heroes.eyes(r['eyes']).resize((256, 256), Image.LANCZOS).save(ep)
+    if r['out'] not in ('ferrox', 'murmillo', 'secutor', 'hoplo', 'amazon', 'golem', 'brute'): objs.append(prox('eyes_high-poly' if r['hi'] else 'eyes_low-poly', 'eyes', mat('eyes', ep, rough=.08), keyed=False))
     elif r['out'] in ('hoplo', 'amazon'): objs.append(prox('eyes_low-poly', 'eyes', mat('eyes', ep, rough=.08), keyed=False))
     if r['hi'] and r['out'] != 'ferrox':
-        bp = f'{OUT}/tex/brow_{name}.png'; im = np.asarray(Image.open(TEX + f"eyebrows_{r['brow']}.png").convert('RGBA').resize((256, 256), Image.LANCZOS)).astype(float) / 255; im[..., :3] = np.array(r['haircol']) * .75; Image.fromarray((im * 255).astype(np.uint8)).save(bp)
+        bp = f'{OUT}/tex/brow_{name}.png'; im = np.asarray(Image.open(TEX + f"eyebrows_{r['brow']}.png").convert('RGBA').resize((256, 256), Image.LANCZOS)).astype(float) / 255; im[..., :3] = np.array(r.get('browcol', r['haircol'])) * .75; Image.fromarray((im * 255).astype(np.uint8)).save(bp)
         objs.append(prox('eyebrows_' + r['brow'], 'brow', mat('brow', bp, alpha=True, rough=.8)))
         lp = f'{OUT}/tex/lash.png'; Image.open(TEX + 'eyelashes_eyelashes01.png').convert('RGBA').resize((256, 256), Image.LANCZOS).save(lp); objs.append(prox('eyelashes_eyelashes01', 'lash', mat('lash', lp, alpha=True, rough=.8), colr=.2))
         tp = f'{OUT}/tex/teeth.png'; Image.open(TEX + 'teeth_teeth_base.png').convert('RGB').resize((256, 256), Image.LANCZOS).save(tp); objs.append(prox('teeth_teeth_shape01', 'teeth', mat('teeth', tp, rough=.3), colr=.8))
@@ -129,4 +132,4 @@ if __name__ == '__main__':
         json.dump(joints, open(OUT + '/joints.json', 'w'))
         bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{n}.blend')
         if RENDER:
-            studio((380, 640), 12); h = J['head'][2]; cam((-1.2, -3.7, 1.25), (0, 0, h * .55), 62); shoot(f'{OUT}/r_{n}_body.png'); bpy.context.scene.render.resolution_y = 440; cam((-.32, -1.05, h + .1), (0, -.02, h + .045), 62); shoot(f'{OUT}/r_{n}_face.png')
+            studio((380, 640), 12); h = J['head'][2]; cam((-1.2, -4.3, 1.25), (0, 0, h * .56), 62); shoot(f'{OUT}/r_{n}_body.png'); bpy.context.scene.render.resolution_y = 440; cam((-.32, -1.05, h + .1), (0, -.02, h + .045), 62); shoot(f'{OUT}/r_{n}_face.png')

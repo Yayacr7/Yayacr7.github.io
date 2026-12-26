@@ -147,6 +147,102 @@ def tower(m):
 def rock(m): r = np.random.default_rng(2); m.lathe((0, 0, 0), [(.9, 0), (1.15, .4), (1.0, .95), (.55, 1.3), (.02, 1.4)], 'stone', (.9, .85, .8), 9, smooth=False)
 @prop
 def crown(m): m.lathe((0, 0, 0), [(.115, 0), (.12, .03), (.125, .05)], 'gold', G, 20, cap=False); m.lathe((0, 0, 0), [(.125, .05), (.12, .03), (.112, 0)], 'gold', G, 20, cap=False); [m.box((math.cos(a) * .122, math.sin(a) * .122, .085), (.035, .012, .08), 'gold', rot=a + math.pi/2, taper=.2) for a in np.linspace(0, 2*math.pi, 13)[:-1]]
+# ---------------------------------------------------------------- old magic: glowing stones, crystals, the riding wheels
+AMB, CYA, VIO = (1, .55, .12), (.2, .75, 1), (.65, .3, 1)
+def sign(m, c, s, col, k=0, ax=(1, 0, 0), up=(0, 0, 1), w=.09):  # a glowing letter
+    c, ax, up = (np.array(q, float) for q in (c, ax, up)); G = [[[(0, -1), (0, 1)], [(0, .9), (.6, .3)], [(0, .2), (.6, -.4)]], [[(-.5, -1), (-.5, 1)], [(-.5, .2), (.5, 1)], [(-.5, .2), (.5, -1)]], [[(0, -1), (0, 1)], [(-.6, 1), (.6, 1)], [(-.4, 0), (.4, 0)]], [[(-.6, 0), (0, 1), (.6, 0), (0, -1), (-.6, 0)]], [[(-.6, -.7), (0, 1), (.6, -.7), (-.6, -.7)]], [[(-.6, -1), (0, 1), (.6, -1)], [(-.3, -.2), (.3, -.2)]]][k % 6]
+    for L in G: m.tube([c + ax * x * s + up * y * s for x, y in L], s * w, 'rune', col, 4)
+def boulder(m, r, seed, col=(.8, .74, .66), sq=(1, 1, 1), cell='stone', n=9, k=6):
+    rg = np.random.default_rng(seed); V = []; 
+    for j in range(k + 1):
+        e = -math.pi/2 + math.pi * j / k
+        for i in range(n): a = 2*math.pi*i/n + .3*j; q = r * rg.uniform(.86, 1.1); V.append((q * math.cos(e) * math.cos(a) * sq[0], q * math.cos(e) * math.sin(a) * sq[1], q * math.sin(e) * sq[2]))
+    m.add(V, [(j*n+i, j*n+(i+1) % n, (j+1)*n+(i+1) % n, (j+1)*n+i) for j in range(k) for i in range(n)], cell, col, 4)
+@prop
+def runestone(m):  # a tall leaning stone with signs, 4.2 m
+    rg = np.random.default_rng(4); V = []; L = [(.62, .42, 0), (.66, .44, .5), (.56, .38, 1.7), (.50, .34, 2.9), (.34, .26, 3.8), (.10, .1, 4.25)]
+    for x, y, z in L: V += [(x * a * rg.uniform(.92, 1.06), y * b * rg.uniform(.92, 1.06), z) for a, b in ((-1, -.6), (-.6, -1), (.6, -1), (1, -.6), (1, .6), (.6, 1), (-.6, 1), (-1, .6))]
+    m.add(V, [(j*8+i, j*8+(i+1) % 8, (j+1)*8+(i+1) % 8, (j+1)*8+i) for j in range(5) for i in range(8)], 'stone', (.62, .58, .56), 3)
+    for i, z in enumerate((1.0, 1.75, 2.45, 3.05)): sign(m, (0, -.475 + .035 * z, z), .27 - .03 * i, AMB, i)
+    for i, z in enumerate((1.0, 1.75, 2.45)): sign(m, (0, .475 - .035 * z, z), .26 - .03 * i, AMB, i + 2)
+@prop
+def crystal(m):  # a cluster of crystals
+    rg = np.random.default_rng(9)
+    for i in range(7):
+        a = i * 2.4; h = [2.2, 1.5, 1.3, 1.1, .9, .8, .7][i]; r = .10 + h * .085; d = np.array([math.cos(a) * .34, math.sin(a) * .34, 1]) if i else np.array([.05, 0, 1]); d /= np.linalg.norm(d); b = np.array([math.cos(a), math.sin(a), 0]) * (.3 if i else 0); u = np.cross(d, [0, 1, .1]); u /= np.linalg.norm(u); w = np.cross(d, u); V = [b + d * z * h + rr * r * (math.cos(t) * u + math.sin(t) * w) for z, rr in ((0, .7), (.72, 1.0)) for t in np.linspace(0, 2*math.pi, 7)[:-1]] + [b + d * h]; c = np.array([np.array((.25, .06, .55)) * (1 - k) + np.array((.8, .5, 1)) * k for k in ([0] * 6 + [.7] * 6 + [1])])
+        m.add(V, [(q, (q+1) % 6, 6 + (q+1) % 6, 6 + q) for q in range(6)] + [(6 + q, 6 + (q+1) % 6, 12) for q in range(6)], 'rune', c)
+    boulder(m, .42, 5, (.5, .46, .46), (1.3, 1.2, .45))
+@prop
+def floater(m):  # a flat-topped piece of old floor that hangs in the air; you can stand on it (top at 0, about 3.4 m wide)
+    n = 12; V = []; rg = np.random.default_rng(6)
+    for r, z in ((1.62, 0), (1.72, -.14), (1.55, -.42), (1.05, -1.0), (.55, -1.6), (.12, -2.2)): V += [(r * math.cos(2*math.pi*i/n) * (1 if z > -.2 else rg.uniform(.82, 1.1)), r * math.sin(2*math.pi*i/n) * (1 if z > -.2 else rg.uniform(.82, 1.1)), z) for i in range(n)]
+    m.add(V, [((j+1)*n+i, (j+1)*n+(i+1) % n, j*n+(i+1) % n, j*n+i) for j in range(5) for i in range(n)], 'stone', (.85, .78, .7), 3); m.add(V[:n] + [(0, 0, .0)], [(i, (i+1) % n, n) for i in range(n)], 'marble', (.95, .86, .74), 2); m.tube([(1.38 * math.cos(a), 1.38 * math.sin(a), .012) for a in np.linspace(0, 2*math.pi, 25)[:-1]], .035, 'rune', CYA, 4, close=True); sign(m, (0, 0, .014), .5, CYA, 3, (1, 0, 0), (0, 1, 0), .06)
+@prop
+def runering(m):  # the great circle in the sand
+    for r, w in ((13, .09), (12.2, .04), (9.2, .05)): m.tube([(r * math.cos(a), r * math.sin(a), 0) for a in np.linspace(0, 2*math.pi, 73)[:-1]], w, 'rune', AMB, 4, close=True)
+    for i in range(12): a = 2*math.pi*i/12; sign(m, (10.7 * math.cos(a), 10.7 * math.sin(a), 0), .85, AMB, i, (-math.sin(a), math.cos(a), 0), (math.cos(a), math.sin(a), 0), .07)
+    m.tube([(3 * math.cos(a), 3 * math.sin(a), 0) for a in np.linspace(0, 2*math.pi, 37)[:-1]], .06, 'rune', AMB, 4, close=True)
+    for i in range(8):  # an eight-pointed compass star
+        a = 2*math.pi*i/8; R = 9.2 if i % 2 == 0 else 6.4; [m.tube([(3 * math.cos(a + q), 3 * math.sin(a + q), 0), (R * math.cos(a), R * math.sin(a), 0)], .05, 'rune', AMB, 4) for q in (-.39, .39)]
+def rider(m, col, rc):  # a great wheel you stand on; it rolls along Y, axle along X, centre at 0, radius 1.0
+    W = .30; n = 26
+    for x in (-W, W): m.tube([(x, math.cos(a) * .95, math.sin(a) * .95) for a in np.linspace(0, 2*math.pi, n + 1)[:-1]], .055, 'gold', G, 6, close=True)
+    m.grid(lambda u, v: ((v - .5) * 2 * W, math.cos(u * 2*math.pi) * 1.0, math.sin(u * 2*math.pi) * 1.0), 30, 2, 'plain', col, .6, flip=True)
+    for sg in (-1, 1):
+        m.lathe((sg * (W - .02), 0, 0), [(.93, 0), (.80, sg * .045), (.3, sg * .06), (.24, sg * .15), (.001, sg * .17)], 'bronze', (.9, .85, .8), 24, 'x'); 
+        for i in range(6): a = 2*math.pi*i/6; sign(m, (sg * (W + .05), .58 * math.cos(a), .58 * math.sin(a)), .15, rc, i, (0, -math.sin(a), math.cos(a)), (0, math.cos(a), math.sin(a)), .11)
+    for i in range(16): a = 2*math.pi*i/16; m.box((0, math.cos(a) * 1.0, math.sin(a) * 1.0), (2 * W * .9, .07, .05), 'gold', G, tilt=R3('x', a - math.pi/2))
+@prop
+def rider_red(m): rider(m, (.5, .03, .03), AMB)
+@prop
+def rider_blue(m): rider(m, (.04, .1, .4), CYA)
+@prop
+def rider_dark(m): rider(m, (.06, .04, .09), VIO)
+@prop
+def rider_green(m): rider(m, (.04, .22, .1), (.3, 1, .4))
+@prop
+def hurdle(m):  # a low wall to hop over, 5 m wide
+    m.box((0, 0, .32), (5, .5, .64), 'stone', (.9, .82, .74), period=3); m.box((0, 0, .68), (5.2, .62, .1), 'marble', (.9, .82, .72), period=2); [sign(m, (x, sg * .27, .34), .17, AMB, i) for sg in (-1, 1) for i, x in enumerate((-1.8, -.6, .6, 1.8))]
+@prop
+def key(m): m.tube([(.12 * math.cos(a), 0, .16 + .12 * math.sin(a)) for a in np.linspace(0, 2*math.pi, 13)[:-1]], .025, 'gold', G, 6, close=True); m.tube([(0, 0, .04), (0, 0, -.18), (0, 0, -.4)], .025, 'gold', G, 6); [m.box((.06, 0, z), (.12, .03, .05), 'gold') for z in (-.28, -.37)]; m.lathe((0, 0, .16), [(.001, -.05), (.045, 0), (.001, .05)], 'rune', CYA, 6)
+@prop
+def cage(m):  # low cover for hiding behind
+    m.box((0, 0, .08), (2.2, 1.6, .16), 'wood', (.7, .6, .5)); m.box((0, 0, 1.44), (2.2, 1.6, .12), 'wood', (.7, .6, .5)); [m.tube([(x, y, .1), (x, y, .8), (x, y, 1.4)], .035, 'iron', (.8, .8, .8), 5) for x in np.linspace(-1.0, 1.0, 7) for y in (-.72, .72)]; [m.tube([(x, y, .1), (x, y, .8), (x, y, 1.4)], .035, 'iron', (.8, .8, .8), 5) for x in (-1.0, 1.0) for y in (-.24, .24)]; m.box((0, 0, .7), (1.9, 1.3, 1.1), 'linen', (.35, .10, .08), taper=.92)
+def flameblade(m, gold, rc, curve=.10, ln=.72, w=.036):  # a curved blade with a glowing edge
+    m.lathe((0, 0, 0), [(.013, -.075), (.016, -.02), (.013, .06)], 'leather', (.35, .2, .2), 8); m.lathe((0, 0, -.09), [(.002, -.03), (.026, -.008), (.02, .012)], gold, G, 8); m.box((0, 0, .07), (.13, .036, .022), gold); V = []; H = np.linspace(0, 1, 8)
+    for t in H: x = curve * t * t; ww = w * (1 - .25 * t) * (1 if t < .99 else 0); z = .08 + ln * t; V += [(x - ww, 0, z), (x, -.007 * (t < .99), z), (x + ww, 0, z), (x, .007 * (t < .99), z)]
+    m.add(V, [(j*4+i, j*4+(i+1) % 4, (j+1)*4+(i+1) % 4, (j+1)*4+i) for j in range(7) for i in range(4)], 'iron', (1.2, 1.15, 1.2), .5); m.tube([(curve * t * t + w * (1 - .25 * t) * (1 if t < .99 else 0), 0, .08 + ln * t) for t in H], .006, 'rune', rc, 4)
+@prop
+def clawblade(m): flameblade(m, 'gold', VIO, .16, .66)
+@prop
+def emberblade(m): flameblade(m, 'gold', AMB, .12, .70)
+@prop
+def stormspear(m):
+    shaft(m, -.95, 1.0, .016); m.lathe((0, 0, 1.0), [(.02, -.1), (.026, 0), (.016, .05), (.05, .14), (.036, .30), (.001, .52)], 'iron', (1.5, 1.55, 1.7), 6, sy=.3); m.tube([(.0, -.016, 1.1), (.012, -.018, 1.22), (-.008, -.014, 1.3), (0, -.008, 1.45)], .006, 'rune', CYA, 4); m.tube([(0, .016, 1.1), (.012, .018, 1.22), (-.008, .014, 1.3), (0, .008, 1.45)], .006, 'rune', CYA, 4)
+    for z in (-.6, -.2, .5): m.tube([(0, 0, z - .025), (0, 0, z), (0, 0, z + .025)], .022, 'iron', (1.3, 1.35, 1.5), 7)
+@prop
+def frostaxe(m):  # two blades
+    shaft(m, -.5, .78, .021)
+    for sg in (-1, 1): m.add([(0, -.02, .62), (sg * .27, -.003, .86), (sg * .34, 0, .62), (sg * .27, -.003, .38), (0, -.02, .5), (0, .02, .62), (sg * .27, .003, .86), (sg * .27, .003, .38), (0, .02, .5)], [f if sg > 0 else f[::-1] for f in [(4, 3, 2, 1), (4, 1, 0), (8, 6, 2, 7), (8, 5, 6), (0, 1, 6, 5), (3, 4, 8, 7)]], 'iron', (1.1, 1.15, 1.25), .5); m.tube([(sg * .27, 0, .86), (sg * .325, 0, .74), (sg * .34, 0, .62), (sg * .325, 0, .50), (sg * .27, 0, .38)], .009, 'rune', CYA, 4)
+    m.lathe((0, 0, .78), [(.03, 0), (.036, .03), (.001, .11)], 'iron', G, 6)
+@prop
+def orbstaff(m): shaft(m, -.9, .95, .015); [m.tube([(0, 0, .9), (math.cos(a) * .09, math.sin(a) * .09, 1.02), (math.cos(a) * .07, math.sin(a) * .07, 1.18)], .010, 'bronze', G, 5) for a in (0, 2.09, 4.19)]; m.lathe((0, 0, 1.08), [(.001, -.07), (.05, -.05), (.07, 0), (.05, .05), (.001, .07)], 'rune', VIO, 8)
+@prop
+def skyhall(m):  # a floating rock with golden towers, seen far up in the sky (about 60 m wide)
+    rg = np.random.default_rng(21); n = 14; V = []
+    for r, z in ((30, 0), (31, -1.5), (27, -6), (18, -14), (9, -23), (2, -32)): V += [(r * math.cos(2*math.pi*i/n) * rg.uniform(.85, 1.1), .7 * r * math.sin(2*math.pi*i/n) * rg.uniform(.85, 1.1), z) for i in range(n)]
+    m.add(V, [((j+1)*n+i, (j+1)*n+(i+1) % n, j*n+(i+1) % n, j*n+i) for j in range(5) for i in range(n)], 'stone', (.55, .5, .55), 8); m.add(V[:n] + [(0, 0, 1.2)], [(i, (i+1) % n, n) for i in range(n)], 'stone', (.42, .5, .3), 8)
+    def tower(x, y, r, h, k=8): m.lathe((x, y, 0), [(r * 1.25, 0), (r * 1.2, 1), (r, 1.4), (r * .92, h * .62), (r * 1.18, h * .64), (r * 1.18, h * .68), (r * .8, h * .70), (r * .55, h * .84), (.03, h * 1.12)], 'gold', (1, .92, .8), k); [m.box((x + r * 1.0 * math.cos(a), y + r * 1.0 * math.sin(a), z), (r * .34, r * .34, h * .05), 'rune', (1, .7, .25), rot=a) for z in (h * .2, h * .36, h * .5) for a in np.linspace(0, 2*math.pi, 6)[:-1]]
+    tower(0, 0, 4.2, 34, 10)
+    for x, y, r, h in ((-9, 2, 2.6, 23), (9, 2, 2.6, 23), (-16, -1, 2.0, 16), (16, -1, 2.0, 16), (-5, -7, 1.6, 13), (5, -7, 1.6, 13), (-22, 1, 1.4, 11), (22, 1, 1.4, 11)): tower(x, y, r, h)
+    for x0, x1, z in ((-9, 0, 9), (0, 9, 9), (-16, -9, 6), (9, 16, 6)): m.box(((x0 + x1) / 2, 1, z), (abs(x1 - x0), 1.4, 1.0), 'gold', (.9, .85, .75))
+@prop
+def northking(m):  # a stone giant with a sword, standing guard on the rim, 7 m
+    S = (.78, .72, .66); m.box((0, 0, .35), (2.6, 2.2, .7), 'stone', S, period=2); m.lathe((0, 0, .7), [(1.02, 0), (.86, 1.6), (.72, 2.6), (.98, 3.5), (1.08, 4.15), (.55, 4.6), (.24, 4.75), (.24, 4.95)], 'stone', S, 9, sy=.72); m.lathe((0, -.06, 5.55), [(.18, 0), (.34, .22), (.36, .5), (.30, .75), (.08, .92)], 'stone', S, 8)
+    for sg in (-1, 1): m.lathe((sg * 1.02, 0, 4.0), [(.05, -.05), (.42, .22), (.46, .5), (.30, .78), (.04, .86)], 'gold', G, 8); m.tube([(sg * 1.15, 0, 4.3), (sg * 1.2, -.25, 3.5), (sg * .7, -.85, 3.05), (sg * .1, -1.05, 3.1)], .23, 'stone', S, 6); m.tube([(sg * .34, -.02, 6.15), (sg * .62, .02, 6.35), (sg * .78, .04, 6.7), (sg * .72, .05, 7.1)], .07, 'gold', G, 5)
+    m.lathe((0, -.10, 5.05), [(.02, -.55), (.22, 0), (.30, .55), (.26, .78)], 'stone', (.65, .6, .55), 7); m.box((0, -1.08, 1.95), (.36, .12, 2.3), 'iron', (.9, .9, 1)); m.box((0, -1.08, 3.15), (1.1, .2, .16), 'gold', G); m.box((0, -1.08, 3.5), (.13, .13, .6), 'leather'); m.lathe((0, -1.08, 3.78), [(.02, 0), (.14, .1), (.02, .24)], 'gold', G, 7)
+    for i, z in enumerate((1.3, 1.75, 2.2, 2.65)): sign(m, (0, -1.15, z), .13, CYA, i)
+    for sg in (-1, 1): m.box((sg * .13, -.39, 6.08), (.10, .05, .05), 'rune', CYA)
 def beasts(OUT, g):
     import beasts as B; from mathutils import Vector; import gear, chars
     out = {}
@@ -189,7 +285,7 @@ if __name__ == '__main__':
     OUT = sys.argv[1]; bpy.ops.wm.read_factory_settings(use_empty=True); import atlas; os.makedirs(OUT + '/tex', exist_ok=True)
     if not os.path.exists(OUT + '/tex/gear_color.png'): atlas.make(OUT + '/tex')
     from chars import mat
-    g = mat('gear', OUT + '/tex/gear_color.png', gearmaps=True); st = mat('stone', None); ms = dict(gear=g, stone=st, sand=st)
+    g = mat('gear', OUT + '/tex/gear_color.png', gearmaps=True); st = mat('stone', None); ms = dict(gear=g, stone=st, sand=st, rune=mat('rune'))
     for k, f in D.items():
         m = MB(); f(m); s = np.vstack(m.V); size = np.linalg.norm(s.max(0) - s.min(0)); o = m.object(k, ms, 14, min(2, size * .3)); print(k, len(o.data.polygons), end=' ')
     beasts(OUT, g); bpy.ops.wm.save_as_mainfile(filepath=OUT + '/props.blend')

@@ -2,8 +2,8 @@
 import { E, THREE, V3, clamp, damp, model, dress, json, bin, flat } from './engine.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
-const EYES = { cassia: 'green', bastian: 'blue', nilo: 'brown', valerius: 'ice', lucan: 'green', titus: 'blue', zaria: 'brownlight' };
-export const HI = Object.keys(EYES).concat('ferrox'), LO = ['murmillo', 'secutor', 'thraex', 'retiarius', 'hoplo', 'archer', 'amazon', 'guard'];
+const EYES = { cassia: 'green', bastian: 'blue', nilo: 'brown', valerius: 'ice', lucan: 'green', titus: 'blue', zaria: 'brownlight', azan: 'amber', nyra: 'amber', ishan: 'ice', brann: 'ice' };
+export const HI = Object.keys(EYES).concat('ferrox'), LO = ['murmillo', 'secutor', 'thraex', 'retiarius', 'hoplo', 'archer', 'amazon', 'guard', 'wolf', 'nomad', 'seer', 'brute', 'golem'];
 let D, M, RIG, props = {}, NB; const proto = {}, IDX = {};
 const RX = new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), Math.PI / 2), BAS = new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), -Math.PI / 2);
 const strip = n => n.replace(/_\d+$/, '');

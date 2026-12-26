@@ -1,35 +1,35 @@
 1
-00:00:00,000 --> 00:00:05,900
+00:00:00,000 --> 00:00:06,000
 Rome. The Colosseum is old and broken. The man who owns it is bored.
 
 2
-00:00:06,000 --> 00:00:11,000
+00:00:06,000 --> 00:00:11,100
 So he builds games. People fight. People fall. He watches.
 
 3
-00:00:11,100 --> 00:00:15,233
+00:00:11,100 --> 00:00:15,333
 Emperor Valerius: Feasts. Parades. More feasts. I am so bored.
 
 4
-00:00:15,333 --> 00:00:23,066
-Emperor Valerius: One hundred fighters. Eight games. Whoever is left at the end may ask my crown for one wish. Anything.
+00:00:15,333 --> 00:00:23,367
+Emperor Valerius: One hundred fighters. Fourteen games. Whoever is left at the end may ask my crown for one wish. Anything.
 
 5
-00:00:23,166 --> 00:00:28,933
+00:00:23,367 --> 00:00:29,233
 A hundred people came. Some for gold. Some because they had no choice.
 
 6
-00:00:29,033 --> 00:00:33,866
+00:00:29,233 --> 00:00:34,167
 Bastian: You are small for this place. What did you come to win?
 
 7
-00:00:33,966 --> 00:00:39,833
+00:00:34,167 --> 00:00:40,133
 Cassia: My brother Lucan walked through that gate a year ago. He never came out.
 
 8
-00:00:39,933 --> 00:00:44,400
+00:00:40,133 --> 00:00:44,700
 Cassia: I am not here to win gold. I am here to end this.
 
 9
-00:00:44,500 --> 00:00:47,433
+00:00:44,700 --> 00:00:47,733
 Emperor Valerius: Let the games begin!

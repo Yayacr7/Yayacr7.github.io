@@ -4,10 +4,10 @@ A story game in the Colosseum. A bored Emperor locks a hundred people in his are
 
 Play: open `index.html` from a web address (it cannot run by double-clicking the file).
 
-**Eight games:** The First Hundred (sword fight), Rain of Arrows (bow), Thunder Wheels (chariots), The Falling Floor, Night of Lions, The Flooded Arena (ships), The Battle of the War, The Last Two. Plus Endless Sands. **Eleven story scenes, two endings.**
+**Fourteen games:** The First Hundred (sword fight), Rain of Arrows (bow), Thunder Wheels (chariots), The Great Wheels (wheel race), The Falling Floor, Night of Lions, The Dark (sneaking), The Panther (duel), The Climb (over fire), The Sleeper (stone giant), Champions of the North (three against three), The Flooded Arena (ships), The Battle of the War, The Last Two. Plus Endless Sands. **Eighteen story scenes, two endings.**
 
 ## Change it
-- `src/story.js` holds every line, pose and camera. `src/events.js` holds the eight games.
+- `src/story.js` holds every line, pose and camera. `src/events.js` and `src/more.js` hold the games, `src/games.js` their order.
 - `npm install`, then `node build.mjs` writes `game.js`, `index.html` and `style.css` here.
 - Tests: `node tests/logic-test.mjs`, `node tests/browser-test.mjs`, `node tests/story-test.mjs 0 19` (a robot plays the story).
 
