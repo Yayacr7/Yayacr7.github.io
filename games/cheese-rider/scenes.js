@@ -10,7 +10,7 @@ class Player { // one actor on the stage
 export class Scenes {
   constructor(world) { Object.assign(this, world); this.group = new T.Group(); this.scene.add(this.group); this.actors = {}; this.on = false; }
   open(id, story, voices) {
-    this.id = id; this.s = story.scenes[id]; this.v = voices; this.story = story; this.on = true; this.origin = this.s.at; this.i = -1; this.shake = 0; this.who = {}; this.line = null; this.later = []; this.talker = null; this.group.visible = true;
+    this.id = id; this.s = story.scenes[id]; this.v = voices; this.story = story; this.on = true; this.origin = this.s.at; this.i = -1; this.shake = 0; this.who = {}; this.line = null; this.later = []; this.talker = null; this.group.visible = true; for (const n in this.actors) this.actors[n].group.visible = false; if (this.slice) this.slice.visible = false;
     this.s.beats.forEach((b, i) => { if (b.say) ready(this.key(i)); });
     for (const n in this.s.actors) {
       const p = this.s.actors[n]; let o, a = null;

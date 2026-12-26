@@ -6,14 +6,15 @@ const toward = (v, g, s) => v < g ? min(g, v + s) : max(g, v - s), ease = (v, g,
 // Trains and traffic run straight (side = how far they stray left and right), rooftops bend and climb. fall = how far below a pad counts as falling off.
 export const PLACES = { subway: { side: 55, rise: 18, fall: 70 }, street: { side: 120, rise: 25, fall: 225 }, bridge: { side: 120, rise: 25, fall: 225 }, roof: { side: 0, rise: 0, fall: 450 } };
 export let PADS = [], END = 0, PLACE = PLACES.roof;
-let seed = 7, last, boxes = [];
-export function begin(place = 'roof', s = 7, count = 0) { // count 0 = endless
+let seed = 7, last, boxes = [], tough = 0;
+export function begin(place = 'roof', s = 7, count = 0, start = 0) { // count 0 = endless; start = how many pads in it already feels
+  tough = start;
   PLACE = PLACES[place]; seed = s; END = count ? count - 1 : 1e9; PADS = []; boxes = []; last = { x: 0, y: 0, top: 0, yaw: 0, len: 900, wide: place === 'subway' ? 420 : 560, small: false }; respawn(0);
 }
 const rnd = (a, b) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return a + (b - a) * (seed >>> 8) / 16777216; };
 function nextPad() {
   const i = PADS.length; if (!i) return last;
-  const hard = sat(i / 45), small = i % 8 >= 5, extra = rnd(-30, 60), pick = rnd(0, 1), up = rnd(-1, 1), turn = rnd(-1, 1), quick = small || last.small; // three little pads in every eight, for quick hops
+  const hard = sat((i + tough) / 45), small = i % 8 >= 5, extra = rnd(-30, 60), pick = rnd(0, 1), up = rnd(-1, 1), turn = rnd(-1, 1), quick = small || last.small; // three little pads in every eight, for quick hops
   const len = small ? mix(330, 280, hard) : mix(620, 460, hard) + extra, wide = small ? 340 : mix(480, 340, hard), gap = quick ? mix(150, 185, hard) : mix(150, mix(230, 400, hard), pick);
   if (PLACE.side) return { x: last.x + last.len / 2 + gap + len / 2, y: small ? last.y : clamp(last.y * .4 + turn * PLACE.side, -PLACE.side, PLACE.side), top: i < 4 || quick ? last.top : clamp(last.top + up * PLACE.rise, -PLACE.rise, PLACE.rise), yaw: 0, len, wide: wide, small };
   const rise = i < 4 || quick ? 0 : clamp(up * mix(35, 110, hard) - last.top * .15, -110, 110), yaw = small ? last.yaw : clamp(last.yaw * .8 + turn * mix(3, 15, hard) * PI / 180, -.7, .7);
