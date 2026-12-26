@@ -158,3 +158,4 @@
 - Dec 25, 2026: attached Bram's Higgsfield recording for Cheese Rider. Put his 5 recorded lines in the game (cuts checked against the pauses and the words). His other lines and the other five characters are still stand-ins until their recordings are attached.
 - Dec 25, 2026: attached more Cheese Rider recordings. Now in the game: Duchess and Sal (their recorded lines; everything newer is still a stand-in).
 - Dec 25, 2026: attached more Cheese Rider recordings. Now in the game: Pip (their recorded lines; everything newer is still a stand-in).
+- Dec 25, 2026: attached more Cheese Rider recordings. Now in the game: Nonna (their recorded lines; everything newer is still a stand-in).
