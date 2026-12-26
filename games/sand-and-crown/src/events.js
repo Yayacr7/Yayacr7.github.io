@@ -5,6 +5,7 @@ import { W, keepIn, inside, rim, GATES, dust, sparks, splash, ember, puff, cheer
 import { Fighter, Brawl, Control, ring, MOVES } from './combat.js';
 import { sfx, music } from './audio.js';
 import { I, look } from './input.js';
+import { ORDER4 } from './styles.js';
 const LO = ['murmillo', 'secutor', 'thraex', 'retiarius', 'hoplo', 'amazon', 'wolf', 'nomad', 'seer', 'brute'], ARMS = { murmillo: ['gladius', 'scutum'], secutor: ['gladius', 'scutum'], thraex: ['gladius', 'parma'], retiarius: ['trident'], hoplo: ['spear', 'aspis'], amazon: ['gladius', 'aspis'], archer: ['gladius'], guard: ['spear', 'scutum'], wolf: ['axe'], nomad: ['spear'], seer: ['orbstaff'], brute: ['frostaxe'] };
 export const RED = 0xff5a3c, BLUE = 0x4aa8ff; const tv = V3(), tw = V3(); export const flatD = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const rival = (k, o = {}) => new Fighter(k, { weapon: ARMS[k][0], shield: ARMS[k][1], ...o });
@@ -20,10 +21,10 @@ export class Game { // shared helpers
   }
   put(name, x, z, yaw = 0, y = 0, s = 1) { const o = prop(name); o.position.set(x, y, z); o.rotation.y = yaw; o.scale.setScalar(s); E.scene.add(o); this.things.push(o); return o; }
   cassia(o = {}) { const f = new Fighter('cassia', { player: true, team: 1, weapon: 'gladius', shield: 'parma', hp: 100, name: 'Cassia', speed: 4.9, ...o }); f.pow = 1.15 + this.easy * .15; return f; }
-  brawl(o) { const B = this.B = new Brawl({ dif: .72 + .28 * this.dif, ...o }); B.say = s => this.h.toast(s); B.bubble = (f, s) => this.h.bubble?.(f, s); B.onHurt = () => { E.hurt = 1; setTimeout(() => E.hurt = 0, 160); }; return B; }
+  brawl(o) { const B = this.B = new Brawl({ dif: .72 + .28 * this.dif, ...o }); B.say = s => this.h.toast(s); B.bubble = (f, s) => this.h.bubble?.(f, s); B.onCombo = n => this.h.combo?.(n); B.onBig = s => this.h.lines?.(s); B.onStyle = s => { this.h.styled?.(s); this.h.set({ sty: s }); }; B.onHurt = () => { E.hurt = 1; setTimeout(() => E.hurt = 0, 160); }; return B; }
   friend(f) { const old = f.hurt.bind(f); f.hurt = (a, d, o) => { if (f.hp - d < 8) { f.hp = 34; f.set('down', 'fall'); return 'no'; } return old(a, d, o); }; ring(f, BLUE); return f; }
   heal(dt, k = 2.2) { const f = this.me; if (f?.alive && f.hp < f.max) { f.calmT = f.lastHp === f.hp ? (f.calmT || 0) + dt : 0; if (f.calmT > 4) f.hp = Math.min(f.max, f.hp + dt * k * (1 + this.easy * .6)); f.lastHp = f.hp; } }
-  bars() { const f = this.me; this.h.set({ hp: f.hp / f.max, st: f.stam / 100, fav: f.favour / 100 }); }
+  bars() { const f = this.me; this.h.set({ hp: f.hp / f.max, st: f.stam / 100, fav: f.favour / 100, sty: f.sty }); }
   hold(dt, max) { if (this.over) { this.over += dt; if (this.over > max) { const o = this.over; this.over = 0; this.fin?.(); } return true; } }
   win(fin) { if (this.over) return; this.over = .001; this.won = true; cheer(1); wave(); sfx('cheer'); sfx('horn'); this.fin = () => this.g.win(clamp(Math.round(this.score), 0, 1000)); fin?.(); }
   lose(why) { if (this.over) return; this.over = .001; sfx('gasp'); this.fin = () => this.g.lose(why); }
@@ -37,7 +38,7 @@ class Hundred extends Game {
     this.left = this.endless ? 0 : 100; this.goal = 40; this.n = this.endless ? 4 : E.quality === 'high' ? 24 : 16; this.kos = 0; B.onFall = (f, by) => this.fell(f, by); if (!this.endless) for (let i = 0; i < this.n; i++) { const a = i / this.n * 6.28 + .3, r = i % 3 ? rand(.28, .5) : rand(.6, .85); this.spawn(Math.cos(a) * 58 * r, Math.sin(a) * 38 * r + 2); }
     this.h.set({ obj: this.endless ? 'Survive as long as you can' : 'Stay standing until only 40 are left' }); this.wv = 0;
   }
-  spawn(x, z) { const lvl = this.endless ? this.wv * .06 : (100 - this.left) / 200, f = this.B.add(rival(pick(LO), { team: this.endless ? 2 : 0, hp: 40 + lvl * 40, skill: (this.endless ? .08 : .22) + lvl * .5 + this.dif * .08, pow: (this.endless ? .5 + lvl * .6 : .62) * this.dif * (1 - this.easy * .18), speed: rand(3.9, 4.6) }), x, z, Math.atan2(-x, -z)); if (!this.endless) f.love = 1.15; return f; }
+  spawn(x, z) { const lvl = this.endless ? this.wv * .06 : (100 - this.left) / 200, f = this.B.add(rival(pick(LO), { team: this.endless ? 2 : 0, hp: 40 + lvl * 40, skill: (this.endless ? .08 : .22) + lvl * .5 + this.dif * .08, pow: (this.endless ? .5 + lvl * .6 : .62) * this.dif * (1 - this.easy * .18), speed: rand(3.9, 4.6) }), x, z, Math.atan2(-x, -z)); if (!this.endless) f.love = 1.15; if (Math.random() < .22) f.setStyle(pick(ORDER4.slice(1)), true); return f; }
   fell(f, by) { if (f.player) { this.lose('Cassia fell in the sand.'); return; } this.left--; if (by?.player) { this.kos++; this.h.toast(pick(['Down!', 'Out of the games', 'The crowd loves it'])); } if (this.endless) { this.score += 25; return; } if (this.left % 10 === 0 && this.left > this.goal) { sfx('bell'); this.h.toast(this.left + ' left'); } if (this.left <= this.goal) { this.score = 380 + this.kos * 26 + this.me.hp * 2.2; this.win(); return; } if (this.B.list.filter(q => q.alive && !q.team).length < Math.min(this.n, this.left - 3)) { const g = pick(GATES), q = this.spawn(g.x * .985, rand(-2, 2)); q.goal = { x: g.x * .4, z: rand(-14, 14), r: 6 }; q.gt = 3; } }
   step(dt) { this.t += dt; const B = this.B; if (this.endless) { if (!B.list.some(q => q.alive && q.team === 2)) { this.gap = (this.gap || 0) + dt; if (this.gap > 1.6) { this.gap = 0; this.wv++; this.me.hp = Math.min(this.me.max, this.me.hp + 35); this.h.toast('Wave ' + this.wv); sfx('horn'); for (let i = 0; i < Math.min(9, 1 + Math.ceil(this.wv * .75)); i++) { const g = GATES[i % 2]; const q = this.spawn(g.x * .97, (i - 3) * 1.4); q.goal = { x: 0, z: 0, r: 12 }; q.gt = 6; } } } this.score = Math.min(1000, this.wv * 90 - 60 + this.kos * 6); if (this.wv >= 11) this.win(); } for (const q of B.list) if (q.gt && (q.gt -= dt) <= 0) { q.goal = null; q.gt = 0; } this.c.step(dt, B); B.step(dt); this.heal(dt); this.bars(); this.h.set(this.endless ? { count: this.wv, countL: 'wave', sub: this.kos + ' beaten' } : { count: Math.max(this.goal, this.left), countL: 'left standing', prog: (100 - this.left) / 60, sub: this.kos + ' by you' }); }
   cam(dt) { this.c.cam(dt); }
@@ -256,7 +257,7 @@ class Last extends Game {
   end() { super.end(); W.petals = false; }
 }
 export const GAMES = [
-  { id: 'hundred', n: 'The First Hundred', C: Hundred, line: 'A hundred fighters. One oval of sand. Stay standing until only forty are left.', keys: [['attack', 'Strike (tap again for a combo)'], ['heavy', 'Heavy strike'], ['block', 'Block. Block just in time to throw them off'], ['dodge', 'Roll'], ['lock', 'Lock on'], ['call', 'When the crowd bar is full: heal and hit harder']] },
+  { id: 'hundred', n: 'The First Hundred', C: Hundred, line: 'A hundred fighters. One oval of sand. Stay standing until only forty are left.', keys: [['attack', 'Strike (tap again for a combo)'], ['heavy', 'Heavy strike'], ['block', 'Block. Block just in time to throw them off'], ['dodge', 'Roll'], ['style', 'Sword, fists, stone or wind'], ['call', 'When the crowd bar is full: heal and hit harder']] },
   { id: 'arrows', n: 'Rain of Arrows', C: Arrows, line: 'Towers of archers. Shoot first, or move.', keys: [['attack', 'Hold to draw, let go to shoot'], ['move', 'Step left and right to dodge arrows'], ['look', 'Aim']] },
   { id: 'wheels', n: 'Thunder Wheels', C: Wheels, line: 'Six chariots, seven laps. Only the first three walk out.', keys: [['move', 'Steer. Pull back to slow down'], ['dodge', 'Whip: a burst of speed'], ['heavy', 'Shove the carts beside you'], ['crown', 'Golden crowns give the horses new strength']] },
   { id: 'floor', n: 'The Falling Floor', C: Floor, line: 'Seventy stones on tall pillars. They fall one by one.', keys: [['move', 'Run. Do not stand still for long'], ['dodge', 'Jump the gaps'], ['attack', 'Shove']] },
@@ -264,5 +265,5 @@ export const GAMES = [
   { id: 'flood', n: 'The Flooded Arena', C: Flood, line: 'They filled the Colosseum with water. Now there are warships in it.', keys: [['move', 'Row and steer'], ['attack', 'Shoot fire at the gold ring'], ['dodge', 'Ramming speed'], ['look', 'Aim']] },
   { id: 'war', n: 'The Battle of the War', C: War, line: 'Two armies, three banners. Hold them.', keys: [['attack', 'Strike'], ['block', 'Block'], ['dodge', 'Roll'], ['use', 'Tell your friends: follow me, or hold here'], ['call', 'Crowd power']] },
   { id: 'last', n: 'The Last Two', C: Last, line: 'A hundred came in. Now it is you and the Golden Mask.', keys: [['block', 'Block just in time to break his guard'], ['dodge', 'Roll away from red swings'], ['attack', 'Strike when he is open'], ['heavy', 'Heavy strike'], ['call', 'Crowd power']] },
-  { id: 'endless', n: 'Endless Sands', C: Endless, extra: true, line: 'Wave after wave, alone. How far can you get?', keys: [['attack', 'Strike'], ['heavy', 'Heavy strike'], ['block', 'Block'], ['dodge', 'Roll'], ['call', 'Crowd power']] },
+  { id: 'endless', n: 'Endless Sands', C: Endless, extra: true, line: 'Wave after wave, alone. How far can you get?', keys: [['attack', 'Strike'], ['heavy', 'Heavy strike'], ['block', 'Block'], ['dodge', 'Roll'], ['style', 'Sword, fists, stone or wind'], ['call', 'Crowd power']] },
 ];

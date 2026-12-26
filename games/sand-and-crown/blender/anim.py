@@ -15,7 +15,7 @@ def axis(u, a): u = nz(u); K = np.array([[0, -u[2], u[1]], [u[2], 0, -u[0]], [-u
 def fr(d, n): d = nz(d); n = nz(n - d * (n @ d)); return np.stack([d, n, np.cross(d, n)], 1)
 DEF = dict(hip=(0, 0, 0), hr=(0, 0, 0), sp=(0, 0, 0), hd=(0, 0, 0),
   R=(.30, .08, .82), Rd=(.1, .25, -1), Ru=(-.1, 1, .25), Rp=(.5, -1, -.3), L=(-.30, .08, .82), Ld=(-.1, .25, -1), Lu=(.1, 1, .25), Lp=(-.5, -1, -.3),
-  fR=(.11, 0, 0), fL=(-.11, 0, 0), yR=12, yL=-12, pR=0, pL=0, kR=(.15, 1, 0), kL=(-.15, 1, 0), gR=.35, gL=.35, cp=0)
+  fR=(.11, 0, 0), fL=(-.11, 0, 0), yR=12, yL=-12, pR=0, pL=0, kR=(.15, 1, 0), kL=(-.15, 1, 0), gR=.35, gL=.35, cp=0, rel=0)
 class Rig:
     def __init__(s, J):
         s.J = {k: np.array(v, float) for k, v in J.items()}; J = s.J; s.ank = J['footL'][2]; s.hand0 = {}
@@ -32,8 +32,8 @@ class Rig:
         fk('neck', 'chest', G['chest'] @ eul(np.array(q['hd']) * .4)); fk('head', 'neck', G['chest'] @ eul(q['hd']))
         for e in 'LR': fk('eye' + e, 'head', G['head'])
         for S in 'LR':
-            tgt = W(q[S]); d, u = W(q[S+'d']), W(q[S+'u']); HR = fr(d, u) @ s.hand0[S].T; wrist = tgt - HR @ (J['grip'+S] - J['hand'+S])
-            c = 'clav'+S; Pw[c] = Pw['chest'] + G['chest'] @ (J[c] - J['chest']); sh = Pw[c] + G['chest'] @ (J['uarm'+S] - J[c]); want = nz(wrist - sh); rest = nz(G['chest'] @ (J['uarm'+S] - J[c])); up = max(0, want[2]) * .42 + .0; fw = np.clip(-(np.linalg.inv(G['chest']) @ want)[1], -.4, 1) * .28; sg = 1 if S == 'L' else -1
+            tgt = W(q[S]); d, u = W(q[S+'d']), W(q[S+'u']); HR = fr(d, u) @ s.hand0[S].T; 
+            c = 'clav'+S; Pw[c] = Pw['chest'] + G['chest'] @ (J[c] - J['chest']); sh = Pw[c] + G['chest'] @ (J['uarm'+S] - J[c]); wrist = tgt + q['rel'] * sh - (1 - q['rel']) * (HR @ (J['grip'+S] - J['hand'+S])); want = nz(wrist - sh); rest = nz(G['chest'] @ (J['uarm'+S] - J[c])); up = max(0, want[2]) * .42 + .0; fw = np.clip(-(np.linalg.inv(G['chest']) @ want)[1], -.4, 1) * .28; sg = 1 if S == 'L' else -1
             G[c] = G['chest'] @ ry(-sg * up) @ rz(-sg * fw); fk('uarm'+S, c, None); R1, R2, B, E = s.ik(J['uarm'+S], J['farm'+S], J['hand'+S], Pw['uarm'+S], wrist, W(q[S+'p'])); G['uarm'+S] = R1; Pw['farm'+S] = B; Pw['hand'+S] = E
             ax = nz(E - B); rel = HR @ R2.T; tw = 2 * math.atan2(np.array([rel[2, 1] - rel[1, 2], rel[0, 2] - rel[2, 0], rel[1, 0] - rel[0, 1]]) @ ax * .5, 1 + (np.trace(rel) - 1) / 2 + 1e-6); G['farm'+S] = axis(ax, np.clip(tw, -2.4, 2.4) * .5) @ R2; G['hand'+S] = HR
             cu = q['g'+S]; rowx = J['row'+S]; pal = J['palm'+S]; d0 = J['fingA'+S] - J['hand'+S]; sgn = 1 if np.cross(rowx, d0) @ pal > 0 else -1
@@ -151,6 +151,47 @@ def lever(t): q = dict(LV); s = .5 - .5 * math.cos(2*math.pi*t/.8); q['R'] = (.0
 clip('lever', .8, lever, True)
 GIVE = P(S_, R=(.08, .56, 1.12), Rd=(0, 1, 0), Ru=(-1, 0, .1), L=(-.27, .07, .80), sp=(8, 6, 0), gR=.2, fL=(-.12, .16, 0)); clip('reach', 2.4, keyed([(0, S_), (.6, GIVE), (1.8, GIVE), (2.4, S_)]))
 HG = P(S_, R=(.02, .42, 1.30), Rd=(-.7, .7, .1), Ru=(0, 0, 1), Rp=(1, 0, -.2), L=(-.02, .42, 1.18), Ld=(.7, .7, .1), Lu=(0, 0, 1), Lp=(-1, 0, -.2), sp=(10, 0, 0), hd=(8, 26, 14), gR=.2, gL=.2, fL=(-.10, .10, 0)); clip('hug', 3, brea(HG, .007, .6), True)
+# ------------------------------------------------------------------ three bare-handed styles, acted out on video (see capture.py)
+import json, os
+CAP = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'moves.json'))); ARM, LEG = .52, .84
+turn = lambda v, a: np.array([v[0]*math.cos(a) - v[1]*math.sin(a), v[0]*math.sin(a) + v[1]*math.cos(a), v[2]])
+FEET = dict(storm=dict(hip=(0, .02, -.10), fL=(-.13, .24, 0), fR=(.17, -.24, 0), yL=-4, yR=42, pR=8), stone=dict(hip=(0, 0, -.20), fL=(-.27, .16, 0), fR=(.29, -.20, 0), yL=-22, yR=40), wind=dict(hip=(0, 0, -.15), fL=(-.15, .30, 0), fR=(.19, -.26, 0), yL=-6, yR=48))
+def acted(n, view=0, hits=(), dur=None, step=0, open_=0, drop=0, lift=0):  # view: turn the whole move so it goes forward. hits: (second, hand, right, forward, up)
+    c = {k: np.array(v) for k, v in CAP[n].items()}; N = len(c['yaw']); D0 = (N - 1) / 24; D = dur or D0; st = n[:-1] if n != 'roar' else 'storm'; B = dict(FEET[st]); a = math.radians(view); sty = st
+    def at(k, t): return np.array([np.interp(t * 24, np.arange(N), c[k][:, j]) for j in range(c[k].shape[1])]) if c[k].ndim > 1 else np.interp(t * 24, np.arange(N), c[k])
+    def f(t_):
+        t = t_ / D * D0; q = P(None, **B); q['rel'] = 1; y = np.clip(at('yaw', t) + view, -80, 80); hy = y * .5; go = sum(math.exp(-((t - h[0]) / .10) ** 2) for h in hits); go = min(1, go); fw = max((1 / (1 + math.exp(-(t - h[0] + .10) / .035)) for h in hits), default=0) * (1 - max(0, (t_ - D * .72) / (D * .28)))
+        q['hr'] = (6 + 6 * go, hy, 0); q['sp'] = (6 + 9 * go, y - hy, np.clip(at('tilt', t), -22, 22) * .7); q['hd'] = (-9 - 8 * go, np.clip(-y * .92, -74, 74), 0); h0 = np.array(B['hip']); q['hip'] = tuple(h0 + [0, .16 * fw + step * .5 * fw, -.03 * go - drop * go])
+        if step: k = np.clip(fw * 1.0, 0, 1); q['fL'] = (B['fL'][0], B['fL'][1] + step * k, .13 * math.sin(math.pi * k)); q['pR'] = 28 * k + B.get('pR', 0) * (1 - k)
+        for S in 'LR':
+            v = turn(at(S, t), a); e = turn(at(S + 'e', t), a); hd = turn(at(S + 'h', t), a)
+            for h in hits:
+                if S in h[1]: k = math.exp(-((t - h[0]) / .075) ** 2) * .9; v = v * (1 - k) + np.array([h[2] * (1 if S == 'R' or len(h[1]) < 2 else -1), h[3], h[4]]) * k
+            if lift and S in hits[0][1]: k = math.exp(-((t - hits[0][0] + .17) / .085) ** 2) * lift; v = v * (1 - k) + np.array([.16 * (1 if S == 'R' else -1), -.10, .92]) * k; e = e * (1 - k) + np.array([.42 * (1 if S == 'R' else -1), .05, .42]) * k  # a bigger wind-up, so everyone can see it coming
+            pole = e - v * (e @ v) / max(v @ v, 1e-3); sg = 1 if S == 'R' else -1; pole = nz(pole + np.array([.10 * sg, -.10, -.12])); q[S] = tuple(v * ARM); q[S + 'p'] = tuple(pole); d = nz(v - e)
+            if open_: d = nz(d * .35 + hd * .75 + np.array([0, 0, .25])); q[S + 'u'] = (-sg * .9, .25, .35); q['g' + S] = .06
+            else: q[S + 'u'] = (-sg * .55, .1, .85) if abs(d[2]) < .8 else (-sg * .8, .7, .1); q['g' + S] = 1
+            q[S + 'd'] = tuple(d)
+        if 'foot' in c:  # the kick
+            k = np.clip((t - .20) / .16, 0, 1) * np.clip((.98 - t) / .22, 0, 1); k = k*k*(3 - 2*k); ft = turn(at('foot', t), a); kn = turn(at('knee', t), a); g = math.exp(-((t - hits[0][0]) / .11) ** 2); hz = .92 + q['hip'][2]; T = np.array([ft[0] * .4 + .08, max(.1, ft[1]) * LEG, hz + ft[2] * LEG]); T = T * (1 - g) + np.array([.04, .84, 1.12]) * g; r = np.array(B['fR']); q['fR'] = tuple(r * (1 - k) + np.array([T[0], T[1], max(.05, T[2])]) * k); q['pR'] = -52 * k; q['kR'] = tuple(np.array([.5, .8, 0]) * (1 - k) + np.array([.5, .5, .7]) * k); q['hr'] = (6 - 26 * k, hy + 12 * k, 0); q['sp'] = (6 - 6 * k, y - hy, 0); q['hip'] = (0, .05 * k, B['hip'][2] + .08 * k); q['yL'] = -4 - 40 * k; q['hd'] = (6 * k, np.clip(-y - 10 * k, -74, 74), 0)
+        q['cp'] = 6 + 26 * go; return q
+    return D, f
+def still(n, open_=0, a=.012, T=1.6, view=0, bounce=0):
+    D, f = acted(n, open_=open_, view=view); b = f(D * .5); g = brea(b, 0, 1.5, T); return lambda t: (lambda q: (q.update(hip=tuple(np.array(b['hip']) + [.012 * math.sin(2*math.pi*t/T), 0, a * math.sin(4*math.pi*t/T if bounce else 2*math.pi*t/T)]), R=tuple(np.array(b['R']) + [.01 * math.sin(2*math.pi*t/T), .012 * math.cos(2*math.pi*t/T), .012 * math.sin(2*math.pi*t/T + 1)]), L=tuple(np.array(b['L']) + [.01 * math.cos(2*math.pi*t/T), .012 * math.sin(2*math.pi*t/T), .012 * math.cos(2*math.pi*t/T + 1)])), q)[1])(g(t))
+def add(n, *x, **k): D, f = acted(n, *x, **k); clip(n, D, f)
+clip('storm0', 1.2, still('storm0', a=.018, T=1.2, bounce=1), True); clip('stone0', 2.4, still('stone0', a=.010, T=2.4), True); clip('wind0', 2.4, still('wind0', 1, .014, 2.4), True)
+# seconds are counted from the start of each piece of video
+add('storm1', hits=[(.50, 'L', .10, .96, .02)], dur=.62, step=.10); add('storm2', hits=[(.30, 'R', -.12, .80, .34)], dur=.46, step=.10); add('storm3', hits=[(.29, 'L', .10, .90, -.10), (.72, 'R', -.10, .92, -.12)], dur=.86, step=.18); add('storm4', 90, [(.50, '', 0, 0, 0)], dur=.92); add('roar', hits=[])
+add('stone1', hits=[(.36, 'R', -.22, .90, .04)], dur=.86, step=.20, lift=.6); add('stone2', hits=[(.44, 'R', -.10, .84, -.34)], dur=.88, step=.20, drop=.05, lift=.95); add('stone3', hits=[(.47, 'R', -.12, .92, .08)], dur=.90, step=.24, lift=.55); add('stone4', hits=[(.40, 'RL', .06, .70, -.62)], dur=1.05, step=.30, drop=.20, lift=1)
+add('wind1', -34, [(.24, 'LR', .16, .90, .10)], dur=.62, step=.10, open_=1); add('wind2', -52, [(.27, 'LR', .18, .92, .06)], dur=.62, step=.12, open_=1); add('wind3', 58, [(.29, 'LR', .14, .96, .0)], dur=.70, step=.22, open_=1); add('wind4', 50, [(.62, 'LR', .12, .97, .12)], dur=1.15, step=.30, open_=1)
+def spin(t):  # the turning kick: wind up, all the way round, heel through at head height
+    k = np.clip((t - .16) / .50, 0, 1); e = k*k*(3 - 2*k); b = still('storm0')(0); q = dict(b); q['hr'] = (4 - 16 * math.sin(math.pi * e), b['hr'][1] - 24 * math.sin(math.pi * min(1, t / .30)) + 360 * e, 0); l = np.clip((t - .30) / .18, 0, 1) * np.clip((.78 - t) / .16, 0, 1); l = l*l*(3 - 2*l); q['hip'] = (0, .06 * e * (1 - np.clip((t - .75) / .2, 0, 1)), b['hip'][2] + .10 * l); a = math.radians(360 * e); base = turn(np.array(b['fL']), a); q['fL'] = (base[0] * .4, base[1] * .4, .05 * math.sin(math.pi * e)); q['yL'] = b['yL'] - 360 * e if e < 1 else b['yL']; sw = math.radians(-150 + 330 * np.clip((t - .30) / .42, 0, 1)); K = np.array([-math.sin(sw) * .55, math.cos(sw) * .92, 1.22]); r = turn(np.array(b['fR']), a); q['fR'] = tuple(r * (1 - l) + K * l); q['pR'] = -20 * l; q['yR'] = b['yR'] - 360 * e if e < 1 else b['yR']; kv = turn(np.array([.5, .7, .3]), a); q['kR'] = tuple(kv); q['kL'] = tuple(turn(np.array([-.2, 1, 0]), a)); m = math.sin(math.pi * e)
+    for S, sg in (('L', -1), ('R', 1)):
+        v = np.array(b[S]) * (1 - .4 * m) + np.array([sg * .34, .02, -.05]) * m
+        for c in (S,): q[c] = tuple(turn(v, a))
+        for c in (S + 'd', S + 'u', S + 'p'): q[c] = tuple(turn(np.array(b[c]), a))
+    q['sp'] = (4 + 8 * m, 14 * m, 10 * m); q['hd'] = (-6, 40 * m, 0); q['cp'] = 40 * m; return q
+clip('storm5', .95, spin)
 # ------------------------------------------------------------------ bake
 def bake(J, fps=30):
     rig = Rig(J); out = {}

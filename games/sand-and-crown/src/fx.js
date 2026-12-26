@@ -1,0 +1,21 @@
+// Motion graphics drawn in the world: impact stars, gusts of wind, cracks in the ground and the circle under your feet.
+import { E, THREE, V3, rand } from './engine.js';
+import { puff } from './world.js';
+const plane = new THREE.PlaneGeometry(2, 2), floor = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), pool = [], v = V3();
+const FS = `varying vec2 u; varying float y; uniform vec3 c; uniform float t, s; uniform int k; float h(float n){ return fract(sin(n * 91.7 + s) * 4375.5); }
+void main(){ float r = length(u), a = atan(u.y, u.x), i = 0., e = 1. - t; if(r > 1.) discard;
+ if(k == 0){ float n = floor((a + 3.1416) / 6.2832 * 17.), f = fract((a + 3.1416) / 6.2832 * 17.), L = .35 + .65 * h(n); float w = 1. - smoothstep(0., .5 * (1. - r / L), abs(f - .5)); float q = t * 1.25 * L; i = step(r, L) * w * smoothstep(q - .1, q + .25, r) * e * 2.2; i += exp(-pow((r - .15 - .75 * sqrt(t)) * 16., 2.)) * e * .9; i += exp(-r * r * 30.) * e * e * 3.; }
+ else if(k == 1){ float w = a * 3. + r * 9. - t * 26. + s; i = exp(-pow((r - .78) * 9., 2.)) * (.55 + .45 * sin(w)) + exp(-pow((r - .5) * 11., 2.)) * (.4 + .4 * sin(w * 1.4 + 2.)) + .10 * (1. - r); i *= min(1., e * 3.) * .62 * smoothstep(0., .7, y); }
+ else if(k == 2){ float n = floor((a + 3.1416) / 6.2832 * 11.), j = (h(n + floor(r * 9.)) - .5) * .5, f = fract((a + 3.1416) / 6.2832 * 11.) - .5 + j; i = (1. - smoothstep(.0, .05 + .05 * (1. - r), abs(f))) * step(r, min(1., t * 5.) * (.55 + .45 * h(n))) * e * 1.6; i += exp(-pow((r - min(1., t * 2.4)) * 13., 2.)) * max(0., 1. - t * 2.4) * 2.2; }
+ else { float q = min(1., t * 4.), z = e * e; i = (exp(-pow((r - .92 * q) * 34., 2.)) + exp(-pow((r - .74 * q) * 44., 2.)) * step(.3, fract((a + t * 2.) * 3.8)) + exp(-pow((r - .5 * q) * 30., 2.)) * step(.5, fract((a - t * 3.) * 2.55))) * z * 1.6; }
+ gl_FragColor = vec4(c * i, 1.); }`;
+function get(kind, geo, life, col) {
+  let o = pool.find(q => !q.on && q.g === geo); if (!o) { if (pool.length > 26) return null; o = { g: geo, m: new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color() }, t: { value: 0 }, s: { value: 0 }, k: { value: 0 } }, vertexShader: 'varying vec2 u; varying float y; void main(){ u = uv * 2. - 1.; y = (modelMatrix * vec4(position, 1.)).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: FS })) }; o.m.frustumCulled = false; E.scene.add(o.m); pool.push(o); }
+  const U = o.m.material.uniforms; U.k.value = kind; U.c.value.set(col).multiplyScalar(1.7); U.s.value = rand(50); U.t.value = 0; Object.assign(o, { on: true, t: 0, life, kind, vx: 0, vz: 0, grow: 0 }); o.m.visible = true; o.m.rotation.set(0, 0, 0); return o;
+}
+export function burst(p, col = 0xffd98a, size = .8) { const o = get(0, plane, .3, col); if (o) { o.m.position.copy(p); o.s = size; o.m.scale.setScalar(size); o.face = 1; } }
+export function gust(p, yaw, col, speed, life, size = 1.1) { const o = get(1, plane, life, col); if (o) { o.m.position.copy(p); o.m.rotation.y = yaw; o.face = 0; o.vx = Math.sin(yaw) * speed; o.vz = Math.cos(yaw) * speed; o.s = size; o.grow = .7; o.m.scale.setScalar(size); } }
+export function crack(p, col, size = 4) { const o = get(2, floor, 1.1, col); if (o) { o.m.position.set(p.x, p.y + .05, p.z); o.face = 0; o.s = size; o.m.scale.setScalar(size); } }
+export function circle(p, col, size = 1.7) { const o = get(3, floor, .95, col); if (o) { o.m.position.set(p.x, p.y + .06, p.z); o.face = 0; o.s = size; o.m.scale.setScalar(size); } for (let i = 0; i < 22; i++) { const a = i / 22 * 6.28; puff(v.set(p.x + Math.cos(a) * size * .8, p.y + .1, p.z + Math.sin(a) * size * .8), { vy: rand(1.5, 4), life: rand(.3, .7), size: rand(.05, .11), grow: 0, glow: 1, bright: 4, a: 1, col, drag: 1 }); } }
+export function stepFx(dt) { for (const o of pool) { if (!o.on) continue; o.t += dt; const t = o.t / o.life; if (t >= 1) { o.on = false; o.m.visible = false; continue; } o.m.material.uniforms.t.value = t; o.m.position.x += o.vx * dt; o.m.position.z += o.vz * dt; if (o.grow) o.m.scale.setScalar(o.s * (1 + o.grow * t)); if (o.face) o.m.quaternion.copy(E.cam.quaternion); } }
+export function clearFx() { for (const o of pool) { o.on = false; o.m.visible = false; } }
