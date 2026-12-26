@@ -3,9 +3,10 @@ import { pad, END } from './ride.js';
 const hash = (a, b = 0) => { let h = Math.imul(a + 911, 374761393) ^ Math.imul(b + 77, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const deg = 180 / Math.PI, HIGH = { BlockPizza: 1830, BlockDeli: 1530, BlockStone: 2430, BlockWalkup: 2130 }, BLOCKS = Object.keys(HIGH);
 const BIG = { subway: ['PadTrain'], street: ['PadTaxi', 'PadBus', 'PadTruck', 'PadTaxi'], roof: ['PadRoofR', 'PadRoofB', 'PadRoofS'] }, SMALL = { subway: ['PadCrates', 'PadDumpster', 'PadCrates'], street: ['PadDumpster', 'PadCrates', 'PadDumpster'], roof: ['PadBulkhead'] };
-export const STEP = { subway: 1200, street: 960 };
+export const STEP = { subway: 1200, street: 960, bridge: 4800 };
 /** What pad i looks like. */
 export function skin(theme, i) {
+  if (theme === 'bridge') theme = 'street'; // stopped traffic, up on the bridge
   const p = pad(i), set = (p.small ? SMALL : BIG)[theme === 'home' ? 'roof' : theme], name = set[p.small ? (i % 8 + 1) % set.length : i % set.length], roof = theme === 'roof' || theme === 'home';
   return [name, p.x, p.y, p.top, p.yaw * deg, p.len / (p.small ? 300 : 560), p.wide / (p.small ? 340 : 420), roof ? 1 : (300 + p.top) / 300];
 }
@@ -19,6 +20,7 @@ export function cell(theme, i, bare = false) {
     if (h(5) < .5) { add('TrashBag', x + 100, 695, -120, h(6) * 360); add('TrashBag', x + 165, 710, -120, h(7) * 360, .8); } if (h(8) < .45) { add('Crate', x + 80, -670, -120, h(9) * 40); add('Crate', x + 85, -672, 0, h(10) * 60, .8); } if (h(11) < .5) add('PizzaBox', x + 560, 520, -120, h(12) * 90, .7);
     return o;
   }
+  if (theme === 'bridge') { const x = i * 4800; add('Span', x, 0, -300); for (let k = 0; k < 8; k++) add('Lamp', x - 2100 + k * 600, k % 2 ? 540 : -540, -300, k % 2 ? 180 : 0); return o; }
   if (theme === 'street') {
     const x = i * 960; if (i % 2 === 0) add('Street', x + 480, 0, -300, 0, 1.2, 1, 1);
     const l = Math.floor(h(1) * 4), r = (Math.floor(h(2) * 3) + 1 + l) % 4; add(BLOCKS[l], x, -1180, -284, 0); add(BLOCKS[i === -4 ? 0 : r], x, 1180, -284, 180); if (bare) return o;
@@ -42,12 +44,15 @@ export function cell(theme, i, bare = false) {
 export function fan(theme, i) {
   if (i < 1) return null; const p = pad(i), side = i % 4 < 2 ? 1 : -1, k = Math.floor(i / 2), who = ['bram', 'sal', 'pip', 'nonna'][k % 4]; if (i % 2 || i > END) return null;
   if (theme === 'subway') return [who, p.x + 60, side * (who === 'sal' ? 470 : 430), -120, side > 0 ? -115 : 115];
+  if (theme === 'bridge') return [who, p.x + 40, side * 610, -294, side > 0 ? -120 : 120];
   if (theme === 'street') return [who, p.x + 40, side * 625, -284, side > 0 ? -120 : 120];
   return null;
 }
 /** The far skyline. It travels along with him, so it is always on the horizon. */
 export function skyline(theme) {
-  const o = [], ground = theme === 'street' ? -300 : -1790, N = ['TowerSlab', 'TowerDeco', 'TowerGlass', 'TowerStep', 'TowerGlass', 'TowerDeco', 'TowerSlab'];
-  for (let i = 0; i < 46; i++) { const a = i / 46 * Math.PI * 2 + hash(i, 1) * .1, r = 8200 + hash(i, 2) * 6000, n = N[Math.floor(hash(i, 3) * 7)]; if (Math.abs(a - Math.PI * 2 * .13) < .22) continue; o.push([n, Math.cos(a) * r, Math.sin(a) * r, ground - hash(i, 4) * 900, Math.floor(hash(i, 5) * 4) * 90 + 12, .8 + hash(i, 6) * .5, .8 + hash(i, 6) * .5, .75 + hash(i, 7) * .65]); }
+  const o = [], over = theme === 'bridge', ground = theme === 'street' ? -300 : over ? -2650 : -1790, N = ['TowerSlab', 'TowerDeco', 'TowerGlass', 'TowerStep', 'TowerGlass', 'TowerDeco', 'TowerSlab'];
+  for (let i = 0; i < 46; i++) { const a = i / 46 * Math.PI * 2 + hash(i, 1) * .1, r = 8200 + hash(i, 2) * 6000, n = N[Math.floor(hash(i, 3) * 7)]; if (over ? Math.abs(Math.sin(a)) > .8 : Math.abs(a - Math.PI * 2 * .13) < .22) continue; // water on both sides of the bridge
+    o.push([n, Math.cos(a) * r, Math.sin(a) * r, ground - hash(i, 4) * 900, Math.floor(hash(i, 5) * 4) * 90 + 12, .8 + hash(i, 6) * .5, .8 + hash(i, 6) * .5, .75 + hash(i, 7) * .65]); }
+  if (over) { o.push(['Water', 0, 0, ground + 40, 0, 1, 1, 1]); return o; }
   o.push(['Bridge', 8600, 7600, ground, 128, 1.3, 1.3, 1.3]); return o;
 }

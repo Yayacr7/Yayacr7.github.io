@@ -4,7 +4,7 @@ import { pad, END } from './ride.js';
 const at = (x, y, z) => new T.Vector3(y, z, -x), hash = (a, b) => { let h = Math.imul(a + 911, 374761393) ^ Math.imul(b + 77, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 // ---- loose props: a real rigid body engine, in metres ----
-const KIND = { PizzaBox: [.45, .5], CheeseSlice: [.8, .5], Crate: [.36, 3], TrashBag: [.5, 1.2], TrashCan: [.42, 2] }, SETS = { subway: ['PizzaBox', 'TrashBag', 'Crate', 'CheeseSlice'], street: ['PizzaBox', 'TrashCan', 'Crate', 'TrashBag'], roof: ['PizzaBox', 'Crate', 'CheeseSlice', 'PizzaBox'] };
+const KIND = { PizzaBox: [.45, .5], CheeseSlice: [.8, .5], Crate: [.36, 3], TrashBag: [.5, 1.2], TrashCan: [.42, 2] }, SETS = { subway: ['PizzaBox', 'TrashBag', 'Crate', 'CheeseSlice'], street: ['PizzaBox', 'TrashCan', 'Crate', 'TrashBag'], bridge: ['PizzaBox', 'TrashCan', 'Crate', 'TrashBag'], roof: ['PizzaBox', 'Crate', 'CheeseSlice', 'PizzaBox'] };
 export class Props {
   constructor(scene, geo, mat, sound) { Object.assign(this, { scene, geo, mat, sound }); this.items = []; this.floors = new Map(); import('cannon-es').then(C => { this.C = C; this.start(); }).catch(() => {}); } // no engine, no props: the game goes on
   start() {

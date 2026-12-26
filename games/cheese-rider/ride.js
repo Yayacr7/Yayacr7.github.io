@@ -4,7 +4,7 @@ export const clamp = (v, a, b) => min(b, max(a, v)), sat = v => clamp(v, 0, 1), 
 const toward = (v, g, s) => v < g ? min(g, v + s) : max(g, v - s), ease = (v, g, r, d) => g + (v - g) * exp(-r * d);
 // ---- the course: a line of things to hop on. Same place and seed, same course. ----
 // Trains and traffic run straight (side = how far they stray left and right), rooftops bend and climb. fall = how far below a pad counts as falling off.
-export const PLACES = { subway: { side: 55, rise: 18, fall: 70 }, street: { side: 120, rise: 25, fall: 225 }, roof: { side: 0, rise: 0, fall: 450 } };
+export const PLACES = { subway: { side: 55, rise: 18, fall: 70 }, street: { side: 120, rise: 25, fall: 225 }, bridge: { side: 120, rise: 25, fall: 225 }, roof: { side: 0, rise: 0, fall: 450 } };
 export let PADS = [], END = 0, PLACE = PLACES.roof;
 let seed = 7, last, boxes = [];
 export function begin(place = 'roof', s = 7, count = 0) { // count 0 = endless

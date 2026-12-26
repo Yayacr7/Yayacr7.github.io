@@ -10,11 +10,12 @@ class Player { // one actor on the stage
 export class Scenes {
   constructor(world) { Object.assign(this, world); this.group = new T.Group(); this.scene.add(this.group); this.actors = {}; this.on = false; }
   open(id, story, voices) {
-    this.id = id; this.s = story.scenes[id]; this.v = voices; this.story = story; this.on = true; this.origin = this.s.at; this.i = -1; this.shake = 0; this.who = {}; this.line = null; this.group.visible = true;
+    this.id = id; this.s = story.scenes[id]; this.v = voices; this.story = story; this.on = true; this.origin = this.s.at; this.i = -1; this.shake = 0; this.who = {}; this.line = null; this.later = []; this.talker = null; this.group.visible = true;
     this.s.beats.forEach((b, i) => { if (b.say) ready(this.key(i)); });
     for (const n in this.s.actors) {
       const p = this.s.actors[n]; let o, a = null;
       if (n === 'wheel') { o = this.wheel ||= (() => { const g = new T.Group(), m = this.cheese.clone(); g.add(m); g.spin = m; this.group.add(g); return g; })(); }
+      else if (n === 'slice') { o = this.slice ||= (() => { const m = this.piece('CheeseSlice'); m.scale.setScalar(.55); this.group.add(m); return m; })(); }
       else { a = this.actors[n]; if (!a) { const c = story.cast[n]; a = this.actors[n] = new Actor(this.kit, c.model, { scale: c.scale, tint: c.tint, shadow: true }); this.group.add(a.group); } o = a.group; }
       this.who[n] = new Player(o, a, p);
     }
@@ -32,10 +33,10 @@ export class Scenes {
   }
   act([what, n, a, sec, up]) {
     const w = this.who[n];
-    if (what === 'clip') { w.base = a; w.actor.play(a); } else if (what === 'show') w.o.visible = true; else if (what === 'hide') w.o.visible = false; else if (what === 'sound') sfx(n, .45); else if (what === 'shake') this.shake = n; else if (what === 'ride') w.riding = true;
-    else if (what === 'turn') w.spin = { a: w.yaw, b: near(w.yaw, a), t: 0 }; else if (what === 'at') [w.x, w.y, w.z, w.yaw] = a;
+    if (what === 'clip') { w.base = a; w.actor?.play(a); } else if (what === 'show') w.o.visible = true; else if (what === 'hide') w.o.visible = false; else if (what === 'sound') sfx(n, .45); else if (what === 'shake') this.shake = n; else if (what === 'ride') w.riding = true;
+    else if (what === 'turn') w.spin = { a: w.yaw, b: near(w.yaw, a), t: 0 }; else if (what === 'at') { [w.x, w.y, w.z, w.yaw] = a; w.riding = false; }
     else if (what === 'go') { const d = Math.atan2(a[1] - w.y, a[0] - w.x) / rad, far = Math.hypot(a[1] - w.y, a[0] - w.x); w.move = { a: [w.x, w.y, w.z], b: [a[0], a[1], w.z + (up || 0)], end: a[2], dir: near(w.yaw, d), from: w.yaw, t: 0, sec, far, rise: 0 }; w.spin = null; if (w.actor) w.actor.play(up ? 'Flap' : n === 'duchess' ? 'Prowl' : far / sec > 170 ? 'Run' : 'Walk'); }
-    else if (what === 'hop') { w.move = { a: [w.x, w.y, w.z], b: a.slice(0, 3), end: a[3], dir: near(w.yaw, a[3]), from: w.yaw, t: 0, sec, rise: 60 }; w.actor.play('Air', .1); }
+    else if (what === 'hop') { w.move = { a: [w.x, w.y, w.z], b: a.slice(0, 3), end: a[3], dir: near(w.yaw, a[3]), from: w.yaw, t: 0, sec, far: n === 'wheel' ? Math.hypot(a[1] - w.y, a[0] - w.x) : 0, rise: 60 }; w.actor?.play('Air', .1); }
   }
   arrive(w) { const m = w.move; [w.x, w.y, w.z] = m.b; w.yaw = near(m.dir, m.end ?? m.dir); if (w.roll !== undefined && m.far) w.roll = m.r0 !== undefined ? m.r0 + m.far / R : w.roll; w.move = null; if (w.actor) w.actor.play(w === this.talker ? (this.beat.act || 'Talk') : w.base); }
   update(dt, camera, aspect) {
@@ -46,7 +47,7 @@ export class Scenes {
       if (w.move) { const m = w.move; m.r0 ??= w.roll; m.t += dt; const k = clamp(m.t / m.sec, 0, 1), s = m.rise ? k : ez(k); w.x = m.a[0] + (m.b[0] - m.a[0]) * s; w.y = m.a[1] + (m.b[1] - m.a[1]) * s; w.z = m.a[2] + (m.b[2] - m.a[2]) * s + m.rise * 4 * k * (1 - k); if (n === 'wheel') w.roll = m.r0 + m.far * s / R; else { w.yaw = m.from + (m.dir - m.from) * clamp(m.t * 5, 0, 1); if (n === 'duchess') hop = Math.abs(Math.sin(k * Math.PI * Math.max(1, Math.round(m.far / 130)))) * 26; } if (k >= 1) this.arrive(w); }
       if (w.spin) { const s = w.spin; s.t += dt; const k = clamp(s.t / .3, 0, 1); w.yaw = s.a + (s.b - s.a) * ez(k); if (k >= 1) w.spin = null; }
       if (w.riding) { const c = this.who.wheel; w.x = c.x; w.y = c.y; w.z = c.z + 2 * R; w.yaw = c.move ? c.move.dir : c.yaw; if (c.move) w.actor.play('Run', .1); }
-      w.o.position.copy(at(o[0] + w.x, o[1] + w.y, o[2] + w.z + hop + (n === 'wheel' ? R : 0))); w.o.rotation.y = n === 'wheel' ? -(w.move && w.move.far ? w.move.dir : w.yaw) * rad : Math.PI - w.yaw * rad; if (n === 'wheel') w.o.spin.rotation.x = -w.roll;
+      w.o.position.copy(at(o[0] + w.x, o[1] + w.y, o[2] + w.z + hop + (n === 'wheel' ? R : 0))); w.o.rotation.y = n === 'slice' ? Math.PI / 2 - w.yaw * rad : n === 'wheel' ? -(w.move && w.move.far ? w.move.dir : w.yaw) * rad : Math.PI - w.yaw * rad; if (n === 'wheel') w.o.spin.rotation.x = -w.roll;
       if (w.actor && w.o.visible) w.actor.update(dt, w === this.talker ? wide : 0);
     }
     const k = ez(clamp(this.t / this.len, 0, 1)), A = b.cam, Z = b.to || [A[0].map((q, i) => q + (A[1][i] - q) * .06), A[1], A[2]], m = (p, q) => p + (q - p) * k, o = this.origin, wob = this.shake * Math.exp(-3 * this.t);
