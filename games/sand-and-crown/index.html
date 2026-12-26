@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sand and Crown</title>
+<meta name="claude:search" content="Sand and Crown, a 3D story game in a Roman colosseum: gladiator fights, archery, chariot racing, lions, ship battles, a war and a champion duel, with cutscenes and two endings. Play with keyboard, mouse, gamepad or touch.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="A story game in the Colosseum: eight games, a hundred fighters, one wish.">
+<meta name="theme-color" content="#1a0f0a"><link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css"></head>
+<body><canvas id="cv" aria-label="Sand and Crown game view"></canvas><div id="vig"></div><div id="veil"></div>
+<div id="load"><h1>Sand and Crown</h1><div class="bar"><i></i></div><p>Opening the Colosseum</p></div>
+<main>
+<section class="scr" id="title" hidden><h1>Sand <small>and</small> Crown</h1><p class="lead">Eight games. A hundred fighters. One wish.</p><nav><button id="go" class="main">Start the story</button><button id="restart" hidden>Start again from the beginning</button><button id="open">Play any game</button><button id="setb">Settings</button><button id="about">About</button></nav></section>
+<section class="scr panel wide" id="list" hidden><h2>The eight games</h2><div id="games"></div><h3>Scenes</h3><div id="scenes"></div><div class="row"><button id="l-back">Back</button><button id="l-all">Open every game now</button></div></section>
+<section class="scr card-low" id="brief" hidden><h2 id="b-n"></h2><p id="b-l"></p><ul id="b-k"></ul><p id="b-e" class="note"></p><div class="row"><button id="fight" class="main" autofocus>Enter the arena</button><button id="b-back">Leave</button></div></section>
+<section class="scr card-low" id="result" hidden><h2 id="r-t"></h2><p id="r-s" class="big"></p><p id="r-m" class="note"></p><div class="row"><button id="r-next" class="main" autofocus></button><button id="r-again"></button></div></section>
+<section class="scr card-low" id="choice" hidden><h2>All of Rome is watching</h2><p>Your brother is on his knees. The Emperor's thumb is down.</p><div class="row"><button id="ch-free" class="main" autofocus>Lay down your sword</button><button id="ch-crown">Do what he says</button></div></section>
+<section class="scr card-low" id="credits" hidden><h2 id="c-t"></h2><p id="c-l"></p><p class="note">Characters, faces, animals and the Colosseum built in Blender. Body and face base shapes from the MakeHuman project (CC0).</p><div class="row"><button id="c-menu" class="main" autofocus>Main menu</button><button id="c-back"></button></div></section>
+<section class="scr panel" id="pause" hidden><h2>Paused</h2><button id="p-go" class="main" autofocus>Go on</button><button id="p-skip">Skip this scene</button><button id="p-re">Start this game again</button><button id="p-set">Settings</button><button id="p-quit">Main menu</button></section>
+<section class="scr panel" id="set" hidden><h2>Settings</h2><label>Difficulty<select id="s-dif"><option value="story">Story (easier)</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label><label>Graphics<select id="s-q"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Low (faster)</option></select></label><label>Music<input id="s-mus" type="range" min="0" max="1" step=".05"></label><label>Sounds<input id="s-sfx" type="range" min="0" max="1" step=".05"></label><label>Look speed<input id="s-sens" type="range" min=".3" max="2.2" step=".1"></label><label class="ck"><input id="s-calm" type="checkbox">Less camera shake</label><label class="ck"><input id="s-fps" type="checkbox">Show frame rate</label><button id="s-back" class="main">Done</button><button id="s-wipe" class="quiet">Erase saved progress</button></section>
+<section class="scr panel" id="info" hidden><h2>About</h2><p>A made-up story in a made-up Rome. The Emperor, the games and the people are not real. The real Colosseum had 80 arches on its ground floor, and so does this one.</p><p>Nobody is shown bleeding. Your progress is saved only on this device.</p><p>Works with keyboard and mouse, a gamepad, or touch.</p><button id="i-back" class="main">Back</button></section>
+</main>
+<div id="hud" aria-live="off"><div id="left"><div class="br" id="hp"><b>Health</b><u><i></i></u></div><div class="br" id="st"><b>Breath</b><u><i></i></u></div><div class="br" id="fav"><b>Crowd</b><u><i></i></u></div></div>
+<div id="mid"><div id="war" hidden><div class="a"><b></b><u><i></i></u></div><div id="flags"></div><div class="b"><u><i></i></u><b></b></div></div><div id="boss" hidden><b></b><u><i></i></u></div><div id="obj"></div><div id="prog"><i></i></div><div id="pips"></div><div id="timer"></div></div>
+<div id="right"><div id="count"><b></b><span></span></div><div id="place"><b></b><span></span></div><div id="eggs"></div><div id="sub"></div></div>
+<div id="aim" hidden><i></i></div><div id="toasts" role="status"></div><div id="prompt" hidden></div><div id="warn">ROLL</div><div id="marker" hidden></div></div>
+<div id="touch"><div class="stick"><i></i></div><div id="btns"></div></div><button id="pz" aria-label="Pause">II</button>
+<div id="bars"><div></div><div></div></div><div id="cap" role="status" hidden></div><button id="skip">Skip</button>
+<div id="wait" hidden><span></span></div><div id="fps" hidden></div>
+<script type="module" src="game.js"></script></body></html>

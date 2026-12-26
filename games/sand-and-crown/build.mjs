@@ -1,0 +1,4 @@
+// Builds the game into this folder: index.html, style.css, game.js, fonts. The Blender files in assets/ are used as they are.
+import { build } from 'esbuild'; import { copyFileSync } from 'node:fs';
+const o = await build({ entryPoints: ['src/main.js'], bundle: true, format: 'esm', minify: true, target: ['es2021'], outfile: 'game.js', legalComments: 'none', metafile: true });
+for (const f of ['index.html', 'style.css']) copyFileSync('src/' + f, f); const F = 'node_modules/@fontsource/'; copyFileSync(F + 'cinzel/files/cinzel-latin-700-normal.woff2', 'cinzel.woff2'); copyFileSync(F + 'alegreya-sans/files/alegreya-sans-latin-400-normal.woff2', 'alegreya.woff2'); copyFileSync(F + 'alegreya-sans/files/alegreya-sans-latin-700-normal.woff2', 'alegreya-b.woff2'); console.log('built', Object.values(o.metafile.outputs)[0].bytes >> 10, 'KB');

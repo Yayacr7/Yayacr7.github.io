@@ -1,0 +1,3 @@
+// node tests/play.mjs game skill difficulty runs : lets the robot play and prints the results
+import { open, srv } from './open.mjs'; import fs from 'node:fs'; const [ids = 'hundred', skill = 1, dif = 'normal', runs = 2] = process.argv.slice(2); const { b, p, errs } = await open({ viewport: { width: 200, height: 120 } }); await p.addScriptTag({ content: fs.readFileSync(new URL('bot.js', import.meta.url), 'utf8') });
+for (const id of ids.split(',')) for (let i = 0; i < +runs; i++) { const r = await p.evaluate(a => robot(...a), [id, +skill, dif]); console.log(r.id, r.dif, 'skill', r.skill, '|', r.end, r.t + 's', 'score', r.score, 'hp', r.hp, '|', r.info, '|', r.why); } if (errs.length) console.log('ERRORS', [...new Set(errs)].slice(0, 4)); await b.close(); srv.close();
