@@ -44,12 +44,12 @@ function glowLamps(spot) { // the three nearest street or station lamps really l
 }
 
 // ---- load everything ----
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), tex = new T.TextureLoader(), kit = {}, geo = {}; let cityMat, story, voices, loaded = 0, total = 21; const tick = p => p.then(v => { $('bar').style.width = Math.round(++loaded / total * 100) + '%'; return v; });
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), tex = new T.TextureLoader(), kit = {}, geo = {}; let cityMat, story, voices, loaded = 0, total = 23; const tick = p => p.then(v => { $('bar').style.width = Math.round(++loaded / total * 100) + '%'; return v; });
 const image = (n, colour = true) => tick(tex.loadAsync(`assets/${n}.webp`)).then(t => { t.flipY = false; if (colour) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }), model = n => tick(loader.loadAsync(`assets/${n}.glb`)), json = n => tick(fetch(`${n}.json`).then(r => r.json()));
-const names = ['nico', 'nonna', 'pip', 'sal', 'duchess'], got = await Promise.all([json('story'), json('voices'), model('city'), image('city'), image('glow'), image('bump', false), model('cheese'), image('cheese'), ...names.map(model), ...names.map(n => image(n))]).catch(e => { say.textContent = 'The game could not load. Check your connection and try again.'; say.style.opacity = 1; throw e; });
+const names = ['nico', 'nonna', 'pip', 'bram', 'sal', 'duchess'], got = await Promise.all([json('story'), json('voices'), model('city'), image('city'), image('glow'), image('bump', false), model('cheese'), image('cheese'), ...names.map(model), ...names.map(n => image(n))]).catch(e => { say.textContent = 'The game could not load. Check your connection and try again.'; say.style.opacity = 1; throw e; });
 [story, voices] = got; got[2].scene.traverse(o => { if (o.isMesh) geo[o.name] = o.geometry; });
 cityMat = new T.MeshStandardMaterial({ map: got[3], emissiveMap: got[4], emissive: '#ffffff', emissiveIntensity: 1.5, normalMap: got[5], normalScale: new T.Vector2(.8, .8), vertexColors: true, roughness: .8, metalness: .05 });
-names.forEach((n, i) => { kit[n] = { scene: got[8 + i].scene, clips: got[8 + i].animations, map: got[13 + i] }; }); kit.nonna.clips = kit.pip.clips = kit.nico.clips;
+names.forEach((n, i) => { kit[n] = { scene: got[8 + i].scene, clips: got[8 + i].animations, map: got[14 + i] }; }); kit.nonna.clips = kit.pip.clips = kit.bram.clips = kit.nico.clips;
 let wheelGeo; got[6].scene.traverse(o => { if (o.isMesh) wheelGeo = o.geometry; }); const cheese = new T.Mesh(wheelGeo, glowEdge(new T.MeshStandardMaterial({ map: got[7], roughness: .5 }), .25)); cheese.castShadow = cheese.receiveShadow = true;
 
 // ---- New York: pieces are reused as he moves along ----
@@ -76,7 +76,7 @@ function build(focus, staged) {
   horizon.position.copy(at(x, y, 0)); sky.position.copy(camera.position); if (horizon.mat) horizon.mat.emissiveIntensity = 1.2 * glowing;
 }
 // ---- the crowd along the way ----
-for (const w of ['nonna', 'sal', 'pip', 'nonna', 'sal', 'pip']) { const a = new Actor(kit, w, { scale: { nonna: 1.25, sal: 1.35, pip: .95 }[w], tint: fans.length > 2 ? ['c9d6e6', 'e6dcff', 'ffd9b8'][fans.length - 3] : null, shadow: false }); a.group.visible = false; scene.add(a.group); fans.push({ a, w, i: -1 }); }
+for (const w of ['nonna', 'sal', 'pip', 'bram', 'sal', 'pip', 'nonna']) { const a = new Actor(kit, w, { scale: { nonna: 1.25, sal: 1.35, pip: .95, bram: 1.4 }[w], tint: fans.length > 3 ? ['e6dcff', 'ffd9b8', 'c9d6e6'][fans.length - 4] : null, shadow: false }); a.group.visible = false; scene.add(a.group); fans.push({ a, w, i: -1 }); }
 let barked = 0, barkT = 0, barkE = '';
 function crowd(dt) {
   const want = []; for (let i = Math.max(1, S.on - 1); i < S.on + (touchy ? 6 : 9); i++) { const f = fan(theme, i); if (f) want.push([i, f]); } for (const f of fans) if (f.i >= 0 && !want.some(w => w[0] === f.i)) { f.i = -1; f.a.group.visible = false; }

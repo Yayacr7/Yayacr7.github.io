@@ -8,5 +8,5 @@ Nico is a rat in New York City. He knows two rules: find food, and don't get ste
 - **Turn too hard** and the cheese tips over. **Settings** (in the menu and while playing) has the controls, balance, brightness, camera and sound.
 - `story.json` holds every line, camera shot and chapter. `voices.json` moves the mouths.
 - `game.js` runs the game, `scenes.js` plays the talking scenes, `ride.js` is the cheese riding, `topple.js` is tipping over, `physics.js` is loose boxes and springy ears, `settings.js` is the settings area, `layout.js` places the city, `cast.js` is the actors, `sound.js` is the sound.
-- Every model was made in Blender. The voices were made with Kokoro, an open voice model. The music and effects are original.
+- Every model was made in Blender. The voices are stand-ins made with Kokoro, an open voice model, until the final recordings are added. The music and effects are original.
 - To run it on a computer: `python3 -m http.server`, then open the address it shows.

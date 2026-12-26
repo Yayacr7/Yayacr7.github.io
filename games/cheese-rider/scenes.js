@@ -25,7 +25,7 @@ export class Scenes {
   next() {
     for (const n in this.who) { const w = this.who[n]; if (w.move) this.arrive(w); if (w.spin) { w.yaw = w.spin.b; w.spin = null; } } if (this.later) for (const l of this.later) this.act(l.slice(2));
     if (++this.i >= this.s.beats.length) { this.i--; this.done(); return; }
-    const b = this.beat = this.s.beats[this.i], v = b.say && this.v[this.key(this.i)]; this.t = 0; this.later = []; this.len = Math.max(b.t || 0, v ? v[0] + .55 : 1.6); this.v0 = v; this.talker = b.say ? this.who[b.say[0]] : null;
+    const b = this.beat = this.s.beats[this.i], v = b.say && this.v[this.key(this.i)]; this.t = 0; this.later = []; this.len = Math.max(b.t || 0, v ? v[0] + (b.gap ?? .4) : 1.6); this.v0 = v; this.talker = b.say ? this.who[b.say[0]] : null;
     for (const w of Object.values(this.who)) if (w.actor && !w.move) w.actor.play(w.base);
     for (const d of b.do || []) d[0] === 'later' ? this.later.push(d) : this.act(d);
     if (b.say) { speak(this.key(this.i)); this.show(this.story.cast[b.say[0]], b.say[1], v ? v[0] : 2); this.talker.actor.play(b.act || 'Talk'); } else this.show(null); this.caption(b.cap);

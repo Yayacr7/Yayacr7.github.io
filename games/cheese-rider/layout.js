@@ -40,7 +40,7 @@ export function cell(theme, i, bare = false) {
 }
 /** Somebody standing beside the course to cheer: [who, x, y, z, yaw] or nothing. */
 export function fan(theme, i) {
-  if (i < 1) return null; const p = pad(i), side = i % 4 < 2 ? 1 : -1, k = Math.floor(i / 2), who = ['nonna', 'sal', 'pip'][k % 3]; if (i % 2 || i > END) return null;
+  if (i < 1) return null; const p = pad(i), side = i % 4 < 2 ? 1 : -1, k = Math.floor(i / 2), who = ['bram', 'sal', 'pip', 'nonna'][k % 4]; if (i % 2 || i > END) return null;
   if (theme === 'subway') return [who, p.x + 60, side * (who === 'sal' ? 470 : 430), -120, side > 0 ? -115 : 115];
   if (theme === 'street') return [who, p.x + 40, side * 625, -284, side > 0 ? -120 : 120];
   return null;
