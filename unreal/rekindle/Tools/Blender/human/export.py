@@ -1,0 +1,177 @@
+"""Writes the finished people for the browser game: exactly the meshes and sheets that the Cycles checks were made from.
+
+  python export.py OUT_DIR WHO [WHO ...]        then: node games/rekindle/tools/pack.mjs OUT_DIR people
+
+Each person is four meshes: body (clothes sheet), face (skin, eyes, mouth), hair (cards), wet (cornea and tears).
+Axes are turned for three.js: x stays, up is y, left (+y in Blender) is -z.
+"""
+import json
+import os
+import sys
+
+import bpy  # noqa: F401  (gives mathutils its home)
+import numpy as np
+
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
+import body as Bd  # noqa: E402
+import build as U  # noqa: E402
+
+KIND = dict(skin=0, skin2=0, cloth=1, shoe=1, hair=2, eye=3, mouth=4, lash=5, wet=6)
+MESH = dict(skin="face", skin2="body", cloth="body", shoe="body", hair="hair", eye="face", mouth="face", lash="lash", wet="wet")
+
+
+def turn(v):
+    return np.stack((v[:, 0], v[:, 2], -v[:, 1]), 1)
+
+
+def unit(v):
+    return v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-12)
+
+
+def triangles(faces):
+    return np.array([(f[0], f[k], f[k + 1]) for f in faces for k in range(1, len(f) - 1)], np.uint32)
+
+
+def smooth(pos, tri):
+    """Smooth normals, the same on both sides of a texture seam."""
+    _, key = np.unique(np.round(pos * 2e5).astype(np.int64), axis=0, return_inverse=True)
+    key = key.ravel()
+    n = np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]])
+    s = np.zeros((key.max() + 1, 3))
+    for k in range(3):
+        np.add.at(s, key[tri[:, k]], n)
+    return unit(s)[key]
+
+
+def shade(pos, nor, blockers, rays=40, far=.16):
+    """How much of the sky each point sees (nostrils, ears, under collars), by casting rays at the solid parts."""
+    from mathutils.bvhtree import BVHTree
+    P = np.concatenate([b[0] for b in blockers])
+    at = np.cumsum([0] + [len(b[0]) for b in blockers])
+    T = np.concatenate([b[1].astype(int) + a for b, a in zip(blockers, at)])
+    tree = BVHTree.FromPolygons(P.tolist(), T.tolist())
+    g = np.random.default_rng(1)
+    d = unit(g.normal(size=(rays, 3)))
+    _, first, inv = np.unique(np.round(pos * 4e2).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    out = np.ones(len(first))
+    for i, v in enumerate(first):
+        n, s = nor[v], 0
+        o = (pos[v] + n * .0007).tolist()
+        for r in unit(n * 1.02 + d).tolist():  # cosine weighted
+            h = tree.ray_cast(o, r, far)[3]
+            s += 1 if h is None else min(1, h / far) ** .7
+        out[i] = s / rays
+    return out[inv.ravel()]
+
+
+def Bd_place(g, info, J):
+    """Puts a head part made in the head's own space onto the finished body."""
+    g["pos"] = g["pos"] * info["scale"] + np.asarray(J["eyes"])
+    m = np.zeros((len(g["pos"]), len(Bd.BONES)))
+    m[:, Bd.BONES.index("head")] = 1
+    g["weight"] = m
+
+
+def thickness(pos, nor, blockers, far=.014):
+    """1 where light can shine through: rims of the ears, wings of the nose."""
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromPolygons(blockers[0].tolist(), blockers[1].tolist())
+    out = np.zeros(len(pos))
+    for i, (a, n) in enumerate(zip(pos, nor)):
+        h = tree.ray_cast((a - n * .0004).tolist(), (-n).tolist(), far)[3]
+        out[i] = 0 if h is None else (1 - h / far) ** 1.5
+    return out
+
+
+def person(who, out):
+    crowd = who.startswith("CIV")
+    got = U.person_head(who, .30 if crowd else .72)
+    p, hp, moves, co, centres, size = got
+    parts, J, info = Bd.dress(p, who, got)
+    parts = {k: v for k, v in {**hp, **parts}.items() if v["kind"] in KIND and len(v["pos"])}
+    if crowd:
+        parts = {k: v for k, v in parts.items() if k not in ("gums", "tongue", "teeth", "tearsL", "tears")}
+    # The face and the back of the head are one skin
+    a, b = parts.pop("face"), parts.pop("back")
+    parts["skin"] = U.Part(pos=np.concatenate((a["pos"], b["pos"])), nor=None, uv=np.concatenate((a["uv"], b["uv"])), src=np.concatenate((a["src"], b["src"])), kind="skin",
+                           weight=np.concatenate((a["weight"], b["weight"])), faces=a["faces"] + [[v + len(a["pos"]) for v in f] for f in b["faces"]])
+    for g in parts.values():
+        g["tri"] = triangles(g["faces"])
+        if "bone" in g:  # eyeballs and corneas: outside is outside
+            c, (i, j, k) = np.asarray(J[g["bone"]]), g["tri"].T.astype(int)
+            q = g["pos"]
+            if (np.cross(q[j] - q[i], q[k] - q[i]) * (q[i] - c)).sum() < 0:
+                g["tri"] = g["tri"][:, ::-1]
+        g["n"] = unit(np.asarray(g["nor"], float)) if g["nor"] is not None else smooth(g["pos"], g["tri"])
+    solid = [(g["pos"], g["tri"]) for k, g in parts.items() if g["kind"] in ("skin", "skin2", "cloth", "shoe", "mouth", "eye")]
+    book = {}
+    if not crowd:  # fewer, wider locks for when the camera is far away
+        thin = U.person_head(who, .26)[1]
+        far = {"hair": thin["hair"]}
+        Bd_place(far["hair"], info, J)
+        far["hair"]["tri"], far["hair"]["n"] = triangles(far["hair"]["faces"]), unit(np.asarray(far["hair"]["nor"], float))
+    for mesh in ("body", "face", "hair", "lash", "wet", "hairfar"):
+        gs = [g for k, g in parts.items() if (("lash" if k in ("brows", "beard") and not crowd else MESH[g["kind"]]) if not (crowd and g["kind"] == "lash") else "hair") == mesh]
+        if mesh == "hairfar" and not crowd:
+            gs = [far["hair"]]
+        if not gs:
+            continue
+        at = np.cumsum([0] + [len(g["pos"]) for g in gs])
+        pos, nor = np.concatenate([g["pos"] for g in gs]), np.concatenate([g["n"] for g in gs])
+        if mesh == "wet":
+            ao = np.ones(len(pos))
+        elif mesh in ("hair", "hairfar"):  # cards: roots sit deep in the hair, tips catch the light
+            skull = np.array(J["skull"]) + [.0, 0, .09]
+            r = np.linalg.norm(pos - skull, axis=1)
+            ao = np.clip(.35 + .65 * (r - np.percentile(r, 5)) / max(np.percentile(r, 80) - np.percentile(r, 5), 1e-3), .35, 1)
+            if crowd:
+                ao[np.concatenate([np.full(len(g["pos"]), "src" in g) for g in gs])] = .8
+        elif mesh == "lash":
+            ao = np.full(len(pos), .8)
+        else:
+            ao = shade(pos, nor, solid, 24 if crowd else 40)
+        thin = np.zeros(len(pos))
+        if mesh == "face":
+            s = parts["skin"]
+            i = [k for k, g in enumerate(gs) if g is s][0]
+            t = thickness(s["pos"], s["n"], (s["pos"], s["tri"].astype(int)))
+            for e in "LR":  # eyelids are thin too, but the wet ball behind them stops the light
+                t *= np.clip((np.linalg.norm(s["pos"] - np.asarray(J["eye" + e]), axis=1) - .024) / .008, 0, 1)
+            t *= np.clip((np.abs(s["pos"][:, 1]) - .010) / .004, 0, 1) * np.where((np.abs(s["pos"][:, 1]) < .045) & (s["pos"][:, 2] < J["eyes"][2] - .052), 0, 1)
+            thin[at[i]:at[i + 1]] = t
+        W = np.concatenate([g["weight"] for g in gs])
+        joints, weights = Bd.four(W)
+        d = dict(pos=turn(pos).astype(np.float32), nor=turn(nor).astype(np.float32), uv=np.concatenate([g["uv"] for g in gs]).astype(np.float32),
+                 mat=np.concatenate([np.full(len(g["pos"]), KIND[g["kind"]]) for g in gs]).astype(np.uint8), ao=np.round(ao * 255).astype(np.uint8), thin=np.round(thin * 127).astype(np.uint8),
+                 index=np.concatenate([g["tri"] + a for g, a in zip(gs, at)]).astype(np.uint32), joints=joints, weights=weights)
+        keys = []
+        if not crowd and mesh in ("face", "lash", "wet"):
+            m = []
+            for key in U.ARKIT:
+                mv = np.concatenate([moves[key][g["src"]] if "src" in g else np.zeros((len(g["pos"]), 3)) for g in gs]) / size * info["scale"]
+                if mesh == "face" or np.linalg.norm(mv, axis=1).max() > 2e-4:
+                    keys.append(key)
+                    m.append(turn(mv))
+            if m:
+                d["morph"] = np.concatenate(m).astype(np.float32)
+        name = f"{who}_{mesh}"
+        book[name] = {"verts": len(pos), "tris": len(d["index"]), "keys": keys, "parts": {}}
+        with open(os.path.join(out, name + ".raw"), "wb") as f:
+            for k, v in d.items():
+                book[name]["parts"][k] = [f.tell(), v.dtype.name, int(v.size)]
+                f.write(v.tobytes())
+                f.write(b"\0" * (-f.tell() % 4))
+        print("WEB", name, book[name]["verts"], book[name]["tris"], len(keys), flush=True)
+    rig = dict(height=p["h"], joints={k: [round(float(q), 4) for q in turn(np.asarray(v, float)[None])[0]] for k, v in J.items()})
+    from PIL import Image
+    s = .5 if crowd else 1.0
+    for tag, (C, N) in (("skin", U.sheet(p, co, s)), ("wear", Bd.sheet(p, s))):
+        for t, a in (("C", C), ("N", N)):
+            Image.fromarray(np.round(np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(out, f"{who}_{tag}_{t}.png"))
+    with open(os.path.join(out, who + ".json"), "w") as f:
+        json.dump({"meshes": book, "rig": rig, "bones": Bd.BONES}, f)
+
+
+for who_ in sys.argv[2:]:
+    os.makedirs(sys.argv[1], exist_ok=True)
+    person(who_, sys.argv[1])

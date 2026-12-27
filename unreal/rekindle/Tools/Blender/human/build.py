@@ -18,7 +18,7 @@ from cast import CAST  # noqa: E402
 
 SIZE = 2048
 SLOT = dict(face=(0, 0, 1536, 1536), back=(1536, 0, 512, 512), eye=(1536, 512, 512, 512), gums=(1536, 1024, 256, 256), teeth=(1792, 1024, 256, 256), lash=(1536, 1280, 512, 256), hair=(0, 1536, 1024, 512),
-            tongue=(1024, 1536, 256, 256))
+            tongue=(1024, 1536, 256, 256), fine=(1280, 1536, 768, 256))
 ARKIT = ("browDownLeft browDownRight browInnerUp browOuterUpLeft browOuterUpRight cheekPuff cheekSquintLeft cheekSquintRight eyeBlinkLeft eyeBlinkRight eyeLookDownLeft eyeLookDownRight eyeLookInLeft eyeLookInRight "
          "eyeLookOutLeft eyeLookOutRight eyeLookUpLeft eyeLookUpRight eyeSquintLeft eyeSquintRight eyeWideLeft eyeWideRight jawForward jawLeft jawOpen jawRight mouthClose mouthDimpleLeft mouthDimpleRight mouthFrownLeft "
          "mouthFrownRight mouthFunnel mouthLeft mouthLowerDownLeft mouthLowerDownRight mouthPressLeft mouthPressRight mouthPucker mouthRight mouthRollLower mouthRollUpper mouthShrugLower mouthShrugUpper mouthSmileLeft "
@@ -122,7 +122,7 @@ def person_head(who, lod=1.0):
     r = Hr.lashes(sk, p, rng)
     parts["lash"] = Part(pos=r["pos"], nor=r["nor"], uv=slot(r["uv"], "lash"), faces=r["quads"].tolist(), kind="lash", src=r["tie"])
     for name, r in (("brows", Hr.brows(sk, p, rng)), *([("beard", Hr.beard(sk, p, rng, lambda P: Sk.beard_zone(P * [1, 1, 1], dict(lip=np.linalg.norm(P - Sk.L[62], axis=-1) - .02)) , p["beard_len"], p.get("beard_n", 2600), lod))] if p.get("beard_len") else [])):
-        parts[name] = Part(pos=r["pos"], nor=r["nor"], uv=slot(r["uv"], "hair"), faces=r["quads"].tolist(), kind="hair", src=r["tie"])
+        parts[name] = Part(pos=r["pos"], nor=r["nor"], uv=slot(r["uv"], "fine"), faces=r["quads"].tolist(), kind="hair", src=r["tie"])
     moves = {key: shape(key) * k for key in ARKIT}
     return p, parts, moves, co, centres, k
 
@@ -167,6 +167,21 @@ def sheet(p, co, scale=1.0):
     from hair import strand_tile
     c, a = strand_tile(1024, tone, rng, p.get("wave", 0), p.get("grey", 0))
     put("hair", Sk.SRGB(np.clip(c, 0, 1)), rough=.52, alpha=a)
+    # Brows and beards: short single hairs, some of them grey
+    w, h = 1536, 512
+    a, c = np.zeros((h, w)), np.ones((h, w))
+    for _ in range(84):
+        x0, ln, bend, th = rng.random() * w, rng.uniform(.5, .95), rng.normal(0, 26), rng.uniform(7, 11)
+        tint = rng.uniform(.6, 1.35) * (rng.uniform(2.5, 4.5) if rng.random() < p.get("grey", 0) else 1)
+        s = np.linspace(0, 1, 800)
+        X, Y = x0 + bend * s ** 1.5, s * ln * (h - 1)
+        for o in range(-7, 8):
+            j = np.floor(X).astype(int) + o
+            k = np.clip(th * (1 - s) ** .5 * .5 + .4 - np.abs(j + .5 - X), 0, 1)
+            y, j = Y.astype(int), j % w
+            c[y, j] = np.where(k > a[y, j] * .8, np.where(k > 0, tint, c[y, j]), c[y, j])
+            a[y, j] = np.maximum(a[y, j], k)
+    put("fine", Sk.SRGB(np.clip(tone * c[..., None], 0, 1)), rough=.52, alpha=a)
     # Lashes: thin, tapering, curved apart in small groups
     w, h = 1024, 256
     a = np.zeros((h, w))
@@ -178,7 +193,7 @@ def sheet(p, co, scale=1.0):
             j = np.floor(X).astype(int) + o
             k = np.clip(th * (1 - s) ** .55 * .5 + .4 - np.abs(j + .5 - X), 0, 1)
             a[Y.astype(int), j % w] = np.maximum(a[Y.astype(int), j % w], k)
-    put("lash", np.ones((h, w, 3)) * Sk.SRGB(tone * (.25 if p["age"] > 15 else .7) + .004), rough=.5, alpha=np.asarray(Image.fromarray((a * 255).astype("u1")).resize((512, 256), Image.BOX)) / 255.0)
+    put("lash", np.ones((h, w, 3)) * Sk.SRGB(np.minimum(tone * (.25 if p["age"] > 15 else .7), .02) + .004), rough=.5, alpha=np.asarray(Image.fromarray((a * 255).astype("u1")).resize((512, 256), Image.BOX)) / 255.0)
     return C, N
 
 

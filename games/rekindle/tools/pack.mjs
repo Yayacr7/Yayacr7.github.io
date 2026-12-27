@@ -35,7 +35,7 @@ function simplify(d, error, ratio = 0, { permissive = false, prune = false, weig
 function tidy(d) {
   const idx = new Uint32Array(d.index);
   const [remap, unique] = E.reorderMesh(idx, true, true), n = d.pos.length / 3, r = { index: idx };
-  for (const [k, w] of [['pos', 3], ['nor', 3], ['uv', 2], ['mat', 1], ['joints', 4], ['weights', 4]]) {
+  for (const [k, w] of [['pos', 3], ['nor', 3], ['uv', 2], ['mat', 1], ['joints', 4], ['weights', 4], ['thin', 1]]) {
     if (!d[k]) continue;
     const a = r[k] = new d[k].constructor(unique * w);
     for (let i = 0; i < n; i++) if (remap[i] !== 0xffffffff) for (let j = 0; j < w; j++) a[remap[i] * w + j] = d[k][i * w + j];
@@ -58,7 +58,7 @@ class Pack {
     const span = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 1e-3);
     const p = new Uint16Array(n * 4), q = new Int8Array(n * 4);
     for (let i = 0; i < n; i++) {
-      for (let j = 0; j < 3; j++) { p[i * 4 + j] = Math.round((d.pos[i * 3 + j] - lo[j]) / span * 65535); q[i * 4 + j] = Math.round(d.nor[i * 3 + j] * 127); }
+      for (let j = 0; j < 3; j++) { p[i * 4 + j] = Math.round((d.pos[i * 3 + j] - lo[j]) / span * 65535); q[i * 4 + j] = Math.round(d.nor[i * 3 + j] * 127); } if (d.thin) q[i * 4 + 3] = d.thin[i];
       p[i * 4 + 3] = d.mat[i];
     }
     const b = this.book[name] = { n, tris: d.index.length / 3, lo, hi, span, pos: this.stream(p, n, 8), nor: this.stream(q, n, 4), uv: this.stream(d.uv, n, 8), index: this.put(E.encodeIndexBuffer(new Uint8Array(d.index.buffer), d.index.length, 4)) };
@@ -92,7 +92,7 @@ class Pack {
   }
 }
 
-const world = JSON.parse(fs.readFileSync(path.join(raw, 'world.json')));
+const world = only === 'people' ? null : JSON.parse(fs.readFileSync(path.join(raw, 'world.json')));
 if (!only || only === 'city') {
   const book = JSON.parse(fs.readFileSync(path.join(raw, 'city.json'))), pack = new Pack(), small = new Pack(), solid = new Pack();
   for (const [name, info] of Object.entries(book)) {
@@ -116,17 +116,26 @@ if (!only || only === 'city') {
   solid.save('solid.bin', {});
 }
 if (!only || only === 'people') {
-  const { meshes, rigs, bones, keys } = JSON.parse(fs.readFileSync(path.join(raw, 'people.json'))), pack = new Pack();
-  for (const [name, info] of Object.entries(meshes)) {
-    const d = load(name, info), civ = name.startsWith('CIV'), face = name.endsWith('_face');
-    let r;
-    if (face && !civ) {
-      // Skin, lips, lids and eyes keep more detail than the hair and the back of the head.
-      r = simplify(d, .0006, .02, { weight: .5 });
-    } else r = simplify(d, civ ? .006 : .0019, civ ? .05 : .02, civ ? { permissive: true, prune: true } : {});
-    console.log(name, info.tris, '->', pack.mesh(name, r).tris);
+  // One file and four pictures for each person (unreal/rekindle/Tools/Blender/human/export.py).
+  for (const f of fs.readdirSync(raw).filter((f) => /^[A-Z0-9]+\.json$/.test(f) && (!process.argv[4] || f.startsWith(process.argv[4])))) {
+    const who = f.slice(0, -5), civ = who.startsWith('CIV'), { meshes, rig, bones } = JSON.parse(fs.readFileSync(path.join(raw, f))), pack = new Pack(), keys = {}, log = [];
+    for (const [name, info] of Object.entries(meshes)) {
+      const d = load(name, info), kind = name.split('_')[1]; for (let i = 0; i < d.uv.length; i++) d.uv[i] = Math.round(d.uv[i] * 8192) / 8192;
+      d.mat = Uint16Array.from(d.mat, (m, i) => m | d.ao[i] << 8);
+      const put = (n, r) => { const b = pack.mesh(n, r); if (r.morph) keys[n] = info.keys; log.push(n + ' ' + b.tris); }, plain = () => { const o = { ...d }; delete o.morph; return o; };
+      if (/^(hair|hairfar|lash|wet)$/.test(kind)) { put(kind, d); continue; }
+      put(kind, simplify(d, civ ? (kind === 'face' ? .0009 : .0018) : kind === 'face' ? .00016 : .0007, .02, { weight: civ ? .4 : .6 }));
+      if (!civ) put(kind + 'far', simplify(plain(), kind === 'face' ? .0014 : .0035, .02, { permissive: true, weight: .2 }));
+    }
+    pack.save(`${who}.bin`, { rig, bones, keys }); console.log(who, log.join(', '));
+    for (const tag of ['skin', 'wear']) for (const k of ['C', 'N']) {
+      const src = path.join(raw, `${who}_${tag}_${k}.png`), w = (await sharp(src).metadata()).width;
+      for (const [size, end] of civ ? [[w, '']] : [[w, ''], [w / 2, '_s']]) {
+        let im = sharp(src); if (size !== w) im = im.resize(size); if (tag === 'wear' || k === 'N') im = im.removeAlpha();
+        await im.webp({ quality: k === 'N' ? 88 : 86, alphaQuality: 90, smartSubsample: true }).toFile(`${out}/${who}_${tag}_${k}${end}.webp`);
+      }
+    }
   }
-  pack.save('people.bin', { rigs, bones, keys });
 }
 if (!only || only === 'textures') {
   const art = '../../unreal/rekindle/Art/Textures', layers = [...world.layers, 'Paper'];

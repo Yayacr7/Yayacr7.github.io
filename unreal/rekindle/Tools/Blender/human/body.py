@@ -307,11 +307,23 @@ def dress(p, who, head, moves=None):
     skin[bust] -= qn[j] * np.where(o2 < 9, np.clip(.008 - o2, 0, .025) + .003, 0)[:, None]
     neckmove[:n] = skin - placed[:n]
     hide |= over < .05
+    nk = B.joint("neck01____head", q)  # skin seen past an open collar stays, a step behind the cloth
+    open_ = (np.arange(len(q)) < 13380) & (np.linalg.norm((q - nk) * [1, 1, .8], axis=1) < .135)
     d, _ = cKDTree(skin[w > .9]).query(q)
     hide |= (d < .011) & (q[:, 2] > skin[:, 2].min() + .004)
     hide |= q[:, 2] > at[2] - .10
     if not p.get("ankles") and not p.get("skirt"):
         hide |= q[:, 2] < J0
+    own = BVHTree.FromPolygons(skin.tolist(), [f[:, 0].tolist() for f in B.faces("M_Face", "M_BackHead") if f[:, 0].max() < n])
+    for i in np.flatnonzero(open_):  # where the head brings its own neck, the body's throat stays hidden
+        a, b = q[i], qn[i]
+        if own.ray_cast((a - b * .03).tolist(), b.tolist(), .065)[3] is not None:
+            open_[i] = False
+            hide[i] = True
+    hide &= ~open_
+    edge = d < .03
+    body[edge] = q[edge] - qn[edge] * np.maximum(np.linalg.norm((q - body)[edge], axis=1), .005)[:, None]
+    body[open_ & ~edge] -= qn[open_ & ~edge] * .002
     fx, fu = B.M["faceVerts"].reshape(-1, 4).astype(int), B.M["faceUVs"].reshape(-1, 4).astype(int)
     keep = ~hide[fx].all(1) & (fx < 13380).all(1)
     foot = q[fx][:, :, 2].max(1) < .10
@@ -462,13 +474,20 @@ def sheet(p, scale=1.0):
         N[y:y + b, x:x + a, 2] = r
     size = lambda n: tuple(int(v * scale) for v in SLOT[n][2:])
     s = size("suit")
-    a = look(p, Sk.LIN(img(p["suit"], s)))
+    a = Sk.LIN(img(p["suit"], s))
+    prints = [(.44, .12, .63, .21), (.195, .115, .315, .168), (.73, .15, .76, .18)] if p["suit"] == "male_casualsuit06" else []  # no logos on our people
+    box = lambda b: (slice(int(b[1] * s[1]), int(b[3] * s[1])), slice(int(b[0] * s[0]), int(b[2] * s[0])))
+    for b in prints:
+        a[box(b)] = Sk.LIN(np.array([.81, .81, .81]))
+    a = look(p, a)
     f = os.path.join(SRC, f"T_{p['suit']}_normal.jpg")
     n = img(p["suit"] + "_normal", s) if os.path.exists(f) else np.full((s[1], s[0], 3), .5)
     if not os.path.exists(f):  # folds from the photo's own shading
         g = gaussian_filter(a.mean(-1), 1.2) / max(a.mean(), 1e-3)
         gx, gy = np.gradient(g, axis=1), np.gradient(g, axis=0)
         n[..., 0], n[..., 1] = np.clip(.5 - gx * 1.6, 0, 1), np.clip(.5 + gy * 1.6, 0, 1)
+    for b in prints:
+        n[box(b)] = [.5, .5, 1]
     put("suit", Sk.SRGB(np.clip(a, 0, 1)), n, .82)
     s = size("body")
     t = Sk.LIN(img("skin_" + p["sex"], s))

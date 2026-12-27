@@ -5,7 +5,7 @@ import { ModelFile } from './load.js';
 import { U, loadLayers, makeTable, shareMemory } from './surface.js';
 import { Memory } from './memory.js';
 import { World, SHADOW_LAYER } from './world.js';
-import { setPeople } from './people.js';
+import { CAST, VIEW, loadPerson } from './people.js';
 import { MOON, SUN, makeEnv, makeSky } from './sky.js';
 import { GLOW, LOOK, Post, RAYS } from './post.js';
 
@@ -22,11 +22,11 @@ export class Stage {
     s.renderer = new T.WebGPURenderer({ canvas, antialias: false, forceWebGL, powerPreference: 'high-performance' }); await s.renderer.init(); tick();
     s.webgpu = !!s.renderer.backend.isWebGPUBackend;
     s.renderer.shadowMap.enabled = true; s.renderer.shadowMap.type = T.PCFShadowMap; s.renderer.toneMapping = T.NoToneMapping;
-    const [near, far, solid, people] = await Promise.all(['city', 'city_far', 'solid', 'people'].map((n) => get(`assets/${n}.bin`).then((b) => ModelFile.open(b)).then(tick)));
+    const [near, far, solid] = await Promise.all([...['city', 'city_far', 'solid'].map((n) => get(`assets/${n}.bin`).then((b) => ModelFile.open(b)).then(tick)), Promise.all(CAST.map((w, i) => loadPerson(w, get, quality === 'low' || (quality === 'medium' && i > 2)))).then(tick)]);
     const w = near.info.world, small = q.tex < 1024 ? '_s' : ''; s.info = w; s.near = near;
     makeTable(w.materials, w.layers); await loadLayers([`assets/surfaces_C${small}.webp`, `assets/surfaces_N${small}.webp`], w.layers.length + 1, q.tex, s.renderer); tick();
     s.scene = new T.Scene(); s.camera = new T.PerspectiveCamera(60, 16 / 9, .05, 9500);
-    s.memory = new Memory(w.rooms); s.world = new World(s.scene, near, far, solid, q); setPeople(people); tick();
+    s.memory = new Memory(w.rooms); s.world = new World(s.scene, near, far, solid, q); tick();
     s.scene.add(s.sky = makeSky()); s.light(); s.post = new Post(s.renderer, s.scene, s.camera, s.key, q); s.time = 0; s.setDusk(0); tick();
     return s;
   }
@@ -52,7 +52,7 @@ export class Stage {
   }
   /** focus: the point the shadows and lamps gather round. */
   frame(dt, focus) {
-    this.time += dt; shareMemory(this.memory, this.time); this.setEnv(); const c = this.camera, w = this.world; c.updateMatrixWorld();
+    this.time += dt; shareMemory(this.memory, this.time); this.setEnv(); const c = this.camera, w = this.world; c.updateMatrixWorld(); VIEW.p.copy(c.position); VIEW.k = .577 / Math.tan(c.fov * Math.PI / 360);
     w.update(c); w.updateLights(c.position, focus, this.memory, dt, this.time);
     this.key.intensity = this.bright * (this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0 && this.dusk < .08 ? .3 : 1);
     this.fill.intensity = this.soft * (this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0 ? 1.35 : 1);

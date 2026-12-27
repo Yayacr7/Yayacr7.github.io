@@ -1,0 +1,97 @@
+// What people are made of: skin that light sinks into, wet eyes, hair in strands, woven cloth.
+// Every person brings two sheets from Blender (skin and clothes): colour + alpha, and bumps + roughness.
+import * as T from 'three/webgpu';
+import {
+  attribute, diffuseColor, dot, float, interleavedGradientNoise, max, mix, normalMap, normalView, normalViewGeometry, normalize, positionView, positionViewDirection, positionWorld, pow, roughness, saturate, screenCoordinate, select, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4,
+} from 'three/tsl';
+import { Surface, U, fabric, memoryAt } from './surface.js';
+
+/** 0 skin, 1 cloth, 2 hair, 3 eye, 4 mouth, 5 lash, 6 wet (see human/export.py) */
+const is = (kind, n) => step(kind.sub(n).abs(), .5);
+/** The glint a film crew puts in an actor's eye. */
+export const GLINT = uniform(.5);
+
+class Flesh extends T.PhysicalLightingModel {
+  constructor(w) { super(); this.w = w; }
+  direct(given, builder) {
+    const { skin, cloth, thin, open } = this.w, input = { ...given, lightColor: given.lightColor.mul(open) }; // lamps reach the inside of a mouth or a collar no better than the sky does
+    super.direct(input, builder);
+    const { lightDirection, lightColor, reflectedLight } = input, nl = normalView.dot(lightDirection), smoothNl = normalViewGeometry.dot(lightDirection);
+    if (skin) {
+      // Red travels furthest under skin: it softens the bumps most and bleeds past the edge of the shadow. Blue stays where it lands.
+      const wrap = vec3(.17, .095, .07), n = mix(vec3(nl), vec3(smoothNl), vec3(.65, .4, .25)), soft = pow(saturate(n.add(wrap).div(wrap.add(1))), wrap.mul(.9).add(1));
+      reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(soft.sub(saturate(nl))).mul(skin.mul(1 / Math.PI)));
+      if (thin) reflectedLight.directDiffuse.addAssign(lightColor.mul(vec3(.62, .13, .05)).mul(saturate(smoothNl.negate().mul(.8).add(.25))).mul(thin.mul(skin).mul(.12)));
+      // the second, oilier layer of shine
+      const h = normalize(lightDirection.add(positionViewDirection)), nh = saturate(normalView.dot(h)), f = pow(saturate(dot(positionViewDirection, h)).oneMinus(), 5).mul(.972).add(.028);
+      reflectedLight.directSpecular.addAssign(lightColor.mul(saturate(nl)).mul(pow(nh, 90)).mul(f).mul(roughness.oneMinus()).mul(skin).mul(1.3));
+    }
+    if (cloth) {
+      const fuzz = pow(saturate(normalView.dot(positionViewDirection)).oneMinus(), 3).mul(saturate(nl.add(.35)));
+      reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb.add(.012)).mul(fuzz).mul(cloth.mul(.30)));
+    }
+  }
+}
+
+/** Light on a strand runs along it: a pale shine near the root side, a coloured one further down, and a glow from behind. */
+class Strands extends T.PhysicalLightingModel {
+  constructor(w) { super(); this.w = w; }
+  direct({ lightDirection: L, lightColor, reflectedLight }) {
+    const V = positionViewDirection, N = normalViewGeometry, H = normalize(L.add(V)), { along, jitter, shine } = this.w, nl = dot(N, L);
+    const lobe = (shift, p) => { const t = normalize(along.add(N.mul(shift.add(jitter)))), th = dot(t, H), s = max(float(1).sub(th.mul(th)), 0).sqrt(); return smoothstep(-1, 0, th).mul(pow(s, p)); };
+    const lit = saturate(nl.add(.30).div(1.30)), tone = diffuseColor.rgb;
+    reflectedLight.directDiffuse.addAssign(lightColor.mul(tone).mul(lit).mul(.30));
+    reflectedLight.directSpecular.addAssign(lightColor.mul(lobe(float(-.10), 95).mul(.012).add(lobe(float(.12), 22).mul(tone.add(.004)).mul(.15))).mul(lit).mul(shine));
+    const back = pow(saturate(dot(V, L.negate())), 6);
+    reflectedLight.directDiffuse.addAssign(lightColor.mul(tone.add(.004)).mul(back).mul(.45));
+  }
+}
+
+class Person extends Surface { static get type() { return 'RekindlePerson'; } setupLightingModel() { return this.userData.model(); } }
+
+const bumps = (N, st, k = 1) => { const t = texture(N, st).xy.mul(2).sub(1).toVar(); return normalMap(vec3(t.mul(.5).add(.5), max(float(1).sub(dot(t, t)), .05).sqrt().mul(.5).add(.5)), vec2(k)); };
+
+function common(m, extra) {
+  const at = memoryAt(positionWorld).toVar(), out = at.y.lessThan(.5).select(1, 0), info = varying(attribute('info', 'vec4')), ao = info.y;
+  m.aoNode = mix(mix(.34, 1, smoothstep(0, 60, positionWorld.y)), U.indoor, out.oneMinus()).mul(ao); m.metalnessNode = float(0);
+  Object.assign(m.userData, { mem: at, person: float(1), isDrawn: true, ...extra }); return { kind: info.x.mul(255), ao, thin: info.z };
+}
+
+/** sheets: { skinC, skinN, wearC, wearN } */
+export function makeFlesh(s) {
+  const st = uv(), out = {};
+  { // face, ears, neck, eyeballs, mouth
+    const m = out.face = new Person({ side: T.FrontSide }), { kind, ao, thin } = common(m), eye = is(kind, 3), mouth = is(kind, 4), skin = is(kind, 0), pic = texture(s.skinC, st).rgb;
+    // creases: a second look at the shade baked in Blender, redder in skin than in air
+    m.colorNode = vec4(pic.mul(pow(ao, mix(vec3(.36, .44, .47), vec3(1.6), mouth))).mul(mix(1, .82, eye)), 1);
+    m.normalNode = select(kind.lessThan(.5), bumps(s.skinN, st, .9), normalViewGeometry); m.roughnessNode = mix(texture(s.skinN, st).b, .34, mouth).clamp(.2, 1);
+    m.userData.model = () => new Flesh({ skin, thin, open: smoothstep(.06, .50, ao) });
+  }
+  { // hands and clothes
+    const m = out.body = new Person({ side: T.DoubleSide }), { kind, ao } = common(m), cloth = is(kind, 1), skin = is(kind, 0), pic = texture(s.wearC, st).rgb, f = fabric(st.mul(vec2(46, 23)));
+    m.colorNode = vec4(pic.mul(pow(ao, .45)).mul(mix(1, f.tone, cloth)), 1); const t = texture(s.wearN, st).xy.mul(2).sub(1).mul(1.25), w = t.add(f.bump.mul(cloth).mul(.55)).toVar();
+    m.normalNode = normalMap(vec3(w.mul(.5).add(.5), max(float(1).sub(dot(w, w)), .05).sqrt().mul(.5).add(.5)), vec2(1)); m.roughnessNode = texture(s.wearN, st).b;
+    m.userData.model = () => new Flesh({ skin, cloth, open: smoothstep(.0, .40, ao) });
+  }
+  for (const name of ['hair', 'lash']) { // cards cut out by their alpha, each strand with its own direction
+    const fine = name === 'lash', m = out[name] = new Person({ side: T.DoubleSide, transparent: fine, depthWrite: !fine }), { ao, kind } = common(m), pic = texture(s.skinC, st), dp1 = positionView.dFdx(), dp2 = positionView.dFdy(), d1 = st.dFdx(), d2 = st.dFdy();
+    const along = normalize(dp2.mul(d1.x).sub(dp1.mul(d2.x)).mul(d1.x.mul(d2.y).sub(d2.x.mul(d1.y)).sign()).add(1e-6)).toVar();
+    m.colorNode = vec4(pic.rgb.mul(mix(.45, 1, ao)), fine ? smoothstep(.04, .62, pic.a) : 1); m.normalNode = normalViewGeometry; m.roughnessNode = float(.62);
+    // Far away the strands of a card melt together, so the cut moves with distance and hair never thins out.
+    const far = saturate(positionView.z.negate().sub(1.5).div(9)); m.maskNode = fine ? pic.a.greaterThan(.05) : pic.a.greaterThan(mix(.42, .20, far).add(interleavedGradientNoise(screenCoordinate).sub(.5).mul(.30)));
+    const lash = is(kind, 5); m.userData.model = () => new Strands({ along, jitter: pic.g.sub(.2).mul(.35), shine: lash.oneMinus() });
+  }
+  { // cornea and tears: nothing but reflection
+    const m = out.wet = new Person({ side: T.FrontSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending }); common(m, { isDrawn: false }); m.aoNode = null;
+    m.colorNode = vec4(0, 0, 0, 1); m.roughnessNode = float(.06); m.normalNode = normalViewGeometry;
+    const r = positionViewDirection.negate().reflect(normalViewGeometry), g = (x, y, p) => pow(saturate(dot(r, vec3(x, y, .72).normalize())), p);
+    m.emissiveNode = vec3(1, .96, .9).mul(g(-.42, .52, 420)).add(vec3(.5, .62, .8).mul(g(.5, .18, 160)).mul(.10)).mul(GLINT);
+    m.userData.model = () => new T.PhysicalLightingModel();
+  }
+  return out;
+}
+
+export async function loadSheet(url, srgb) {
+  const img = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'flipY' }), t = new T.Texture(img);
+  t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t;
+}
