@@ -86,6 +86,68 @@ You play one block. The city around it runs to the horizon. All distances are fi
 - **Billboards carry the hybrid look:** halftone and bold print colour belong there naturally. One is his faded memorial poster.
 - **The moon sits low at the end of the avenue**, straight down the canyon, for the opening shot.
 
+### Buildings you can enter
+Three key buildings on the playable block, each with a different job. Every other door is shut for a visible
+reason (shutters, chains, scaffolding), never a door that looks open and is not.
+
+| Building | What you can enter | Why it is there |
+|---|---|---|
+| A. Brick walk-up (built first) | Entry hall, full stairwell, 2 flats, fire escape windows, roof with water tower | His old home. First safe climb to the rooftops |
+| B. Stone high-rise | Lobby, stairwell and lift shaft, one office floor, setback terrace, roof | Fast way up, and a place to hide from the Hunter |
+| C. Glass tower | Tall lobby, mezzanine, one open upper floor behind glass | The big reflection scene. The Hunter can see you through the glass |
+
+Floors between the open ones are passed on the stairs behind locked doors, so a tall building needs few finished floors.
+Order: A alone must work and hold its frame rate before B, and B before C.
+
+**Going in with no cut**
+- Real doors and real windows. No loading screen, fade or teleport.
+- The interior loads while you are still outside, at least 2 seconds before you could reach it at full air-dash speed.
+  If it is not ready the door sticks for a moment: he shoulders it open. You never see an empty room.
+- Entries bend (vestibule, stair turn), so the whole interior is never in view from the street.
+- The camera moves closer indoors and never passes through walls. Exposure shifts slowly, like eyes adjusting.
+- Ways in and out at speed: a door, a fire escape window, the roof hatch, a leap out of an upper window.
+
+**World memory indoors**
+- One wave, inside and out. It passes through walls at the same speed and lights the building window by window from the street.
+- Blackout rooms are dust sheets, dim shapes and torchlight. A remembered room gets its furniture detail, wallpaper,
+  family photos and lamp light back. The style layer stays low indoors (about 0.2) so rooms feel real.
+- **Rooms hold the story.** His flat remembers him: a coat on the hook, a photo, a voicemail.
+- **Indoors is the quiet option.** A surge in a windowless stairwell should alert the Hunter much less than one on the
+  avenue. A room with windows leaks light and costs more. First guess: 30% and 70% of a street surge.
+- The block's progress adds these rooms, but the block can be finished without visiting every room.
+
+**Which rooms are real and which are fake**
+| Where | Rooms behind the glass |
+|---|---|
+| Buildings A, B, C, open floors | Real rooms, streamed in |
+| Other windows on the playable block | Fake-depth rooms (interior cubemaps), with a few real shallow shop displays |
+| Rings 1 and 2 | Fake-depth rooms only, several room pictures, mixed blinds and lamp colours |
+| Ring 3 | Lit window pattern only, no depth |
+
+A fake room can turn into a real one only while its blind is down or the window is out of view, so there is no visible pop.
+Fake rooms read the same world-memory value, so they wake with the wave too.
+
+**How Unreal does it (from Epic's docs, not yet run by us)**
+- World Partition loads cells around the player. Interiors go on their own smaller grid, so street props and rooms load separately.
+- Each building is a Level Instance. Runtime Data Layers (unloaded, loaded, activated) let a room be in memory but hidden,
+  ready before you reach the door.
+- A streaming source placed ahead of a fast-moving player starts loading early.
+- Interior cubemaps are a common Unreal technique. The exact 5.9 material function was not found in Epic's docs, so check it in the editor.
+
+**What must change in the Phase 1 code (found by reading it)**
+1. Only 8 remembered areas exist, and when full the nearest one grows. Indoors that would wake rooms you never visited.
+   Rooms need their own saved list, separate from the street's 8.
+2. Lamps start dark and flicker on when they load. A streamed room would replay the flicker each time you return.
+   A lamp that loads into a remembered room must start fully lit.
+3. The restored area counts only the street and fronts. It needs the open rooms and roofs added.
+4. Alert cost is the same everywhere. It needs an indoor and window factor.
+These are plain rules, so they can be written and tested here before Unreal. Not written yet.
+
+**Interior test (added to the look gate)**
+- Ten runs from the street to the roof of A at full speed: no loading stop, no empty room, no visible swap.
+- Leave and come back: a remembered room is still remembered.
+- Frame rate at the doorway, where street and interior are both loaded (the worst spot).
+
 ### Building surfaces
 | Surface | Must have |
 |---|---|
@@ -94,7 +156,7 @@ You play one block. The city around it runs to the horizon. All distances are fi
 | Brick | Real mortar depth, repairs, soot, water marks under sills |
 | Steel | Brushed and painted types, rust at joints, rivets or weld lines |
 | Weathered concrete | Board marks, cracks, rain streaks, darker base |
-| Window interiors | Fake-depth rooms (interior mapping) far away, a few modelled rooms on the playable block |
+| Window interiors | Fake-depth rooms far away, real rooms in 3 key buildings (see Buildings you can enter) |
 | Wet asphalt | Wet sheen with puddles in dips and gutters, rough dry patches left so it is not one big mirror |
 
 ### The skyline is part of the game
@@ -139,8 +201,8 @@ so far towers never fill with dots.
 2. Beauty corner, 20 m of Manhattan-style avenue (brick walk-up, fire escape, stone high-rise, glass tower behind, steam): style off, then the hybrid layer. Proof: gate, in blackout, surge peak and remembered.
    Then a skyline test: rough boxes for rings 1 to 3, to prove height, density and frame rate before detail.
 3. Hero: face, eyes, hair, clothes. Proof: gate, plus a turnaround.
-4. Movement: street, fire escape, rooftops, dive back. Proof: Yahya plays it.
-5. Full block, finished skyline rings that light up with surges, Niagara surge, the Hunter.
+4. Movement plus building A: street, hall, stairs, flat, fire escape, roof, dive back. Proof: Yahya plays it, and the interior test.
+5. Full block, buildings B then C, finished skyline rings that light up with surges, Niagara surge, the Hunter.
 6. Cutscene (about 45 s) with facial capture and recorded voices, then the win and lose loop. Proof: gate.
 
 Keep: surge, alert and test code. Retire: code-made buildings, cars, cylinder hero, plain glowing ring,
