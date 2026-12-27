@@ -104,7 +104,7 @@ The surge already has its light wave and drawn burst. For dust and sparks, make 
 | Traffic, crowd, sounds | `City/CityLife` |
 | Rooms, lamps, surges | `World/` |
 | Shader code | `Shaders/*.hlsl` |
-| City, people and storyboards in Blender | `Tools/Blender/`: `details.py` building parts and street furniture, `vehicles.py`, `people.py`, `city.py` puts them together |
+| City, people and storyboards in Blender | `Tools/Blender/`: `details.py` building parts and street furniture, `interiors.py` furniture and room props, `vehicles.py`, `people.py`, `city.py` puts them together |
 
 One asset links code and picture: `MPC_WorldMemory`. Set its **PreviewAll** to 1 in the editor to see the whole city awake.
 
