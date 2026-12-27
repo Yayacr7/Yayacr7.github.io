@@ -1,6 +1,21 @@
-# Rekindle upgrade plan (waiting for Yahya's approval)
+# Rekindle plan (approved December 27, 2026, story first)
 
-Nothing here is built yet. Concept and one-block focus stay as they are.
+Yahya's order of importance: **1. story and dialogue-heavy cutscenes, 2. movement, surges, Hunter, interiors and a living
+city, 3. the photoreal and drawn look.** The sections below the table are the original design notes.
+
+| Part | Written | Seen running in Unreal |
+|---|---|---|
+| Nine scenes, 121 lines, Level Sequences, motion art, lens display | Yes | No |
+| Movement: sprint, leap, dash, climb, wall run | Yes | No |
+| Hunter: search, chase, ambush, losing him by hiding | Yes | No |
+| Buildings A, B and C with rooms that remember | Yes, C as a lobby only | No |
+| Traffic, crowd, sound hooks | Yes, no sound files | No |
+| Skyline that wakes with the block | Yes | No |
+| Clothed Blender stand-ins | Yes | No |
+| MetaHumans, performances, voices, Megascans, Niagara dust, interior cubemaps, World Partition, saving | No | No |
+
+**Next, on the GPU PC:** build, run the setup script, play, send the first error or a capture. Then the look gate on Micah's
+flat (S0) and the roof (S3), then a MetaHuman Micah, then voices.
 
 ## Look target: photoreal world, comic-book power
 Replaces the earlier "zero comic gloss" target (Yahya, Dec 27, 2026).
@@ -246,4 +261,3 @@ flat blue blackout grade.
 - The PC: graphics card, memory, free disk space.
 - An Epic account signed in on that PC. Yahya accepts each licence on Fab, Claude cannot do that part.
 - 3 or 4 screenshots of the reference clip, which Claude has not seen.
-- Approval to start step 1 only.

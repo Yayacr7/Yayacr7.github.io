@@ -170,19 +170,19 @@ namespace MotionArt
 		// Three printed slabs, each a beat behind the last.
 		L.Slab(-300.f + Shove, -300.f + 2150.f * In1 + Shove, 690.f, 930.f, Lean, Ink);
 		L.Slab(-300.f + Shove * 1.12f, -300.f + 1990.f * In2 + Shove * 1.12f, 664.f, 900.f, Lean, In.Accent);
-		Halftone(L, 1000.f + Shove * 1.12f, 1000.f + 690.f * In2 + Shove * 1.12f, 670.f, 896.f, Lean, 26.f, Ink, T);
+		Halftone(L, 1000.f + Shove * 1.12f, 1000.f + 690.f * In2 + Shove * 1.12f, 670.f, 896.f, Lean, 26.f, Fade(Ink, .20f), T); // faint, so dark letters stay readable on it
 		L.Slab(-300.f + Shove * 1.3f, -300.f + 760.f * In3 + Shove * 1.3f, 912.f, 972.f, 40.f, Paper);
 		// The chapter number, huge, printed twice slightly out of register.
 		const float N = Snap((T - .10f) / .26f);
 		const FColor Num = Fade(Paper, 1.f - Out);
 		L.Text(EWords::Number, 0, In.NumberCount, 1640.f + 16.f, 560.f + 12.f, 520.f, -7.f, N, Fade(Hot, (1.f - Out) * .9f));
 		L.Text(EWords::Number, 0, In.NumberCount, 1640.f, 560.f, 520.f, -7.f, N, Num);
-		const float Size = 150.f, Fit = MinF(1.f, 1420.f / MaxF(Measure(EWords::Main, 0, In.MainCount, Size), 1.f));
+		const float Size = 150.f, Fit = MinF(1.f, 1240.f / MaxF(Measure(EWords::Main, 0, In.MainCount, Size), 1.f));
 		EachWord(In.MainCount, [&](int F, int C) { return Measure(EWords::Main, F, C, Size); }, IsSpace,
 			[&](int W, int F, int C, float X)
 			{
 				const float K = Snap((T - .20f - W * .11f) / .20f);
-				const float CX = 850.f + X * Fit + (1.f - K) * 420.f + Shove * 1.12f;
+				const float CX = 780.f + X * Fit + (1.f - K) * 420.f + Shove * 1.12f;
 				L.Text(EWords::Main, F, C, CX + 7.f, 789.f, Size, -3.f, K * Fit, Fade(Paper, K));
 				L.Text(EWords::Main, F, C, CX, 782.f, Size, -3.f, K * Fit, Fade(Ink, K));
 			});
@@ -420,11 +420,11 @@ namespace MotionArt
 		// Calibration bars: each one overshoots and settles on its own level.
 		for (int I = 0; I < 7; ++I)
 		{
-			const float X = 1590.f + I * 30.f, Want = .35f + .6f * Hash(I * 5 + 3), K = Snap((T - .5f - I * .09f) / .7f), Live = .035f * std::sin(T * 2.1f + I * 1.7f) * Tune;
-			L.Quad(X, 250.f, X + 18.f, 250.f, X + 18.f, 450.f, X, 450.f, Fade(Shade, .7f));
+			const float X = 122.f + I * 30.f, Want = .35f + .6f * Hash(I * 5 + 3), K = Snap((T - .5f - I * .09f) / .7f), Live = .035f * std::sin(T * 2.1f + I * 1.7f) * Tune;
+			L.Quad(X, 570.f, X + 18.f, 570.f, X + 18.f, 770.f, X, 770.f, Fade(Shade, .7f));
 			const float H = 200.f * Clamp01(Want * K + Live);
-			L.Quad(X, 450.f - H, X + 18.f, 450.f - H, X + 18.f, 450.f, X, 450.f, I == 4 ? White : Glow);
-			L.Line(X - 3.f, 450.f - 200.f * Want, X + 21.f, 450.f - 200.f * Want, 3.f, White);
+			L.Quad(X, 770.f - H, X + 18.f, 770.f - H, X + 18.f, 770.f, X, 770.f, I == 4 ? White : Glow);
+			L.Line(X - 3.f, 770.f - 200.f * Want, X + 21.f, 770.f - 200.f * Want, 3.f, White);
 		}
 		// A ruler along the bottom that slides while the head moves.
 		for (int K = -30; K <= 30; ++K)

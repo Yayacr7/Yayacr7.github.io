@@ -168,7 +168,7 @@ MICAH (looking at the window): Every light in this city is off. And I just turne
 == S3 | DEAD MEN DON'T CLIMB | a_roof | 0.25
 @ MICAH roof_edge stand
 @ NADIA roof_hatch stand
-[WIDE MICAH 24 f4 R rise]
+[GLIDE roof_open 21 f5.6 R even]
 {TITLE 2 | DEAD MEN DON'T CLIMB | The roof, 10:20 PM}
 {BEAT 1.0}
 [LOW NADIA 35 f2.0 L push]
@@ -196,7 +196,7 @@ NADIA (working again): I was on shift when the grid dropped. Every borough, same
 [MEDIUM MICAH 50 f2.0 R push]
 MICAH (understanding): Why would anyone do that?
 NADIA (pointing): Look out there and tell me what you see.
-[WIDE MICAH,NADIA 24 f5.6 R pull]
+[GLIDE roof_net 21 f5.6 R even]
 MICAH (seeing it): Nothing. Except us.
 {FREEZE MICAH | ONE LIGHT | In eight million dark windows}
 [CLOSE NADIA 85 f1.8 L hold]
@@ -373,7 +373,7 @@ CRANE (reaching for the switch): She hated the dark.
 @ POSY roof_edge sit
 @ MICAH roof_mid stand
 @ NADIA roof_hatch stand
-[WIDE POSY,MICAH 24 f5.6 R rise]
+[GLIDE roof_dawn 21 f5.6 R even]
 {TITLE 7 | GOOD MORNING | The roof, 6:58 AM}
 POSY (pleased): Four flights. He carried me like a sofa.
 MICAH (easy): You're heavier than a sofa.
@@ -391,7 +391,7 @@ NADIA (holding out the earpiece): So. Are you dead, or are you working?
 [CLOSE MICAH 75 f1.8 R push]
 MICAH (first real smile): What have you got?
 {FREEZE MICAH | KEEPSAKE | Not dead. Working.}
-[WIDE MICAH,POSY,NADIA 24 f8 R pull]
+[GLIDE roof_last 21 f8 R even]
 {BEAT 1.2}
 POSY (squinting): Micah? Is that one of yours?
 [EXTREME MICAH 100 f1.8 R push]

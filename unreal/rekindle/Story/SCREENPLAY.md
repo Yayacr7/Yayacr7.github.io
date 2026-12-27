@@ -240,7 +240,7 @@ Total cutscene time: about 10 min 53 s.
 
 *a roof, about 87 seconds, 13 shots*
 
-`WIDE MICAH, 24 mm, f/4.0, rise`
+`GLIDE roof open, 21 mm, f/5.6, even`
 
 > MOTION ART: title 2 / DEAD MEN DON'T CLIMB / The roof, 10:20 PM
 
@@ -256,7 +256,7 @@ Total cutscene time: about 10 min 53 s.
 
 **NADIA** *(shaking)* No. No, you don't get to say it like that. Like you've been at the store.
 
-`TWO MICAH + NADIA, 33 mm, f/2.0, drift`
+`TWO MICAH + NADIA, 34 mm, f/2.0, drift`
 
 **MICAH** *(soft)* You got old.
 
@@ -288,7 +288,7 @@ Total cutscene time: about 10 min 53 s.
 
 **NADIA** *(pointing)* Look out there and tell me what you see.
 
-`WIDE MICAH + NADIA, 24 mm, f/5.6, pull`
+`GLIDE roof net, 21 mm, f/5.6, even`
 
 **MICAH** *(seeing it)* Nothing. Except us.
 
@@ -595,7 +595,7 @@ Total cutscene time: about 10 min 53 s.
 
 *a roof, about 47 seconds, 8 shots*
 
-`WIDE POSY + MICAH, 24 mm, f/5.6, rise`
+`GLIDE roof dawn, 21 mm, f/5.6, even`
 
 > MOTION ART: title 7 / GOOD MORNING / The roof, 6:58 AM
 
@@ -619,7 +619,7 @@ Total cutscene time: about 10 min 53 s.
 
 **MICAH** *(certain)* Every one.
 
-`TWO MICAH + NADIA, 34 mm, f/2.8, drift`
+`TWO MICAH + NADIA, 36 mm, f/2.8, drift`
 
 **NADIA** *(holding out the earpiece)* So. Are you dead, or are you working?
 
@@ -629,7 +629,7 @@ Total cutscene time: about 10 min 53 s.
 
 > MOTION ART: freeze MICAH / KEEPSAKE / Not dead. Working.
 
-`WIDE MICAH + POSY + NADIA, 20 mm, f/8.0, pull`
+`GLIDE roof last, 21 mm, f/8.0, even`
 
 **POSY** *(squinting)* Micah? Is that one of yours?
 
