@@ -20,6 +20,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "Story")]
 import world as W  # noqa: E402
 from kit import ART, MATERIALS, Build, fbx, material  # noqa: E402,F401
+from vehicles import bus, car  # noqa: E402
+import details as D  # noqa: E402
+from details import cart, lamp, scaffold, subway  # noqa: E402
 
 # ---------------------------------------------------------------- city pieces
 def building(name, w, d, floors, wall, seed, bays, shop=None, escape=False, setback=False, tank=False):
@@ -480,48 +483,6 @@ def street():
     return b.finish()
 
 
-def lamp():
-    b = Build("SM_StreetLamp")
-    b.tube((0, 0, 0), (0, 0, .5), .19, "MI_Metal", 16, r2=.12)
-    b.tube((0, 0, .5), (0, 0, 5.6), .075, "MI_Metal", 12, r2=.055)
-    pts = [Vector((0, -1.5 * math.sin(a), 5.6 + .7 * (1 - math.cos(a)))) for a in (math.pi / 2 * k / 8 for k in range(9))]
-    for p, q in zip(pts, pts[1:]):
-        b.tube(p, q, .045, "MI_Metal", 10)
-    b.tube((0, -1.55, 6.34), (0, -1.55, 6.12), .1, "MI_Metal", 16, r2=.3)
-    b.tube((0, -1.55, 6.12), (0, -1.55, 6.05), .25, "MI_LampHead", 16)
-    return b.finish()
-
-
-def car(name, paint, roof=False):
-    b = Build(name)
-    if roof:  # a cab
-        b.box(-.42, .42, .15, .42, 1.47, 1.66, "MI_SignGold")
-
-    def ring(y, w_, z0, z1, taper):
-        hw_, n, out = w_ / 2, 5, []
-        prof = [(hw_ * .86, z0), (hw_, z0 + .16), (hw_, z0 + (z1 - z0) * .55), (hw_ * taper, z1)]
-        for x, z in prof:
-            out.append((x, y, z))
-        out += [(-x, y, z) for x, z in reversed(prof)]
-        return out
-    # y = length, front at -Y. Lower body, then cabin.
-    b.loft([ring(y, w_, z0, z1, .86) for y, w_, z0, z1 in (
-        (-2.28, 1.45, .42, .66), (-2.18, 1.7, .32, .76), (-1.7, 1.82, .27, .88), (-.95, 1.86, .25, .97),
-        (.9, 1.86, .25, 1.02), (1.75, 1.82, .27, 1.0), (2.15, 1.7, .34, .93), (2.26, 1.5, .44, .84))], paint)
-    b.loft([[(x * w_, y + dy, z) for x, dy, z in ((.5, 0, .93), (.5, 0, 1.0), (.4, .02, z1), (-.4, .02, z1), (-.5, 0, 1.0), (-.5, 0, .93))]
-            for y, w_, z1 in ((-1.0, 1.62, 1.02), (-.3, 1.66, 1.40), (.35, 1.66, 1.46), (1.0, 1.62, 1.38), (1.75, 1.52, 1.05))], "MI_Glass")
-    b.loft([[(x * w_, y, z + dz) for x, dz in ((.42, 0), (.40, .035), (-.40, .035), (-.42, 0))]
-            for y, w_, z in ((-.3, 1.5, 1.395), (.35, 1.55, 1.45), (1.0, 1.5, 1.375))], paint)
-    for s in (-1, 1):
-        for y in (-1.42, 1.38):
-            b.tube((s * .72, y, .33), (s * .945, y, .33), .33, "MI_Rubber", 24)
-            b.tube((s * .90, y, .33), (s * .955, y, .33), .21, "MI_Metal", 16)
-        b.box(s * .62 - .19, s * .62 + .19, -2.262, -2.2, .60, .70, "MI_Paint")
-        b.box(s * .62 - .17, s * .62 + .17, 2.2, 2.262, .70, .79, "MI_AwningRed")
-        b.box(s * .95 - .09, s * .95 + .09, -.78, -.6, .98, 1.1, paint)
-    return b.finish(.012)
-
-
 def axis_check():
     """A lopsided box. rekindle_setup.py reads its imported bounds to learn how Unreal turned the axes."""
     b = Build("SM_AxisCheck")
@@ -529,131 +490,9 @@ def axis_check():
     return b.finish()
 
 
-def bus():
-    """12 m city bus."""
-    b = Build("SM_Bus")
-    b.loft([[(x * 1.27, y, z) for x, z in ((.9, .32), (1, .5), (1, 2.7), (.92, 3.0), (-.92, 3.0), (-1, 2.7), (-1, .5), (-.9, .32))] for y in (-5.95, 5.95)], "MI_White", False)
-    for s in (-1, 1):
-        for k in range(7):
-            y = -5.2 + k * 1.5
-            b.box(*sorted((s * 1.262, s * 1.285)), y, y + 1.38, 1.25, 2.45, "MI_WindowCool" if k % 3 else "MI_WindowLit")
-        b.box(*sorted((s * 1.262, s * 1.28)), -5.9, 5.9, .75, .95, "MI_CarBlue")
-        for y in (-3.6, 3.4):
-            b.tube((s * .95, y, .48), (s * 1.29, y, .48), .48, "MI_Rubber", 28)
-            b.tube((s * 1.25, y, .48), (s * 1.30, y, .48), .28, "MI_Steel", 18)
-        b.box(s * .95 - .16, s * .95 + .16, -5.99, -5.94, .62, .82, "MI_Bulb")
-    b.box(-1.12, 1.12, -5.98, -5.94, 1.15, 2.4, "MI_Glass")
-    b.box(-.8, .8, -5.99, -5.94, 2.5, 2.78, "MI_SignGold")
-    b.box(-1.0, 1.0, 5.94, 5.98, 1.5, 2.5, "MI_Glass")
-    return b.finish(.02)
-
-
-def cart():
-    """Hamid's coffee cart. The counter faces -Y."""
-    b = Build("SM_CoffeeCart")
-    b.box(-1.1, 1.1, -.55, .55, .35, 1.0, "MI_Steel")
-    b.box(-1.2, 1.2, -.75, .6, 1.0, 1.05, "MI_Steel")
-    for x in (-1.05, 1.05):
-        for y in (-.5, .5):
-            b.tube((x, y, 1.05), (x, y, 2.25), .022, "MI_Steel", 8)
-        b.tube((x * .82, -.60, .3), (x * .82, .60, .3), .3, "MI_Rubber", 24)
-    for k in range(8):
-        b.box(-1.35 + k * .3375, -1.35 + (k + 1) * .3375, -.95, .75, 2.25, 2.30, "MI_AwningRed" if k % 2 else "MI_Linen")
-        b.box(-1.35 + k * .3375, -1.35 + (k + 1) * .3375, -.97, -.95, 2.08, 2.30, "MI_AwningRed" if k % 2 else "MI_Linen")
-    for x, r, h in ((-.7, .17, .5), (-.3, .14, .42)):
-        b.tube((x, .15, 1.05), (x, .15, 1.05 + h), r, "MI_Steel", 24)
-        b.tube((x, .15, 1.05 + h), (x, .15, 1.12 + h), r, "MI_Metal", 24, r2=.03)
-    for k in range(5):
-        b.tube((.25 + k * .1, -.45, 1.05), (.25 + k * .1, -.45, 1.22 + .05 * (k % 3)), .036, "MI_White", 14, r2=.045)
-    b.box(.2, 1.0, .0, .4, 1.05, 1.45, "MI_GlassClear")
-    b.tube((.85, -.6, 1.05), (.85, -.6, 1.17), .05, "MI_Bulb", 16)
-    return b.finish(.006)
-
-
-def subway():
-    """Stairs down that are gated off: green railings, two globe lamps."""
-    b = Build("SM_SubwayEntrance")
-    b.box(-1.1, 1.1, -2.3, 2.3, .005, .02, "MI_Rubber")
-    for k in range(9):
-        b.box(-1.0, 1.0, -2.2 + k * .3, -1.9 + k * .3, .01, .02 + (.0 if k else .01), "MI_Concrete")
-    for x in (-1.15, 1.15):
-        b.tube((x, -2.3, 1.05), (x, 2.3, 1.05), .04, "MI_AwningGreen", 10)
-        for k in range(24):
-            b.tube((x, -2.3 + k * .2, 0), (x, -2.3 + k * .2, 1.05), .012, "MI_AwningGreen", 6)
-        b.tube((x, -2.3, 0), (x, -2.3, 2.7), .055, "MI_AwningGreen", 12)
-        b.tube((x, -2.3, 2.7), (x, -2.3, 3.0), .17, "MI_Bulb", 20)
-    b.tube((-1.15, 2.3, 1.05), (1.15, 2.3, 1.05), .04, "MI_AwningGreen", 10)
-    b.box(-1.0, 1.0, -2.28, -2.24, .1, 1.5, "MI_Metal")
-    return b.finish()
-
-
-def scaffold():
-    """Pavement shed: 12 m long, 4 m deep, green boards on top."""
-    b = Build("SM_Scaffold")
-    for k in range(5):
-        for y in (-1.9, 1.9):
-            b.tube((-6 + k * 3, y, 0), (-6 + k * 3, y, 3.2), .045, "MI_Steel", 10)
-        b.tube((-6 + k * 3, -1.9, 3.1), (-6 + k * 3, 1.9, 3.1), .045, "MI_Steel", 10)
-        if k < 4:
-            b.tube((-6 + k * 3, 1.9, .4), (-3 + k * 3, 1.9, 2.9), .025, "MI_Steel", 8)
-            b.tube((-6 + k * 3, 1.9, 2.9), (-3 + k * 3, 1.9, .4), .025, "MI_Steel", 8)
-    b.box(-6.2, 6.2, -2.1, 2.1, 3.2, 3.32, "MI_WoodDark")
-    for y in (-2.12, 2.08):
-        b.box(-6.2, 6.2, y, y + .04, 3.3, 4.3, "MI_AwningGreen")
-    b.box(-3, 3, -.05, .05, 3.0, 3.06, "MI_Bulb")
-    return b.finish()
-
-
 def small_props():
-    out = {}
-    b = Build("SM_Hydrant")
-    b.tube((0, 0, 0), (0, 0, .12), .17, "MI_AwningRed", 18)
-    b.tube((0, 0, .12), (0, 0, .62), .115, "MI_AwningRed", 18)
-    b.tube((0, 0, .62), (0, 0, .78), .13, "MI_AwningRed", 18, r2=.04)
-    b.tube((-.2, 0, .48), (.2, 0, .48), .055, "MI_AwningRed", 14)
-    b.tube((0, -.2, .45), (0, 0, .45), .07, "MI_AwningRed", 14)
-    out["SM_Hydrant"] = b
-    b, r = Build("SM_TrashBags"), random.Random(3)
-    for k in range(7):
-        x, y, s = r.uniform(-.8, .8), r.uniform(-.35, .35), r.uniform(.26, .38)
-        rings = []
-        for q in range(9):
-            t = q / 8
-            rad = s * (math.sin(math.pi * min(1, .12 + t * .95)) ** .7) + .02
-            rings.append([(x + math.cos(a) * rad * r.uniform(.88, 1.1), y + math.sin(a) * rad * r.uniform(.88, 1.1), t * s * 1.7) for a in (2 * math.pi * i / 16 for i in range(16))])
-        b.loft(rings, "MI_Rubber")
-    out["SM_TrashBags"] = b
-    b = Build("SM_Bench")
-    for k in range(5):
-        b.box(-.9, .9, -.25 + k * .1, -.17 + k * .1, .43, .47, "MI_WoodDark")
-    for k in range(4):
-        b.box(-.9, .9, .27, .31, .55 + k * .1, .63 + k * .1, "MI_WoodDark")
-    for x in (-.8, .8):
-        b.box(x - .03, x + .03, -.25, .3, 0, .43, "MI_Metal")
-        b.box(x - .03, x + .03, .25, .30, .43, .95, "MI_Metal")
-    out["SM_Bench"] = b
-    b = Build("SM_TrafficLight")
-    b.tube((0, 0, 0), (0, 0, 5.6), .09, "MI_AwningGreen", 14, r2=.07)
-    b.tube((0, 0, 5.4), (0, -5.0, 5.9), .06, "MI_AwningGreen", 12)
-    for y in (-3.0, -5.0):
-        b.box(-.2, .2, y - .17, y + .17, 4.7, 5.75, "MI_CabYellow")
-        for z, m in ((5.5, "MI_SignRose"), (5.2, "MI_SignGold"), (4.9, "MI_SignTeal")):
-            b.tube((-.23, y, z), (-.19, y, z), .11, m, 18)
-    out["SM_TrafficLight"] = b
-    b, r = Build("SM_Tree"), random.Random(12)
-    b.box(-.7, .7, -.7, .7, 0, .03, "MI_Metal")
-    b.tube((0, 0, 0), (0, 0, 2.6), .11, "MI_WoodDark", 12, r2=.07)
-    for k in range(9):
-        a, e = k * 2.4, r.uniform(1.0, 1.9)
-        tip = Vector((math.cos(a) * e, math.sin(a) * e, 3.4 + r.uniform(0, 1.8)))
-        b.tube((0, 0, 1.9 + k * .08), tip, .05, "MI_WoodDark", 7, r2=.012)
-        for q in range(190):
-            p = tip + Vector((r.gauss(0, .45), r.gauss(0, .45), r.gauss(0, .38)))
-            d = Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, .5))).normalized() * .13
-            i = b.slot("MI_Leaf")
-            s = d.cross(Vector((r.gauss(0, 1), r.gauss(0, 1), 1))).normalized() * .055
-            b.bm.faces.new([b.bm.verts.new(v) for v in (p - d, p + s, p + d, p - s)]).material_index = i
-    out["SM_Tree"] = b
+    out = {"SM_Hydrant": D.hydrant(), "SM_TrashBags": D.trash_bags(), "SM_Bench": D.bench(), "SM_TrafficLight": D.traffic_light(), "SM_Tree": D.tree(),
+           "SM_TrashCan": D.trash_can(), "SM_NewsBox": D.news_box(), "SM_ParkingMeter": D.meter()}
     # Posy's flat. Origin at the flat's corner (x -37, y 15.3), placed once per flat.
     b, X, Y = Build("SM_FlatFurniture"), -37.0, 15.3
 

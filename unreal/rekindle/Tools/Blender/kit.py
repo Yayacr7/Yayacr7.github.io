@@ -53,6 +53,22 @@ MATERIALS = {
     "MI_CabYellow":  ((0.72, 0.36, 0.015), 0.25, 0.1, None, 0, None, 1),
     "MI_White":      ((0.62, 0.62, 0.60), 0.35, 0.0, None, 0, None, 1),
     "MI_Rubber":     ((0.015, 0.015, 0.015), 0.9, 0.0, None, 0, None, 1),
+    "MI_GlassTint": ((0.10, 0.13, 0.13), 0.03, 0.0, None, 0, None, 1),
+    "MI_Chrome":     ((0.62, 0.63, 0.64), 0.09, 1.0, None, 0, None, 1),
+    "MI_PaintRed":   ((0.33, 0.022, 0.014), 0.34, 0.0, None, 0, None, 1),
+    "MI_PaintGreen": ((0.018, 0.085, 0.052), 0.38, 0.0, None, 0, None, 1),
+    "MI_PaintBlack": ((0.016, 0.017, 0.019), 0.36, 0.0, None, 0, None, 1),
+    "MI_PlasticDark": ((0.028, 0.029, 0.031), 0.62, 0.0, None, 0, None, 1),
+    "MI_TailLight":  ((0.26, 0.006, 0.006), 0.12, 0.0, (1.0, 0.03, 0.02), .35, None, 1),
+    "MI_Amber":      ((0.50, 0.16, 0.01), 0.14, 0.0, None, 0, None, 1),
+    "MI_Foliage":    ((0.05, 0.12, 0.03), 0.7, 0.0, None, 0, None, 1),
+    "MI_Bread":      ((0.42, 0.20, 0.07), 0.75, 0.0, None, 0, None, 1),
+    # Rooms seen through windows. The walls glow a little, as if a lamp were on: no real light per window.
+    "MI_RoomWarm":   ((0.40, 0.30, 0.20), 0.9, 0.0, (1.0, 0.60, 0.28), 1.25, None, 1),
+    "MI_RoomWarmDim": ((0.34, 0.25, 0.17), 0.9, 0.0, (1.0, 0.54, 0.24), 0.55, None, 1),
+    "MI_RoomCool":   ((0.34, 0.36, 0.38), 0.9, 0.0, (0.68, 0.84, 1.0), 1.0, None, 1),
+    "MI_RoomCoolDim": ((0.28, 0.30, 0.32), 0.9, 0.0, (0.62, 0.80, 1.0), 0.45, None, 1),
+    "MI_RoomDark":   ((0.085, 0.08, 0.075), 0.9, 0.0, None, 0, None, 1),
     # People. Skin and hair are only good enough for the stand-ins; MetaHumans bring their own.
     "MI_SkinWarm":   ((0.50, 0.27, 0.18), 0.48, 0.0, None, 0, None, 1),
     "MI_SkinPale":   ((0.60, 0.38, 0.29), 0.50, 0.0, None, 0, None, 1),
@@ -152,6 +168,95 @@ class Build:
                 f.material_index, f.smooth = i, smooth
         self.bm.faces.new(rings[0][::-1]).material_index = i
         self.bm.faces.new(rings[-1]).material_index = i
+
+    def lathe(self, at, prof, mat, sides=32, axis=(0, 0, 1), smooth=True, wobble=None):
+        """Turned on a lathe. prof: (radius, height along the axis). A repeated point gives a hard edge."""
+        i, at, q = self.slot(mat), Vector(at), Vector(axis).to_track_quat('Z', 'Y')
+        rings = []
+        for r, h in prof:
+            if r < 1e-6:
+                rings.append([self.bm.verts.new(at + q @ Vector((0, 0, h)))])
+            else:
+                rings.append([self.bm.verts.new(at + q @ Vector((math.cos(a) * r * (wobble(k, h) if wobble else 1), math.sin(a) * r * (wobble(k, h) if wobble else 1), h)))
+                              for k, a in ((k, 2 * math.pi * k / sides) for k in range(sides))])
+        for (p, a), (o, c) in zip(zip(prof, rings), zip(prof[1:], rings[1:])):
+            if p == o:
+                continue
+            for k in range(sides):
+                n = (k + 1) % sides
+                f = [a[k], a[n], c[n], c[k]] if len(a) > 1 and len(c) > 1 else [a[0], c[n], c[k]] if len(c) > 1 else [a[k], a[n], c[0]] if len(a) > 1 else None
+                if f:
+                    f = self.bm.faces.new(f)
+                    f.material_index, f.smooth = i, smooth
+
+    def rbox(self, x0, x1, y0, y1, z0, z1, mat, r=.02, seg=2, at=None, turn=0.0):
+        """A box with really rounded edges. at/turn: spin it by turn degrees round the upright through at."""
+        n = len(self.bm.faces)
+        self.box(x0, x1, y0, y1, z0, z1, mat)
+        self.bm.faces.ensure_lookup_table()
+        new = [self.bm.faces[k] for k in range(n, n + 6)]
+        es = list({e for f in new for e in f.edges})
+        vs = {v for f in new for v in f.verts}
+        r = min(r, .49 * min(abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)))
+        out = bmesh.ops.bevel(self.bm, geom=es + list(vs), offset=r, segments=seg, profile=.5, affect='EDGES', clamp_overlap=True)
+        for f in out["faces"]:
+            f.material_index, f.smooth = self.slot(mat), True
+        if turn:
+            self.bm.faces.ensure_lookup_table()
+            c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+            for v in {v for k in range(n, len(self.bm.faces)) for v in self.bm.faces[k].verts}:
+                dx, dy = v.co.x - at[0], v.co.y - at[1]
+                v.co.x, v.co.y = at[0] + dx * c - dy * s, at[1] + dx * s + dy * c
+
+    def moulding(self, x0, x1, y0, y1, prof, mat):
+        """Runs a profile round a rectangle with true mitred corners. prof: (how far out, height)."""
+        i = self.slot(mat)
+        rings = [[self.bm.verts.new(c) for c in ((x0 - o, y0 - o, z), (x1 + o, y0 - o, z), (x1 + o, y1 + o, z), (x0 - o, y1 + o, z))] for o, z in prof]
+        for a, c in zip(rings, rings[1:]):
+            for k in range(4):
+                self.bm.faces.new((a[k], a[(k + 1) % 4], c[(k + 1) % 4], c[k])).material_index = i
+
+    def prism(self, outline, along, u0, u1, mat, smooth=False):
+        """Pushes an outline through space. along "x": outline is (y, z); "y": (x, z); "z": (x, y)."""
+        put = {"x": lambda p, u: (u, p[0], p[1]), "y": lambda p, u: (p[0], u, p[1]), "z": lambda p, u: (p[0], p[1], u)}[along]
+        self.loft([[put(p, u) for p in outline] for u in (u0, u1)], mat, smooth)
+
+    def pipe(self, pts, r, mat, sides=10, r2=None):
+        """One bent tube through many points."""
+        i, pts, up = self.slot(mat), [Vector(p) for p in pts], None
+        rings = []
+        for k, p in enumerate(pts):
+            t = (pts[min(k + 1, len(pts) - 1)] - pts[max(k - 1, 0)]).normalized()
+            if up is None:
+                up = t.orthogonal().normalized()
+            up = (up - t * up.dot(t)).normalized()
+            side, rad = t.cross(up), r if r2 is None else r + (r2 - r) * k / (len(pts) - 1)
+            rings.append([self.bm.verts.new(p + (up * math.cos(a) + side * math.sin(a)) * rad) for a in (2 * math.pi * q / sides for q in range(sides))])
+        for a, c in zip(rings, rings[1:]):
+            for q in range(sides):
+                f = self.bm.faces.new((a[q], a[(q + 1) % sides], c[(q + 1) % sides], c[q]))
+                f.material_index, f.smooth = i, True
+        self.bm.faces.new(rings[0][::-1]).material_index = i
+        self.bm.faces.new(rings[-1]).material_index = i
+
+    def text(self, words, centre, height, depth, mat, face=(0, -1), width=None):
+        """Raised letters standing on a wall. face: the way they look, in x and y. width: squeeze to fit."""
+        cu = bpy.data.curves.new("words", "FONT")
+        cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y, cu.resolution_u = words, height, depth / 2, "CENTER", "CENTER", 3
+        ob = bpy.data.objects.new("words", cu)
+        bpy.context.scene.collection.objects.link(ob)
+        bpy.context.view_layer.update()
+        me = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        k = min(1, width / max(ob.dimensions.x, .001)) if width else 1
+        i, c, right = self.slot(mat), Vector(centre), Vector((-face[1], face[0], 0))
+        vs = [self.bm.verts.new(c + right * (v.co.x * k) + Vector((0, 0, v.co.y)) + Vector((*face, 0)) * (v.co.z + depth / 2)) for v in me.vertices]
+        for p in me.polygons:
+            try:
+                self.bm.faces.new([vs[q] for q in p.vertices]).material_index = i
+            except ValueError:
+                pass
+        bpy.data.objects.remove(ob)
+        bpy.data.curves.remove(cu)
 
     def wall(self, along, u0, u1, at, thick, z0, z1, mat, holes=(), inside=None):
         """A straight wall with openings. along "x": the wall runs in x and fills y from at to at + thick.
@@ -325,9 +430,20 @@ def material(name):
         b.inputs["Subsurface Weight"].default_value = .22
         b.inputs["Subsurface Radius"].default_value = (.012, .005, .003)
         b.inputs["Subsurface Scale"].default_value = 1.0
-    if name == "MI_GlassClear":
+    if name in ("MI_GlassClear", "MI_GlassTint"):
         clear, both = n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeMixShader")
-        both.inputs[0].default_value = .07
+        fres = n.new("ShaderNodeFresnel")  # clear face on, a mirror at a glancing angle, like real glass
+        fres.inputs[0].default_value = 1.5
+        up = n.new("ShaderNodeMapRange")
+        up.inputs[3].default_value, up.inputs[4].default_value = (.03, .95) if name == "MI_GlassClear" else (.12, 1.0)
+        b.inputs["Metallic"].default_value = 1.0
+        for k in ("Base Color", "Roughness"):
+            for q in list(b.inputs[k].links):
+                l.remove(q)
+        b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value = (.9, .93, .95, 1), .02
+        clear.inputs[0].default_value = (1, 1, 1, 1) if name == "MI_GlassClear" else (.45, .50, .49, 1)
+        l.new(fres.outputs[0], up.inputs[0])
+        l.new(up.outputs[0], both.inputs[0])
         l.new(clear.outputs[0], both.inputs[1])
         l.new(b.outputs[0], both.inputs[2])
         l.new(both.outputs[0], n["Material Output"].inputs[0])
