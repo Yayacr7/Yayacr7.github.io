@@ -87,7 +87,7 @@ MARKS = {
 
 # Camera paths for shots without people: stops of (camera, aim). The camera runs smoothly through all of them.
 _M = MICAH_Z
-_LENS, _FUSES = (-31.38, 15.92, _M + .82), (-33.55, 15.85, _M + .82)
+_LENS, _FUSES = (-31.35, 15.91, _M + .885), (-33.55, 15.85, _M + .82)
 GLIDES = {
     # The whole desk, then round the corner and along the wall he never takes down.
     "life":      [((-35.2, 16.75, _M + 1.18), (-34.7, 15.80, _M + .80)), ((-34.0, 16.62, _M + 1.10), (-33.6, 15.80, _M + .82)),

@@ -458,9 +458,9 @@ def micah_flat():
         """A page pinned to the east wall. From the room, left is toward larger y."""
         _, _, w, h = sheet["cells"][cell]
         hh, c, s = width * h / w / 2, math.cos(math.radians(deg)), math.sin(math.radians(deg))
-        pts = [(-28.335 - X, y - Y - (u * c - v * s), z + u * s + v * c) for u, v in ((-width / 2, -hh), (width / 2, -hh), (width / 2, hh), (-width / 2, hh))]
+        pts = [(-28.3575 - X, y - Y - (u * c - v * s), z + u * s + v * c) for u, v in ((-width / 2, -hh), (width / 2, -hh), (width / 2, hh), (-width / 2, hh))]
         b.sheet(pts, uv(cell), curl=.010, seed=y * 5)
-        T((-28.337, y, z + hh * .92), (-28.352, y, z + hh * .92), .006, "MI_AwningRed", 10)
+        T((-28.376, y, z + hh * .92), (-28.352, y, z + hh * .92), .006, "MI_AwningRed", 10)
 
     # ---- the desk, under the windows
     P = lambda piece, x, y, z=0, yaw=0, *a, **k: I.put(b, piece, x - X, y - Y, z, yaw, *a, **k)  # noqa: E731
@@ -534,7 +534,7 @@ def micah_flat():
              ("lens", 19.88, 1.30, .22, -6), ("goodbye", 20.28, 1.58, .44, -2), ("alive", 20.92, 1.80, .52, 2), ("thanks", 20.72, 1.27, .22, 6), ("coat", 21.12, 1.36, .24, -3))
     for q in pages:
         wall_page(*q)
-    pins = [Vector((-28.356, y, z + .10)) for _, y, z, _, _ in pages]
+    pins = [Vector((-28.374, y, z + .10)) for _, y, z, _, _ in pages]
     for a, c in ((2, 4), (4, 6), (6, 7), (0, 2), (4, 7)):
         T(pins[a], pins[c], .0016, "MI_AwningRed", 5)
     # His old coat on a hook: heavy, ribbed, still hanging like somebody is in it
