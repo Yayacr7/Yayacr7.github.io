@@ -61,14 +61,36 @@ You play one block. The city around it runs to the horizon. All distances are fi
 
 - **Height:** walk-ups and shops at street level, 20 to 40 floors behind them, a few towers of 60 or more.
   Setbacks, water towers, plant rooms and spires, so no two rooflines match.
-- **No landmark copies:** an invented city. No real skyscrapers, company names or logos.
+- **Modelled on New York City:** see the next section. Style and layout, not copies of named buildings.
 - **Streets are closed off by the story** (stalled traffic, police barriers, dark tunnels), not invisible walls.
 - **Views are planned:** street level looking up, the fire escape gap, and the rooftop reveal, where the whole city opens up.
+
+### New York reference: Manhattan canyons
+| Part | What we build |
+|---|---|
+| Layout | Straight grid: a wide avenue (about 30 m wall to wall) crossed by narrow side streets (about 18 m). Sizes from general knowledge, to be checked against city maps |
+| Canyon walls | Buildings touch and meet the pavement, with almost no gaps. Sky is a strip overhead |
+| Mix on every block | Brick walk-ups (5 to 6 floors), stone and brick high-rises with stepped setbacks, modern glass towers behind and between them |
+| Old details | Fire escapes with ladders, stone cornices, arched entries, painted brick wall signs, stoops, cellar doors |
+| Rooftops | Wooden water towers, tar roofs, stair huts, vents, AC units, parapets, antennas. This is also the climbing route |
+| Avenue props | Yellow cabs, buses, delivery bikes, food carts, newsstands, hydrants, mailboxes, bins and bag piles, scaffolding sheds, subway entrances, hanging traffic lights |
+| Steam | Manhole steam, striped steam stacks, cellar vents, lit from behind by headlights |
+| Light | Warm sodium-style lamps, shop windows, big billboards and a stacked-screen corner |
+
+- **Reads as New York, but is ours:** no exact named skyscrapers, no real brands, agency badges or transit logos.
+  Every sign and billboard is made up. Cabs and carts are our own designs.
+- **Bustling, inside a blackout:** the avenue is full from the start, but stopped: stalled cabs, people with phone lights
+  and torches, carts lit by gas flames. A surge gets it moving: signals change, screens wake, steam and traffic return.
+- **Warm lights and billboards are the reward**, the same rule as the skyline. In the blackout the billboards are dark,
+  with only their shapes against the sky. Headlights, flames and moonlight keep the street readable.
+- **Billboards carry the hybrid look:** halftone and bold print colour belong there naturally. One is his faded memorial poster.
+- **The moon sits low at the end of the avenue**, straight down the canyon, for the opening shot.
 
 ### Building surfaces
 | Surface | Must have |
 |---|---|
 | Glass facades | Panels tilted slightly differently so reflections break up, dirt at the edges, blinds, rooms with depth behind |
+| Limestone and terracotta | Carved edges, soot under ledges, bird marks, chipped corners |
 | Brick | Real mortar depth, repairs, soot, water marks under sills |
 | Steel | Brushed and painted types, rust at joints, rivets or weld lines |
 | Weathered concrete | Board marks, cracks, rain streaks, darker base |
@@ -113,8 +135,8 @@ so far towers never fill with dots.
 6. Frame rate measured on Yahya's PC with style off and on, from the rooftop view (the heaviest one).
 
 ## Order of work, stop after each step
-1. Run Phase 1 in Unreal 5.9 and fix it. Proof: video of a surge.
-2. Beauty corner, 20 m of street: style off, then the hybrid layer. Proof: gate, in blackout, surge peak and remembered.
+1. Run Phase 1 in Unreal 5.9 and fix it (the old blocks stay for this test only). Proof: video of a surge.
+2. Beauty corner, 20 m of Manhattan-style avenue (brick walk-up, fire escape, stone high-rise, glass tower behind, steam): style off, then the hybrid layer. Proof: gate, in blackout, surge peak and remembered.
    Then a skyline test: rough boxes for rings 1 to 3, to prove height, density and frame rate before detail.
 3. Hero: face, eyes, hair, clothes. Proof: gate, plus a turnaround.
 4. Movement: street, fire escape, rooftops, dive back. Proof: Yahya plays it.
