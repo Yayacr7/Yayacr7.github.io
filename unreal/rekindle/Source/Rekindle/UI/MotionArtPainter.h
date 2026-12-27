@@ -21,7 +21,7 @@ public:
 	void Box(float X, float Y, float W, float H, const FLinearColor& Color);
 
 private:
-	void Paint(const MotionArt::FList& List, const FString& Main, const FString& Sub, const FString& Number, const UStorySubsystem& Story);
+	void Paint(const MotionArt::FList& List, const FString& Main, const FString& Sub, const FString& Number, const UStorySubsystem& Story, const TArray<FString>& Extra = {});
 	void PaintOne(const FLiveArt& Art, const UStorySubsystem& Story, bool bCalm);
 
 	UCanvas& Canvas;

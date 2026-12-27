@@ -80,6 +80,11 @@ MATERIALS = {
     "MI_TrouserGrey": ((0.075, 0.075, 0.08), 0.9, 0.0, None, 0, "Wool", 0.25),
     "MI_TrouserBrown": ((0.11, 0.075, 0.05), 0.9, 0.0, None, 0, "Canvas", 0.25),
     "MI_JacketYellow": ((0.55, 0.30, 0.02), 0.6, 0.0, None, 0, "Canvas", 0.25),
+    "MI_Gear":       ((0.020, 0.034, 0.062), 0.46, 0.35, None, 0, "Gear", 0.24),
+    "MI_GearTrim":   ((0.30, 0.20, 0.09), 0.38, 0.6, None, 0, "Gear", 0.24),
+    "MI_Paper":      ((0.5, 0.5, 0.5), 0.88, 0.0, None, 0, "Paper", 1.0),
+    "MI_Brass":      ((0.42, 0.27, 0.10), 0.34, 1.0, None, 0, "Concrete", 3.0),
+    "MI_LensGlow":   ((0.02, 0.05, 0.07), 0.08, 0.0, (0.30, 0.72, 1.0), 6, None, 1),
     "MI_Leather":    ((0.045, 0.026, 0.016), 0.5, 0.0, None, 0, "Plaster", 0.6),
 }
 
@@ -87,7 +92,7 @@ MATERIALS = {
 # ---------------------------------------------------------------- mesh building
 class Build:
     def __init__(self, name):
-        self.name, self.bm, self.slots = name, bmesh.new(), []
+        self.name, self.bm, self.slots, self.own_uv = name, bmesh.new(), [], {}
 
     def slot(self, mat):
         if mat not in self.slots:
@@ -117,6 +122,25 @@ class Build:
         for ring, rev in ((rings[0], True), (rings[1], False)):
             self.bm.faces.new(ring[::-1] if rev else ring).material_index = i
 
+    def sheet(self, corners, uv, mat="MI_Paper", curl=.006, seed=0, n=6):
+        """A thin page. corners: bottom left, bottom right, top right, top left, seen from its front. uv: x0, y0, x1, y1."""
+        i, c = self.slot(mat), [Vector(p) for p in corners]
+        out = (c[1] - c[0]).cross(c[3] - c[0]).normalized()
+        g = []
+        for a in range(n + 1):
+            for b in range(n + 1):
+                u, v = b / n, a / n
+                p = (c[0] * (1 - u) + c[1] * u) * (1 - v) + (c[3] * (1 - u) + c[2] * u) * v
+                edge = (2 * abs(u - .5)) ** 3 * (.6 + .4 * math.sin(seed)) + (2 * abs(v - .5)) ** 3 * (.6 + .4 * math.cos(seed * 1.7))
+                g.append((self.bm.verts.new(p + out * (.0012 + curl * (edge + .35 + .35 * math.sin(u * 5 + seed) * math.sin(v * 4 + seed)))),
+                          (uv[0] + (uv[2] - uv[0]) * u, uv[1] + (uv[3] - uv[1]) * v)))
+        for a in range(n):
+            for b in range(n):
+                q = [g[a * (n + 1) + b], g[a * (n + 1) + b + 1], g[(a + 1) * (n + 1) + b + 1], g[(a + 1) * (n + 1) + b]]
+                f = self.bm.faces.new([v for v, _ in q])
+                f.material_index, f.smooth = i, True
+                self.own_uv[f] = {v: t for v, t in q}
+
     def loft(self, sections, mat, smooth=True):
         """Closed skin through rings with equal point counts."""
         i = self.slot(mat)
@@ -143,13 +167,16 @@ class Build:
 
     def finish(self, bevel=0.0):
         me = bpy.data.meshes.new(self.name)
-        bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
+        bmesh.ops.recalc_face_normals(self.bm, faces=[f for f in self.bm.faces if f not in self.own_uv])
         # Box-projected UVs, 1 UV unit = 1 metre, so any tiling texture lands at real size.
         uv = self.bm.loops.layers.uv.new("UVMap")
         for f in self.bm.faces:
             n = f.normal
             ax = max(range(3), key=lambda k: abs(n[k]))
             for l in f.loops:
+                if f in self.own_uv:
+                    l[uv].uv = self.own_uv[f][l.vert]
+                    continue
                 c = l.vert.co
                 l[uv].uv = (c.y, c.z) if ax == 0 else (c.x, c.z) if ax == 1 else (c.x, c.y)
         self.bm.to_mesh(me)

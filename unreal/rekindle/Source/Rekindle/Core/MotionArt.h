@@ -1,13 +1,14 @@
 #pragma once
 
 // The drawn layer of the cutscenes: title cards, split panels, freeze-frame name strips, kinetic
-// words, ink wipes and surge bursts. This file only does geometry, with no Unreal types:
+// words, ink wipes, surge bursts and the view through the Keepsake lens. This file only does geometry, with no Unreal types:
 //   UI/MotionArtPainter draws the result on Unreal's canvas,
 //   Tools/Story/art_dump.cpp draws the very same result for the animatic.
 // The page is always 1920 x 1080; the painter scales it to the real screen.
 
 #include "Core/WorldMemoryMath.h"
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 namespace MotionArt
@@ -23,7 +24,7 @@ namespace MotionArt
 	inline FColor Fade(FColor C, float K) { C.A *= Clamp01(K); return C; }
 
 	enum class EKind : unsigned char { Triangle, Text, Panel };
-	enum class EWords : unsigned char { Main, Sub, Number };
+	enum class EWords : unsigned char { Main, Sub, Number, Extra };
 
 	struct FItem
 	{
@@ -34,6 +35,7 @@ namespace MotionArt
 		int Panel = 0;
 		// Text: letters First..First+Count of the chosen words, centred on X[0], Y[0].
 		EWords Words = EWords::Main;
+		int Extra = 0; // which line, when Words is Extra: BootLines first, then two for every tag
 		int First = 0, Count = 0;
 		float Size = 0.f, Angle = 0.f, Scale = 1.f;
 		bool bHeavy = true;
@@ -58,6 +60,23 @@ namespace MotionArt
 		void Slab(float X0, float X1, float Y0, float Y1, float Lean, FColor C)
 		{
 			if (X1 > X0) { Quad(X0 + Lean, Y0, X1 + Lean, Y0, X1, Y1, X0, Y1, C); }
+		}
+		// Part of a ring, from angle A0 to A1.
+		void Arc(float X, float Y, float R, float Thick, float A0, float A1, FColor C)
+		{
+			const int N = 1 + int((A1 - A0) / .12f);
+			for (int K = 0; K < N; ++K)
+			{
+				const float A = A0 + (A1 - A0) * K / N, B = A0 + (A1 - A0) * (K + 1) / N, O = R + Thick;
+				Quad(X + std::cos(A) * R, Y + std::sin(A) * R, X + std::cos(B) * R, Y + std::sin(B) * R, X + std::cos(B) * O, Y + std::sin(B) * O, X + std::cos(A) * O, Y + std::sin(A) * O, C);
+			}
+		}
+		void Line(float AX, float AY, float BX, float BY, float Thick, FColor C)
+		{
+			const float L = std::hypot(BX - AX, BY - AY);
+			if (L < .01f) { return; }
+			const float NX = -(BY - AY) / L * Thick * .5f, NY = (BX - AX) / L * Thick * .5f;
+			Quad(AX + NX, AY + NY, BX + NX, BY + NY, BX - NX, BY - NY, AX - NX, AY - NY, C);
 		}
 		void Dot(float X, float Y, float R, FColor C)
 		{
@@ -87,6 +106,16 @@ namespace MotionArt
 	inline float Hash(int N) { const float S = std::sin(N * 12.9898f + 4.1414f) * 43758.547f; return S - std::floor(S); }
 
 	const FColor Ink{ 0.012f, 0.010f, 0.020f, 1.f }, Paper{ 0.93f, 0.89f, 0.80f, 1.f }, Hot{ 0.95f, 0.05f, 0.18f, 1.f };
+
+	// A label the lens pins to something real. X, Y is where that thing is on the page now.
+	struct FTag { float X = 0.f, Y = 0.f, Age = -1.f; int TextCount = 0, SubCount = 0; };
+
+	constexpr int BootCount = 6;
+	inline const char* BootLine(int I)
+	{
+		static const char* Lines[BootCount] = { "KEEPSAKE LENS  /  UNIT 1 OF 1", "CELL 11%   HOLDING", "IRIS MATCH   DUNN, M.", "LAST WORN 2,191 DAYS AGO", "POWER SENSE   LISTENING", "WELCOME BACK" };
+		return Lines[I < 0 ? 0 : (I >= BootCount ? BootCount - 1 : I)];
+	}
 
 	struct FInput
 	{
@@ -328,6 +357,109 @@ namespace MotionArt
 		{
 			const float Ang = I * 2.39996f, R = (90.f + 760.f * Go * std::sqrt((I + 1) / 44.f)) * Power;
 			L.Dot(In.X + std::cos(Ang) * R, In.Y + std::sin(Ang) * R, 20.f * (1.f - K) * (.4f + Hash(I + In.Seed)) * Power, Fade(I % 3 ? In.Accent : Paper, A));
+		}
+	}
+
+	// Through the lens: it wakes, tunes itself, then names what it sees. Thin and see-through, because the
+	// room behind it is the picture. Wide(Extra, Count, Size) gives the width of a boot line or label.
+	template <class TWide>
+	inline void Hud(FList& L, const FInput& In, const std::vector<FTag>& Tags, const TWide& Wide)
+	{
+		const float T = In.Time, Left = In.Length - T;
+		const float Open = EaseOut(T / .55f) * SmoothStep01(Left / .28f);
+		const float A = SmoothStep01((T - .20f) / .4f) * SmoothStep01(Left / .25f);
+		const float CX = PageW * .5f, CY = PageH * .5f;
+		const FColor Glow = Fade(In.Accent, .85f * A), Soft = Fade(In.Accent, .38f * A), White = Fade(FColor{ .90f, .97f, 1.f, 1.f }, .92f * A), Shade = Fade(Ink, .56f * A);
+
+		// The eyelid: two curved shutters. Behind them the dark rim of the eyepiece.
+		for (int K = 0; K < 32; ++K)
+		{
+			const float X0 = PageW * K / 32.f, X1 = PageW * (K + 1) / 32.f;
+			const auto Lid = [&](float X) { const float U = (X - CX) / CX; return CY * (1.f - Open * (1.32f - .30f * U * U)); };
+			const float Y0 = MaxF(0.f, Lid(X0)), Y1 = MaxF(0.f, Lid(X1));
+			L.Quad(X0, 0, X1, 0, X1, Y1, X0, Y0, Ink);
+			L.Quad(X0, PageH - Y0, X1, PageH - Y1, X1, PageH, X0, PageH, Ink);
+			const auto Rim = [&](float X, float Deep) { const float U = std::fabs(X - CX) / CX; return Deep * U * U * U * U; };
+			L.Quad(X0, 0, X1, 0, X1, Rim(X1, 150.f), X0, Rim(X0, 150.f), Fade(Ink, .5f));
+			L.Quad(X0, PageH - Rim(X0, 150.f), X1, PageH - Rim(X1, 150.f), X1, PageH, X0, PageH, Fade(Ink, .5f));
+		}
+
+		// Aiming rings: they spin in out of step, find each other, then shrink out of the way.
+		const float Tune = EaseOut((T - .30f) / 1.6f), Rest = SmoothStep01((T - 2.1f) / .5f);
+		for (int R = 0; R < 4; ++R)
+		{
+			const float Rad = (96.f + 62.f * R) * (1.f + (1.f - Tune) * (.5f + .3f * R)) * (1.f - .52f * Rest);
+			const float Turn = (R % 2 ? -1.f : 1.f) * ((1.f - Tune) * (3.f + R) + T * .16f);
+			const int Parts = 3 + R;
+			for (int P = 0; P < Parts; ++P)
+			{
+				const float Step = 2.f * Pi / Parts, From = Turn + P * Step;
+				L.Arc(CX, CY, Rad, R == 1 ? 7.f : 2.5f, From, From + Step * (.35f + .35f * Hash(R * 7 + 2)) * MaxF(Tune, .05f), Fade(R == 1 ? Glow : Soft, 1.f - .45f * Rest));
+			}
+		}
+		for (int K = 0; K < 72; ++K)
+		{
+			const float Ang = K * Pi / 36.f, R0 = 300.f * (1.f - .52f * Rest), Long = K % 6 ? 8.f : 20.f;
+			if (K / 72.f < Tune) { L.Line(CX + std::cos(Ang) * R0, CY + std::sin(Ang) * R0, CX + std::cos(Ang) * (R0 + Long), CY + std::sin(Ang) * (R0 + Long), 2.f, Fade(Soft, 1.f - .4f * Rest)); }
+		}
+		for (int K = 0; K < 4; ++K)
+		{
+			const float Ang = K * Pi * .5f; L.Line(CX + std::cos(Ang) * 16.f, CY + std::sin(Ang) * 16.f, CX + std::cos(Ang) * 40.f, CY + std::sin(Ang) * 40.f, 3.f, Glow);
+		}
+
+		// Start-up words, typed one after another, then gone.
+		const float Boot = 1.f - SmoothStep01((T - 3.1f) / .5f);
+		for (int I = 0; I < BootCount; ++I)
+		{
+			const int All = int(std::strlen(BootLine(I)));
+			const int N = int(Clamp01((T - .45f - I * .26f) / .34f) * All);
+			FItem It; It.Kind = EKind::Text; It.Words = EWords::Extra; It.Extra = I; It.Count = N; It.Size = 25.f; It.bHeavy = false; It.Color = Fade(I + 1 == BootCount ? White : Glow, Boot);
+			It.X[0] = 150.f + Wide(I, N, 25.f) * .5f; It.Y[0] = 250.f + I * 38.f;
+			if (N > 0 && It.Color.A > .003f) { L.Items.push_back(It); L.Slab(122.f, 134.f, It.Y[0] - 8.f, It.Y[0] + 8.f, 4.f, It.Color); }
+		}
+		// Calibration bars: each one overshoots and settles on its own level.
+		for (int I = 0; I < 7; ++I)
+		{
+			const float X = 1590.f + I * 30.f, Want = .35f + .6f * Hash(I * 5 + 3), K = Snap((T - .5f - I * .09f) / .7f), Live = .035f * std::sin(T * 2.1f + I * 1.7f) * Tune;
+			L.Quad(X, 250.f, X + 18.f, 250.f, X + 18.f, 450.f, X, 450.f, Fade(Shade, .7f));
+			const float H = 200.f * Clamp01(Want * K + Live);
+			L.Quad(X, 450.f - H, X + 18.f, 450.f - H, X + 18.f, 450.f, X, 450.f, I == 4 ? White : Glow);
+			L.Line(X - 3.f, 450.f - 200.f * Want, X + 21.f, 450.f - 200.f * Want, 3.f, White);
+		}
+		// A ruler along the bottom that slides while the head moves.
+		for (int K = -30; K <= 30; ++K)
+		{
+			const float X = CX + K * 22.f - std::fmod(T * 9.f, 22.f), F = 1.f - std::fabs(X - CX) / 660.f;
+			L.Line(X, 958.f, X, 958.f + ((K % 5) ? 10.f : 22.f), 2.f, Fade(Soft, F * 2.f));
+		}
+		// Labels: brackets close on the object, a line runs out, the words type on.
+		for (size_t I = 0; I < Tags.size(); ++I)
+		{
+			const FTag& G = Tags[I];
+			if (G.Age < 0.f || G.X < 40.f || G.X > PageW - 40.f || G.Y < 40.f || G.Y > PageH - 40.f) { continue; }
+			const float Lock = EaseOut(G.Age / .32f), Run = EaseOut((G.Age - .22f) / .22f), R = 190.f - 138.f * Lock;
+			for (int C = 0; C < 4; ++C)
+			{
+				const float SX = C % 2 ? 1.f : -1.f, SY = C / 2 ? 1.f : -1.f, PX = G.X + SX * R, PY = G.Y + SY * R;
+				L.Line(PX, PY, PX - SX * 22.f, PY, 4.f, Fade(White, Lock)); L.Line(PX, PY, PX, PY - SY * 22.f, 4.f, Fade(White, Lock));
+			}
+			L.Arc(G.X, G.Y, 26.f + 12.f * (1.f - Lock), 3.f, G.Age * .8f, G.Age * .8f + 4.4f * Lock, Glow);
+			L.Dot(G.X, G.Y, 5.f, White);
+			const int E = BootCount + int(I) * 2;
+			const float W = MaxF(Wide(E, G.TextCount, 30.f), Wide(E + 1, G.SubCount, 23.f)) + 56.f;
+			const bool bLeft = G.X + 150.f + W > PageW - 70.f;
+			const float KX = G.X + (bLeft ? -1.f : 1.f) * 96.f, BY = MinF(MaxF(G.Y - 120.f, 110.f), PageH - 260.f);
+			const float BX = bLeft ? MaxF(70.f, KX - 40.f - W) : KX + 40.f;
+			L.Line(G.X + (bLeft ? -40.f : 40.f), G.Y - 20.f, G.X + (KX - G.X) * MaxF(Run, .42f), G.Y - 20.f + (BY + 44.f - G.Y + 20.f) * Run, 3.f, Glow);
+			L.Slab(BX, BX + W * Run, BY, BY + 88.f, 14.f, Shade);
+			L.Slab(BX, BX + 7.f, BY, BY + 88.f, 14.f, Fade(Glow, Run));
+			for (int S = 0; S < 2; ++S)
+			{
+				FItem It; It.Kind = EKind::Text; It.Words = EWords::Extra; It.Extra = E + S; It.bHeavy = S == 0; It.Size = S ? 23.f : 30.f;
+				It.Count = int(Clamp01((G.Age - .34f - S * .20f) / .34f) * (S ? G.SubCount : G.TextCount) + .5f);
+				It.X[0] = BX + 34.f + Wide(E + S, It.Count, It.Size) * .5f; It.Y[0] = BY + (S ? 63.f : 29.f); It.Color = S ? Glow : White;
+				if (It.Count > 0 && It.Color.A > .003f) { L.Items.push_back(It); }
+			}
 		}
 	}
 }

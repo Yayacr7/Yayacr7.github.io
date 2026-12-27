@@ -226,6 +226,28 @@ int main()
 				CHECK(In);
 			}
 		}
+		// The view through the lens: labels stay on the page, words never run past their letters, the lids close fully.
+		{
+			std::vector<FTag> Tags = { { 300, 300, 0, 13, 24 }, { 1700, 980, 0, 21, 22 }, { 960, 60, 0, 10, 11 }, { 5000, -300, 0, 10, 11 } };
+			const auto Wide = [](int, int Count, float Size) { return Count * Size * .62f; };
+			for (int Accent = 0; Accent < 2; ++Accent) for (float T = 0; T <= 14.f; T += .05f)
+			{
+				FList L; FInput In; In.Time = T; In.Length = 14.f; for (FTag& G : Tags) { G.Age = T - 5.f; }
+				Hud(L, In, Tags, Wide); bool Fine = true; Most = L.Items.size() > Most ? L.Items.size() : Most;
+				for (const FItem& I : L.Items)
+				{
+					for (int V = 0; V < 3; ++V) { Fine = Fine && std::isfinite(I.X[V]) && std::isfinite(I.Y[V]) && std::fabs(I.X[V]) < 9000; }
+					if (I.Kind != EKind::Text) { continue; }
+					const int E = I.Extra - BootCount, Limit = E < 0 ? int(std::string(BootLine(I.Extra)).size()) : E % 2 ? Tags[size_t(E / 2)].SubCount : Tags[size_t(E / 2)].TextCount;
+					const float Half = Wide(0, I.Count, I.Size) * .5f;
+					Fine = Fine && I.Words == EWords::Extra && I.Count <= Limit && I.X[0] - Half > 0 && I.X[0] + Half < PageW && I.Y[0] > 30 && I.Y[0] < 900 && E < 6;
+				}
+				CHECK(Fine);
+			}
+			FList Shut; FInput In; In.Time = 0; In.Length = 14; Hud(Shut, In, {}, Wide);
+			float Top = 0; for (const FItem& I : Shut.Items) { if (I.Color.A == 1.f && I.Y[0] == 0.f) { for (int V = 0; V < 3; ++V) { Top = MaxF(Top, I.Y[V]); } } }
+			CHECK(Top >= PageH * .5f);
+		}
 		printf("Motion art: at most %zu shapes at once\n", Most);
 	}
 	printf("%d checks, %d failed\n", Checks, Fails);

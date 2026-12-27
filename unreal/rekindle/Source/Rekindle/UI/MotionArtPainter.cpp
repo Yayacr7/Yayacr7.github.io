@@ -65,7 +65,7 @@ void FMotionArtPainter::Text(const FString& Words, float X, float Y, float Size,
 	Canvas.Canvas->PopTransform();
 }
 
-void FMotionArtPainter::Paint(const MotionArt::FList& List, const FString& Main, const FString& Sub, const FString& Number, const UStorySubsystem& Story)
+void FMotionArtPainter::Paint(const MotionArt::FList& List, const FString& Main, const FString& Sub, const FString& Number, const UStorySubsystem& Story, const TArray<FString>& Extra)
 {
 	TArray<FCanvasUVTri> Batch;
 	int32 BatchPanel = -1;
@@ -94,7 +94,8 @@ void FMotionArtPainter::Paint(const MotionArt::FList& List, const FString& Main,
 		if (I.Kind == MotionArt::EKind::Text)
 		{
 			Flush();
-			const FString& Source = I.Words == MotionArt::EWords::Main ? Main : (I.Words == MotionArt::EWords::Sub ? Sub : Number);
+			if (I.Words == MotionArt::EWords::Extra && !Extra.IsValidIndex(I.Extra)) { continue; }
+			const FString& Source = I.Words == MotionArt::EWords::Extra ? Extra[I.Extra] : I.Words == MotionArt::EWords::Main ? Main : (I.Words == MotionArt::EWords::Sub ? Sub : Number);
 			Text(Source.Mid(I.First, I.Count), I.X[0], I.Y[0], I.Size, ToLinear(I.Color), I.bHeavy, I.Angle, I.Scale);
 			continue;
 		}
@@ -140,6 +141,7 @@ void FMotionArtPainter::PaintOne(const FLiveArt& Live, const UStorySubsystem& St
 	const auto IsSpace = [&Main](int I) { return FChar::IsWhitespace(Main[I]); };
 
 	MotionArt::FList List;
+	TArray<FString> Extra;
 	const FString& Type = Live.Art.Type;
 	if (Type == TEXT("title")) { MotionArt::Title(List, In, Measure, IsSpace); }
 	else if (Type == TEXT("freeze")) { MotionArt::Freeze(List, In, Measure, IsSpace); }
@@ -162,7 +164,31 @@ void FMotionArtPainter::PaintOne(const FLiveArt& Live, const UStorySubsystem& St
 		In.Y = float((Screen.Y - Shift.Y) / Unit);
 		MotionArt::Burst(List, In, Live.Power);
 	}
-	Paint(List, Main, Sub, Number, Story);
+	else if (Type == TEXT("hud"))
+	{
+		for (int32 I = 0; I < MotionArt::BootCount; ++I) { Extra.Add(ANSI_TO_TCHAR(MotionArt::BootLine(I))); }
+		std::vector<MotionArt::FTag> Tags;
+		const APlayerController* PC = Canvas.GetWorld() ? Canvas.GetWorld()->GetFirstPlayerController() : nullptr;
+		const float Now = Live.Art.Start + Live.Time;
+		for (const FStoryTag& G : Live.Art.Tags)
+		{
+			Extra.Add(G.Text);
+			Extra.Add(G.Sub);
+			MotionArt::FTag Tag;
+			FVector2D Screen;
+			if (Now >= G.At && Now < G.Until && PC && PC->ProjectWorldLocationToScreen(G.Pos, Screen))
+			{
+				Tag.X = float((Screen.X - Shift.X) / Unit);
+				Tag.Y = float((Screen.Y - Shift.Y) / Unit);
+				Tag.Age = Now - G.At;
+			}
+			Tag.TextCount = G.Text.Len();
+			Tag.SubCount = G.Sub.Len();
+			Tags.push_back(Tag);
+		}
+		MotionArt::Hud(List, In, Tags, [&](int I, int Count, float Size) { return Width(Extra[I].Left(Count), Size, I >= MotionArt::BootCount && (I - MotionArt::BootCount) % 2 == 0); });
+	}
+	Paint(List, Main, Sub, Number, Story, Extra);
 }
 
 void FMotionArtPainter::DrawStory(const UStorySubsystem& Story, bool bCalm)
@@ -179,7 +205,7 @@ void FMotionArtPainter::DrawStory(const UStorySubsystem& Story, bool bCalm)
 	{
 		for (const FLiveArt& A : Story.GetArt())
 		{
-			if ((A.Art.Type == TEXT("split") || A.Art.Type == TEXT("burst")) == (Pass == 0))
+			if ((A.Art.Type == TEXT("split") || A.Art.Type == TEXT("hud") || A.Art.Type == TEXT("burst")) == (Pass == 0))
 			{
 				PaintOne(A, Story, bCalm);
 			}

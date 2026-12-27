@@ -2,7 +2,7 @@
 
 Made by `Tools/Story/compile_story.py` from `Story/rekindle.story`. Edit that file, not this one.
 Times are estimates from word count until real voices are recorded.
-Total cutscene time: about 9 min 36 s.
+Total cutscene time: about 10 min 53 s.
 
 ## People
 
@@ -12,6 +12,91 @@ Total cutscene time: about 9 min 36 s.
 - **Ansel Crane** (CRANE): 52. The Hunter. He built the sensors that used to find people for Keepsake to save.
 - **Theo Lindqvist** (THEO): 11. Films everything.
 - **Hamid Rahal** (HAMID): 60. Coffee cart, same corner, twenty years.
+
+## S0. THINGS I KEPT
+
+*micah flat, about 77 seconds, 13 shots*
+
+`GLIDE life, 35 mm, f/2.8, even`
+
+> SFX tape_play
+
+**NADIA** *(on an old tape)* My name is Nadia. For nine years I was the voice in his ear.
+
+**NADIA** *(on an old tape)* He never once asked who he was saving. He asked if they had somebody to call.
+
+**NADIA** *(on an old tape)* People want to know what he was like. He was late. He was always, always late.
+
+**NADIA** *(on an old tape)* So I would like to ask you all to do one thing for him.
+
+`GLIDE tape, 75 mm, f/2.0, push`
+
+> SFX tape_stop
+
+`CLOSE MICAH, 75 mm, f/1.8, push`
+
+**MICAH** *(to himself)* Not tonight, Nads.
+
+**POSY** *(through the heating pipe)* Mike! The radio's quit again!
+
+**MICAH** *(calling up)* Ten minutes, Posy!
+
+`GLIDE lens, 75 mm, f/2.0, push`
+
+> SFX lens_wake
+
+`EXTREME MICAH, 100 mm, f/1.8, hold`
+
+**MICAH** *(stunned)* No. You've been dead as long as I have.
+
+`GLIDE grab lens, 35 mm, f/2.8, whip`
+
+> SFX grab
+
+`GLIDE grab fuse, 50 mm, f/2.8, whip`
+
+> SFX jar
+
+`LOW MICAH, 20 mm, f/2.8, whip`
+
+> MOTION ART: word 2,191 DAYS / stamp
+
+`POV breaker, 24 mm, f/5.6, hand`
+
+> MOTION ART: hud 14.2 / KEEPSAKE LENS / WAKING AFTER 2,191 DAYS
+
+> MOTION ART: tag breaker / BREAKER PANEL / FITTED 1961. RUNNING HOT
+
+**MICAH** *(reading)* Too hot. Everything's pulling too hard.
+
+`POV ceiling, 24 mm, f/5.6, hand`
+
+> MOTION ART: tag posy / POSY, ONE FLOOR UP / OXYGEN MACHINE: STEADY
+
+`POV window, 19 mm, f/5.6, hand`
+
+> SFX lens_lock
+
+> MOTION ART: tag south_grid / SOUTH GRID / 104 PERCENT
+
+> MOTION ART: tag glass_tower / GLASS TOWER / 107 PERCENT
+
+**MICAH** *(low)* That's no heatwave. Somebody's leaning on the whole city.
+
+`EXTREME MICAH, 73 mm, f/1.8, push`
+
+> SFX lens_off
+
+**MICAH** *(deciding)* Not my job. I fix radios.
+
+> MOTION ART: split MICAH / CRANE / 2.4
+
+`GLIDE dark lens, 50 mm, f/2.8, pull`
+
+> MOTION ART: title 0 / REKINDLE / Tuesday, 8:24 PM
+
+> MOTION ART: wipe ink
+
 
 ## S1. LIGHTS OUT
 

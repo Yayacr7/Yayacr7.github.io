@@ -46,10 +46,911 @@
  ],
  "scenes": [
   {
+   "id": "S0",
+   "title": "THINGS I KEPT",
+   "set": "micah_flat",
+   "look": 0.08,
+   "sky": "dusk",
+   "duration": 77.17,
+   "lines": [
+    {
+     "id": "S0_01_NADIA",
+     "who": "NADIA",
+     "feel": "on an old tape",
+     "text": "My name is Nadia. For nine years I was the voice in his ear.",
+     "start": 2.78,
+     "end": 8.38
+    },
+    {
+     "id": "S0_02_NADIA",
+     "who": "NADIA",
+     "feel": "on an old tape",
+     "text": "He never once asked who he was saving. He asked if they had somebody to call.",
+     "start": 9.46,
+     "end": 15.8
+    },
+    {
+     "id": "S0_03_NADIA",
+     "who": "NADIA",
+     "feel": "on an old tape",
+     "text": "People want to know what he was like. He was late. He was always, always late.",
+     "start": 16.78,
+     "end": 23.44
+    },
+    {
+     "id": "S0_04_NADIA",
+     "who": "NADIA",
+     "feel": "on an old tape",
+     "text": "So I would like to ask you all to do one thing for him.",
+     "start": 24.32,
+     "end": 29.76
+    },
+    {
+     "id": "S0_05_MICAH",
+     "who": "MICAH",
+     "feel": "to himself",
+     "text": "Not tonight, Nads.",
+     "start": 33.51,
+     "end": 35.03
+    },
+    {
+     "id": "S0_06_POSY",
+     "who": "POSY",
+     "feel": "through the heating pipe",
+     "text": "Mike! The radio's quit again!",
+     "start": 35.38,
+     "end": 37.64
+    },
+    {
+     "id": "S0_07_MICAH",
+     "who": "MICAH",
+     "feel": "calling up",
+     "text": "Ten minutes, Posy!",
+     "start": 37.99,
+     "end": 39.51
+    },
+    {
+     "id": "S0_08_MICAH",
+     "who": "MICAH",
+     "feel": "stunned",
+     "text": "No. You've been dead as long as I have.",
+     "start": 42.39,
+     "end": 46.13
+    },
+    {
+     "id": "S0_09_MICAH",
+     "who": "MICAH",
+     "feel": "reading",
+     "text": "Too hot. Everything's pulling too hard.",
+     "start": 54.21,
+     "end": 56.84
+    },
+    {
+     "id": "S0_10_MICAH",
+     "who": "MICAH",
+     "feel": "low",
+     "text": "That's no heatwave. Somebody's leaning on the whole city.",
+     "start": 60.92,
+     "end": 64.66
+    },
+    {
+     "id": "S0_11_MICAH",
+     "who": "MICAH",
+     "feel": "deciding",
+     "text": "Not my job. I fix radios.",
+     "start": 66.94,
+     "end": 69.57
+    }
+   ],
+   "art": [
+    {
+     "type": "word",
+     "start": 49.13,
+     "end": 50.63,
+     "number": 0,
+     "text": "2,191 DAYS",
+     "sub": "stamp",
+     "who": []
+    },
+    {
+     "type": "hud",
+     "start": 50.73,
+     "end": 64.93,
+     "number": 0,
+     "text": "KEEPSAKE LENS",
+     "sub": "WAKING AFTER 2,191 DAYS",
+     "who": [],
+     "tags": [
+      {
+       "at": 53.03,
+       "until": 57.14,
+       "pos": [
+        -3693.0,
+        -1960.0,
+        835.0
+       ],
+       "text": "BREAKER PANEL",
+       "sub": "FITTED 1961. RUNNING HOT"
+      },
+      {
+       "at": 57.44,
+       "until": 59.34,
+       "pos": [
+        -3120.0,
+        -1860.0,
+        1110.0
+       ],
+       "text": "POSY, ONE FLOOR UP",
+       "sub": "OXYGEN MACHINE: STEADY"
+      },
+      {
+       "at": 59.64,
+       "until": 65.56,
+       "pos": [
+        -2000.0,
+        30000.0,
+        11000.0
+       ],
+       "text": "SOUTH GRID",
+       "sub": "104 PERCENT"
+      },
+      {
+       "at": 60.34,
+       "until": 65.56,
+       "pos": [
+        1200.0,
+        2000.0,
+        3000.0
+       ],
+       "text": "GLASS TOWER",
+       "sub": "107 PERCENT"
+      }
+     ]
+    },
+    {
+     "type": "split",
+     "start": 69.57,
+     "end": 71.97,
+     "number": 0,
+     "text": "",
+     "sub": "",
+     "who": [
+      "MICAH",
+      "CRANE"
+     ]
+    },
+    {
+     "type": "title",
+     "start": 72.57,
+     "end": 75.97,
+     "number": 0,
+     "text": "REKINDLE",
+     "sub": "Tuesday, 8:24 PM",
+     "who": []
+    },
+    {
+     "type": "wipe",
+     "start": 76.07,
+     "end": 76.87,
+     "number": 0,
+     "text": "ink",
+     "sub": "",
+     "who": []
+    }
+   ],
+   "events": [
+    {
+     "t": 0.3,
+     "type": "sfx",
+     "name": "tape_play"
+    },
+    {
+     "t": 30.66,
+     "type": "sfx",
+     "name": "tape_stop"
+    },
+    {
+     "t": 40.11,
+     "type": "sfx",
+     "name": "lens_wake"
+    },
+    {
+     "t": 47.13,
+     "type": "sfx",
+     "name": "grab"
+    },
+    {
+     "t": 48.13,
+     "type": "sfx",
+     "name": "jar"
+    },
+    {
+     "t": 59.64,
+     "type": "sfx",
+     "name": "lens_lock"
+    },
+    {
+     "t": 65.86,
+     "type": "sfx",
+     "name": "lens_off"
+    }
+   ],
+   "poses": [
+    {
+     "t": 0.0,
+     "who": "MICAH",
+     "pose": "stand"
+    }
+   ],
+   "cast": [
+    {
+     "who": "MICAH",
+     "pos": [
+      -3060.0,
+      -2060.0,
+      680.0
+     ],
+     "yaw": 140.0,
+     "pose": "stand"
+    }
+   ],
+   "moves": [
+    {
+     "who": "MICAH",
+     "pos": [
+      -3270.0,
+      -1710.0,
+      680.0
+     ],
+     "yaw": 90.0,
+     "start": 46.73,
+     "end": 47.43
+    }
+   ],
+   "shots": [
+    {
+     "start": 0.0,
+     "end": 30.36,
+     "size": "GLIDE",
+     "move": "even",
+     "lens": 35.0,
+     "fstop": 2.8,
+     "focus": "",
+     "cam": [
+      -3520.0,
+      -1675.0,
+      798.0
+     ],
+     "cam_end": [
+      -2955.0,
+      -2090.0,
+      832.0
+     ],
+     "aim": [
+      -3470.0,
+      -1580.0,
+      760.0
+     ],
+     "aim_end": [
+      -2835.0,
+      -2100.0,
+      830.0
+     ],
+     "path": [
+      [
+       -3520.0,
+       -1675.0,
+       798.0
+      ],
+      [
+       -3470.0,
+       -1580.0,
+       760.0
+      ],
+      [
+       -3400.0,
+       -1662.0,
+       790.0
+      ],
+      [
+       -3360.0,
+       -1580.0,
+       762.0
+      ],
+      [
+       -3280.0,
+       -1662.0,
+       790.0
+      ],
+      [
+       -3240.0,
+       -1580.0,
+       762.0
+      ],
+      [
+       -3160.0,
+       -1685.0,
+       796.0
+      ],
+      [
+       -3100.0,
+       -1595.0,
+       766.0
+      ],
+      [
+       -3035.0,
+       -1760.0,
+       820.0
+      ],
+      [
+       -2860.0,
+       -1720.0,
+       810.0
+      ],
+      [
+       -2975.0,
+       -1880.0,
+       832.0
+      ],
+      [
+       -2835.0,
+       -1880.0,
+       830.0
+      ],
+      [
+       -2970.0,
+       -2000.0,
+       834.0
+      ],
+      [
+       -2835.0,
+       -2010.0,
+       832.0
+      ],
+      [
+       -2955.0,
+       -2090.0,
+       832.0
+      ],
+      [
+       -2835.0,
+       -2100.0,
+       830.0
+      ]
+     ]
+    },
+    {
+     "start": 30.36,
+     "end": 31.86,
+     "size": "GLIDE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 2.0,
+     "focus": "",
+     "cam": [
+      -3295.0,
+      -1655.0,
+      790.0
+     ],
+     "cam_end": [
+      -3285.0,
+      -1640.0,
+      784.0
+     ],
+     "aim": [
+      -3262.0,
+      -1588.0,
+      760.0
+     ],
+     "aim_end": [
+      -3262.0,
+      -1588.0,
+      760.0
+     ],
+     "path": [
+      [
+       -3295.0,
+       -1655.0,
+       790.0
+      ],
+      [
+       -3262.0,
+       -1588.0,
+       760.0
+      ],
+      [
+       -3285.0,
+       -1640.0,
+       784.0
+      ],
+      [
+       -3262.0,
+       -1588.0,
+       760.0
+      ]
+     ]
+    },
+    {
+     "start": 31.86,
+     "end": 39.81,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3178.7,
+      -1793.4,
+      854.2
+     ],
+     "cam_end": [
+      -3164.9,
+      -1825.0,
+      852.7
+     ],
+     "aim": [
+      -3064.0,
+      -2056.7,
+      841.9
+     ],
+     "aim_end": [
+      -3064.0,
+      -2056.7,
+      841.9
+     ]
+    },
+    {
+     "start": 39.81,
+     "end": 41.91,
+     "size": "GLIDE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 2.0,
+     "focus": "",
+     "cam": [
+      -3175.0,
+      -1660.0,
+      785.0
+     ],
+     "cam_end": [
+      -3160.0,
+      -1635.0,
+      778.0
+     ],
+     "aim": [
+      -3138.0,
+      -1592.0,
+      762.0
+     ],
+     "aim_end": [
+      -3138.0,
+      -1592.0,
+      762.0
+     ],
+     "path": [
+      [
+       -3175.0,
+       -1660.0,
+       785.0
+      ],
+      [
+       -3138.0,
+       -1592.0,
+       762.0
+      ],
+      [
+       -3160.0,
+       -1635.0,
+       778.0
+      ],
+      [
+       -3138.0,
+       -1592.0,
+       762.0
+      ]
+     ]
+    },
+    {
+     "start": 41.91,
+     "end": 46.43,
+     "size": "EXTREME",
+     "move": "hold",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3178.9,
+      -1869.7,
+      854.2
+     ],
+     "cam_end": [
+      -3178.9,
+      -1869.7,
+      854.2
+     ],
+     "aim": [
+      -3062.3,
+      -2058.1,
+      845.4
+     ],
+     "aim_end": [
+      -3062.3,
+      -2058.1,
+      845.4
+     ]
+    },
+    {
+     "start": 46.43,
+     "end": 47.83,
+     "size": "GLIDE",
+     "move": "whip",
+     "lens": 35.0,
+     "fstop": 2.8,
+     "focus": "",
+     "cam": [
+      -3200.0,
+      -1690.0,
+      815.0
+     ],
+     "cam_end": [
+      -3175.0,
+      -1660.0,
+      790.0
+     ],
+     "aim": [
+      -3138.0,
+      -1592.0,
+      762.0
+     ],
+     "aim_end": [
+      -3138.0,
+      -1592.0,
+      762.0
+     ],
+     "path": [
+      [
+       -3200.0,
+       -1690.0,
+       815.0
+      ],
+      [
+       -3138.0,
+       -1592.0,
+       762.0
+      ],
+      [
+       -3175.0,
+       -1660.0,
+       790.0
+      ],
+      [
+       -3138.0,
+       -1592.0,
+       762.0
+      ]
+     ]
+    },
+    {
+     "start": 47.83,
+     "end": 48.83,
+     "size": "GLIDE",
+     "move": "whip",
+     "lens": 50.0,
+     "fstop": 2.8,
+     "focus": "",
+     "cam": [
+      -3330.0,
+      -1680.0,
+      800.0
+     ],
+     "cam_end": [
+      -3342.0,
+      -1650.0,
+      782.0
+     ],
+     "aim": [
+      -3355.0,
+      -1585.0,
+      762.0
+     ],
+     "aim_end": [
+      -3355.0,
+      -1585.0,
+      762.0
+     ],
+     "path": [
+      [
+       -3330.0,
+       -1680.0,
+       800.0
+      ],
+      [
+       -3355.0,
+       -1585.0,
+       762.0
+      ],
+      [
+       -3342.0,
+       -1650.0,
+       782.0
+      ],
+      [
+       -3355.0,
+       -1585.0,
+       762.0
+      ]
+     ]
+    },
+    {
+     "start": 48.83,
+     "end": 50.43,
+     "size": "LOW",
+     "move": "whip",
+     "lens": 19.7,
+     "fstop": 2.8,
+     "focus": "MICAH",
+     "cam": [
+      -3180.5,
+      -1555.0,
+      806.3
+     ],
+     "cam_end": [
+      -3180.5,
+      -1555.0,
+      806.3
+     ],
+     "aim": [
+      -3270.0,
+      -1697.5,
+      830.2
+     ],
+     "aim_end": [
+      -3270.0,
+      -1697.5,
+      830.2
+     ]
+    },
+    {
+     "start": 50.43,
+     "end": 57.14,
+     "size": "POV",
+     "move": "hand",
+     "lens": 24.0,
+     "fstop": 5.6,
+     "focus": "",
+     "cam": [
+      -3270.0,
+      -1710.0,
+      850.0
+     ],
+     "cam_end": [
+      -3320.0,
+      -1730.0,
+      850.0
+     ],
+     "aim": [
+      -3690.0,
+      -1870.0,
+      825.0
+     ],
+     "aim_end": [
+      -3690.0,
+      -1920.0,
+      825.0
+     ],
+     "path": [
+      [
+       -3270.0,
+       -1710.0,
+       850.0
+      ],
+      [
+       -3690.0,
+       -1870.0,
+       825.0
+      ],
+      [
+       -3320.0,
+       -1730.0,
+       850.0
+      ],
+      [
+       -3690.0,
+       -1920.0,
+       825.0
+      ]
+     ]
+    },
+    {
+     "start": 57.14,
+     "end": 59.34,
+     "size": "POV",
+     "move": "hand",
+     "lens": 24.0,
+     "fstop": 5.6,
+     "focus": "",
+     "cam": [
+      -3320.0,
+      -1730.0,
+      850.0
+     ],
+     "cam_end": [
+      -3320.0,
+      -1740.0,
+      850.0
+     ],
+     "aim": [
+      -3200.0,
+      -1830.0,
+      975.0
+     ],
+     "aim_end": [
+      -3190.0,
+      -1840.0,
+      980.0
+     ],
+     "path": [
+      [
+       -3320.0,
+       -1730.0,
+       850.0
+      ],
+      [
+       -3200.0,
+       -1830.0,
+       975.0
+      ],
+      [
+       -3320.0,
+       -1740.0,
+       850.0
+      ],
+      [
+       -3190.0,
+       -1840.0,
+       980.0
+      ]
+     ]
+    },
+    {
+     "start": 59.34,
+     "end": 65.56,
+     "size": "POV",
+     "move": "hand",
+     "lens": 19.0,
+     "fstop": 5.6,
+     "focus": "",
+     "cam": [
+      -3275.0,
+      -1595.0,
+      852.0
+     ],
+     "cam_end": [
+      -3275.0,
+      -1585.0,
+      852.0
+     ],
+     "aim": [
+      -3115.0,
+      -1300.0,
+      935.0
+     ],
+     "aim_end": [
+      -3112.0,
+      -1300.0,
+      950.0
+     ],
+     "path": [
+      [
+       -3275.0,
+       -1595.0,
+       852.0
+      ],
+      [
+       -3115.0,
+       -1300.0,
+       935.0
+      ],
+      [
+       -3275.0,
+       -1585.0,
+       852.0
+      ],
+      [
+       -3112.0,
+       -1300.0,
+       950.0
+      ]
+     ]
+    },
+    {
+     "start": 65.56,
+     "end": 72.27,
+     "size": "EXTREME",
+     "move": "push",
+     "lens": 72.6,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3219.6,
+      -1555.0,
+      853.1
+     ],
+     "cam_end": [
+      -3225.7,
+      -1573.2,
+      852.2
+     ],
+     "aim": [
+      -3270.0,
+      -1707.0,
+      845.4
+     ],
+     "aim_end": [
+      -3270.0,
+      -1707.0,
+      845.4
+     ]
+    },
+    {
+     "start": 72.27,
+     "end": 77.17,
+     "size": "GLIDE",
+     "move": "pull",
+     "lens": 50.0,
+     "fstop": 2.8,
+     "focus": "",
+     "cam": [
+      -3175.0,
+      -1660.0,
+      780.0
+     ],
+     "cam_end": [
+      -3195.0,
+      -1695.0,
+      788.0
+     ],
+     "aim": [
+      -3138.0,
+      -1592.0,
+      762.0
+     ],
+     "aim_end": [
+      -3138.0,
+      -1592.0,
+      762.0
+     ],
+     "path": [
+      [
+       -3175.0,
+       -1660.0,
+       780.0
+      ],
+      [
+       -3138.0,
+       -1592.0,
+       762.0
+      ],
+      [
+       -3195.0,
+       -1695.0,
+       788.0
+      ],
+      [
+       -3138.0,
+       -1592.0,
+       762.0
+      ]
+     ]
+    }
+   ]
+  },
+  {
    "id": "S1",
    "title": "LIGHTS OUT",
    "set": "posy_flat",
    "look": 0.1,
+   "sky": "",
    "duration": 59.82,
    "lines": [
     {
@@ -573,6 +1474,7 @@
    "title": "WHAT DID YOU DO",
    "set": "posy_flat",
    "look": 0.2,
+   "sky": "",
    "duration": 68.93,
    "lines": [
     {
@@ -1158,6 +2060,7 @@
    "title": "DEAD MEN DON'T CLIMB",
    "set": "a_roof",
    "look": 0.25,
+   "sky": "",
    "duration": 87.12,
    "lines": [
     {
@@ -1762,6 +2665,7 @@
    "title": "THE BOX WAS LIGHT",
    "set": "avenue",
    "look": 0.3,
+   "sky": "",
    "duration": 70.05,
    "lines": [
     {
@@ -2277,6 +3181,7 @@
    "title": "GOING UP",
    "set": "lobby",
    "look": 0.25,
+   "sky": "",
    "duration": 68.87,
    "lines": [
     {
@@ -2804,6 +3709,7 @@
    "title": "PALLBEARER",
    "set": "office",
    "look": 0.35,
+   "sky": "",
    "duration": 82.98,
    "lines": [
     {
@@ -3385,6 +4291,7 @@
    "title": "SAY HER NAME",
    "set": "terrace",
    "look": 0.35,
+   "sky": "",
    "duration": 90.86,
    "lines": [
     {
@@ -4127,6 +5034,7 @@
    "title": "GOOD MORNING",
    "set": "a_roof",
    "look": 0.2,
+   "sky": "",
    "duration": 47.52,
    "lines": [
     {
@@ -4564,6 +5472,11 @@
   }
  ],
  "steps": [
+  {
+   "id": "m0_kept",
+   "type": "cutscene",
+   "scene": "S0"
+  },
   {
    "id": "m1_lights",
    "type": "cutscene",

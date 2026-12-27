@@ -10,10 +10,12 @@
 #include "Components/AudioComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/RectLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/RectLight.h"
 #include "Engine/SceneCapture2D.h"
+#include "Engine/SpotLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
@@ -125,6 +127,19 @@ void UStorySubsystem::MakeTools()
 	};
 	KeyLight = Lamp(90.f, 80.f);
 	RimLight = Lamp(130.f, 30.f);
+
+	SunBeam = World->SpawnActor<ASpotLight>(FVector(-2700.0, 600.0, 1900.0), FRotator::ZeroRotator, Params);
+	SunBeam->SetMobility(EComponentMobility::Movable);
+	SunBeam->SetActorRotation((FVector(-3240.0, -1630.0, 840.0) - SunBeam->GetActorLocation()).Rotation());
+	USpotLightComponent* Beam = CastChecked<USpotLightComponent>(SunBeam->GetLightComponent());
+	Beam->SetIntensityUnits(ELightUnits::Candelas);
+	Beam->SetIntensity(90000.f);
+	Beam->SetInnerConeAngle(11.f);
+	Beam->SetOuterConeAngle(13.f);
+	Beam->SetAttenuationRadius(4500.f);
+	Beam->SetLightColor(FLinearColor(1.f, 0.56f, 0.24f));
+	Beam->SetVolumetricScatteringIntensity(5.f); // the dust in the light
+	SunBeam->SetActorHiddenInGame(true);
 
 	for (int32 I = 0; I < 3; ++I)
 	{
@@ -437,8 +452,33 @@ void UStorySubsystem::UpdateLook(float DeltaTime)
 	}
 }
 
+void UStorySubsystem::SetDusk(bool bDusk)
+{
+	if (bDusk == bDuskNow)
+	{
+		return;
+	}
+	bDuskNow = bDusk;
+	SunBeam->SetActorHiddenInGame(!bDusk);
+	for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+	{
+		ULightComponent* L = It->GetLightComponent();
+		if (bDusk)
+		{
+			NightAngle = It->GetActorRotation();
+			NightColor = L->GetLightColor();
+			NightLux = L->Intensity;
+		}
+		It->SetActorRotation(bDusk ? FRotator(-7.0, 8.0, 0.0) : NightAngle);
+		L->SetLightColor(bDusk ? FLinearColor(1.f, 0.52f, 0.26f) : NightColor);
+		L->SetIntensity(bDusk ? 14.f : NightLux);
+		break; // The level has one.
+	}
+}
+
 void UStorySubsystem::SetMorning()
 {
+	SetDusk(false);
 	if (UWorldMemorySubsystem* Memory = GetWorld()->GetSubsystem<UWorldMemorySubsystem>())
 	{
 		Memory->SetCityPower(true);
@@ -465,7 +505,8 @@ void UStorySubsystem::StartScene(const FStoryScene& NewScene)
 	Cover = 1.f; // Opens out of ink.
 
 	UWorldMemorySubsystem* Memory = GetWorld()->GetSubsystem<UWorldMemorySubsystem>();
-	if (NewScene.Events.ContainsByPredicate([](const FStoryEvent& E) { return E.Type == TEXT("blackout"); }))
+	SetDusk(NewScene.Sky == TEXT("dusk"));
+	if (bDuskNow || NewScene.Events.ContainsByPredicate([](const FStoryEvent& E) { return E.Type == TEXT("blackout"); }))
 	{
 		Memory->SetCityPower(true); // The last minutes with the lights on.
 	}
@@ -629,13 +670,20 @@ void UStorySubsystem::FrameShot(float Time)
 	}
 
 	// The move runs over the whole shot. A whip snaps in at the start and then holds.
-	const float Length = FMath::Max(Shot->End - Shot->Start, 0.1f);
-	const float K = WorldMemory::SmoothStep01((Time - Shot->Start) / Length);
-	FVector Cam = FMath::Lerp(Shot->Cam, Shot->CamEnd, double(K));
-	FRotator Rot = (FMath::Lerp(Shot->Aim, Shot->AimEnd, double(K)) - Cam).Rotation();
+	FVector Cam, Aim;
+	Shot->CameraAt(Time, Cam, Aim);
+	FRotator Rot = (Aim - Cam).Rotation();
 	if (Shot->Move == TEXT("whip"))
 	{
 		Rot.Yaw += 55.0 * FMath::Square(1.0 - FMath::Clamp(double(Time - Shot->Start) / 0.28, 0.0, 1.0));
+	}
+	// Through his own eyes there is no head in the way.
+	if (AStoryActor* Micah = FindActor(TEXT("MICAH")))
+	{
+		if (Scene->Cast.ContainsByPredicate([](const FStoryMark& M) { return M.Who == TEXT("MICAH"); }))
+		{
+			Micah->SetActorHiddenInGame(Shot->IsThroughLens());
+		}
 	}
 	// Nobody holds a camera perfectly still.
 	const float Shake = Shot->Move == TEXT("hand") ? 0.7f : 0.16f;
@@ -643,12 +691,16 @@ void UStorySubsystem::FrameShot(float Time)
 	Rot.Yaw += Shake * FMath::PerlinNoise1D(Time * 0.8f + 40.f);
 
 	const AStoryActor* Star = FindActor(Shot->Focus);
-	const FVector Face = Star ? Star->GetEyes() : Shot->Aim;
+	const FVector Face = Star ? Star->GetEyes() : Aim;
 	SceneCamera->SetActorLocationAndRotation(Cam, Rot);
 	UCineCameraComponent* Lens = SceneCamera->GetCineCameraComponent();
 	Lens->SetCurrentFocalLength(Shot->Lens);
 	Lens->SetCurrentAperture(Shot->FStop);
 	Lens->FocusSettings.ManualFocusDistance = float(FVector::Dist(Cam, Face));
+
+	// Things are lit by the room itself; only faces get the film lamps.
+	KeyLight->SetActorHiddenInGame(!Star);
+	RimLight->SetActorHiddenInGame(!Star);
 
 	// Key from one side of the lens, rim from behind on the other side, in that person's colour.
 	const FVector ToCam = (Cam - Face).GetSafeNormal2D();
@@ -660,7 +712,7 @@ void UStorySubsystem::FrameShot(float Time)
 	const float Warm = GetWorld()->GetSubsystem<UWorldMemorySubsystem>()->GetMemoryAt(Face);
 	KeyLight->GetLightComponent()->SetLightColor(FMath::Lerp(FLinearColor(0.55f, 0.70f, 1.f), FLinearColor(1.f, 0.80f, 0.60f), Warm));
 	KeyLight->GetLightComponent()->SetIntensity(FMath::Lerp(45.f, 90.f, Warm));
-	RimLight->GetLightComponent()->SetLightColor(ColorOf(Shot->Focus));
+	RimLight->GetLightComponent()->SetLightColor(bDuskNow ? FLinearColor(1.f, 0.55f, 0.25f) : ColorOf(Shot->Focus));
 }
 
 void UStorySubsystem::StartPanels(const FStoryArt& Art)

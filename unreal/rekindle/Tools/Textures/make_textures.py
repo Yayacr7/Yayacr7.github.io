@@ -152,9 +152,18 @@ def plaster():
     save("Plaster", tone, .5 + .12 * noise(75, 6, 90, 1.0) - .3 * crack, 2, .004)
 
 
+def gear():
+    """Micah's old coat: raised chevron ribs over a tight base cloth. 24 cm square."""
+    v = (yy * 12 + np.abs((xx * 6) % 1 - .5) * 1.6) % 1
+    rib = step(.10, .32, v) * step(.90, .68, v)
+    thread = .5 + .5 * np.sin(xx * 2 * np.pi * 128) * np.sin(yy * 2 * np.pi * 128)
+    worn_off = step(.35, 1, noise(91, 1, 6, 1.2))
+    save("Gear", (.62 + .55 * rib + .10 * thread) * (1 + .10 * noise(92, 2, 40, 1)) * (1 + .5 * worn_off * rib), rib + .10 * thread, .24, .0035)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for f in (brick, stone, concrete, asphalt, sidewalk, wood, plaster):
+    for f in (brick, stone, concrete, asphalt, sidewalk, wood, plaster, gear):
         f()
     weave("Denim", 160, True, .0006, .10, .9)
     weave("Wool", 90, True, .0012, .12, .1)

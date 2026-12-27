@@ -66,7 +66,7 @@ MICAH (reading): Too hot. Everything's pulling too hard.
 [POV ceiling 24 f5.6 R hand]
 {TAG posy | POSY, ONE FLOOR UP | OXYGEN MACHINE: STEADY}
 {BEAT 1.6}
-[POV window 26 f5.6 R hand]
+[POV window 19 f5.6 R hand]
 {SFX lens_lock}
 {TAG south_grid | SOUTH GRID | 104 PERCENT}
 {BEAT 0.7}

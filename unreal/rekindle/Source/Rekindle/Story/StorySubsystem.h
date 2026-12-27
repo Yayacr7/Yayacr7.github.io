@@ -10,6 +10,8 @@ class ACineCameraActor;
 class AHunterCharacter;
 class ALevelSequenceActor;
 class ARectLight;
+class ASpotLight;
+class ADirectionalLight;
 class ARekindleCharacter;
 class ASceneCapture2D;
 class AStoryActor;
@@ -101,6 +103,8 @@ private:
 	void StopPanels();
 	void UpdateLook(float DeltaTime);
 	void SetMorning();
+	/** Dusk is the hour before the blackout: a low sun thrown back into the flat by the glass tower. */
+	void SetDusk(bool bDusk);
 	void MakeTools();
 	void Radio(const FString& Text);
 	AStoryActor* FindActor(FName Who) const;
@@ -144,6 +148,15 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<ARectLight> RimLight;
+
+	UPROPERTY(Transient)
+	TObjectPtr<ASpotLight> SunBeam;
+
+	/** The moon as the level was built, so dusk can be put back to night. */
+	FRotator NightAngle = FRotator::ZeroRotator;
+	FLinearColor NightColor = FLinearColor::White;
+	float NightLux = 0.f;
+	bool bDuskNow = false;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<ASceneCapture2D>> PanelCameras;
