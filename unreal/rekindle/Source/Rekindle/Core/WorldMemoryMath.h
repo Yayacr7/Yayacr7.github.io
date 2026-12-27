@@ -101,6 +101,102 @@ namespace WorldMemory
 		}
 	};
 
+	// Rooms remember on their own. A room is a box: a street surge only wakes the rooms it truly
+	// reaches, and an indoor surge only shows outside as much as the windows let through.
+	constexpr int MaxRooms = 32;
+	constexpr int RoomSlots = 4; // rooms nearest the camera that the shader knows about
+
+	struct FRoom
+	{
+		float Min[3] = {}, Max[3] = {};
+		float Leak = 1.f;              // 1 = like outdoors, 0.3 = a stairwell with no windows
+		float From[3] = {};            // where the surge that woke it started
+		float Radius = 0.f;            // how far the light has run through the room
+		bool bAwake = false;
+
+		bool Contains(float X, float Y, float Z, float Pad = 0.f) const
+		{
+			return X >= Min[0] - Pad && X <= Max[0] + Pad && Y >= Min[1] - Pad && Y <= Max[1] + Pad && Z >= Min[2] - Pad && Z <= Max[2] + Pad;
+		}
+		float DistTo(float X, float Y, float Z) const
+		{
+			const float P[3] = { X, Y, Z };
+			float Q[3];
+			for (int I = 0; I < 3; ++I) { Q[I] = MaxF(Min[I], MinF(Max[I], P[I])); }
+			return Dist(X, Y, Z, Q[0], Q[1], Q[2]);
+		}
+		float FarCorner(float X, float Y, float Z) const
+		{
+			const float P[3] = { X, Y, Z };
+			float Q[3];
+			for (int I = 0; I < 3; ++I) { Q[I] = P[I] - Min[I] > Max[I] - P[I] ? Min[I] : Max[I]; }
+			return Dist(X, Y, Z, Q[0], Q[1], Q[2]);
+		}
+		float Sample(float X, float Y, float Z, float Softness) const
+		{
+			return bAwake ? SphereMask(Dist(X, Y, Z, From[0], From[1], From[2]), Radius, Softness) : 0.f;
+		}
+	};
+
+	struct FRooms
+	{
+		FRoom Rooms[MaxRooms];
+		int Num = 0;
+
+		int At(float X, float Y, float Z) const
+		{
+			for (int I = 0; I < Num; ++I) { if (Rooms[I].Contains(X, Y, Z)) { return I; } }
+			return -1;
+		}
+		// Wakes the room you stand in, and any room most of the way inside the wave.
+		// Returns how loud the surge is outside: 1 in the street, less behind walls.
+		float OnSurge(float X, float Y, float Z, float SurgeRadius)
+		{
+			const int In = At(X, Y, Z);
+			for (int I = 0; I < Num; ++I)
+			{
+				FRoom& R = Rooms[I];
+				if (!R.bAwake && (I == In || R.DistTo(X, Y, Z) < SurgeRadius * (In >= 0 ? 0.35f : 0.6f)))
+				{
+					R.bAwake = true; R.Radius = 0.f; R.From[0] = X; R.From[1] = Y; R.From[2] = Z;
+				}
+			}
+			return In >= 0 ? Rooms[In].Leak : 1.f;
+		}
+		bool Advance(float Dt, float Speed, float Softness)
+		{
+			bool bGrowing = false;
+			for (int I = 0; I < Num; ++I)
+			{
+				FRoom& R = Rooms[I];
+				const float Full = R.FarCorner(R.From[0], R.From[1], R.From[2]) + Softness;
+				if (R.bAwake && R.Radius < Full) { R.Radius = MinF(Full, R.Radius + Speed * Dt); bGrowing = true; }
+			}
+			return bGrowing;
+		}
+		float ShareAwake() const
+		{
+			int Awake = 0;
+			for (int I = 0; I < Num; ++I) { Awake += Rooms[I].bAwake ? 1 : 0; }
+			return Num ? float(Awake) / Num : 0.f;
+		}
+		// The rooms nearest a point, for the shader. Out holds RoomSlots indices, -1 when unused.
+		void Nearest(float X, float Y, float Z, int* Out) const
+		{
+			float D[RoomSlots];
+			for (int S = 0; S < RoomSlots; ++S) { Out[S] = -1; D[S] = 1e30f; }
+			for (int I = 0; I < Num; ++I)
+			{
+				float DI = Rooms[I].DistTo(X, Y, Z);
+				int Id = I;
+				for (int S = 0; S < RoomSlots; ++S)
+				{
+					if (DI < D[S]) { const float TD = D[S]; const int TI = Out[S]; D[S] = DI; Out[S] = Id; DI = TD; Id = TI; }
+				}
+			}
+		}
+	};
+
 	// The bright ring that races outward. Kept apart from the spheres so it always
 	// starts at the player, even when a full field grows an older sphere.
 	struct FPulse
@@ -135,7 +231,7 @@ namespace WorldMemory
 		float Level = 0.f;
 		float QuietTime = 0.f;
 
-		void OnSurge(float BaseCost) { Level = MinF(100.f, Level + BaseCost); QuietTime = 0.f; }
+		void OnSurge(float BaseCost, float Loudness = 1.f) { Level = MinF(100.f, Level + BaseCost * Loudness); QuietTime = 0.f; }
 
 		// NewlyRestored is the share of the block (0-1) that came back this frame.
 		void OnRestored(float NewlyRestored, float CostForWholeBlock)

@@ -1,0 +1,101 @@
+"""One map of the block, shared by the Blender builder, the story compiler and the Unreal setup.
+
+Metres. x runs along the avenue, y across it (+y is the north side), z is up.
+The avenue is 30 m wall to wall: y -15 to 15, with 5 m pavements.
+"""
+
+AVENUE_HALF, KERB = 15.0, 10.0
+BLOCK_X = 46.0
+
+# Building A: the brick walk-up where Micah grew up.  Building B: the stone high-rise.  C: the glass tower.
+A = dict(x0=-40.0, x1=-28.0, y0=15.0, y1=31.0, storey=3.4, floors=5)
+B = dict(x0=-4.0, x1=20.0, y0=15.0, y1=37.0, lobby=5.6, storey=3.6, office=5, terrace=6, top=16)
+C = dict(x0=2.0, x1=30.0, y0=-39.0, y1=-15.0, lobby=8.0, storey=4.0, floors=26)
+
+
+def b_floor(n):
+    """Height of floor n in building B. 0 is the lobby."""
+    return 0.0 if n == 0 else B["lobby"] + (n - 1) * B["storey"]
+
+
+A_ROOF = A["storey"] * A["floors"]
+OFFICE_Z, TERRACE_Z = b_floor(B["office"]), b_floor(B["terrace"])
+POSY_Z, MICAH_Z = A["storey"] * 3, A["storey"] * 2
+
+# Rooms: inside faces (x0, y0, z0, x1, y1, z1). leak = how much of a surge the street sees (1 = like outdoors).
+ROOMS = {
+    "a_hall":   dict(box=(-39.7, 15.3, 0.0, -37.2, 30.7, 3.1), leak=0.45, lamp=(-38.4, 21.0, 2.8)),
+    "a_stairs": dict(box=(-37.0, 24.0, 0.0, -31.0, 30.7, 17.0), leak=0.30, lamp=(-34.0, 24.7, 9.6)),
+    "micah":    dict(box=(-37.0, 15.3, MICAH_Z, -28.3, 23.7, MICAH_Z + 3.1), leak=0.70, lamp=(-32.0, 19.5, MICAH_Z + 2.6)),
+    "posy":     dict(box=(-37.0, 15.3, POSY_Z, -28.3, 23.7, POSY_Z + 3.1), leak=0.70, lamp=(-32.0, 19.5, POSY_Z + 2.6)),
+    "b_lobby":  dict(box=(-3.6, 15.4, 0.0, 19.6, 30.0, 5.2), leak=0.70, lamp=(8.0, 23.0, 4.6)),
+    "b_stairs": dict(box=(-3.6, 30.2, 0.0, 2.4, 36.7, TERRACE_Z), leak=0.30, lamp=(-0.6, 31.0, 9.0)),
+    "b_office": dict(box=(-3.6, 15.4, OFFICE_Z, 19.6, 30.0, OFFICE_Z + 3.2), leak=0.70, lamp=(8.0, 23.0, OFFICE_Z + 2.8)),
+    "c_lobby":  dict(box=(2.4, -38.6, 0.0, 29.6, -15.4, 7.6), leak=0.90, lamp=(16.0, -27.0, 6.5)),
+}
+
+# Sets for the cutscenes: the space a camera may use. "open" sets are outdoors.
+SETS = {
+    "posy_flat": ROOMS["posy"]["box"],
+    "stairwell": (-39.7, 15.3, POSY_Z, -37.2, 30.7, POSY_Z + 3.1),
+    "a_roof": (-39.6, 15.4, A_ROOF, -28.4, 30.6, A_ROOF + 9.0),
+    "avenue": (-46.0, -14.6, 0.0, 46.0, 14.6, 14.0),
+    "lobby": ROOMS["b_lobby"]["box"],
+    "office": ROOMS["b_office"]["box"],
+    "terrace": (-3.4, 15.8, TERRACE_Z, 19.4, 22.4, TERRACE_Z + 8.0),
+}
+
+# Marks: x, y, z of the floor, facing in degrees (0 = +x, 90 = +y).
+MARKS = {
+    # Posy's flat. Windows on the avenue side (y = 15).
+    "posy_chair":  (-31.2, 18.6, POSY_Z, 160.0),
+    "posy_table":  (-33.3, 19.4, POSY_Z, -20.0),
+    "posy_window": (-33.6, 16.6, POSY_Z, -90.0),
+    "posy_door":   (-36.0, 22.3, POSY_Z, -35.0),
+    # Landing outside the flats
+    "landing_a": (-38.4, 21.6, POSY_Z, 90.0),
+    "landing_b": (-38.5, 24.0, POSY_Z, -90.0),
+    # Roof of A
+    "roof_edge":  (-33.5, 17.2, A_ROOF, -90.0),
+    "roof_mid":   (-33.0, 20.4, A_ROOF, -100.0),
+    "roof_hatch": (-34.8, 23.2, A_ROOF, -70.0),
+    # Avenue
+    "cart":        (-12.0, 11.8, 0.0, -90.0),
+    "cart_front":  (-12.2, 9.4, 0.0, 90.0),
+    "cart_side":   (-9.6, 10.2, 0.0, 150.0),
+    "avenue_mid":  (-18.0, 3.0, 0.0, 0.0),
+    "avenue_far":  (6.0, 2.0, 0.0, 180.0),
+    # Lobby of B. The lifts are on the back wall (y = 30).
+    "lift_front": (10.0, 27.4, 0.0, 90.0),
+    "lift_in":    (10.0, 29.0, 0.0, -90.0),
+    "lobby_mid":  (8.6, 23.0, 0.0, 80.0),
+    "lobby_door": (8.0, 17.0, 0.0, 90.0),
+    # Office
+    "office_mid":    (9.0, 22.0, OFFICE_Z, 180.0),
+    "office_window": (3.2, 21.2, OFFICE_Z, 0.0),
+    "office_desk":   (12.6, 25.0, OFFICE_Z, 200.0),
+    # Terrace of B
+    "terrace_edge": (7.0, 17.0, TERRACE_Z, 90.0),
+    "terrace_mid":  (8.6, 20.0, TERRACE_Z, -120.0),
+    "terrace_side": (12.6, 19.0, TERRACE_Z, 180.0),
+    "terrace_near": (7.6, 18.7, TERRACE_Z, -110.0),
+}
+
+# Places the missions send you to, and how close counts (metres).
+PLACES = {
+    "start":        (-38.4, 26.0, POSY_Z, 1.5),
+    "posy_door":    (-37.2, 22.3, POSY_Z, 2.2),
+    "a_hall_door":  (-38.4, 16.5, 0.0, 2.5),
+    "a_roof":       (-33.5, 19.0, A_ROOF, 4.0),
+    "avenue":       (-20.0, 5.0, 0.0, 6.0),
+    "b_lobby":      (8.0, 19.0, 0.0, 4.0),
+    "b_lift":       (10.0, 27.0, 0.0, 2.5),
+    "b_office":     (6.0, 22.0, OFFICE_Z, 4.0),
+    "b_terrace":    (8.0, 19.0, TERRACE_Z, 4.5),
+}
+
+# Where the Hunter cannot see you if you stay still and crouched. (x, y, z, radius)
+HIDE_SPOTS = [
+    (-38.4, 29.0, 0.0, 1.4), (-29.6, 22.4, MICAH_Z, 1.3), (16.5, 28.2, 0.0, 1.6),
+    (17.6, 17.4, OFFICE_Z, 1.6), (-1.6, 24.0, OFFICE_Z, 1.5), (-20.0, 13.6, 0.0, 1.4), (24.0, -13.4, 0.0, 1.5),
+]

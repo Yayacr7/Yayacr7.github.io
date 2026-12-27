@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "Core/TraversalRules.h"
 #include "RekindleCharacter.generated.h"
 
 class UCameraComponent;
@@ -11,7 +12,10 @@ class USpringArmComponent;
 class UStaticMeshComponent;
 struct FInputActionValue;
 
-/** Phase 1 hero: walk, look, jump, surge. Sprint, boosted leap and air dash arrive in Phase 2. */
+/**
+ * Micah in play. Sprint, hold-to-charge leap, wall run, wall climb, air dash, crouch to hide, and the surge.
+ * All numbers are in Core/TraversalRules.h, where a test proves the rooftops can be reached with them.
+ */
 UCLASS()
 class REKINDLE_API ARekindleCharacter : public ACharacter
 {
@@ -22,6 +26,19 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void PawnClientRestart() override;
+	virtual void Landed(const FHitResult& Hit) override;
+
+	/** While a cutscene plays he is hidden and cannot be steered; the scene has its own Micah. */
+	void SetInScene(bool bIn);
+
+	/** Stands him somewhere, still, facing that way. Used after cutscenes and captures. */
+	void ResetTo(const FTransform& Where);
+
+	/** Crouched inside a hiding place. */
+	bool IsHiddenFromHunter() const;
+
+	/** 0 to 1 while a leap is being charged. */
+	float GetCharge() const;
 
 	/** Spends energy and sends out a wave. Returns false when there is not enough energy. */
 	UFUNCTION(BlueprintCallable, Category = "Surge")
@@ -51,7 +68,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UCameraComponent> Camera;
 
-	/** Stand-in body. Hide it once the Blender hero is on the Mesh component (Phase 4). */
+	/** Clothed stand-in from Blender. Hidden by itself once the Mesh component has a real body. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Body")
 	TObjectPtr<UStaticMeshComponent> StandInBody;
 
@@ -60,6 +77,36 @@ private:
 	void OnMove(const FInputActionValue& Value);
 	void OnLook(const FInputActionValue& Value);
 	void OnSurge();
+	void OnJumpPressed();
+	void OnJumpReleased();
+	void OnDash();
+	void OnCrouch();
+	void OnSprint(const FInputActionValue& Value);
+	void OnSkip();
+
+	enum class EWall : uint8 { None, Climb, Run };
+	void TickWalls(float DeltaTime);
+	void LeaveWall();
+	bool FindWall(const FVector& Way, float Reach, float Height, FHitResult& Out) const;
+	void TickCamera(float DeltaTime);
+
+	Traversal::FTuning Tune;
+	EWall Wall = EWall::None;
+	FVector WallNormal = FVector::ZeroVector;
+	FVector WallWay = FVector::ZeroVector;
+	float WallTime = 0.f;
+	float WallRest = 0.f;
+	float ClimbLeft = 1.5f; // refilled on landing, on a surge, and on every leap
+	float ChargeHeld = -1.f;
+	float DashLeft = 0.f;
+	FVector DashWay = FVector::ZeroVector;
+	float BoostLeft = 0.f;
+	float LandKick = 0.f;
+	bool bCanDash = true;
+	bool bSprint = false;
+	bool bInScene = false;
+	bool bBodyFound = false;
+	bool bStandInFeet = false;
 
 	// Made in code, so Phase 1 needs no input assets. Set in Blueprint later for rebinding menus.
 	UPROPERTY(Transient)
@@ -76,6 +123,18 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> SurgeAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> SprintAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> DashAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> CrouchAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> SkipAction;
 
 	float SurgeEnergy = 100.f;
 	float FovKick = 0.f;

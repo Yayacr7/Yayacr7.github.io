@@ -2,6 +2,7 @@
 #include "World/WorldMemorySubsystem.h"
 #include "Core/RekindleSettings.h"
 #include "Rekindle.h"
+#include "Engine/World.h"
 
 bool UHunterAlertSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
@@ -26,7 +27,8 @@ void UHunterAlertSubsystem::Initialize(FSubsystemCollectionBase& SubsystemCollec
 void UHunterAlertSubsystem::HandleSurge(FVector Origin, float /*Radius*/)
 {
 	LastSurgeOrigin = Origin;
-	Alert.OnSurge(GetDefault<URekindleSettings>()->AlertPerSurge);
+	const UWorldMemorySubsystem* Memory = GetWorld()->GetSubsystem<UWorldMemorySubsystem>();
+	Alert.OnSurge(GetDefault<URekindleSettings>()->AlertPerSurge, Memory ? Memory->GetLastLoudness() : 1.f);
 }
 
 void UHunterAlertSubsystem::HandleRestored(float RestoredShare, float NewlyRestored)

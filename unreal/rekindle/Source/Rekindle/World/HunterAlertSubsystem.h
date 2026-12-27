@@ -38,7 +38,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Hunter Alert")
 	FVector GetLastSurgeOrigin() const { return LastSurgeOrigin; }
 
-	/** Phase 3 spawns and steers the Hunter from this event. */
+	/** Lets the pressure drop, after a capture or a story beat. */
+	void Calm(float ToLevel) { Alert.Level = FMath::Min(Alert.Level, ToLevel); }
+
+	/** Fires whenever the stage changes; the Hunter reads GetStage() himself. */
 	UPROPERTY(BlueprintAssignable, Category = "Hunter Alert")
 	FOnAlertStageChanged OnStageChanged;
 

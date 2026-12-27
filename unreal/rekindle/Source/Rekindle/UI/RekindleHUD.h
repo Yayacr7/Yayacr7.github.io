@@ -4,7 +4,9 @@
 #include "GameFramework/HUD.h"
 #include "RekindleHUD.generated.h"
 
-/** Plain test HUD drawn in code: surge energy, block restored, Hunter alert. */
+class FMotionArtPainter;
+
+/** Meters, objective and marker while you play; cutscene art and subtitles always. Drawn in code. */
 UCLASS()
 class REKINDLE_API ARekindleHUD : public AHUD
 {
@@ -14,5 +16,6 @@ public:
 	virtual void DrawHUD() override;
 
 private:
-	void DrawMeter(const FString& Label, float Share, const FLinearColor& Color, float X, float Y);
+	void DrawPlay(FMotionArtPainter& Paint);
+	static void DrawMeter(FMotionArtPainter& Paint, const FString& Label, float Share, const FLinearColor& Color, float X, float Y);
 };

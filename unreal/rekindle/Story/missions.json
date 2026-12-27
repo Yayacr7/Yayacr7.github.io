@@ -1,0 +1,34 @@
+{
+  "_help": "The order of play. type: cutscene, goto, surge, restore, hide, escape. Edit, then run Tools/Story/compile_story.py",
+  "steps": [
+    {"id": "m1_lights",   "type": "cutscene", "scene": "S1"},
+    {"id": "m1_down",     "type": "goto", "place": "a_hall_door", "text": "Find a battery in the basement stairwell", "bark": "Every floor's dark. Keep a hand on the wall."},
+    {"id": "m1_back",     "type": "goto", "place": "posy_door", "text": "Get back to Posy", "bark": "Dead. All of them. Twenty minutes, she said."},
+    {"id": "m1_what",     "type": "cutscene", "scene": "S2"},
+    {"id": "m2_roof",     "type": "goto", "place": "a_roof", "text": "Get to the roof", "bark": "I need to see how far it goes."},
+    {"id": "m2_nadia",    "type": "cutscene", "scene": "S3"},
+    {"id": "m2_street",   "type": "goto", "place": "avenue", "text": "Drop to the avenue", "bark": "Nadia: People are stuck in the dark down there. Go be useful."},
+    {"id": "m2_surge",    "type": "surge", "count": 1, "text": "Surge (F) and wake the street", "bark": "Nadia: Do it quick. Then move."},
+    {"id": "m2_restore",  "type": "restore", "share": 0.30, "text": "Bring back a third of the block", "bark": "Nadia: Three cameras just woke up. None of them are ours."},
+    {"id": "m3_crane",    "type": "cutscene", "scene": "S4", "arrive": true},
+    {"id": "m3_hide",     "type": "hide", "seconds": 6, "text": "Stay out of sight until he loses you", "bark": "Nadia: He's on your street. Get indoors. Don't breathe loud."},
+    {"id": "m3_lobby",    "type": "goto", "place": "b_lobby", "text": "Someone is calling from the stone high-rise", "bark": "Nadia: I've got a kid in a lift. Eleven years old."},
+    {"id": "m3_lift",     "type": "goto", "place": "b_lift", "text": "Reach the lifts"},
+    {"id": "m3_theo",     "type": "cutscene", "scene": "S5"},
+    {"id": "m4_office",   "type": "goto", "place": "b_office", "text": "Get above the street", "bark": "Nadia: Stairs. He can hear a lift."},
+    {"id": "m4_pall",     "type": "cutscene", "scene": "S6", "arrive": true},
+    {"id": "m4_escape",   "type": "escape", "seconds": 8, "text": "Get away from the Hunter", "bark": "Nadia: Run now. Be sad later."},
+    {"id": "m4_restore",  "type": "restore", "share": 0.65, "text": "Wake the block. Let him come", "bark": "I'm done being hard to find."},
+    {"id": "m5_terrace",  "type": "goto", "place": "b_terrace", "text": "Meet him on the terrace"},
+    {"id": "m5_name",     "type": "cutscene", "scene": "S7", "ends_hunt": true},
+    {"id": "m5_morning",  "type": "cutscene", "scene": "S8", "restore_all": true}
+  ],
+  "barks": {
+    "civilian_dark": ["Has anyone got a signal?", "Stay by the cart, it's got a flame.", "I counted eleven floors. In the dark. In heels.", "My whole street's just... gone."],
+    "civilian_surge": ["Did you see that?", "It's like somebody turned the colour back on.", "The smell of it. That's my old bakery.", "Is that him? That can't be him."],
+    "hunter_curious": ["There you are. Somewhere.", "One light. That's all I need."],
+    "hunter_search": ["You taught me this street, Micah.", "I can wait. I've had practice."],
+    "hunter_chase": ["Stop running from me.", "Front left corner, Micah!"],
+    "hunter_lost": ["You always were good at leaving."]
+  }
+}

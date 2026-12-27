@@ -31,4 +31,5 @@ public:
 private:
 	float LitTime = -1.f;
 	float FlickerSeed = 0.f;
+	bool bLooked = false;
 };

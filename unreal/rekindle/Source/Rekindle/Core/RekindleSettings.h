@@ -2,9 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
+#include "GameFramework/Actor.h"
 #include "RekindleSettings.generated.h"
 
 class UMaterialParameterCollection;
+
 
 /** Every tuning number for World Memory and the alert. Project Settings > Game > Rekindle. */
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Rekindle"))
@@ -48,4 +50,13 @@ public:
 	/** The alert cannot cool below this once the block is fully restored. */
 	UPROPERTY(Config, EditAnywhere, Category = "Hunter Alert", meta = (ClampMin = "0", ClampMax = "100"))
 	float AlertFloorWhenRestored = 40.f;
+
+	/** Real people. Key = MICAH, POSY, NADIA, CRANE, THEO, HAMID. Value = a MetaHuman (or any) Blueprint.
+	 *  Until one is set, that person is a clothed stand-in from Blender. */
+	UPROPERTY(Config, EditAnywhere, Category = "Cast")
+	TMap<FName, TSoftClassPtr<AActor>> CastBlueprints;
+
+	/** Optional Niagara burst for a surge. See README: "Surge burst in Niagara". */
+	UPROPERTY(Config, EditAnywhere, Category = "World Memory", meta = (AllowedClasses = "/Script/Niagara.NiagaraSystem"))
+	FSoftObjectPath SurgeBurst = FSoftObjectPath(TEXT("/Game/FX/NS_SurgeBurst.NS_SurgeBurst"));
 };

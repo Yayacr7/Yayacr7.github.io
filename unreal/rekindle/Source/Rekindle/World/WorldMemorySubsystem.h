@@ -6,6 +6,7 @@
 #include "WorldMemorySubsystem.generated.h"
 
 class UMaterialParameterCollection;
+class UMaterialParameterCollectionInstance;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnSurgeStarted, FVector, Origin, float, Radius);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnBlockRestored, float, RestoredShare, float, NewlyRestored);
@@ -28,6 +29,20 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "World Memory")
 	void TriggerSurge(FVector Origin, float RadiusScale = 1.f);
 
+	/** The whole city with power, before the blackout and on the last morning. */
+	UFUNCTION(BlueprintCallable, Category = "World Memory")
+	void SetCityPower(bool bOn);
+
+	/** The room this spot is in, or -1 outdoors. */
+	int32 GetRoomAt(FVector Location) const;
+
+	/** How loudly the last surge showed outside: 1 in the street, less indoors. */
+	float GetLastLoudness() const { return LastLoudness; }
+
+	/** For the story and the drawn style: the only place that writes to MPC_WorldMemory. */
+	void SetScalar(FName Name, float Value) const;
+	void SetVector(FName Name, const FLinearColor& Value) const;
+
 	/** 0 = blackout, 1 = fully remembered. */
 	UFUNCTION(BlueprintPure, Category = "World Memory")
 	float GetMemoryAt(FVector Location) const;
@@ -48,11 +63,17 @@ protected:
 private:
 	void UpdateRestoredShare();
 	void PushToMaterials() const;
+	void PushRooms();
+	UMaterialParameterCollectionInstance* GetMaterialInstance() const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialParameterCollection> Collection;
 
 	WorldMemory::FField Field;
+	WorldMemory::FRooms Rooms;
+	int32 ShownRooms[WorldMemory::RoomSlots] = { -1, -1, -1, -1 };
+	bool bCityPower = false;
+	float LastLoudness = 1.f;
 	WorldMemory::FPulse Pulse;
 	TArray<FVector> SamplePoints;
 	float RestoredShare = 0.f;

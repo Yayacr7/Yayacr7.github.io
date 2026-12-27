@@ -1,9 +1,16 @@
 #include "World/WorldMemorySubsystem.h"
 #include "Core/RekindleSettings.h"
 #include "World/MemoryBlockVolume.h"
+#include "World/MemoryRoom.h"
 #include "Rekindle.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
+#include "Misc/PackageName.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 
@@ -34,6 +41,10 @@ void UWorldMemorySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		It->GetSamplePoints(Points);
 		SamplePoints.Append(Points);
 	}
+	for (TActorIterator<AMemoryRoom> It(&InWorld); It && Rooms.Num < WorldMemory::MaxRooms; ++It)
+	{
+		It->Describe(Rooms.Rooms[Rooms.Num++]);
+	}
 	if (SamplePoints.IsEmpty())
 	{
 		UE_LOG(LogRekindle, Warning, TEXT("No MemoryBlockVolume in the level: restored share will stay at 0."));
@@ -44,9 +55,23 @@ void UWorldMemorySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 void UWorldMemorySubsystem::TriggerSurge(FVector Origin, float RadiusScale)
 {
 	const float Radius = GetDefault<URekindleSettings>()->SurgeRadius * FMath::Max(RadiusScale, 0.1f);
-	Field.AddSurge(float(Origin.X), float(Origin.Y), float(Origin.Z), Radius);
-	Pulse.Start(float(Origin.X), float(Origin.Y), float(Origin.Z), Radius);
+	const float X = float(Origin.X), Y = float(Origin.Y), Z = float(Origin.Z);
+	LastLoudness = Rooms.OnSurge(X, Y, Z, Radius);
+	Field.AddSurge(X, Y, Z, Radius * LastLoudness);
+	Pulse.Start(X, Y, Z, Radius);
 	OnSurgeStarted.Broadcast(Origin, Radius);
+
+	// Looked up first, so the effect being missing is not an error.
+	const FSoftObjectPath& BurstPath = GetDefault<URekindleSettings>()->SurgeBurst;
+	const bool bHasBurst = BurstPath.IsValid() && FPackageName::DoesPackageExist(BurstPath.GetLongPackageName());
+	if (UNiagaraSystem* Burst = bHasBurst ? Cast<UNiagaraSystem>(BurstPath.TryLoad()) : nullptr)
+	{
+		if (UNiagaraComponent* Fx = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Burst, Origin))
+		{
+			Fx->SetVariableFloat(TEXT("Radius"), Radius);
+			Fx->SetVariableFloat(TEXT("Speed"), GetDefault<URekindleSettings>()->SurgeSpeed);
+		}
+	}
 }
 
 void UWorldMemorySubsystem::Tick(float DeltaTime)
@@ -55,7 +80,8 @@ void UWorldMemorySubsystem::Tick(float DeltaTime)
 
 	const float Speed = GetDefault<URekindleSettings>()->SurgeSpeed;
 	const bool bPulseWasActive = Pulse.bActive;
-	const bool bGrew = Field.Advance(DeltaTime, Speed);
+	const bool bRoomsGrew = Rooms.Advance(DeltaTime, Speed, GetDefault<URekindleSettings>()->EdgeSoftness);
+	const bool bGrew = Field.Advance(DeltaTime, Speed) || bRoomsGrew;
 	Pulse.Advance(DeltaTime, Speed);
 
 	// Nothing moving means nothing to update.
@@ -64,11 +90,30 @@ void UWorldMemorySubsystem::Tick(float DeltaTime)
 		UpdateRestoredShare();
 		PushToMaterials();
 	}
+	PushRooms();
+}
+
+void UWorldMemorySubsystem::SetCityPower(bool bOn)
+{
+	bCityPower = bOn;
+	SetScalar(TEXT("PreviewAll"), bOn ? 1.f : 0.f);
+}
+
+int32 UWorldMemorySubsystem::GetRoomAt(FVector Location) const
+{
+	return Rooms.At(float(Location.X), float(Location.Y), float(Location.Z));
 }
 
 float UWorldMemorySubsystem::GetMemoryAt(FVector Location) const
 {
-	return Field.Sample(float(Location.X), float(Location.Y), float(Location.Z), GetDefault<URekindleSettings>()->EdgeSoftness);
+	if (bCityPower)
+	{
+		return 1.f;
+	}
+	const float X = float(Location.X), Y = float(Location.Y), Z = float(Location.Z);
+	const float Softness = GetDefault<URekindleSettings>()->EdgeSoftness;
+	const int32 Room = Rooms.At(X, Y, Z);
+	return Room >= 0 ? Rooms.Rooms[Room].Sample(X, Y, Z, Softness) : Field.Sample(X, Y, Z, Softness);
 }
 
 void UWorldMemorySubsystem::UpdateRestoredShare()
@@ -82,7 +127,9 @@ void UWorldMemorySubsystem::UpdateRestoredShare()
 	{
 		Sum += GetMemoryAt(Point);
 	}
-	const float NewShare = Sum / float(SamplePoints.Num());
+	// The street is worth four fifths of the block, the rooms one fifth.
+	const float Street = Sum / float(SamplePoints.Num());
+	const float NewShare = Rooms.Num > 0 ? 0.8f * Street + 0.2f * Rooms.ShareAwake() : Street;
 	const float Gained = NewShare - RestoredShare;
 	RestoredShare = NewShare;
 	if (Gained > 0.f)
@@ -91,10 +138,61 @@ void UWorldMemorySubsystem::UpdateRestoredShare()
 	}
 }
 
-void UWorldMemorySubsystem::PushToMaterials() const
+UMaterialParameterCollectionInstance* UWorldMemorySubsystem::GetMaterialInstance() const
 {
 	UWorld* World = GetWorld();
-	UMaterialParameterCollectionInstance* Instance = (World && Collection) ? World->GetParameterCollectionInstance(Collection) : nullptr;
+	return (World && Collection) ? World->GetParameterCollectionInstance(Collection) : nullptr;
+}
+
+void UWorldMemorySubsystem::SetScalar(FName Name, float Value) const
+{
+	if (UMaterialParameterCollectionInstance* Instance = GetMaterialInstance())
+	{
+		Instance->SetScalarParameterValue(Name, Value);
+	}
+}
+
+void UWorldMemorySubsystem::SetVector(FName Name, const FLinearColor& Value) const
+{
+	if (UMaterialParameterCollectionInstance* Instance = GetMaterialInstance())
+	{
+		Instance->SetVectorParameterValue(Name, Value);
+	}
+}
+
+void UWorldMemorySubsystem::PushRooms()
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	UMaterialParameterCollectionInstance* Instance = GetMaterialInstance();
+	if (!PC || !PC->PlayerCameraManager || !Instance)
+	{
+		return;
+	}
+	const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+	Rooms.Nearest(float(Eye.X), float(Eye.Y), float(Eye.Z), ShownRooms);
+
+	static const FName MinNames[] = { TEXT("RoomMin0"), TEXT("RoomMin1"), TEXT("RoomMin2"), TEXT("RoomMin3") };
+	static const FName MaxNames[] = { TEXT("RoomMax0"), TEXT("RoomMax1"), TEXT("RoomMax2"), TEXT("RoomMax3") };
+	static const FName WaveNames[] = { TEXT("RoomWave0"), TEXT("RoomWave1"), TEXT("RoomWave2"), TEXT("RoomWave3") };
+	static_assert(UE_ARRAY_COUNT(MinNames) == WorldMemory::RoomSlots, "The shader has one set of parameters per slot");
+	for (int32 S = 0; S < WorldMemory::RoomSlots; ++S)
+	{
+		if (ShownRooms[S] < 0)
+		{
+			Instance->SetVectorParameterValue(MinNames[S], FLinearColor(0.f, 0.f, 0.f, 0.f));
+			continue;
+		}
+		const WorldMemory::FRoom& R = Rooms.Rooms[ShownRooms[S]];
+		// 25 cm bigger than the air in the room, so its own walls belong to it.
+		Instance->SetVectorParameterValue(MinNames[S], FLinearColor(R.Min[0] - 25.f, R.Min[1] - 25.f, R.Min[2] - 25.f, 1.f));
+		Instance->SetVectorParameterValue(MaxNames[S], FLinearColor(R.Max[0] + 25.f, R.Max[1] + 25.f, R.Max[2] + 25.f, 1.f));
+		Instance->SetVectorParameterValue(WaveNames[S], FLinearColor(R.From[0], R.From[1], R.From[2], R.bAwake ? R.Radius : 0.f));
+	}
+}
+
+void UWorldMemorySubsystem::PushToMaterials() const
+{
+	UMaterialParameterCollectionInstance* Instance = GetMaterialInstance();
 	if (!Instance)
 	{
 		return;

@@ -1,4 +1,6 @@
 #include "Player/RekindleCharacter.h"
+#include "Hunter/HideSpot.h"
+#include "Story/StorySubsystem.h"
 #include "World/WorldMemorySubsystem.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -27,12 +29,15 @@ ARekindleCharacter::ARekindleCharacter()
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bOrientRotationToMovement = true;
 	Move->RotationRate = FRotator(0.0, 540.0, 0.0);
-	Move->MaxWalkSpeed = 520.f;
+	Move->MaxWalkSpeed = Tune.WalkSpeed;
+	Move->MaxWalkSpeedCrouched = Tune.CrouchSpeed;
+	Move->SetCrouchedHalfHeight(58.f);
+	Move->GetNavAgentPropertiesRef().bCanCrouch = true;
 	Move->MaxAcceleration = 2200.f;
 	Move->BrakingDecelerationWalking = 1800.f;
-	Move->JumpZVelocity = 620.f;
-	Move->AirControl = 0.35f;
-	Move->GravityScale = 1.4f;
+	Move->JumpZVelocity = Tune.JumpSpeed;
+	Move->AirControl = 0.55f;
+	Move->GravityScale = Tune.Gravity / 980.f;
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
@@ -60,20 +65,249 @@ ARekindleCharacter::ARekindleCharacter()
 void ARekindleCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	if (GetMesh()->GetSkeletalMeshAsset())
+	{
+		StandInBody->SetVisibility(false);
+	}
+	else if (!bBodyFound)
+	{
+		bBodyFound = true;
+		if (UStaticMesh* Body = UStorySubsystem::FindStandIn(TEXT("MICAH"), TEXT("stand")))
+		{
+			StandInBody->SetStaticMesh(Body);
+			StandInBody->SetRelativeScale3D(FVector::OneVector);
+			bStandInFeet = true;
+		}
+	}
+	if (bStandInFeet)
+	{
+		// The capsule shrinks when he crouches; the feet stay on the floor.
+		StandInBody->SetRelativeLocation(FVector(0.0, 0.0, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()));
+		StandInBody->SetRelativeScale3D(FVector(1.0, 1.0, IsCrouched() ? 0.68 : 1.0));
+	}
+	if (bInScene)
+	{
+		return;
+	}
+
 	SurgeEnergy = FMath::Min(MaxSurgeEnergy, SurgeEnergy + SurgeRegenPerSecond * DeltaTime);
-	FovKick = FMath::FInterpTo(FovKick, 0.f, DeltaTime, 3.5f);
-	Camera->SetFieldOfView(BaseFov + FovKick);
+	BoostLeft = FMath::Max(0.f, BoostLeft - DeltaTime);
+	WallRest = FMath::Max(0.f, WallRest - DeltaTime);
+	if (ChargeHeld >= 0.f)
+	{
+		ChargeHeld += DeltaTime;
+	}
+
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	const float Boost = BoostLeft > 0.f ? Tune.BoostScale : 1.f;
+	Move->MaxWalkSpeed = (bSprint ? Tune.SprintSpeed : Tune.WalkSpeed) * Boost;
+
+	if (DashLeft > 0.f)
+	{
+		DashLeft -= DeltaTime;
+		Move->Velocity = DashWay * Tune.DashSpeed;
+		if (DashLeft <= 0.f)
+		{
+			// Keep running speed out of a dash, not the whole dash.
+			Move->Velocity = DashWay * Tune.SprintSpeed * 1.15f * Boost;
+			Move->GravityScale = Tune.Gravity / 980.f;
+		}
+	}
+	else
+	{
+		TickWalls(DeltaTime);
+	}
+	TickCamera(DeltaTime);
 }
+
+// ------------------------------------------------------------------ walls
+bool ARekindleCharacter::FindWall(const FVector& Way, float Reach, float Height, FHitResult& Out) const
+{
+	FCollisionQueryParams Params(FName(TEXT("Walls")), false, this);
+	const FVector From = GetActorLocation() + FVector(0.0, 0.0, Height);
+	return GetWorld()->SweepSingleByChannel(Out, From, From + Way * Reach, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(12.f), Params)
+		&& FMath::Abs(Out.ImpactNormal.Z) < 0.25;
+}
+
+void ARekindleCharacter::LeaveWall()
+{
+	if (Wall != EWall::None)
+	{
+		Wall = EWall::None;
+		WallRest = 0.25f;
+		GetCharacterMovement()->GravityScale = Tune.Gravity / 980.f;
+		GetCharacterMovement()->bOrientRotationToMovement = true;
+	}
+}
+
+void ARekindleCharacter::TickWalls(float DeltaTime)
+{
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (!Move->IsFalling())
+	{
+		LeaveWall();
+		return;
+	}
+	const FVector Push = GetLastMovementInputVector().GetSafeNormal2D();
+	FHitResult Hit;
+
+	if (Wall == EWall::None)
+	{
+		if (WallRest > 0.f || Push.IsNearlyZero())
+		{
+			return;
+		}
+		if (ClimbLeft > 0.f && FindWall(Push, 75.f, 0.f, Hit) && FVector::DotProduct(Push, Hit.ImpactNormal) < -0.75)
+		{
+			Wall = EWall::Climb;
+			WallTime = Tune.WallClimbTime - ClimbLeft;
+			WallNormal = Hit.ImpactNormal.GetSafeNormal2D();
+		}
+		else if (Move->Velocity.Size2D() > Tune.WallRunMinSpeed)
+		{
+			const FVector Along = Move->Velocity.GetSafeNormal2D();
+			const FVector Side = FVector::CrossProduct(FVector::UpVector, Along);
+			if (FindWall(Side, 90.f, 0.f, Hit) || FindWall(-Side, 90.f, 0.f, Hit))
+			{
+				Wall = EWall::Run;
+				WallTime = 0.f;
+				WallNormal = Hit.ImpactNormal.GetSafeNormal2D();
+				WallWay = FVector::CrossProduct(FVector::UpVector, WallNormal);
+				if (FVector::DotProduct(WallWay, Along) < 0.0)
+				{
+					WallWay = -WallWay;
+				}
+			}
+		}
+		if (Wall == EWall::None)
+		{
+			return;
+		}
+		Move->GravityScale = 0.f;
+		Move->bOrientRotationToMovement = false;
+	}
+
+	WallTime += DeltaTime;
+	if (Wall == EWall::Climb)
+	{
+		ClimbLeft -= DeltaTime;
+		const bool bLetGo = FVector::DotProduct(Push, WallNormal) > -0.2;
+		if (bLetGo || ClimbLeft <= 0.f)
+		{
+			LeaveWall();
+			return;
+		}
+		SetActorRotation((-WallNormal).Rotation());
+		// Nothing in front of his head: that is the top, so he goes over it.
+		if (!FindWall(-WallNormal, 90.f, 78.f, Hit))
+		{
+			LeaveWall();
+			ClimbLeft = 0.f;
+			Move->Velocity = -WallNormal * Tune.MantleForward + FVector(0.0, 0.0, Tune.MantleUp);
+			return;
+		}
+		Move->Velocity = -WallNormal * 60.0 + FVector(0.0, 0.0, Traversal::ClimbSpeedAt(Tune, WallTime));
+		return;
+	}
+	if (WallTime > Tune.WallRunTime || Push.IsNearlyZero() || !FindWall(-WallNormal, 110.f, 0.f, Hit))
+	{
+		LeaveWall();
+		return;
+	}
+	SetActorRotation(WallWay.Rotation());
+	const float Boost = BoostLeft > 0.f ? Tune.BoostScale : 1.f;
+	const double Rise = 170.0 * (1.0 - 1.6 * WallTime / Tune.WallRunTime);
+	Move->Velocity = WallWay * Tune.WallRunSpeed * Boost - WallNormal * 80.0 + FVector(0.0, 0.0, Rise);
+}
+
+// ------------------------------------------------------------------ camera
+void ARekindleCharacter::TickCamera(float DeltaTime)
+{
+	const float Speed = float(GetVelocity().Size());
+	FovKick = FMath::FInterpTo(FovKick, 0.f, DeltaTime, 3.5f);
+	LandKick = FMath::FInterpTo(LandKick, 0.f, DeltaTime, 7.f);
+	Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, Traversal::CameraFov(BaseFov, Speed, FovKick), DeltaTime, 7.f));
+	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, Traversal::CameraArm(380.f, Speed), DeltaTime, 4.f);
+	CameraBoom->TargetOffset.Z = -LandKick;
+	// Leans away from the wall you run on.
+	float Roll = 0.f;
+	if (Wall == EWall::Run && Controller)
+	{
+		const FVector Right = FRotationMatrix(GetControlRotation()).GetUnitAxis(EAxis::Y);
+		Roll = FVector::DotProduct(Right, WallNormal) > 0.0 ? 7.f : -7.f;
+	}
+	const FRotator Now = Camera->GetRelativeRotation();
+	Camera->SetRelativeRotation(FRotator(Now.Pitch, Now.Yaw, FMath::FInterpTo(float(Now.Roll), Roll, DeltaTime, 6.f)));
+}
+
+void ARekindleCharacter::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
+	const float Fall = float(-GetCharacterMovement()->Velocity.Z);
+	LandKick = 38.f * FMath::Clamp(Fall / Tune.HeavyLandingSpeed, 0.f, 1.f);
+	bCanDash = true;
+	ClimbLeft = Tune.WallClimbTime;
+	if (Fall > Tune.HeavyLandingSpeed)
+	{
+		if (UStorySubsystem* StoryNow = GetWorld()->GetSubsystem<UStorySubsystem>())
+		{
+			StoryNow->PlaySfx(TEXT("land_heavy"), GetActorLocation());
+		}
+	}
+}
+
+// ------------------------------------------------------------------ story
+void ARekindleCharacter::SetInScene(bool bIn)
+{
+	bInScene = bIn;
+	ChargeHeld = -1.f;
+	DashLeft = 0.f;
+	LeaveWall();
+	SetActorHiddenInGame(bIn);
+	SetActorEnableCollision(!bIn);
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->GravityScale = Tune.Gravity / 980.f;
+	GetCharacterMovement()->SetMovementMode(bIn ? MOVE_None : MOVE_Walking);
+}
+
+void ARekindleCharacter::ResetTo(const FTransform& Where)
+{
+	const FRotator Facing(0.0, Where.Rotator().Yaw, 0.0);
+	LeaveWall();
+	DashLeft = 0.f;
+	ClimbLeft = Tune.WallClimbTime;
+	GetCharacterMovement()->StopMovementImmediately();
+	SetActorLocationAndRotation(Where.GetLocation(), Facing, false, nullptr, ETeleportType::TeleportPhysics);
+	if (Controller)
+	{
+		Controller->SetControlRotation(FRotator(-8.0, Facing.Yaw, 0.0));
+	}
+}
+
+bool ARekindleCharacter::IsHiddenFromHunter() const
+{
+	return IsCrouched() && AHideSpot::IsHidingPlace(GetWorld(), GetActorLocation());
+}
+
+float ARekindleCharacter::GetCharge() const
+{
+	return ChargeHeld < 0.12f ? 0.f : FMath::Clamp(ChargeHeld / Tune.ChargeTime, 0.f, 1.f);
+}
+
+// ------------------------------------------------------------------ surge
 
 bool ARekindleCharacter::TrySurge()
 {
 	UWorldMemorySubsystem* Memory = GetWorld()->GetSubsystem<UWorldMemorySubsystem>();
-	if (!Memory || SurgeEnergy < SurgeCost)
+	if (!Memory || bInScene || SurgeEnergy < SurgeCost)
 	{
 		return false;
 	}
 	SurgeEnergy -= SurgeCost;
 	FovKick = SurgeFovKick;
+	BoostLeft = Tune.BoostTime;
+	bCanDash = true;
+	ClimbLeft = Tune.WallClimbTime;
 	Memory->TriggerSurge(GetActorLocation());
 	return true;
 }
@@ -91,6 +325,10 @@ void ARekindleCharacter::BuildInput()
 	LookAction->ValueType = EInputActionValueType::Axis2D;
 	JumpAction = NewObject<UInputAction>(this);
 	SurgeAction = NewObject<UInputAction>(this);
+	SprintAction = NewObject<UInputAction>(this);
+	DashAction = NewObject<UInputAction>(this);
+	CrouchAction = NewObject<UInputAction>(this);
+	SkipAction = NewObject<UInputAction>(this);
 
 	// Keys give X = 1. Swizzle turns that into Y (forward); Negate flips it.
 	const auto MapKey = [this](UInputAction* Action, const FKey& Key, bool bSwizzle, bool bNegate)
@@ -134,6 +372,14 @@ void ARekindleCharacter::BuildInput()
 	InputMap->MapKey(JumpAction, EKeys::Gamepad_FaceButton_Bottom);
 	InputMap->MapKey(SurgeAction, EKeys::F);
 	InputMap->MapKey(SurgeAction, EKeys::Gamepad_RightShoulder);
+	InputMap->MapKey(SprintAction, EKeys::LeftShift);
+	InputMap->MapKey(SprintAction, EKeys::Gamepad_RightTrigger);
+	InputMap->MapKey(DashAction, EKeys::E);
+	InputMap->MapKey(DashAction, EKeys::Gamepad_FaceButton_Left);
+	InputMap->MapKey(CrouchAction, EKeys::C);
+	InputMap->MapKey(CrouchAction, EKeys::Gamepad_FaceButton_Right);
+	InputMap->MapKey(SkipAction, EKeys::Tab);
+	InputMap->MapKey(SkipAction, EKeys::Gamepad_FaceButton_Top);
 }
 
 void ARekindleCharacter::PawnClientRestart()
@@ -159,14 +405,23 @@ void ARekindleCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	{
 		Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ARekindleCharacter::OnMove);
 		Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &ARekindleCharacter::OnLook);
-		Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
-		Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+		Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ARekindleCharacter::OnJumpPressed);
+		Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ARekindleCharacter::OnJumpReleased);
+		Input->BindAction(SprintAction, ETriggerEvent::Started, this, &ARekindleCharacter::OnSprint);
+		Input->BindAction(SprintAction, ETriggerEvent::Completed, this, &ARekindleCharacter::OnSprint);
+		Input->BindAction(DashAction, ETriggerEvent::Started, this, &ARekindleCharacter::OnDash);
+		Input->BindAction(CrouchAction, ETriggerEvent::Started, this, &ARekindleCharacter::OnCrouch);
+		Input->BindAction(SkipAction, ETriggerEvent::Triggered, this, &ARekindleCharacter::OnSkip);
 		Input->BindAction(SurgeAction, ETriggerEvent::Started, this, &ARekindleCharacter::OnSurge);
 	}
 }
 
 void ARekindleCharacter::OnMove(const FInputActionValue& Value)
 {
+	if (bInScene)
+	{
+		return;
+	}
 	const FVector2D Axis = Value.Get<FVector2D>();
 	const FRotator Yaw(0.0, GetControlRotation().Yaw, 0.0);
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), float(Axis.Y));
@@ -183,4 +438,105 @@ void ARekindleCharacter::OnLook(const FInputActionValue& Value)
 void ARekindleCharacter::OnSurge()
 {
 	TrySurge();
+}
+
+void ARekindleCharacter::OnSprint(const FInputActionValue& Value)
+{
+	bSprint = Value.Get<bool>();
+	if (bSprint && IsCrouched())
+	{
+		UnCrouch();
+	}
+}
+
+void ARekindleCharacter::OnJumpPressed()
+{
+	if (bInScene)
+	{
+		return;
+	}
+	if (Wall != EWall::None)
+	{
+		// Off the wall, up, and mostly the way he was already going.
+		const FVector Way = Wall == EWall::Run ? WallWay * Tune.WallRunSpeed * 0.8 : FVector::ZeroVector;
+		const FVector Out = WallNormal * Tune.WallJumpOut;
+		LeaveWall();
+		LaunchCharacter(Way + Out + FVector(0.0, 0.0, Tune.WallJumpUp), true, true);
+		bCanDash = true;
+		return;
+	}
+	if (GetCharacterMovement()->IsMovingOnGround())
+	{
+		ChargeHeld = 0.f;
+	}
+}
+
+void ARekindleCharacter::OnJumpReleased()
+{
+	const float Held = ChargeHeld;
+	ChargeHeld = -1.f;
+	if (bInScene || Held < 0.f || !GetCharacterMovement()->IsMovingOnGround())
+	{
+		return;
+	}
+	if (IsCrouched())
+	{
+		UnCrouch();
+	}
+	const float K = FMath::Clamp(Held / Tune.ChargeTime, 0.f, 1.f);
+	const FVector Way = GetLastMovementInputVector().GetSafeNormal2D();
+	const FVector Ground(GetVelocity().X, GetVelocity().Y, 0.0);
+	ClimbLeft = Tune.WallClimbTime;
+	LaunchCharacter(Ground + Way * Tune.LeapForward * K * 0.6 + FVector(0.0, 0.0, Traversal::LeapUp(Tune, Held)), true, true);
+	if (K > 0.6f)
+	{
+		FovKick = FMath::Max(FovKick, 7.f);
+		if (UStorySubsystem* StoryNow = GetWorld()->GetSubsystem<UStorySubsystem>())
+		{
+			StoryNow->PlaySfx(TEXT("leap"), GetActorLocation());
+		}
+	}
+}
+
+void ARekindleCharacter::OnDash()
+{
+	if (bInScene || !bCanDash || !GetCharacterMovement()->IsFalling())
+	{
+		return;
+	}
+	LeaveWall();
+	bCanDash = false;
+	const FVector Push = GetLastMovementInputVector().GetSafeNormal2D();
+	DashWay = Push.IsNearlyZero() ? GetActorForwardVector() : Push;
+	DashLeft = Tune.DashTime;
+	GetCharacterMovement()->GravityScale = 0.f;
+	FovKick = FMath::Max(FovKick, 9.f);
+	if (UStorySubsystem* StoryNow = GetWorld()->GetSubsystem<UStorySubsystem>())
+	{
+		StoryNow->PlaySfx(TEXT("dash"), GetActorLocation());
+	}
+}
+
+void ARekindleCharacter::OnCrouch()
+{
+	if (bInScene)
+	{
+		return;
+	}
+	if (IsCrouched())
+	{
+		UnCrouch();
+	}
+	else
+	{
+		Crouch();
+	}
+}
+
+void ARekindleCharacter::OnSkip()
+{
+	if (UStorySubsystem* StoryNow = GetWorld()->GetSubsystem<UStorySubsystem>())
+	{
+		StoryNow->HoldSkip(GetWorld()->GetDeltaSeconds());
+	}
 }

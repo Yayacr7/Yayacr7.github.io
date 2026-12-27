@@ -1,0 +1,4831 @@
+{
+ "version": 2,
+ "characters": [
+  {
+   "id": "MICAH",
+   "name": "Micah Dunn",
+   "height": 1.83,
+   "color": "#7fd3ff",
+   "about": "41. Building super. Six years ago he was Keepsake, and six years ago he died."
+  },
+  {
+   "id": "POSY",
+   "name": "Posy Abrams",
+   "height": 1.58,
+   "color": "#ffd27a",
+   "about": "78. Fourth floor, fifty-one years. Lives beside an oxygen machine and an old radio."
+  },
+  {
+   "id": "NADIA",
+   "name": "Nadia Okafor",
+   "height": 1.72,
+   "color": "#ff9d6b",
+   "about": "39. Emergency dispatcher. She was the voice in his ear. She gave the eulogy."
+  },
+  {
+   "id": "CRANE",
+   "name": "Ansel Crane",
+   "height": 1.88,
+   "color": "#ff4d4d",
+   "about": "52. The Hunter. He built the sensors that used to find people for Keepsake to save."
+  },
+  {
+   "id": "THEO",
+   "name": "Theo Lindqvist",
+   "height": 1.42,
+   "color": "#b6f07a",
+   "about": "11. Films everything."
+  },
+  {
+   "id": "HAMID",
+   "name": "Hamid Rahal",
+   "height": 1.7,
+   "color": "#e0b0ff",
+   "about": "60. Coffee cart, same corner, twenty years."
+  }
+ ],
+ "scenes": [
+  {
+   "id": "S1",
+   "title": "LIGHTS OUT",
+   "set": "posy_flat",
+   "look": 0.1,
+   "duration": 59.82,
+   "lines": [
+    {
+     "id": "S1_01_POSY",
+     "who": "POSY",
+     "feel": "dry",
+     "text": "You've been fixing that radio since Easter.",
+     "start": 2.08,
+     "end": 4.92
+    },
+    {
+     "id": "S1_02_MICAH",
+     "who": "MICAH",
+     "feel": "easy",
+     "text": "It's a stubborn radio.",
+     "start": 5.27,
+     "end": 7.0
+    },
+    {
+     "id": "S1_03_POSY",
+     "who": "POSY",
+     "feel": "amused",
+     "text": "It's a two-dollar fuse, Mike. You come up here for the soup.",
+     "start": 7.95,
+     "end": 13.33
+    },
+    {
+     "id": "S1_04_MICAH",
+     "who": "MICAH",
+     "feel": "caught",
+     "text": "...It's good soup.",
+     "start": 14.28,
+     "end": 15.64
+    },
+    {
+     "id": "S1_05_MICAH",
+     "who": "MICAH",
+     "feel": "quiet",
+     "text": "There. Try it now.",
+     "start": 17.02,
+     "end": 18.91
+    },
+    {
+     "id": "S1_06_POSY",
+     "who": "POSY",
+     "feel": "flat",
+     "text": "You broke the whole building.",
+     "start": 21.26,
+     "end": 23.36
+    },
+    {
+     "id": "S1_07_MICAH",
+     "who": "MICAH",
+     "feel": "listening",
+     "text": "No. Listen. No trains. No fans. That's not the building.",
+     "start": 23.71,
+     "end": 28.3
+    },
+    {
+     "id": "S1_08_MICAH",
+     "who": "MICAH",
+     "feel": "low",
+     "text": "That's everybody.",
+     "start": 29.48,
+     "end": 30.58
+    },
+    {
+     "id": "S1_09_MICAH",
+     "who": "MICAH",
+     "feel": "careful",
+     "text": "Posy. How long does the machine run on its own?",
+     "start": 33.56,
+     "end": 37.67
+    },
+    {
+     "id": "S1_10_POSY",
+     "who": "POSY",
+     "feel": "light",
+     "text": "Twenty minutes. When it was new.",
+     "start": 38.62,
+     "end": 41.25
+    },
+    {
+     "id": "S1_11_MICAH",
+     "who": "MICAH",
+     "feel": "off",
+     "text": "And now?",
+     "start": 41.6,
+     "end": 42.7
+    },
+    {
+     "id": "S1_12_POSY",
+     "who": "POSY",
+     "feel": "steady",
+     "text": "I'm not afraid of the dark, sweetheart. I'm just nosy about how things turn out.",
+     "start": 43.65,
+     "end": 49.78
+    },
+    {
+     "id": "S1_13_MICAH",
+     "who": "MICAH",
+     "feel": "deciding",
+     "text": "There's a battery in the basement. Don't you go anywhere.",
+     "start": 52.53,
+     "end": 56.64
+    },
+    {
+     "id": "S1_14_POSY",
+     "who": "POSY",
+     "feel": "dry",
+     "text": "I'll cancel my dancing.",
+     "start": 56.99,
+     "end": 58.72
+    }
+   ],
+   "art": [
+    {
+     "type": "title",
+     "start": 0.3,
+     "end": 3.7,
+     "number": 1,
+     "text": "LIGHTS OUT",
+     "sub": "Tuesday, 9:41 PM",
+     "who": []
+    },
+    {
+     "type": "word",
+     "start": 31.18,
+     "end": 32.68,
+     "number": 0,
+     "text": "BEEP",
+     "sub": "pulse",
+     "who": []
+    },
+    {
+     "type": "split",
+     "start": 49.78,
+     "end": 52.18,
+     "number": 0,
+     "text": "",
+     "sub": "",
+     "who": [
+      "MICAH",
+      "POSY"
+     ]
+    },
+    {
+     "type": "wipe",
+     "start": 58.72,
+     "end": 59.52,
+     "number": 0,
+     "text": "ink",
+     "sub": "",
+     "who": []
+    }
+   ],
+   "events": [
+    {
+     "t": 18.91,
+     "type": "blackout",
+     "name": ""
+    },
+    {
+     "t": 18.91,
+     "type": "sfx",
+     "name": "power_down"
+    },
+    {
+     "t": 31.18,
+     "type": "sfx",
+     "name": "oxygen_alarm"
+    }
+   ],
+   "poses": [
+    {
+     "t": 0.0,
+     "who": "MICAH",
+     "pose": "kneel"
+    },
+    {
+     "t": 0.0,
+     "who": "POSY",
+     "pose": "sit"
+    },
+    {
+     "t": 29.3,
+     "who": "MICAH",
+     "pose": "stand"
+    }
+   ],
+   "cast": [
+    {
+     "who": "MICAH",
+     "pos": [
+      -3330.0,
+      -1940.0,
+      1020.0
+     ],
+     "yaw": 20.0,
+     "pose": "kneel"
+    },
+    {
+     "who": "POSY",
+     "pos": [
+      -3120.0,
+      -1860.0,
+      1020.0
+     ],
+     "yaw": -160.0,
+     "pose": "sit"
+    }
+   ],
+   "moves": [
+    {
+     "who": "MICAH",
+     "pos": [
+      -3360.0,
+      -1660.0,
+      1020.0
+     ],
+     "yaw": 90.0,
+     "start": 28.9,
+     "end": 30.5
+    }
+   ],
+   "shots": [
+    {
+     "start": 0.0,
+     "end": 7.3,
+     "size": "WIDE",
+     "move": "drift",
+     "lens": 23.5,
+     "fstop": 4.0,
+     "focus": "MICAH",
+     "cam": [
+      -3055.5,
+      -2345.0,
+      1177.4
+     ],
+     "cam_end": [
+      -3010.3,
+      -2327.8,
+      1177.4
+     ],
+     "aim": [
+      -3225.0,
+      -1900.0,
+      1093.4
+     ],
+     "aim_end": [
+      -3225.0,
+      -1900.0,
+      1093.4
+     ]
+    },
+    {
+     "start": 7.3,
+     "end": 13.63,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "POSY",
+     "cam": [
+      -3319.5,
+      -2072.9,
+      1126.9
+     ],
+     "cam_end": [
+      -3296.2,
+      -2047.6,
+      1125.5
+     ],
+     "aim": [
+      -3124.9,
+      -1861.9,
+      1114.6
+     ],
+     "aim_end": [
+      -3124.9,
+      -1861.9,
+      1114.6
+     ]
+    },
+    {
+     "start": 13.63,
+     "end": 16.54,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3039.4,
+      -1966.2,
+      1144.2
+     ],
+     "cam_end": [
+      -3039.4,
+      -1966.2,
+      1144.2
+     ],
+     "aim": [
+      -3325.1,
+      -1938.1,
+      1131.9
+     ],
+     "aim_end": [
+      -3325.1,
+      -1938.1,
+      1131.9
+     ]
+    },
+    {
+     "start": 16.54,
+     "end": 20.61,
+     "size": "MEDIUM",
+     "move": "push",
+     "lens": 50.0,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      -2968.9,
+      -2037.7,
+      1144.2
+     ],
+     "cam_end": [
+      -3011.1,
+      -2025.6,
+      1141.8
+     ],
+     "aim": [
+      -3320.7,
+      -1936.4,
+      1124.2
+     ],
+     "aim_end": [
+      -3320.7,
+      -1936.4,
+      1124.2
+     ]
+    },
+    {
+     "start": 20.61,
+     "end": 28.6,
+     "size": "TWO",
+     "move": "hold",
+     "lens": 34.9,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      -3055.5,
+      -2345.0,
+      1141.5
+     ],
+     "cam_end": [
+      -3055.5,
+      -2345.0,
+      1141.5
+     ],
+     "aim": [
+      -3225.0,
+      -1900.0,
+      1106.0
+     ],
+     "aim_end": [
+      -3225.0,
+      -1900.0,
+      1106.0
+     ]
+    },
+    {
+     "start": 28.6,
+     "end": 30.88,
+     "size": "WIDE",
+     "move": "push",
+     "lens": 21.9,
+     "fstop": 2.8,
+     "focus": "MICAH",
+     "cam": [
+      -3286.6,
+      -2345.0,
+      1190.1
+     ],
+     "cam_end": [
+      -3291.8,
+      -2296.4,
+      1179.9
+     ],
+     "aim": [
+      -3330.0,
+      -1940.0,
+      1105.2
+     ],
+     "aim_end": [
+      -3330.0,
+      -1940.0,
+      1105.2
+     ]
+    },
+    {
+     "start": 30.88,
+     "end": 33.08,
+     "size": "EXTREME",
+     "move": "hold",
+     "lens": 100.0,
+     "fstop": 2.0,
+     "focus": "POSY",
+     "cam": [
+      -3328.4,
+      -1776.6,
+      1126.9
+     ],
+     "cam_end": [
+      -3328.4,
+      -1776.6,
+      1126.9
+     ],
+     "aim": [
+      -3122.3,
+      -1858.1,
+      1118.1
+     ],
+     "aim_end": [
+      -3122.3,
+      -1858.1,
+      1118.1
+     ]
+    },
+    {
+     "start": 33.08,
+     "end": 37.97,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3240.4,
+      -1926.1,
+      1194.2
+     ],
+     "cam_end": [
+      -3254.3,
+      -1894.6,
+      1192.7
+     ],
+     "aim": [
+      -3356.0,
+      -1663.3,
+      1181.9
+     ],
+     "aim_end": [
+      -3356.0,
+      -1663.3,
+      1181.9
+     ]
+    },
+    {
+     "start": 37.97,
+     "end": 43.0,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "POSY",
+     "cam": [
+      -3441.1,
+      -1781.1,
+      1126.9
+     ],
+     "cam_end": [
+      -3441.1,
+      -1781.1,
+      1126.9
+     ],
+     "aim": [
+      -3124.0,
+      -1856.7,
+      1114.6
+     ],
+     "aim_end": [
+      -3124.0,
+      -1856.7,
+      1114.6
+     ]
+    },
+    {
+     "start": 43.0,
+     "end": 59.82,
+     "size": "TWO",
+     "move": "drift",
+     "lens": 39.2,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      -3675.0,
+      -2282.0,
+      1166.4
+     ],
+     "cam_end": [
+      -3622.7,
+      -2325.6,
+      1166.4
+     ],
+     "aim": [
+      -3240.0,
+      -1760.0,
+      1124.1
+     ],
+     "aim_end": [
+      -3240.0,
+      -1760.0,
+      1124.1
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S2",
+   "title": "WHAT DID YOU DO",
+   "set": "posy_flat",
+   "look": 0.2,
+   "duration": 68.93,
+   "lines": [
+    {
+     "id": "S2_01_MICAH",
+     "who": "MICAH",
+     "feel": "out of breath",
+     "text": "The battery's dead. They're all dead, I tried every one.",
+     "start": 0.48,
+     "end": 4.75
+    },
+    {
+     "id": "S2_02_POSY",
+     "who": "POSY",
+     "feel": "thin",
+     "text": "Then sit with me.",
+     "start": 5.7,
+     "end": 7.43
+    },
+    {
+     "id": "S2_03_MICAH",
+     "who": "MICAH",
+     "feel": "breaking",
+     "text": "No. No, I don't do this. I don't sit and watch.",
+     "start": 8.78,
+     "end": 13.58
+    },
+    {
+     "id": "S2_04_MICAH",
+     "who": "MICAH",
+     "feel": "to himself",
+     "text": "One time. Just the one time. Nobody's looking.",
+     "start": 14.36,
+     "end": 17.89
+    },
+    {
+     "id": "S2_05_POSY",
+     "who": "POSY",
+     "feel": "breathing",
+     "text": "Oh. There's my wallpaper. I forgot it was yellow.",
+     "start": 24.29,
+     "end": 28.19
+    },
+    {
+     "id": "S2_06_MICAH",
+     "who": "MICAH",
+     "feel": "scared",
+     "text": "Posy, I can explain that.",
+     "start": 29.14,
+     "end": 31.4
+    },
+    {
+     "id": "S2_07_POSY",
+     "who": "POSY",
+     "feel": "gently",
+     "text": "Micah Dunn. I walked you to school. You think a beard is a mask?",
+     "start": 32.35,
+     "end": 38.11
+    },
+    {
+     "id": "S2_08_MICAH",
+     "who": "MICAH",
+     "feel": "barely",
+     "text": "How long have you known?",
+     "start": 40.26,
+     "end": 42.36
+    },
+    {
+     "id": "S2_09_POSY",
+     "who": "POSY",
+     "feel": "warm",
+     "text": "Since the day you moved back and fixed my door without asking. I went to your funeral, you know. Terrible sandwiches.",
+     "start": 43.31,
+     "end": 51.82
+    },
+    {
+     "id": "S2_10_MICAH",
+     "who": "MICAH",
+     "feel": "low",
+     "text": "You can't tell anyone. If they know it's me, he'll know.",
+     "start": 52.77,
+     "end": 57.41
+    },
+    {
+     "id": "S2_11_POSY",
+     "who": "POSY",
+     "feel": "sharp",
+     "text": "Who will?",
+     "start": 57.76,
+     "end": 58.86
+    },
+    {
+     "id": "S2_12_MICAH",
+     "who": "MICAH",
+     "feel": "looking at the window",
+     "text": "Every light in this city is off. And I just turned one on.",
+     "start": 59.81,
+     "end": 65.03
+    }
+   ],
+   "art": [
+    {
+     "type": "word",
+     "start": 0.3,
+     "end": 1.8,
+     "number": 0,
+     "text": "BEEP",
+     "sub": "pulse",
+     "who": []
+    },
+    {
+     "type": "freeze",
+     "start": 17.89,
+     "end": 19.79,
+     "number": 0,
+     "text": "MICAH DUNN",
+     "sub": "Died six years ago",
+     "who": [
+      "MICAH"
+     ]
+    },
+    {
+     "type": "burst",
+     "start": 20.04,
+     "end": 20.94,
+     "number": 0,
+     "text": "",
+     "sub": "",
+     "who": []
+    },
+    {
+     "type": "word",
+     "start": 38.11,
+     "end": 39.61,
+     "number": 0,
+     "text": "MICAH DUNN",
+     "sub": "stamp",
+     "who": []
+    },
+    {
+     "type": "split",
+     "start": 65.03,
+     "end": 67.83,
+     "number": 0,
+     "text": "",
+     "sub": "",
+     "who": [
+      "MICAH",
+      "CRANE"
+     ]
+    },
+    {
+     "type": "wipe",
+     "start": 67.83,
+     "end": 68.63,
+     "number": 0,
+     "text": "slash",
+     "sub": "",
+     "who": []
+    }
+   ],
+   "events": [
+    {
+     "t": 14.18,
+     "type": "sfx",
+     "name": "heartbeat"
+    },
+    {
+     "t": 19.79,
+     "type": "surge",
+     "name": ""
+    },
+    {
+     "t": 23.94,
+     "type": "sfx",
+     "name": "machine_hum"
+    }
+   ],
+   "poses": [
+    {
+     "t": 0.0,
+     "who": "MICAH",
+     "pose": "stand"
+    },
+    {
+     "t": 0.0,
+     "who": "POSY",
+     "pose": "sit"
+    },
+    {
+     "t": 7.83,
+     "who": "MICAH",
+     "pose": "kneel"
+    }
+   ],
+   "cast": [
+    {
+     "who": "MICAH",
+     "pos": [
+      -3600.0,
+      -2230.0,
+      1020.0
+     ],
+     "yaw": 35.0,
+     "pose": "stand"
+    },
+    {
+     "who": "POSY",
+     "pos": [
+      -3120.0,
+      -1860.0,
+      1020.0
+     ],
+     "yaw": -160.0,
+     "pose": "sit"
+    }
+   ],
+   "moves": [
+    {
+     "who": "MICAH",
+     "pos": [
+      -3330.0,
+      -1940.0,
+      1020.0
+     ],
+     "yaw": 20.0,
+     "start": 7.43,
+     "end": 8.83
+    }
+   ],
+   "shots": [
+    {
+     "start": 0.0,
+     "end": 5.05,
+     "size": "WIDE",
+     "move": "push",
+     "lens": 15.6,
+     "fstop": 2.8,
+     "focus": "MICAH",
+     "cam": [
+      -2855.0,
+      -2306.5,
+      1187.2
+     ],
+     "cam_end": [
+      -2915.6,
+      -2275.1,
+      1175.3
+     ],
+     "aim": [
+      -3360.0,
+      -2045.0,
+      1088.4
+     ],
+     "aim_end": [
+      -3360.0,
+      -2045.0,
+      1088.4
+     ]
+    },
+    {
+     "start": 5.05,
+     "end": 8.13,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "POSY",
+     "cam": [
+      -3266.9,
+      -2156.3,
+      1126.9
+     ],
+     "cam_end": [
+      -3249.8,
+      -2121.1,
+      1125.5
+     ],
+     "aim": [
+      -3124.1,
+      -1863.2,
+      1114.6
+     ],
+     "aim_end": [
+      -3124.1,
+      -1863.2,
+      1114.6
+     ]
+    },
+    {
+     "start": 8.13,
+     "end": 13.88,
+     "size": "OVER",
+     "move": "hold",
+     "lens": 50.0,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      -3035.9,
+      -1859.0,
+      1130.9
+     ],
+     "cam_end": [
+      -3035.9,
+      -1859.0,
+      1130.9
+     ],
+     "aim": [
+      -3374.7,
+      -1992.9,
+      1124.2
+     ],
+     "aim_end": [
+      -3374.7,
+      -1992.9,
+      1124.2
+     ]
+    },
+    {
+     "start": 13.88,
+     "end": 20.84,
+     "size": "EXTREME",
+     "move": "push",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3105.8,
+      -1928.8,
+      1144.2
+     ],
+     "cam_end": [
+      -3132.4,
+      -1930.0,
+      1143.1
+     ],
+     "aim": [
+      -3327.2,
+      -1938.9,
+      1135.4
+     ],
+     "aim_end": [
+      -3327.2,
+      -1938.9,
+      1135.4
+     ]
+    },
+    {
+     "start": 20.84,
+     "end": 23.64,
+     "size": "LOW",
+     "move": "rise",
+     "lens": 24.0,
+     "fstop": 2.8,
+     "focus": "MICAH",
+     "cam": [
+      -3114.8,
+      -1974.7,
+      1051.8
+     ],
+     "cam_end": [
+      -3114.8,
+      -1974.7,
+      1136.8
+     ],
+     "aim": [
+      -3318.3,
+      -1935.6,
+      1120.2
+     ],
+     "aim_end": [
+      -3318.3,
+      -1935.6,
+      1120.2
+     ]
+    },
+    {
+     "start": 23.64,
+     "end": 28.49,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "POSY",
+     "cam": [
+      -3319.5,
+      -2072.9,
+      1126.9
+     ],
+     "cam_end": [
+      -3296.2,
+      -2047.6,
+      1125.5
+     ],
+     "aim": [
+      -3124.9,
+      -1861.9,
+      1114.6
+     ],
+     "aim_end": [
+      -3124.9,
+      -1861.9,
+      1114.6
+     ]
+    },
+    {
+     "start": 28.49,
+     "end": 31.7,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3039.4,
+      -1966.2,
+      1144.2
+     ],
+     "cam_end": [
+      -3039.4,
+      -1966.2,
+      1144.2
+     ],
+     "aim": [
+      -3325.1,
+      -1938.1,
+      1131.9
+     ],
+     "aim_end": [
+      -3325.1,
+      -1938.1,
+      1131.9
+     ]
+    },
+    {
+     "start": 31.7,
+     "end": 38.41,
+     "size": "MEDIUM",
+     "move": "push",
+     "lens": 50.0,
+     "fstop": 2.0,
+     "focus": "POSY",
+     "cam": [
+      -3324.5,
+      -2173.2,
+      1126.9
+     ],
+     "cam_end": [
+      -3301.1,
+      -2136.1,
+      1124.5
+     ],
+     "aim": [
+      -3129.3,
+      -1863.6,
+      1106.9
+     ],
+     "aim_end": [
+      -3129.3,
+      -1863.6,
+      1106.9
+     ]
+    },
+    {
+     "start": 38.41,
+     "end": 42.66,
+     "size": "EXTREME",
+     "move": "hold",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3105.8,
+      -1928.8,
+      1144.2
+     ],
+     "cam_end": [
+      -3105.8,
+      -1928.8,
+      1144.2
+     ],
+     "aim": [
+      -3327.2,
+      -1938.9,
+      1135.4
+     ],
+     "aim_end": [
+      -3327.2,
+      -1938.9,
+      1135.4
+     ]
+    },
+    {
+     "start": 42.66,
+     "end": 52.12,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "POSY",
+     "cam": [
+      -3346.1,
+      -2101.3,
+      1126.9
+     ],
+     "cam_end": [
+      -3346.1,
+      -2101.3,
+      1126.9
+     ],
+     "aim": [
+      -3124.9,
+      -1861.9,
+      1114.6
+     ],
+     "aim_end": [
+      -3124.9,
+      -1861.9,
+      1114.6
+     ]
+    },
+    {
+     "start": 52.12,
+     "end": 59.16,
+     "size": "TWO",
+     "move": "drift",
+     "lens": 34.9,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      -3055.5,
+      -2345.0,
+      1141.5
+     ],
+     "cam_end": [
+      -3010.9,
+      -2328.0,
+      1141.5
+     ],
+     "aim": [
+      -3225.0,
+      -1900.0,
+      1106.0
+     ],
+     "aim_end": [
+      -3225.0,
+      -1900.0,
+      1106.0
+     ]
+    },
+    {
+     "start": 59.16,
+     "end": 68.93,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3000.6,
+      -1969.7,
+      1144.2
+     ],
+     "cam_end": [
+      -3039.6,
+      -1965.9,
+      1142.7
+     ],
+     "aim": [
+      -3325.1,
+      -1938.1,
+      1131.9
+     ],
+     "aim_end": [
+      -3325.1,
+      -1938.1,
+      1131.9
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S3",
+   "title": "DEAD MEN DON'T CLIMB",
+   "set": "a_roof",
+   "look": 0.25,
+   "duration": 87.12,
+   "lines": [
+    {
+     "id": "S3_01_NADIA",
+     "who": "NADIA",
+     "feel": "cold",
+     "text": "Hands where I can see them.",
+     "start": 3.68,
+     "end": 6.15
+    },
+    {
+     "id": "S3_02_MICAH",
+     "who": "MICAH",
+     "feel": "not turning",
+     "text": "Nadia.",
+     "start": 7.1,
+     "end": 8.2
+    },
+    {
+     "id": "S3_03_NADIA",
+     "who": "NADIA",
+     "feel": "shaking",
+     "text": "No. No, you don't get to say it like that. Like you've been at the store.",
+     "start": 10.65,
+     "end": 17.31
+    },
+    {
+     "id": "S3_04_MICAH",
+     "who": "MICAH",
+     "feel": "soft",
+     "text": "You got old.",
+     "start": 18.66,
+     "end": 20.02
+    },
+    {
+     "id": "S3_05_NADIA",
+     "who": "NADIA",
+     "feel": "furious",
+     "text": "I got six years older. You got dead. I wrote eleven pages, Micah. I stood up in front of your mother.",
+     "start": 20.37,
+     "end": 29.04
+    },
+    {
+     "id": "S3_06_MICAH",
+     "who": "MICAH",
+     "feel": "ashamed",
+     "text": "I heard it was good.",
+     "start": 29.99,
+     "end": 32.09
+    },
+    {
+     "id": "S3_07_NADIA",
+     "who": "NADIA",
+     "feel": "quiet",
+     "text": "It was perfect. I meant every word. That's what I can't forgive you for.",
+     "start": 33.04,
+     "end": 38.8
+    },
+    {
+     "id": "S3_08_MICAH",
+     "who": "MICAH",
+     "feel": "honest",
+     "text": "People near me kept getting hurt. I thought if there was no me, there'd be no more of that.",
+     "start": 39.75,
+     "end": 47.36
+    },
+    {
+     "id": "S3_09_NADIA",
+     "who": "NADIA",
+     "feel": "level",
+     "text": "And was there?",
+     "start": 47.71,
+     "end": 49.07
+    },
+    {
+     "id": "S3_10_NADIA",
+     "who": "NADIA",
+     "feel": "working again",
+     "text": "I was on shift when the grid dropped. Every borough, same second. That's not a storm. Somebody turned the city off.",
+     "start": 51.25,
+     "end": 59.92
+    },
+    {
+     "id": "S3_11_MICAH",
+     "who": "MICAH",
+     "feel": "understanding",
+     "text": "Why would anyone do that?",
+     "start": 60.87,
+     "end": 62.97
+    },
+    {
+     "id": "S3_12_NADIA",
+     "who": "NADIA",
+     "feel": "pointing",
+     "text": "Look out there and tell me what you see.",
+     "start": 63.32,
+     "end": 66.9
+    },
+    {
+     "id": "S3_13_MICAH",
+     "who": "MICAH",
+     "feel": "seeing it",
+     "text": "Nothing. Except us.",
+     "start": 67.85,
+     "end": 69.37
+    },
+    {
+     "id": "S3_14_NADIA",
+     "who": "NADIA",
+     "feel": "grim",
+     "text": "It's a net. And you just lit up in it. Take the earpiece. It still works. I kept it charged.",
+     "start": 72.22,
+     "end": 80.52
+    },
+    {
+     "id": "S3_15_MICAH",
+     "who": "MICAH",
+     "feel": "small smile",
+     "text": "You kept it charged?",
+     "start": 81.47,
+     "end": 83.2
+    },
+    {
+     "id": "S3_16_NADIA",
+     "who": "NADIA",
+     "feel": "turning away",
+     "text": "Shut up and go help somebody.",
+     "start": 83.55,
+     "end": 86.02
+    }
+   ],
+   "art": [
+    {
+     "type": "title",
+     "start": 0.3,
+     "end": 3.7,
+     "number": 2,
+     "text": "DEAD MEN DON'T CLIMB",
+     "sub": "The roof, 10:20 PM",
+     "who": []
+    },
+    {
+     "type": "word",
+     "start": 38.8,
+     "end": 41.4,
+     "number": 0,
+     "text": "ELEVEN PAGES",
+     "sub": "drift",
+     "who": []
+    },
+    {
+     "type": "freeze",
+     "start": 69.37,
+     "end": 71.27,
+     "number": 0,
+     "text": "ONE LIGHT",
+     "sub": "In eight million dark windows",
+     "who": [
+      "MICAH"
+     ]
+    },
+    {
+     "type": "wipe",
+     "start": 86.02,
+     "end": 86.82,
+     "number": 0,
+     "text": "ink",
+     "sub": "",
+     "who": []
+    }
+   ],
+   "events": [],
+   "poses": [
+    {
+     "t": 0.0,
+     "who": "MICAH",
+     "pose": "stand"
+    },
+    {
+     "t": 0.0,
+     "who": "NADIA",
+     "pose": "stand"
+    }
+   ],
+   "cast": [
+    {
+     "who": "MICAH",
+     "pos": [
+      -3350.0,
+      -1720.0,
+      1700.0
+     ],
+     "yaw": 90.0,
+     "pose": "stand"
+    },
+    {
+     "who": "NADIA",
+     "pos": [
+      -3480.0,
+      -2320.0,
+      1700.0
+     ],
+     "yaw": 70.0,
+     "pose": "stand"
+    }
+   ],
+   "moves": [
+    {
+     "who": "MICAH",
+     "pos": [
+      -3300.0,
+      -2040.0,
+      1700.0
+     ],
+     "yaw": 100.0,
+     "start": 17.31,
+     "end": 19.11
+    }
+   ],
+   "shots": [
+    {
+     "start": 0.0,
+     "end": 3.2,
+     "size": "WIDE",
+     "move": "rise",
+     "lens": 24.0,
+     "fstop": 4.0,
+     "focus": "MICAH",
+     "cam": [
+      -3350.0,
+      -2165.6,
+      1889.8
+     ],
+     "cam_end": [
+      -3350.0,
+      -2165.6,
+      1974.8
+     ],
+     "aim": [
+      -3350.0,
+      -1720.0,
+      1835.2
+     ],
+     "aim_end": [
+      -3350.0,
+      -1720.0,
+      1835.2
+     ]
+    },
+    {
+     "start": 3.2,
+     "end": 6.45,
+     "size": "LOW",
+     "move": "push",
+     "lens": 35.0,
+     "fstop": 2.0,
+     "focus": "NADIA",
+     "cam": [
+      -3578.6,
+      -2012.6,
+      1805.7
+     ],
+     "cam_end": [
+      -3566.4,
+      -2048.0,
+      1809.8
+     ],
+     "aim": [
+      -3477.4,
+      -2307.8,
+      1840.0
+     ],
+     "aim_end": [
+      -3477.4,
+      -2307.8,
+      1840.0
+     ]
+    },
+    {
+     "start": 6.45,
+     "end": 8.5,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3530.5,
+      -1949.2,
+      1874.2
+     ],
+     "cam_end": [
+      -3530.5,
+      -1949.2,
+      1874.2
+     ],
+     "aim": [
+      -3351.1,
+      -1725.1,
+      1861.9
+     ],
+     "aim_end": [
+      -3351.1,
+      -1725.1,
+      1861.9
+     ]
+    },
+    {
+     "start": 8.5,
+     "end": 18.01,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "NADIA",
+     "cam": [
+      -3549.5,
+      -2036.6,
+      1864.0
+     ],
+     "cam_end": [
+      -3541.0,
+      -2070.0,
+      1862.5
+     ],
+     "aim": [
+      -3478.9,
+      -2314.9,
+      1851.6
+     ],
+     "aim_end": [
+      -3478.9,
+      -2314.9,
+      1851.6
+     ]
+    },
+    {
+     "start": 18.01,
+     "end": 29.34,
+     "size": "TWO",
+     "move": "drift",
+     "lens": 33.3,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      -3928.9,
+      -1565.0,
+      1873.4
+     ],
+     "cam_end": [
+      -3874.0,
+      -1565.0,
+      1873.4
+     ],
+     "aim": [
+      -3400.4,
+      -2113.3,
+      1822.3
+     ],
+     "aim_end": [
+      -3400.4,
+      -2113.3,
+      1822.3
+     ]
+    },
+    {
+     "start": 29.34,
+     "end": 32.39,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3582.7,
+      -2211.6,
+      1874.2
+     ],
+     "cam_end": [
+      -3582.7,
+      -2211.6,
+      1874.2
+     ],
+     "aim": [
+      -3302.8,
+      -2044.4,
+      1861.9
+     ],
+     "aim_end": [
+      -3302.8,
+      -2044.4,
+      1861.9
+     ]
+    },
+    {
+     "start": 32.39,
+     "end": 39.1,
+     "size": "EXTREME",
+     "move": "hold",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "NADIA",
+     "cam": [
+      -3422.9,
+      -2102.9,
+      1864.0
+     ],
+     "cam_end": [
+      -3422.9,
+      -2102.9,
+      1864.0
+     ],
+     "aim": [
+      -3478.4,
+      -2317.5,
+      1855.2
+     ],
+     "aim_end": [
+      -3478.4,
+      -2317.5,
+      1855.2
+     ]
+    },
+    {
+     "start": 39.1,
+     "end": 50.77,
+     "size": "OVER",
+     "move": "push",
+     "lens": 50.0,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      -3552.5,
+      -2362.5,
+      1868.0
+     ],
+     "cam_end": [
+      -3522.9,
+      -2324.9,
+      1866.1
+     ],
+     "aim": [
+      -3305.9,
+      -2049.2,
+      1852.7
+     ],
+     "aim_end": [
+      -3305.9,
+      -2049.2,
+      1852.7
+     ]
+    },
+    {
+     "start": 50.77,
+     "end": 60.22,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "NADIA",
+     "cam": [
+      -3445.8,
+      -2030.2,
+      1864.0
+     ],
+     "cam_end": [
+      -3449.5,
+      -2064.5,
+      1862.5
+     ],
+     "aim": [
+      -3477.2,
+      -2315.6,
+      1851.6
+     ],
+     "aim_end": [
+      -3477.2,
+      -2315.6,
+      1851.6
+     ]
+    },
+    {
+     "start": 60.22,
+     "end": 67.2,
+     "size": "MEDIUM",
+     "move": "push",
+     "lens": 50.0,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      -3648.6,
+      -2175.7,
+      1874.2
+     ],
+     "cam_end": [
+      -3607.4,
+      -2160.4,
+      1871.8
+     ],
+     "aim": [
+      -3305.4,
+      -2048.4,
+      1854.2
+     ],
+     "aim_end": [
+      -3305.4,
+      -2048.4,
+      1854.2
+     ]
+    },
+    {
+     "start": 67.2,
+     "end": 71.57,
+     "size": "WIDE",
+     "move": "pull",
+     "lens": 24.0,
+     "fstop": 5.6,
+     "focus": "MICAH",
+     "cam": [
+      -3891.6,
+      -1857.5,
+      1919.8
+     ],
+     "cam_end": [
+      -3935.0,
+      -1805.9,
+      1936.1
+     ],
+     "aim": [
+      -3390.0,
+      -2180.0,
+      1818.4
+     ],
+     "aim_end": [
+      -3390.0,
+      -2180.0,
+      1818.4
+     ]
+    },
+    {
+     "start": 71.57,
+     "end": 80.82,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "NADIA",
+     "cam": [
+      -3441.2,
+      -1991.6,
+      1864.0
+     ],
+     "cam_end": [
+      -3441.2,
+      -1991.6,
+      1864.0
+     ],
+     "aim": [
+      -3477.2,
+      -2315.6,
+      1851.6
+     ],
+     "aim_end": [
+      -3477.2,
+      -2315.6,
+      1851.6
+     ]
+    },
+    {
+     "start": 80.82,
+     "end": 87.12,
+     "size": "EXTREME",
+     "move": "hold",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3473.8,
+      -2182.0,
+      1874.2
+     ],
+     "cam_end": [
+      -3473.8,
+      -2182.0,
+      1874.2
+     ],
+     "aim": [
+      -3301.6,
+      -2042.5,
+      1865.4
+     ],
+     "aim_end": [
+      -3301.6,
+      -2042.5,
+      1865.4
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S4",
+   "title": "THE BOX WAS LIGHT",
+   "set": "avenue",
+   "look": 0.3,
+   "duration": 70.05,
+   "lines": [
+    {
+     "id": "S4_01_CRANE",
+     "who": "CRANE",
+     "feel": "polite",
+     "text": "One coffee, please. Whatever's still warm.",
+     "start": 3.48,
+     "end": 6.27
+    },
+    {
+     "id": "S4_02_HAMID",
+     "who": "HAMID",
+     "feel": "wary",
+     "text": "On the house. Everybody's scared tonight.",
+     "start": 6.62,
+     "end": 9.25
+    },
+    {
+     "id": "S4_03_CRANE",
+     "who": "CRANE",
+     "feel": "kind",
+     "text": "You don't sound scared.",
+     "start": 10.2,
+     "end": 11.93
+    },
+    {
+     "id": "S4_04_HAMID",
+     "who": "HAMID",
+     "feel": "proud",
+     "text": "I saw something. Up there. A window went on. One window! And the colour of it. Like my mother's kitchen.",
+     "start": 12.88,
+     "end": 21.34
+    },
+    {
+     "id": "S4_05_CRANE",
+     "who": "CRANE",
+     "feel": "still",
+     "text": "Which window?",
+     "start": 22.29,
+     "end": 23.39
+    },
+    {
+     "id": "S4_06_HAMID",
+     "who": "HAMID",
+     "feel": "closing up",
+     "text": "I'm old. It was a reflection.",
+     "start": 25.94,
+     "end": 28.57
+    },
+    {
+     "id": "S4_07_CRANE",
+     "who": "CRANE",
+     "feel": "soft",
+     "text": "Off what?",
+     "start": 29.52,
+     "end": 30.62
+    },
+    {
+     "id": "S4_08_CRANE",
+     "who": "CRANE",
+     "feel": "telling a story",
+     "text": "I carried a friend's coffin once. Front left corner. You learn the weight of a man that way.",
+     "start": 32.6,
+     "end": 39.84
+    },
+    {
+     "id": "S4_09_CRANE",
+     "who": "CRANE",
+     "feel": "level",
+     "text": "It was light. I've thought about that every day for six years. The box was light.",
+     "start": 40.02,
+     "end": 46.52
+    },
+    {
+     "id": "S4_10_HAMID",
+     "who": "HAMID",
+     "feel": "afraid",
+     "text": "What do you want with him?",
+     "start": 49.37,
+     "end": 51.84
+    },
+    {
+     "id": "S4_11_CRANE",
+     "who": "CRANE",
+     "feel": "simple",
+     "text": "I turned off a city so I could find one candle. I'd like to sit down with it.",
+     "start": 52.79,
+     "end": 59.87
+    },
+    {
+     "id": "S4_12_CRANE",
+     "who": "CRANE",
+     "feel": "leaving money",
+     "text": "Keep the change. And go home, Mr. Rahal. It's going to get bright.",
+     "start": 63.25,
+     "end": 68.95
+    }
+   ],
+   "art": [
+    {
+     "type": "title",
+     "start": 0.3,
+     "end": 3.7,
+     "number": 3,
+     "text": "THE BOX WAS LIGHT",
+     "sub": "The avenue, 10:52 PM",
+     "who": []
+    },
+    {
+     "type": "word",
+     "start": 21.34,
+     "end": 22.84,
+     "number": 0,
+     "text": "ONE WINDOW",
+     "sub": "stamp",
+     "who": []
+    },
+    {
+     "type": "freeze",
+     "start": 46.52,
+     "end": 48.42,
+     "number": 0,
+     "text": "ANSEL CRANE",
+     "sub": "Carried the coffin",
+     "who": [
+      "CRANE"
+     ]
+    },
+    {
+     "type": "split",
+     "start": 59.87,
+     "end": 62.47,
+     "number": 0,
+     "text": "",
+     "sub": "",
+     "who": [
+      "CRANE",
+      "HAMID",
+      "MICAH"
+     ]
+    },
+    {
+     "type": "wipe",
+     "start": 68.95,
+     "end": 69.75,
+     "number": 0,
+     "text": "slash",
+     "sub": "",
+     "who": []
+    }
+   ],
+   "events": [],
+   "poses": [
+    {
+     "t": 0.0,
+     "who": "HAMID",
+     "pose": "stand"
+    },
+    {
+     "t": 0.0,
+     "who": "CRANE",
+     "pose": "stand"
+    }
+   ],
+   "cast": [
+    {
+     "who": "HAMID",
+     "pos": [
+      -1200.0,
+      -1180.0,
+      0.0
+     ],
+     "yaw": 90.0,
+     "pose": "stand"
+    },
+    {
+     "who": "CRANE",
+     "pos": [
+      -1220.0,
+      -940.0,
+      0.0
+     ],
+     "yaw": -90.0,
+     "pose": "stand"
+    }
+   ],
+   "moves": [],
+   "shots": [
+    {
+     "start": 0.0,
+     "end": 3.0,
+     "size": "LOW",
+     "move": "push",
+     "lens": 28.0,
+     "fstop": 2.8,
+     "focus": "CRANE",
+     "cam": [
+      -1329.3,
+      -1171.8,
+      121.0
+     ],
+     "cam_end": [
+      -1316.0,
+      -1145.5,
+      125.1
+     ],
+     "aim": [
+      -1219.0,
+      -952.5,
+      154.8
+     ],
+     "aim_end": [
+      -1219.0,
+      -952.5,
+      154.8
+     ]
+    },
+    {
+     "start": 3.0,
+     "end": 9.55,
+     "size": "TWO",
+     "move": "drift",
+     "lens": 40.0,
+     "fstop": 2.0,
+     "focus": "CRANE",
+     "cam": [
+      -1781.7,
+      -1107.6,
+      176.5
+     ],
+     "cam_end": [
+      -1776.9,
+      -1164.9,
+      176.5
+     ],
+     "aim": [
+      -1210.0,
+      -1060.0,
+      139.6
+     ],
+     "aim_end": [
+      -1210.0,
+      -1060.0,
+      139.6
+     ]
+    },
+    {
+     "start": 9.55,
+     "end": 12.23,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "CRANE",
+     "cam": [
+      -1325.7,
+      -1212.0,
+      178.8
+     ],
+     "cam_end": [
+      -1313.0,
+      -1180.0,
+      177.4
+     ],
+     "aim": [
+      -1219.6,
+      -945.2,
+      166.5
+     ],
+     "aim_end": [
+      -1219.6,
+      -945.2,
+      166.5
+     ]
+    },
+    {
+     "start": 12.23,
+     "end": 21.64,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "HAMID",
+     "cam": [
+      -1349.2,
+      -929.3,
+      162.1
+     ],
+     "cam_end": [
+      -1349.2,
+      -929.3,
+      162.1
+     ],
+     "aim": [
+      -1200.4,
+      -1174.8,
+      149.8
+     ],
+     "aim_end": [
+      -1200.4,
+      -1174.8,
+      149.8
+     ]
+    },
+    {
+     "start": 21.64,
+     "end": 23.69,
+     "size": "MEDIUM",
+     "move": "push",
+     "lens": 50.0,
+     "fstop": 2.0,
+     "focus": "CRANE",
+     "cam": [
+      -1414.0,
+      -1259.9,
+      178.8
+     ],
+     "cam_end": [
+      -1390.6,
+      -1222.7,
+      176.4
+     ],
+     "aim": [
+      -1219.2,
+      -950.0,
+      158.8
+     ],
+     "aim_end": [
+      -1219.2,
+      -950.0,
+      158.8
+     ]
+    },
+    {
+     "start": 23.69,
+     "end": 28.87,
+     "size": "EXTREME",
+     "move": "hold",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "HAMID",
+     "cam": [
+      -1286.8,
+      -973.0,
+      162.1
+     ],
+     "cam_end": [
+      -1286.8,
+      -973.0,
+      162.1
+     ],
+     "aim": [
+      -1200.2,
+      -1177.0,
+      153.3
+     ],
+     "aim_end": [
+      -1200.2,
+      -1177.0,
+      153.3
+     ]
+    },
+    {
+     "start": 28.87,
+     "end": 32.12,
+     "size": "OVER",
+     "move": "push",
+     "lens": 50.0,
+     "fstop": 2.0,
+     "focus": "CRANE",
+     "cam": [
+      -1231.6,
+      -1257.9,
+      166.1
+     ],
+     "cam_end": [
+      -1230.2,
+      -1220.8,
+      165.5
+     ],
+     "aim": [
+      -1219.3,
+      -948.5,
+      161.2
+     ],
+     "aim_end": [
+      -1219.3,
+      -948.5,
+      161.2
+     ]
+    },
+    {
+     "start": 32.12,
+     "end": 48.72,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "CRANE",
+     "cam": [
+      -1339.8,
+      -1248.2,
+      178.8
+     ],
+     "cam_end": [
+      -1325.4,
+      -1211.9,
+      177.4
+     ],
+     "aim": [
+      -1219.6,
+      -945.2,
+      166.5
+     ],
+     "aim_end": [
+      -1219.6,
+      -945.2,
+      166.5
+     ]
+    },
+    {
+     "start": 48.72,
+     "end": 52.14,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "HAMID",
+     "cam": [
+      -1369.1,
+      -895.8,
+      162.1
+     ],
+     "cam_end": [
+      -1369.1,
+      -895.8,
+      162.1
+     ],
+     "aim": [
+      -1200.4,
+      -1174.8,
+      149.8
+     ],
+     "aim_end": [
+      -1200.4,
+      -1174.8,
+      149.8
+     ]
+    },
+    {
+     "start": 52.14,
+     "end": 62.77,
+     "size": "EXTREME",
+     "move": "hold",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "CRANE",
+     "cam": [
+      -1271.4,
+      -1158.5,
+      178.8
+     ],
+     "cam_end": [
+      -1271.4,
+      -1158.5,
+      178.8
+     ],
+     "aim": [
+      -1219.8,
+      -943.0,
+      170.0
+     ],
+     "aim_end": [
+      -1219.8,
+      -943.0,
+      170.0
+     ]
+    },
+    {
+     "start": 62.77,
+     "end": 70.05,
+     "size": "WIDE",
+     "move": "pull",
+     "lens": 24.0,
+     "fstop": 4.0,
+     "focus": "CRANE",
+     "cam": [
+      -1711.2,
+      -1101.8,
+      221.1
+     ],
+     "cam_end": [
+      -1791.4,
+      -1108.4,
+      236.2
+     ],
+     "aim": [
+      -1210.0,
+      -1060.0,
+      127.0
+     ],
+     "aim_end": [
+      -1210.0,
+      -1060.0,
+      127.0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S5",
+   "title": "GOING UP",
+   "set": "lobby",
+   "look": 0.25,
+   "duration": 68.87,
+   "lines": [
+    {
+     "id": "S5_01_THEO",
+     "who": "THEO",
+     "feel": "muffled, frightened",
+     "text": "Hello? Is somebody there? It smells like burning in here.",
+     "start": 2.08,
+     "end": 6.35
+    },
+    {
+     "id": "S5_02_MICAH",
+     "who": "MICAH",
+     "feel": "calm",
+     "text": "Hey. I'm right outside. What's your name?",
+     "start": 7.3,
+     "end": 10.46
+    },
+    {
+     "id": "S5_03_THEO",
+     "who": "THEO",
+     "feel": "small",
+     "text": "Theo. My phone's on four percent.",
+     "start": 11.41,
+     "end": 14.04
+    },
+    {
+     "id": "S5_04_MICAH",
+     "who": "MICAH",
+     "feel": "gentle",
+     "text": "Okay, Theo. Save the phone. Tell me the best room you've ever been in.",
+     "start": 14.99,
+     "end": 20.91
+    },
+    {
+     "id": "S5_05_THEO",
+     "who": "THEO",
+     "feel": "thinking",
+     "text": "My grandpa's garage. It has a train set. The lights go all the way round.",
+     "start": 21.86,
+     "end": 27.99
+    },
+    {
+     "id": "S5_06_MICAH",
+     "who": "MICAH",
+     "feel": "closing his eyes",
+     "text": "What colour are the lights?",
+     "start": 28.34,
+     "end": 30.44
+    },
+    {
+     "id": "S5_07_THEO",
+     "who": "THEO",
+     "feel": "steadier",
+     "text": "Green. And one red one that sticks.",
+     "start": 30.79,
+     "end": 33.79
+    },
+    {
+     "id": "S5_08_MICAH",
+     "who": "MICAH",
+     "feel": "to himself",
+     "text": "One red one that sticks.",
+     "start": 34.74,
+     "end": 36.84
+    },
+    {
+     "id": "S5_09_THEO",
+     "who": "THEO",
+     "feel": "stunned",
+     "text": "That's you. You're the guy on the mural. You're dead.",
+     "start": 40.94,
+     "end": 45.21
+    },
+    {
+     "id": "S5_10_MICAH",
+     "who": "MICAH",
+     "feel": "tired",
+     "text": "I get that a lot.",
+     "start": 45.56,
+     "end": 47.66
+    },
+    {
+     "id": "S5_11_THEO",
+     "who": "THEO",
+     "feel": "certain",
+     "text": "My mum cried when you died. I'm going to tell her she can stop.",
+     "start": 50.51,
+     "end": 56.11
+    },
+    {
+     "id": "S5_12_MICAH",
+     "who": "MICAH",
+     "feel": "rough",
+     "text": "Go out the front, stay with the people by the coffee cart. Theo? Tell her I'm sorry it took so long.",
+     "start": 59.26,
+     "end": 67.77
+    }
+   ],
+   "art": [
+    {
+     "type": "title",
+     "start": 0.3,
+     "end": 3.7,
+     "number": 4,
+     "text": "GOING UP",
+     "sub": "The lobby, 11:15 PM",
+     "who": []
+    },
+    {
+     "type": "word",
+     "start": 33.79,
+     "end": 36.39,
+     "number": 0,
+     "text": "GREEN, AND ONE RED",
+     "sub": "drift",
+     "who": []
+    },
+    {
+     "type": "burst",
+     "start": 37.09,
+     "end": 37.99,
+     "number": 0,
+     "text": "",
+     "sub": "",
+     "who": []
+    },
+    {
+     "type": "freeze",
+     "start": 47.66,
+     "end": 49.56,
+     "number": 0,
+     "text": "THEO, 11",
+     "sub": "Phone at 3 percent. Recording.",
+     "who": [
+      "THEO"
+     ]
+    },
+    {
+     "type": "wipe",
+     "start": 67.77,
+     "end": 68.57,
+     "number": 0,
+     "text": "ink",
+     "sub": "",
+     "who": []
+    }
+   ],
+   "events": [
+    {
+     "t": 36.84,
+     "type": "surge",
+     "name": ""
+    },
+    {
+     "t": 38.19,
+     "type": "sfx",
+     "name": "lift_open"
+    }
+   ],
+   "poses": [
+    {
+     "t": 0.0,
+     "who": "MICAH",
+     "pose": "stand"
+    },
+    {
+     "t": 0.0,
+     "who": "THEO",
+     "pose": "sit"
+    },
+    {
+     "t": 39.99,
+     "who": "THEO",
+     "pose": "stand"
+    }
+   ],
+   "cast": [
+    {
+     "who": "MICAH",
+     "pos": [
+      1000.0,
+      -2740.0,
+      0.0
+     ],
+     "yaw": -90.0,
+     "pose": "stand"
+    },
+    {
+     "who": "THEO",
+     "pos": [
+      1000.0,
+      -2900.0,
+      0.0
+     ],
+     "yaw": 90.0,
+     "pose": "sit"
+    }
+   ],
+   "moves": [],
+   "shots": [
+    {
+     "start": 0.0,
+     "end": 6.65,
+     "size": "WIDE",
+     "move": "push",
+     "lens": 28.0,
+     "fstop": 2.8,
+     "focus": "MICAH",
+     "cam": [
+      1000.0,
+      -2219.1,
+      224.9
+     ],
+     "cam_end": [
+      1000.0,
+      -2281.6,
+      214.1
+     ],
+     "aim": [
+      1000.0,
+      -2740.0,
+      135.2
+     ],
+     "aim_end": [
+      1000.0,
+      -2740.0,
+      135.2
+     ]
+    },
+    {
+     "start": 6.65,
+     "end": 10.76,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 67.2,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      885.4,
+      -2975.0,
+      173.8
+     ],
+     "cam_end": [
+      885.4,
+      -2975.0,
+      173.8
+     ],
+     "aim": [
+      1000.0,
+      -2745.2,
+      161.9
+     ],
+     "aim_end": [
+      1000.0,
+      -2745.2,
+      161.9
+     ]
+    },
+    {
+     "start": 10.76,
+     "end": 14.34,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "THEO",
+     "cam": [
+      872.1,
+      -2637.8,
+      92.1
+     ],
+     "cam_end": [
+      887.4,
+      -2668.6,
+      90.6
+     ],
+     "aim": [
+      1000.0,
+      -2894.8,
+      79.7
+     ],
+     "aim_end": [
+      1000.0,
+      -2894.8,
+      79.7
+     ]
+    },
+    {
+     "start": 14.34,
+     "end": 21.21,
+     "size": "MEDIUM",
+     "move": "push",
+     "lens": 38.8,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      829.3,
+      -2975.0,
+      173.3
+     ],
+     "cam_end": [
+      849.8,
+      -2948.0,
+      171.0
+     ],
+     "aim": [
+      1000.0,
+      -2750.0,
+      154.2
+     ],
+     "aim_end": [
+      1000.0,
+      -2750.0,
+      154.2
+     ]
+    },
+    {
+     "start": 21.21,
+     "end": 34.09,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "THEO",
+     "cam": [
+      855.0,
+      -2602.8,
+      92.1
+     ],
+     "cam_end": [
+      855.0,
+      -2602.8,
+      92.1
+     ],
+     "aim": [
+      1000.0,
+      -2894.8,
+      79.7
+     ],
+     "aim_end": [
+      1000.0,
+      -2894.8,
+      79.7
+     ]
+    },
+    {
+     "start": 34.09,
+     "end": 37.89,
+     "size": "EXTREME",
+     "move": "push",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      930.6,
+      -2953.4,
+      174.2
+     ],
+     "cam_end": [
+      939.0,
+      -2928.2,
+      173.1
+     ],
+     "aim": [
+      1000.0,
+      -2743.0,
+      165.4
+     ],
+     "aim_end": [
+      1000.0,
+      -2743.0,
+      165.4
+     ]
+    },
+    {
+     "start": 37.89,
+     "end": 40.29,
+     "size": "WIDE",
+     "move": "rise",
+     "lens": 24.0,
+     "fstop": 2.8,
+     "focus": "MICAH",
+     "cam": [
+      554.4,
+      -2820.0,
+      148.7
+     ],
+     "cam_end": [
+      554.4,
+      -2820.0,
+      233.7
+     ],
+     "aim": [
+      1000.0,
+      -2820.0,
+      94.1
+     ],
+     "aim_end": [
+      1000.0,
+      -2820.0,
+      94.1
+     ]
+    },
+    {
+     "start": 40.29,
+     "end": 49.86,
+     "size": "TWO",
+     "move": "drift",
+     "lens": 40.0,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      562.4,
+      -2820.0,
+      161.1
+     ],
+     "cam_end": [
+      562.4,
+      -2776.1,
+      161.1
+     ],
+     "aim": [
+      1000.0,
+      -2820.0,
+      130.6
+     ],
+     "aim_end": [
+      1000.0,
+      -2820.0,
+      130.6
+     ]
+    },
+    {
+     "start": 49.86,
+     "end": 56.41,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "THEO",
+     "cam": [
+      872.1,
+      -2637.8,
+      136.1
+     ],
+     "cam_end": [
+      887.4,
+      -2668.6,
+      134.6
+     ],
+     "aim": [
+      1000.0,
+      -2894.8,
+      123.7
+     ],
+     "aim_end": [
+      1000.0,
+      -2894.8,
+      123.7
+     ]
+    },
+    {
+     "start": 56.41,
+     "end": 58.61,
+     "size": "EXTREME",
+     "move": "hold",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      930.6,
+      -2953.4,
+      174.2
+     ],
+     "cam_end": [
+      930.6,
+      -2953.4,
+      174.2
+     ],
+     "aim": [
+      1000.0,
+      -2743.0,
+      165.4
+     ],
+     "aim_end": [
+      1000.0,
+      -2743.0,
+      165.4
+     ]
+    },
+    {
+     "start": 58.61,
+     "end": 68.87,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 67.2,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      885.4,
+      -2975.0,
+      173.8
+     ],
+     "cam_end": [
+      899.1,
+      -2947.4,
+      172.3
+     ],
+     "aim": [
+      1000.0,
+      -2745.2,
+      161.9
+     ],
+     "aim_end": [
+      1000.0,
+      -2745.2,
+      161.9
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S6",
+   "title": "PALLBEARER",
+   "set": "office",
+   "look": 0.35,
+   "duration": 82.98,
+   "lines": [
+    {
+     "id": "S6_01_CRANE",
+     "who": "CRANE",
+     "feel": "from the dark",
+     "text": "You always did run toward the elevators.",
+     "start": 3.48,
+     "end": 6.32
+    },
+    {
+     "id": "S6_02_MICAH",
+     "who": "MICAH",
+     "feel": "knowing the voice",
+     "text": "Ansel.",
+     "start": 7.27,
+     "end": 8.37
+    },
+    {
+     "id": "S6_03_CRANE",
+     "who": "CRANE",
+     "feel": "almost warm",
+     "text": "Front left corner. Your cousin had the right. He cried the whole way. I counted steps.",
+     "start": 9.32,
+     "end": 15.98
+    },
+    {
+     "id": "S6_04_MICAH",
+     "who": "MICAH",
+     "feel": "hurting",
+     "text": "I wanted to tell you. I wrote it down a hundred times.",
+     "start": 16.33,
+     "end": 21.18
+    },
+    {
+     "id": "S6_05_CRANE",
+     "who": "CRANE",
+     "feel": "even",
+     "text": "Do you remember what you were holding up, the night you died?",
+     "start": 22.13,
+     "end": 26.98
+    },
+    {
+     "id": "S6_06_MICAH",
+     "who": "MICAH",
+     "feel": "remembering",
+     "text": "The Harrow Street line. Three hundred people on a train with nothing under it.",
+     "start": 27.93,
+     "end": 33.53
+    },
+    {
+     "id": "S6_07_CRANE",
+     "who": "CRANE",
+     "feel": "off",
+     "text": "And what were you holding it up with?",
+     "start": 33.88,
+     "end": 37.09
+    },
+    {
+     "id": "S6_08_MICAH",
+     "who": "MICAH",
+     "feel": "slower",
+     "text": "Everything. Everything I could pull.",
+     "start": 38.44,
+     "end": 40.7
+    },
+    {
+     "id": "S6_09_CRANE",
+     "who": "CRANE",
+     "feel": "very quiet",
+     "text": "From where, Micah?",
+     "start": 41.65,
+     "end": 43.17
+    },
+    {
+     "id": "S6_10_MICAH",
+     "who": "MICAH",
+     "feel": "realising",
+     "text": "The grid.",
+     "start": 45.92,
+     "end": 47.02
+    },
+    {
+     "id": "S6_11_CRANE",
+     "who": "CRANE",
+     "feel": "reciting",
+     "text": "Eleven blocks went dark for nine minutes. Saint Brannock's was one of them. Third floor. Bed two.",
+     "start": 47.37,
+     "end": 54.4
+    },
+    {
+     "id": "S6_12_MICAH",
+     "who": "MICAH",
+     "feel": "barely",
+     "text": "Who was in bed two?",
+     "start": 55.35,
+     "end": 57.45
+    },
+    {
+     "id": "S6_13_CRANE",
+     "who": "CRANE",
+     "feel": "breaking, then not",
+     "text": "They built you a mural. They sent me a form.",
+     "start": 60.3,
+     "end": 64.41
+    },
+    {
+     "id": "S6_14_MICAH",
+     "who": "MICAH",
+     "feel": "wrecked",
+     "text": "I didn't know. Ansel, I swear to you, I never knew.",
+     "start": 65.36,
+     "end": 70.16
+    },
+    {
+     "id": "S6_15_CRANE",
+     "who": "CRANE",
+     "feel": "cold again",
+     "text": "I believe you. That's the part I can't live with. Nobody even told you.",
+     "start": 71.11,
+     "end": 76.87
+    },
+    {
+     "id": "S6_16_CRANE",
+     "who": "CRANE",
+     "feel": "into the radio",
+     "text": "He's on six. Light him up.",
+     "start": 79.25,
+     "end": 81.88
+    }
+   ],
+   "art": [
+    {
+     "type": "title",
+     "start": 0.3,
+     "end": 3.7,
+     "number": 5,
+     "text": "PALLBEARER",
+     "sub": "Sixth floor, 11:48 PM",
+     "who": []
+    },
+    {
+     "type": "freeze",
+     "start": 57.45,
+     "end": 59.35,
+     "number": 0,
+     "text": "WREN CRANE",
+     "sub": "Nine years old",
+     "who": [
+      "CRANE"
+     ]
+    },
+    {
+     "type": "word",
+     "start": 64.41,
+     "end": 65.91,
+     "number": 0,
+     "text": "THEY SENT ME A FORM",
+     "sub": "stamp",
+     "who": []
+    },
+    {
+     "type": "split",
+     "start": 76.87,
+     "end": 79.07,
+     "number": 0,
+     "text": "",
+     "sub": "",
+     "who": [
+      "CRANE",
+      "MICAH"
+     ]
+    },
+    {
+     "type": "wipe",
+     "start": 81.88,
+     "end": 82.68,
+     "number": 0,
+     "text": "slash",
+     "sub": "",
+     "who": []
+    }
+   ],
+   "events": [
+    {
+     "t": 81.88,
+     "type": "sfx",
+     "name": "lights_slam"
+    }
+   ],
+   "poses": [
+    {
+     "t": 0.0,
+     "who": "CRANE",
+     "pose": "stand"
+    },
+    {
+     "t": 0.0,
+     "who": "MICAH",
+     "pose": "stand"
+    }
+   ],
+   "cast": [
+    {
+     "who": "CRANE",
+     "pos": [
+      900.0,
+      -2200.0,
+      2000.0
+     ],
+     "yaw": -180.0,
+     "pose": "stand"
+    },
+    {
+     "who": "MICAH",
+     "pos": [
+      320.0,
+      -2120.0,
+      2000.0
+     ],
+     "yaw": -0.0,
+     "pose": "stand"
+    }
+   ],
+   "moves": [],
+   "shots": [
+    {
+     "start": 0.0,
+     "end": 3.0,
+     "size": "WIDE",
+     "move": "push",
+     "lens": 28.0,
+     "fstop": 2.8,
+     "focus": "MICAH",
+     "cam": [
+      -200.9,
+      -2120.0,
+      2224.9
+     ],
+     "cam_end": [
+      -138.4,
+      -2120.0,
+      2214.1
+     ],
+     "aim": [
+      320.0,
+      -2120.0,
+      2135.2
+     ],
+     "aim_end": [
+      320.0,
+      -2120.0,
+      2135.2
+     ]
+    },
+    {
+     "start": 3.0,
+     "end": 6.62,
+     "size": "LOW",
+     "move": "push",
+     "lens": 35.0,
+     "fstop": 2.0,
+     "focus": "CRANE",
+     "cam": [
+      645.1,
+      -2001.9,
+      2120.6
+     ],
+     "cam_end": [
+      674.2,
+      -2025.5,
+      2124.7
+     ],
+     "aim": [
+      887.6,
+      -2198.3,
+      2154.8
+     ],
+     "aim_end": [
+      887.6,
+      -2198.3,
+      2154.8
+     ]
+    },
+    {
+     "start": 6.62,
+     "end": 8.67,
+     "size": "CLOSE",
+     "move": "whip",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      597.3,
+      -2029.1,
+      2174.2
+     ],
+     "cam_end": [
+      597.3,
+      -2029.1,
+      2174.2
+     ],
+     "aim": [
+      325.2,
+      -2120.7,
+      2161.9
+     ],
+     "aim_end": [
+      325.2,
+      -2120.7,
+      2161.9
+     ]
+    },
+    {
+     "start": 8.67,
+     "end": 21.48,
+     "size": "TWO",
+     "move": "drift",
+     "lens": 30.7,
+     "fstop": 2.0,
+     "focus": "CRANE",
+     "cam": [
+      1267.4,
+      -1565.0,
+      2180.2
+     ],
+     "cam_end": [
+      1207.8,
+      -1565.0,
+      2180.2
+     ],
+     "aim": [
+      610.0,
+      -2160.0,
+      2118.5
+     ],
+     "aim_end": [
+      610.0,
+      -2160.0,
+      2118.5
+     ]
+    },
+    {
+     "start": 21.48,
+     "end": 27.28,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "CRANE",
+     "cam": [
+      625.4,
+      -2015.8,
+      2178.8
+     ],
+     "cam_end": [
+      625.4,
+      -2015.8,
+      2178.8
+     ],
+     "aim": [
+      894.8,
+      -2199.3,
+      2166.5
+     ],
+     "aim_end": [
+      894.8,
+      -2199.3,
+      2166.5
+     ]
+    },
+    {
+     "start": 27.28,
+     "end": 41.0,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      634.2,
+      -2017.0,
+      2174.2
+     ],
+     "cam_end": [
+      634.2,
+      -2017.0,
+      2174.2
+     ],
+     "aim": [
+      325.2,
+      -2120.7,
+      2161.9
+     ],
+     "aim_end": [
+      325.2,
+      -2120.7,
+      2161.9
+     ]
+    },
+    {
+     "start": 41.0,
+     "end": 45.27,
+     "size": "EXTREME",
+     "move": "push",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "CRANE",
+     "cam": [
+      698.0,
+      -2102.1,
+      2178.8
+     ],
+     "cam_end": [
+      721.9,
+      -2113.8,
+      2177.8
+     ],
+     "aim": [
+      897.0,
+      -2199.6,
+      2170.0
+     ],
+     "aim_end": [
+      897.0,
+      -2199.6,
+      2170.0
+     ]
+    },
+    {
+     "start": 45.27,
+     "end": 54.7,
+     "size": "OVER",
+     "move": "push",
+     "lens": 50.0,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      979.5,
+      -2172.6,
+      2182.8
+     ],
+     "cam_end": [
+      902.5,
+      -2166.6,
+      2177.9
+     ],
+     "aim": [
+      337.5,
+      -2122.4,
+      2141.9
+     ],
+     "aim_end": [
+      337.5,
+      -2122.4,
+      2141.9
+     ]
+    },
+    {
+     "start": 54.7,
+     "end": 59.65,
+     "size": "EXTREME",
+     "move": "push",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      540.9,
+      -2080.5,
+      2174.2
+     ],
+     "cam_end": [
+      514.8,
+      -2085.3,
+      2173.1
+     ],
+     "aim": [
+      323.0,
+      -2120.4,
+      2165.4
+     ],
+     "aim_end": [
+      323.0,
+      -2120.4,
+      2165.4
+     ]
+    },
+    {
+     "start": 59.65,
+     "end": 64.71,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "CRANE",
+     "cam": [
+      657.7,
+      -2037.5,
+      2178.8
+     ],
+     "cam_end": [
+      657.7,
+      -2037.5,
+      2178.8
+     ],
+     "aim": [
+      894.8,
+      -2199.3,
+      2166.5
+     ],
+     "aim_end": [
+      894.8,
+      -2199.3,
+      2166.5
+     ]
+    },
+    {
+     "start": 64.71,
+     "end": 70.46,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      634.2,
+      -2017.0,
+      2174.2
+     ],
+     "cam_end": [
+      597.2,
+      -2029.5,
+      2172.7
+     ],
+     "aim": [
+      325.2,
+      -2120.7,
+      2161.9
+     ],
+     "aim_end": [
+      325.2,
+      -2120.7,
+      2161.9
+     ]
+    },
+    {
+     "start": 70.46,
+     "end": 82.98,
+     "size": "MEDIUM",
+     "move": "push",
+     "lens": 50.0,
+     "fstop": 2.0,
+     "focus": "CRANE",
+     "cam": [
+      630.2,
+      -1940.8,
+      2178.8
+     ],
+     "cam_end": [
+      661.4,
+      -1971.8,
+      2176.4
+     ],
+     "aim": [
+      890.1,
+      -2198.6,
+      2158.8
+     ],
+     "aim_end": [
+      890.1,
+      -2198.6,
+      2158.8
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S7",
+   "title": "SAY HER NAME",
+   "set": "terrace",
+   "look": 0.35,
+   "duration": 90.86,
+   "lines": [
+    {
+     "id": "S7_01_CRANE",
+     "who": "CRANE",
+     "feel": "tired",
+     "text": "No more roofs, Micah.",
+     "start": 2.68,
+     "end": 4.57
+    },
+    {
+     "id": "S7_02_MICAH",
+     "who": "MICAH",
+     "feel": "hands open",
+     "text": "No more running, either.",
+     "start": 5.52,
+     "end": 7.41
+    },
+    {
+     "id": "S7_03_NADIA",
+     "who": "NADIA",
+     "feel": "urgent",
+     "text": "Micah, he has the switch. The whole grid is on that belt. Just keep him talking.",
+     "start": 8.36,
+     "end": 15.02
+    },
+    {
+     "id": "S7_04_MICAH",
+     "who": "MICAH",
+     "feel": "shaking his head",
+     "text": "No. I've kept him waiting long enough. What was she like?",
+     "start": 15.97,
+     "end": 20.61
+    },
+    {
+     "id": "S7_05_CRANE",
+     "who": "CRANE",
+     "feel": "dangerous",
+     "text": "Don't.",
+     "start": 23.56,
+     "end": 24.66
+    },
+    {
+     "id": "S7_06_MICAH",
+     "who": "MICAH",
+     "feel": "steady",
+     "text": "Six years I let people forget me, and I thought that was the price. You've been alone in a room with her the whole time. Tell me about Wren.",
+     "start": 25.61,
+     "end": 37.08
+    },
+    {
+     "id": "S7_07_CRANE",
+     "who": "CRANE",
+     "feel": "despite himself",
+     "text": "She drew birds. Badly. She said the bad ones needed her more.",
+     "start": 39.43,
+     "end": 44.44
+    },
+    {
+     "id": "S7_08_CRANE",
+     "who": "CRANE",
+     "feel": "holding a folded paper",
+     "text": "This was the last one. I've unfolded it so many times there's nothing left on it.",
+     "start": 45.62,
+     "end": 51.96
+    },
+    {
+     "id": "S7_09_MICAH",
+     "who": "MICAH",
+     "feel": "asking",
+     "text": "May I?",
+     "start": 52.91,
+     "end": 54.01
+    },
+    {
+     "id": "S7_10_CRANE",
+     "who": "CRANE",
+     "feel": "hoarse",
+     "text": "Can you bring her back?",
+     "start": 54.36,
+     "end": 56.46
+    },
+    {
+     "id": "S7_11_MICAH",
+     "who": "MICAH",
+     "feel": "the truth",
+     "text": "No. I never could bring anyone back. I only keep things.",
+     "start": 57.41,
+     "end": 62.05
+    },
+    {
+     "id": "S7_12_CRANE",
+     "who": "CRANE",
+     "feel": "letting go of it",
+     "text": "Then keep this.",
+     "start": 64.6,
+     "end": 65.96
+    },
+    {
+     "id": "S7_13_CRANE",
+     "who": "CRANE",
+     "feel": "undone",
+     "text": "It was blue. I'd forgotten it was blue.",
+     "start": 69.39,
+     "end": 72.76
+    },
+    {
+     "id": "S7_14_MICAH",
+     "who": "MICAH",
+     "feel": "quiet",
+     "text": "I can't fix it, Ansel. But I'm done hiding from it.",
+     "start": 75.71,
+     "end": 80.35
+    },
+    {
+     "id": "S7_15_CRANE",
+     "who": "CRANE",
+     "feel": "after a long time",
+     "text": "I don't forgive you.",
+     "start": 81.3,
+     "end": 83.03
+    },
+    {
+     "id": "S7_16_MICAH",
+     "who": "MICAH",
+     "feel": "off",
+     "text": "I know.",
+     "start": 83.38,
+     "end": 84.48
+    },
+    {
+     "id": "S7_17_CRANE",
+     "who": "CRANE",
+     "feel": "reaching for the switch",
+     "text": "She hated the dark.",
+     "start": 85.43,
+     "end": 87.16
+    }
+   ],
+   "art": [
+    {
+     "type": "title",
+     "start": 0.3,
+     "end": 3.7,
+     "number": 6,
+     "text": "SAY HER NAME",
+     "sub": "The terrace, 12:10 AM",
+     "who": []
+    },
+    {
+     "type": "word",
+     "start": 63.65,
+     "end": 66.25,
+     "number": 0,
+     "text": "I ONLY KEEP THINGS",
+     "sub": "drift",
+     "who": []
+    },
+    {
+     "type": "burst",
+     "start": 66.21,
+     "end": 67.11,
+     "number": 0,
+     "text": "",
+     "sub": "",
+     "who": []
+    },
+    {
+     "type": "freeze",
+     "start": 66.71,
+     "end": 68.61,
+     "number": 0,
+     "text": "BLUE, WITH ONE WING TOO BIG",
+     "sub": "By Wren",
+     "who": [
+      "CRANE"
+     ]
+    },
+    {
+     "type": "split",
+     "start": 87.16,
+     "end": 89.76,
+     "number": 0,
+     "text": "",
+     "sub": "",
+     "who": [
+      "CRANE",
+      "MICAH",
+      "NADIA"
+     ]
+    },
+    {
+     "type": "wipe",
+     "start": 89.76,
+     "end": 90.56,
+     "number": 0,
+     "text": "ink",
+     "sub": "",
+     "who": []
+    }
+   ],
+   "events": [
+    {
+     "t": 65.96,
+     "type": "surge",
+     "name": ""
+    }
+   ],
+   "poses": [
+    {
+     "t": 0.0,
+     "who": "MICAH",
+     "pose": "stand"
+    },
+    {
+     "t": 0.0,
+     "who": "CRANE",
+     "pose": "stand"
+    },
+    {
+     "t": 0.0,
+     "who": "NADIA",
+     "pose": "stand"
+    }
+   ],
+   "cast": [
+    {
+     "who": "MICAH",
+     "pos": [
+      700.0,
+      -1700.0,
+      2360.0
+     ],
+     "yaw": -90.0,
+     "pose": "stand"
+    },
+    {
+     "who": "CRANE",
+     "pos": [
+      860.0,
+      -2000.0,
+      2360.0
+     ],
+     "yaw": 120.0,
+     "pose": "stand"
+    },
+    {
+     "who": "NADIA",
+     "pos": [
+      1260.0,
+      -1900.0,
+      2360.0
+     ],
+     "yaw": -180.0,
+     "pose": "stand"
+    }
+   ],
+   "moves": [
+    {
+     "who": "CRANE",
+     "pos": [
+      760.0,
+      -1870.0,
+      2360.0
+     ],
+     "yaw": 110.0,
+     "start": 44.44,
+     "end": 46.44
+    }
+   ],
+   "shots": [
+    {
+     "start": 0.0,
+     "end": 2.2,
+     "size": "WIDE",
+     "move": "drift",
+     "lens": 24.0,
+     "fstop": 4.0,
+     "focus": "MICAH",
+     "cam": [
+      247.4,
+      -2134.0,
+      2587.3
+     ],
+     "cam_end": [
+      218.6,
+      -2080.0,
+      2587.3
+     ],
+     "aim": [
+      780.0,
+      -1850.0,
+      2485.3
+     ],
+     "aim_end": [
+      780.0,
+      -1850.0,
+      2485.3
+     ]
+    },
+    {
+     "start": 2.2,
+     "end": 4.87,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "CRANE",
+     "cam": [
+      623.7,
+      -1828.8,
+      2538.8
+     ],
+     "cam_end": [
+      651.8,
+      -1848.8,
+      2537.4
+     ],
+     "aim": [
+      857.6,
+      -1995.4,
+      2526.5
+     ],
+     "aim_end": [
+      857.6,
+      -1995.4,
+      2526.5
+     ]
+    },
+    {
+     "start": 4.87,
+     "end": 7.71,
+     "size": "MEDIUM",
+     "move": "hold",
+     "lens": 50.0,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      648.4,
+      -2070.5,
+      2534.2
+     ],
+     "cam_end": [
+      648.4,
+      -2070.5,
+      2534.2
+     ],
+     "aim": [
+      704.7,
+      -1708.8,
+      2514.2
+     ],
+     "aim_end": [
+      704.7,
+      -1708.8,
+      2514.2
+     ]
+    },
+    {
+     "start": 7.71,
+     "end": 15.32,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "NADIA",
+     "cam": [
+      1056.0,
+      -1691.3,
+      2524.0
+     ],
+     "cam_end": [
+      1079.9,
+      -1716.2,
+      2522.5
+     ],
+     "aim": [
+      1255.1,
+      -1898.3,
+      2511.6
+     ],
+     "aim_end": [
+      1255.1,
+      -1898.3,
+      2511.6
+     ]
+    },
+    {
+     "start": 15.32,
+     "end": 20.91,
+     "size": "TWO",
+     "move": "push",
+     "lens": 40.0,
+     "fstop": 2.0,
+     "focus": "CRANE",
+     "cam": [
+      126.5,
+      -2198.6,
+      2542.5
+     ],
+     "cam_end": [
+      204.9,
+      -2156.7,
+      2537.2
+     ],
+     "aim": [
+      780.0,
+      -1850.0,
+      2497.9
+     ],
+     "aim_end": [
+      780.0,
+      -1850.0,
+      2497.9
+     ]
+    },
+    {
+     "start": 20.91,
+     "end": 24.96,
+     "size": "EXTREME",
+     "move": "hold",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "CRANE",
+     "cam": [
+      698.4,
+      -1844.3,
+      2538.8
+     ],
+     "cam_end": [
+      698.4,
+      -1844.3,
+      2538.8
+     ],
+     "aim": [
+      858.6,
+      -1997.4,
+      2530.0
+     ],
+     "aim_end": [
+      858.6,
+      -1997.4,
+      2530.0
+     ]
+    },
+    {
+     "start": 24.96,
+     "end": 38.78,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      712.0,
+      -2030.5,
+      2534.2
+     ],
+     "cam_end": [
+      710.8,
+      -1991.4,
+      2532.7
+     ],
+     "aim": [
+      702.4,
+      -1704.6,
+      2521.9
+     ],
+     "aim_end": [
+      702.4,
+      -1704.6,
+      2521.9
+     ]
+    },
+    {
+     "start": 38.78,
+     "end": 45.14,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "CRANE",
+     "cam": [
+      592.2,
+      -1806.0,
+      2538.8
+     ],
+     "cam_end": [
+      624.1,
+      -1828.7,
+      2537.4
+     ],
+     "aim": [
+      857.6,
+      -1995.4,
+      2526.5
+     ],
+     "aim_end": [
+      857.6,
+      -1995.4,
+      2526.5
+     ]
+    },
+    {
+     "start": 45.14,
+     "end": 52.26,
+     "size": "EXTREME",
+     "move": "hold",
+     "lens": 100.0,
+     "fstop": 2.0,
+     "focus": "CRANE",
+     "cam": [
+      656.7,
+      -1771.1,
+      2538.8
+     ],
+     "cam_end": [
+      656.7,
+      -1771.1,
+      2538.8
+     ],
+     "aim": [
+      808.7,
+      -1932.3,
+      2530.0
+     ],
+     "aim_end": [
+      808.7,
+      -1932.3,
+      2530.0
+     ]
+    },
+    {
+     "start": 52.26,
+     "end": 56.76,
+     "size": "OVER",
+     "move": "push",
+     "lens": 50.0,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      749.1,
+      -1953.4,
+      2542.8
+     ],
+     "cam_end": [
+      743.5,
+      -1923.7,
+      2540.0
+     ],
+     "aim": [
+      702.3,
+      -1706.5,
+      2519.1
+     ],
+     "aim_end": [
+      702.3,
+      -1706.5,
+      2519.1
+     ]
+    },
+    {
+     "start": 56.76,
+     "end": 63.95,
+     "size": "EXTREME",
+     "move": "hold",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      705.6,
+      -1924.4,
+      2534.2
+     ],
+     "cam_end": [
+      705.6,
+      -1924.4,
+      2534.2
+     ],
+     "aim": [
+      701.0,
+      -1702.8,
+      2525.4
+     ],
+     "aim_end": [
+      701.0,
+      -1702.8,
+      2525.4
+     ]
+    },
+    {
+     "start": 63.95,
+     "end": 68.91,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "CRANE",
+     "cam": [
+      552.1,
+      -1665.3,
+      2538.8
+     ],
+     "cam_end": [
+      576.8,
+      -1689.3,
+      2537.4
+     ],
+     "aim": [
+      758.3,
+      -1865.1,
+      2526.5
+     ],
+     "aim_end": [
+      758.3,
+      -1865.1,
+      2526.5
+     ]
+    },
+    {
+     "start": 68.91,
+     "end": 75.06,
+     "size": "EXTREME",
+     "move": "push",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "CRANE",
+     "cam": [
+      623.6,
+      -1691.8,
+      2538.8
+     ],
+     "cam_end": [
+      639.8,
+      -1712.8,
+      2537.8
+     ],
+     "aim": [
+      759.0,
+      -1867.2,
+      2530.0
+     ],
+     "aim_end": [
+      759.0,
+      -1867.2,
+      2530.0
+     ]
+    },
+    {
+     "start": 75.06,
+     "end": 80.65,
+     "size": "TWO",
+     "move": "drift",
+     "lens": 40.0,
+     "fstop": 2.0,
+     "focus": "CRANE",
+     "cam": [
+      285.2,
+      -1942.0,
+      2542.5
+     ],
+     "cam_end": [
+      269.4,
+      -1897.4,
+      2542.5
+     ],
+     "aim": [
+      730.0,
+      -1785.0,
+      2510.4
+     ],
+     "aim_end": [
+      730.0,
+      -1785.0,
+      2510.4
+     ]
+    },
+    {
+     "start": 80.65,
+     "end": 84.78,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 85.0,
+     "fstop": 1.8,
+     "focus": "CRANE",
+     "cam": [
+      524.4,
+      -1638.0,
+      2538.8
+     ],
+     "cam_end": [
+      524.4,
+      -1638.0,
+      2538.8
+     ],
+     "aim": [
+      758.3,
+      -1865.1,
+      2526.5
+     ],
+     "aim_end": [
+      758.3,
+      -1865.1,
+      2526.5
+     ]
+    },
+    {
+     "start": 84.78,
+     "end": 90.86,
+     "size": "EXTREME",
+     "move": "push",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "CRANE",
+     "cam": [
+      623.6,
+      -1691.8,
+      2538.8
+     ],
+     "cam_end": [
+      639.8,
+      -1712.8,
+      2537.8
+     ],
+     "aim": [
+      759.0,
+      -1867.2,
+      2530.0
+     ],
+     "aim_end": [
+      759.0,
+      -1867.2,
+      2530.0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S8",
+   "title": "GOOD MORNING",
+   "set": "a_roof",
+   "look": 0.2,
+   "duration": 47.52,
+   "lines": [
+    {
+     "id": "S8_01_POSY",
+     "who": "POSY",
+     "feel": "pleased",
+     "text": "Four flights. He carried me like a sofa.",
+     "start": 2.08,
+     "end": 5.45
+    },
+    {
+     "id": "S8_02_MICAH",
+     "who": "MICAH",
+     "feel": "easy",
+     "text": "You're heavier than a sofa.",
+     "start": 5.8,
+     "end": 7.9
+    },
+    {
+     "id": "S8_03_POSY",
+     "who": "POSY",
+     "feel": "watching the street",
+     "text": "They're painting over your mural. Theo says they're giving you grey hair.",
+     "start": 8.85,
+     "end": 13.7
+    },
+    {
+     "id": "S8_04_NADIA",
+     "who": "NADIA",
+     "feel": "dry",
+     "text": "It's accurate.",
+     "start": 14.65,
+     "end": 15.75
+    },
+    {
+     "id": "S8_05_MICAH",
+     "who": "MICAH",
+     "feel": "serious",
+     "text": "Crane turned himself in at four this morning. He asked me to come and see him. Tuesdays.",
+     "start": 16.7,
+     "end": 23.57
+    },
+    {
+     "id": "S8_06_NADIA",
+     "who": "NADIA",
+     "feel": "careful",
+     "text": "Will you go?",
+     "start": 23.92,
+     "end": 25.28
+    },
+    {
+     "id": "S8_07_MICAH",
+     "who": "MICAH",
+     "feel": "certain",
+     "text": "Every one.",
+     "start": 25.63,
+     "end": 26.73
+    },
+    {
+     "id": "S8_08_NADIA",
+     "who": "NADIA",
+     "feel": "holding out the earpiece",
+     "text": "So. Are you dead, or are you working?",
+     "start": 28.68,
+     "end": 32.21
+    },
+    {
+     "id": "S8_09_MICAH",
+     "who": "MICAH",
+     "feel": "first real smile",
+     "text": "What have you got?",
+     "start": 33.16,
+     "end": 34.89
+    },
+    {
+     "id": "S8_10_POSY",
+     "who": "POSY",
+     "feel": "squinting",
+     "text": "Micah? Is that one of yours?",
+     "start": 38.94,
+     "end": 41.57
+    },
+    {
+     "id": "S8_11_MICAH",
+     "who": "MICAH",
+     "feel": "cold",
+     "text": "No.",
+     "start": 42.52,
+     "end": 43.62
+    }
+   ],
+   "art": [
+    {
+     "type": "title",
+     "start": 0.3,
+     "end": 3.7,
+     "number": 7,
+     "text": "GOOD MORNING",
+     "sub": "The roof, 6:58 AM",
+     "who": []
+    },
+    {
+     "type": "freeze",
+     "start": 34.89,
+     "end": 36.79,
+     "number": 0,
+     "text": "KEEPSAKE",
+     "sub": "Not dead. Working.",
+     "who": [
+      "MICAH"
+     ]
+    },
+    {
+     "type": "word",
+     "start": 43.62,
+     "end": 45.12,
+     "number": 0,
+     "text": "THAT'S NOT ME",
+     "sub": "stamp",
+     "who": []
+    },
+    {
+     "type": "split",
+     "start": 43.62,
+     "end": 45.62,
+     "number": 0,
+     "text": "",
+     "sub": "",
+     "who": [
+      "MICAH",
+      "NADIA"
+     ]
+    },
+    {
+     "type": "title",
+     "start": 45.62,
+     "end": 49.02,
+     "number": 8,
+     "text": "REKINDLE",
+     "sub": "Somebody else remembers",
+     "who": []
+    }
+   ],
+   "events": [
+    {
+     "t": 43.62,
+     "type": "sfx",
+     "name": "far_surge"
+    }
+   ],
+   "poses": [
+    {
+     "t": 0.0,
+     "who": "POSY",
+     "pose": "sit"
+    },
+    {
+     "t": 0.0,
+     "who": "MICAH",
+     "pose": "stand"
+    },
+    {
+     "t": 0.0,
+     "who": "NADIA",
+     "pose": "stand"
+    }
+   ],
+   "cast": [
+    {
+     "who": "POSY",
+     "pos": [
+      -3350.0,
+      -1720.0,
+      1700.0
+     ],
+     "yaw": 90.0,
+     "pose": "sit"
+    },
+    {
+     "who": "MICAH",
+     "pos": [
+      -3300.0,
+      -2040.0,
+      1700.0
+     ],
+     "yaw": 100.0,
+     "pose": "stand"
+    },
+    {
+     "who": "NADIA",
+     "pos": [
+      -3480.0,
+      -2320.0,
+      1700.0
+     ],
+     "yaw": 70.0,
+     "pose": "stand"
+    }
+   ],
+   "moves": [],
+   "shots": [
+    {
+     "start": 0.0,
+     "end": 8.2,
+     "size": "WIDE",
+     "move": "rise",
+     "lens": 24.0,
+     "fstop": 5.6,
+     "focus": "POSY",
+     "cam": [
+      -3905.2,
+      -1970.7,
+      1856.3
+     ],
+     "cam_end": [
+      -3905.2,
+      -1970.7,
+      1941.3
+     ],
+     "aim": [
+      -3325.0,
+      -1880.0,
+      1790.6
+     ],
+     "aim_end": [
+      -3325.0,
+      -1880.0,
+      1790.6
+     ]
+    },
+    {
+     "start": 8.2,
+     "end": 14.0,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "POSY",
+     "cam": [
+      -3435.9,
+      -1998.9,
+      1806.9
+     ],
+     "cam_end": [
+      -3425.5,
+      -1966.0,
+      1805.5
+     ],
+     "aim": [
+      -3349.2,
+      -1725.1,
+      1794.6
+     ],
+     "aim_end": [
+      -3349.2,
+      -1725.1,
+      1794.6
+     ]
+    },
+    {
+     "start": 14.0,
+     "end": 16.05,
+     "size": "CLOSE",
+     "move": "hold",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "NADIA",
+     "cam": [
+      -3549.5,
+      -2036.6,
+      1864.0
+     ],
+     "cam_end": [
+      -3549.5,
+      -2036.6,
+      1864.0
+     ],
+     "aim": [
+      -3478.9,
+      -2314.9,
+      1851.6
+     ],
+     "aim_end": [
+      -3478.9,
+      -2314.9,
+      1851.6
+     ]
+    },
+    {
+     "start": 16.05,
+     "end": 28.03,
+     "size": "MEDIUM",
+     "move": "push",
+     "lens": 50.0,
+     "fstop": 2.0,
+     "focus": "MICAH",
+     "cam": [
+      -3278.7,
+      -2413.5,
+      1874.2
+     ],
+     "cam_end": [
+      -3281.9,
+      -2369.7,
+      1871.8
+     ],
+     "aim": [
+      -3305.4,
+      -2048.4,
+      1854.2
+     ],
+     "aim_end": [
+      -3305.4,
+      -2048.4,
+      1854.2
+     ]
+    },
+    {
+     "start": 28.03,
+     "end": 32.51,
+     "size": "TWO",
+     "move": "drift",
+     "lens": 34.3,
+     "fstop": 2.8,
+     "focus": "MICAH",
+     "cam": [
+      -2865.0,
+      -2517.5,
+      1873.6
+     ],
+     "cam_end": [
+      -2898.8,
+      -2570.1,
+      1873.6
+     ],
+     "aim": [
+      -3390.0,
+      -2180.0,
+      1831.0
+     ],
+     "aim_end": [
+      -3390.0,
+      -2180.0,
+      1831.0
+     ]
+    },
+    {
+     "start": 32.51,
+     "end": 37.09,
+     "size": "CLOSE",
+     "move": "push",
+     "lens": 75.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3334.2,
+      -2329.8,
+      1874.2
+     ],
+     "cam_end": [
+      -3330.5,
+      -2295.5,
+      1872.7
+     ],
+     "aim": [
+      -3302.8,
+      -2044.4,
+      1861.9
+     ],
+     "aim_end": [
+      -3302.8,
+      -2044.4,
+      1861.9
+     ]
+    },
+    {
+     "start": 37.09,
+     "end": 41.87,
+     "size": "WIDE",
+     "move": "pull",
+     "lens": 19.8,
+     "fstop": 8.0,
+     "focus": "MICAH",
+     "cam": [
+      -2865.0,
+      -2533.6,
+      1889.7
+     ],
+     "cam_end": [
+      -2865.0,
+      -2614.7,
+      1907.8
+     ],
+     "aim": [
+      -3376.7,
+      -2026.7,
+      1776.2
+     ],
+     "aim_end": [
+      -3376.7,
+      -2026.7,
+      1776.2
+     ]
+    },
+    {
+     "start": 41.87,
+     "end": 47.52,
+     "size": "EXTREME",
+     "move": "push",
+     "lens": 100.0,
+     "fstop": 1.8,
+     "focus": "MICAH",
+     "cam": [
+      -3401.5,
+      -1839.8,
+      1874.2
+     ],
+     "cam_end": [
+      -3389.4,
+      -1863.5,
+      1873.1
+     ],
+     "aim": [
+      -3300.5,
+      -2037.0,
+      1865.4
+     ],
+     "aim_end": [
+      -3300.5,
+      -2037.0,
+      1865.4
+     ]
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "m1_lights",
+   "type": "cutscene",
+   "scene": "S1"
+  },
+  {
+   "id": "m1_down",
+   "type": "goto",
+   "place": "a_hall_door",
+   "text": "Find a battery in the basement stairwell",
+   "bark": "Every floor's dark. Keep a hand on the wall."
+  },
+  {
+   "id": "m1_back",
+   "type": "goto",
+   "place": "posy_door",
+   "text": "Get back to Posy",
+   "bark": "Dead. All of them. Twenty minutes, she said."
+  },
+  {
+   "id": "m1_what",
+   "type": "cutscene",
+   "scene": "S2"
+  },
+  {
+   "id": "m2_roof",
+   "type": "goto",
+   "place": "a_roof",
+   "text": "Get to the roof",
+   "bark": "I need to see how far it goes."
+  },
+  {
+   "id": "m2_nadia",
+   "type": "cutscene",
+   "scene": "S3"
+  },
+  {
+   "id": "m2_street",
+   "type": "goto",
+   "place": "avenue",
+   "text": "Drop to the avenue",
+   "bark": "Nadia: People are stuck in the dark down there. Go be useful."
+  },
+  {
+   "id": "m2_surge",
+   "type": "surge",
+   "count": 1,
+   "text": "Surge (F) and wake the street",
+   "bark": "Nadia: Do it quick. Then move."
+  },
+  {
+   "id": "m2_restore",
+   "type": "restore",
+   "share": 0.35,
+   "text": "Bring back a third of the block",
+   "bark": "Nadia: Three cameras just woke up. None of them are ours."
+  },
+  {
+   "id": "m3_crane",
+   "type": "cutscene",
+   "scene": "S4",
+   "arrive": true
+  },
+  {
+   "id": "m3_hide",
+   "type": "hide",
+   "seconds": 6,
+   "text": "Stay out of sight until he loses you",
+   "bark": "Nadia: He's on your street. Get indoors. Don't breathe loud."
+  },
+  {
+   "id": "m3_lobby",
+   "type": "goto",
+   "place": "b_lobby",
+   "text": "Someone is calling from the stone high-rise",
+   "bark": "Nadia: I've got a kid in a lift. Eleven years old."
+  },
+  {
+   "id": "m3_lift",
+   "type": "goto",
+   "place": "b_lift",
+   "text": "Reach the lifts"
+  },
+  {
+   "id": "m3_theo",
+   "type": "cutscene",
+   "scene": "S5"
+  },
+  {
+   "id": "m4_office",
+   "type": "goto",
+   "place": "b_office",
+   "text": "Get above the street",
+   "bark": "Nadia: Stairs. He can hear a lift."
+  },
+  {
+   "id": "m4_pall",
+   "type": "cutscene",
+   "scene": "S6",
+   "arrive": true
+  },
+  {
+   "id": "m4_escape",
+   "type": "escape",
+   "seconds": 8,
+   "text": "Get away from the Hunter",
+   "bark": "Nadia: Run now. Be sad later."
+  },
+  {
+   "id": "m4_restore",
+   "type": "restore",
+   "share": 0.75,
+   "text": "Wake the block. Let him come",
+   "bark": "I'm done being hard to find."
+  },
+  {
+   "id": "m5_terrace",
+   "type": "goto",
+   "place": "b_terrace",
+   "text": "Meet him on the terrace"
+  },
+  {
+   "id": "m5_name",
+   "type": "cutscene",
+   "scene": "S7",
+   "ends_hunt": true
+  },
+  {
+   "id": "m5_morning",
+   "type": "cutscene",
+   "scene": "S8",
+   "restore_all": true
+  }
+ ],
+ "barks": [
+  {
+   "kind": "civilian_dark",
+   "lines": [
+    "Has anyone got a signal?",
+    "Stay by the cart, it's got a flame.",
+    "I counted eleven floors. In the dark. In heels.",
+    "My whole street's just... gone."
+   ]
+  },
+  {
+   "kind": "civilian_surge",
+   "lines": [
+    "Did you see that?",
+    "It's like somebody turned the colour back on.",
+    "The smell of it. That's my old bakery.",
+    "Is that him? That can't be him."
+   ]
+  },
+  {
+   "kind": "hunter_curious",
+   "lines": [
+    "There you are. Somewhere.",
+    "One light. That's all I need."
+   ]
+  },
+  {
+   "kind": "hunter_search",
+   "lines": [
+    "You taught me this street, Micah.",
+    "I can wait. I've had practice."
+   ]
+  },
+  {
+   "kind": "hunter_chase",
+   "lines": [
+    "Stop running from me.",
+    "Front left corner, Micah!"
+   ]
+  },
+  {
+   "kind": "hunter_lost",
+   "lines": [
+    "You always were good at leaving."
+   ]
+  }
+ ],
+ "places": [
+  {
+   "id": "start",
+   "pos": [
+    -3840.0,
+    -2600.0,
+    1020.0
+   ],
+   "radius": 150.0
+  },
+  {
+   "id": "posy_door",
+   "pos": [
+    -3720.0,
+    -2230.0,
+    1020.0
+   ],
+   "radius": 220.00000000000003
+  },
+  {
+   "id": "a_hall_door",
+   "pos": [
+    -3840.0,
+    -1650.0,
+    0.0
+   ],
+   "radius": 250.0
+  },
+  {
+   "id": "a_roof",
+   "pos": [
+    -3350.0,
+    -1900.0,
+    1700.0
+   ],
+   "radius": 400.0
+  },
+  {
+   "id": "avenue",
+   "pos": [
+    -2000.0,
+    -500.0,
+    0.0
+   ],
+   "radius": 600.0
+  },
+  {
+   "id": "b_lobby",
+   "pos": [
+    800.0,
+    -1900.0,
+    0.0
+   ],
+   "radius": 400.0
+  },
+  {
+   "id": "b_lift",
+   "pos": [
+    1000.0,
+    -2700.0,
+    0.0
+   ],
+   "radius": 250.0
+  },
+  {
+   "id": "b_office",
+   "pos": [
+    600.0,
+    -2200.0,
+    2000.0
+   ],
+   "radius": 400.0
+  },
+  {
+   "id": "b_terrace",
+   "pos": [
+    800.0,
+    -1900.0,
+    2360.0
+   ],
+   "radius": 450.0
+  }
+ ]
+}

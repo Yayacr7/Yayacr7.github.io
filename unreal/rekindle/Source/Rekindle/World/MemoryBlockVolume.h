@@ -21,7 +21,7 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "World Memory")
 	TObjectPtr<UBoxComponent> Bounds;
 
-	/** Gap between sample points (cm). */
+	/** Gap between sample points (cm). They lie on the street; rooms count through AMemoryRoom. */
 	UPROPERTY(EditAnywhere, Category = "World Memory", meta = (ClampMin = "100"))
 	float SampleSpacing = 500.f;
 };

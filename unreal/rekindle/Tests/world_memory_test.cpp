@@ -13,12 +13,15 @@ static int Checks = 0, Fails = 0;
 namespace Shader
 {
 	struct float3 { float x, y, z; };
-	struct float4 { float3 xyz; float w; };
+	struct float4 { union { float3 xyz; struct { float x, y, z; }; }; float w; };
+	static const float4 Off{ { { 0, 0, 0 } }, 0 };
 	static float distance(float3 A, float3 B) { return Dist(A.x, A.y, A.z, B.x, B.y, B.z); }
 	static float saturate(double V) { return Clamp01(float(V)); }
 	static float max(double A, double B) { return float(A > B ? A : B); }
 	using std::sin; using std::exp;
-	static float Mask(float3 WorldPos, float4 Mem0, float4 Mem1, float4 Mem2, float4 Mem3, float4 Mem4, float4 Mem5, float4 Mem6, float4 Mem7, float Softness, float EdgeNoise)
+	static float Mask(float3 WorldPos, float4 Mem0, float4 Mem1, float4 Mem2, float4 Mem3, float4 Mem4, float4 Mem5, float4 Mem6, float4 Mem7, float Softness, float EdgeNoise,
+		float4 RoomMin0 = Off, float4 RoomMax0 = Off, float4 RoomWave0 = Off, float4 RoomMin1 = Off, float4 RoomMax1 = Off, float4 RoomWave1 = Off,
+		float4 RoomMin2 = Off, float4 RoomMax2 = Off, float4 RoomWave2 = Off, float4 RoomMin3 = Off, float4 RoomMax3 = Off, float4 RoomWave3 = Off)
 	{
 #include "../Shaders/WorldMemoryMask.hlsl"
 	}
@@ -31,7 +34,7 @@ namespace Shader
 static float ShaderSample(const FField& F, float X, float Y, float Z, float Soft, float Noise)
 {
 	Shader::float4 M[8];
-	for (int I = 0; I < 8; ++I) { const FSphere& S = F.Spheres[I]; M[I] = { { S.X, S.Y, S.Z }, I < F.Num ? S.Radius : 0.f }; }
+	for (int I = 0; I < 8; ++I) { const FSphere& S = F.Spheres[I]; M[I] = { { { S.X, S.Y, S.Z } }, I < F.Num ? S.Radius : 0.f }; }
 	return Shader::Mask({ X, Y, Z }, M[0], M[1], M[2], M[3], M[4], M[5], M[6], M[7], Soft, Noise);
 }
 

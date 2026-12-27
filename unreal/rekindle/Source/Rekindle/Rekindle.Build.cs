@@ -11,7 +11,10 @@ public class Rekindle : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
-			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "DeveloperSettings"
+			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "DeveloperSettings",
+			"AIModule", "NavigationSystem", "Niagara",
+			"CinematicCamera", "LevelSequence", "MovieScene",
+			"Json", "RenderCore", "RHI", "Slate", "SlateCore"
 		});
 	}
 }
