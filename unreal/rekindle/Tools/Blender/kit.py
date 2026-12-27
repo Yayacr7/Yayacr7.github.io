@@ -1,0 +1,326 @@
+"""Shared by city.py, people.py and storyboard.py: mesh building and preview materials.
+
+1 Blender unit = 1 metre. The preview materials follow the same rules as M_MemorySurface in Unreal
+(dark and rough in the blackout, true once remembered), so the storyboards are honest about them.
+"""
+import math
+import os
+
+import bpy  # first: as a pip module it is what makes bmesh and mathutils importable
+import bmesh
+from mathutils import Vector
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+ART = os.path.join(ROOT, "Art")
+
+# name: base colour, roughness, metallic, emissive colour, emissive strength, texture, metres one texture tile covers
+MATERIALS = {
+    "MI_Brick":      ((0.30, 0.105, 0.07), 0.82, 0.0, None, 0, "Brick", 2.4),
+    "MI_BrickTan":   ((0.40, 0.27, 0.18), 0.80, 0.0, None, 0, "Brick", 2.4),
+    "MI_BrickDark":  ((0.13, 0.075, 0.06), 0.80, 0.0, None, 0, "Brick", 2.4),
+    "MI_Limestone":  ((0.50, 0.45, 0.38), 0.70, 0.0, None, 0, "Stone", 3.0),
+    "MI_Concrete":   ((0.27, 0.27, 0.265), 0.78, 0.0, None, 0, "Concrete", 3.0),
+    "MI_Trim":       ((0.50, 0.46, 0.40), 0.62, 0.0, None, 0, "Concrete", 3.0),
+    "MI_Metal":      ((0.035, 0.04, 0.045), 0.42, 0.9, None, 0, "Concrete", 3.0),
+    "MI_Steel":      ((0.46, 0.47, 0.48), 0.28, 1.0, None, 0, "Concrete", 3.0),
+    "MI_Glass":      ((0.02, 0.028, 0.035), 0.06, 0.0, None, 0, None, 1),
+    "MI_CurtainGlass": ((0.035, 0.05, 0.06), 0.05, 0.35, None, 0, None, 1),
+    "MI_GlassClear": ((0.8, 0.9, 0.9), 0.03, 0.0, None, 0, None, 1),
+    "MI_WindowLit":  ((0.05, 0.045, 0.04), 0.10, 0.0, (1.0, 0.62, 0.30), 1.5, None, 1),
+    "MI_WindowCool": ((0.04, 0.045, 0.05), 0.10, 0.0, (0.60, 0.78, 1.0), 1.1, None, 1),
+    "MI_Shop":       ((0.05, 0.05, 0.05), 0.08, 0.0, (1.0, 0.72, 0.44), 1.3, None, 1),
+    "MI_LampHead":   ((0.2, 0.2, 0.2), 0.3, 0.0, (1.0, 0.72, 0.42), 22, None, 1),
+    "MI_Bulb":       ((0.5, 0.45, 0.4), 0.4, 0.0, (1.0, 0.70, 0.40), 9, None, 1),
+    "MI_Screen":     ((0.01, 0.01, 0.012), 0.15, 0.0, (0.45, 0.70, 1.0), 2.2, None, 1),
+    "MI_SignTeal":   ((0.02, 0.10, 0.10), 0.4, 0.0, (0.05, 0.75, 0.70), 5, None, 1),
+    "MI_SignRose":   ((0.12, 0.02, 0.05), 0.4, 0.0, (1.0, 0.12, 0.28), 5, None, 1),
+    "MI_SignGold":   ((0.12, 0.08, 0.02), 0.4, 0.0, (1.0, 0.58, 0.12), 5, None, 1),
+    "MI_Asphalt":    ((0.040, 0.041, 0.043), 0.62, 0.0, None, 0, "Asphalt", 4.0),
+    "MI_Sidewalk":   ((0.21, 0.205, 0.195), 0.72, 0.0, None, 0, "Sidewalk", 3.0),
+    "MI_Paint":      ((0.55, 0.53, 0.47), 0.6, 0.0, None, 0, "Concrete", 3.0),
+    "MI_Plaster":    ((0.42, 0.40, 0.34), 0.85, 0.0, None, 0, "Plaster", 2.0),
+    "MI_PlasterGreen": ((0.20, 0.27, 0.22), 0.85, 0.0, None, 0, "Plaster", 2.0),
+    "MI_WoodFloor":  ((0.20, 0.105, 0.05), 0.45, 0.0, None, 0, "Wood", 1.35),
+    "MI_WoodDark":   ((0.10, 0.05, 0.028), 0.42, 0.0, None, 0, "Wood", 1.35),
+    "MI_Linen":      ((0.46, 0.42, 0.34), 0.95, 0.0, None, 0, "Canvas", 0.5),
+    "MI_Upholstery": ((0.16, 0.06, 0.05), 0.95, 0.0, None, 0, "Wool", 0.4),
+    "MI_AwningRed":  ((0.30, 0.03, 0.03), 0.85, 0.0, None, 0, "Canvas", 0.5),
+    "MI_AwningGreen": ((0.03, 0.15, 0.085), 0.85, 0.0, None, 0, "Canvas", 0.5),
+    "MI_Leaf":       ((0.03, 0.075, 0.022), 0.7, 0.0, None, 0, None, 1),
+    "MI_CarBlue":    ((0.02, 0.07, 0.19), 0.18, 0.55, None, 0, None, 1),
+    "MI_CarSand":    ((0.42, 0.36, 0.27), 0.2, 0.5, None, 0, None, 1),
+    "MI_CarGraphite": ((0.06, 0.065, 0.07), 0.2, 0.6, None, 0, None, 1),
+    "MI_CabYellow":  ((0.72, 0.36, 0.015), 0.25, 0.1, None, 0, None, 1),
+    "MI_White":      ((0.62, 0.62, 0.60), 0.35, 0.0, None, 0, None, 1),
+    "MI_Rubber":     ((0.015, 0.015, 0.015), 0.9, 0.0, None, 0, None, 1),
+    # People. Skin and hair are only good enough for the stand-ins; MetaHumans bring their own.
+    "MI_SkinWarm":   ((0.50, 0.27, 0.18), 0.48, 0.0, None, 0, None, 1),
+    "MI_SkinPale":   ((0.60, 0.38, 0.29), 0.50, 0.0, None, 0, None, 1),
+    "MI_SkinDeep":   ((0.155, 0.072, 0.042), 0.44, 0.0, None, 0, None, 1),
+    "MI_SkinTan":    ((0.36, 0.195, 0.12), 0.50, 0.0, None, 0, None, 1),
+    "MI_LipsWarm":   ((0.40, 0.15, 0.12), 0.40, 0.0, None, 0, None, 1),
+    "MI_LipsDeep":   ((0.16, 0.055, 0.045), 0.38, 0.0, None, 0, None, 1),
+    "MI_EyeWhite":   ((0.62, 0.59, 0.55), 0.10, 0.0, None, 0, None, 1),
+    "MI_EyeBrown":   ((0.055, 0.025, 0.012), 0.06, 0.0, None, 0, None, 1),
+    "MI_EyeGrey":    ((0.13, 0.19, 0.22), 0.06, 0.0, None, 0, None, 1),
+    "MI_Teeth":     ((0.58, 0.53, 0.44), 0.25, 0.0, None, 0, None, 1),
+    "MI_Pupil":      ((0.004, 0.004, 0.004), 0.05, 0.0, None, 0, None, 1),
+    "MI_HairBlack":  ((0.013, 0.010, 0.009), 0.52, 0.0, None, 0, None, 1),
+    "MI_HairBrown":  ((0.055, 0.028, 0.016), 0.52, 0.0, None, 0, None, 1),
+    "MI_HairGrey":   ((0.25, 0.24, 0.235), 0.55, 0.0, None, 0, None, 1),
+    "MI_HairWhite":  ((0.55, 0.54, 0.52), 0.6, 0.0, None, 0, None, 1),
+    "MI_Denim":      ((0.055, 0.085, 0.16), 0.88, 0.0, None, 0, "Denim", 0.25),
+    "MI_CoatOlive":  ((0.075, 0.075, 0.045), 0.86, 0.0, None, 0, "Canvas", 0.25),
+    "MI_CoatBlack":  ((0.022, 0.022, 0.026), 0.92, 0.0, None, 0, "Wool", 0.25),
+    "MI_Hoodie":     ((0.15, 0.155, 0.165), 0.95, 0.0, None, 0, "Knit", 0.15),
+    "MI_KnitRust":   ((0.27, 0.085, 0.035), 0.95, 0.0, None, 0, "Knit", 0.15),
+    "MI_KnitMustard": ((0.36, 0.21, 0.04), 0.95, 0.0, None, 0, "Knit", 0.15),
+    "MI_ShirtNavy":  ((0.022, 0.032, 0.075), 0.85, 0.0, None, 0, "Canvas", 0.25),
+    "MI_ShirtWhite": ((0.52, 0.51, 0.48), 0.85, 0.0, None, 0, "Canvas", 0.25),
+    "MI_TrouserGrey": ((0.075, 0.075, 0.08), 0.9, 0.0, None, 0, "Wool", 0.25),
+    "MI_TrouserBrown": ((0.11, 0.075, 0.05), 0.9, 0.0, None, 0, "Canvas", 0.25),
+    "MI_JacketYellow": ((0.55, 0.30, 0.02), 0.6, 0.0, None, 0, "Canvas", 0.25),
+    "MI_Leather":    ((0.045, 0.026, 0.016), 0.5, 0.0, None, 0, "Plaster", 0.6),
+}
+
+
+# ---------------------------------------------------------------- mesh building
+class Build:
+    def __init__(self, name):
+        self.name, self.bm, self.slots = name, bmesh.new(), []
+
+    def slot(self, mat):
+        if mat not in self.slots:
+            self.slots.append(mat)
+        return self.slots.index(mat)
+
+    def box(self, x0, x1, y0, y1, z0, z1, mat, skip=()):
+        """skip: faces that can never be seen, e.g. ("back", "bottom")."""
+        i = self.slot(mat)
+        v = [self.bm.verts.new(c) for c in ((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+                                            (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))]
+        for n, f in dict(bottom=(0, 3, 2, 1), top=(4, 5, 6, 7), front=(0, 1, 5, 4), right=(1, 2, 6, 5),
+                         back=(2, 3, 7, 6), left=(3, 0, 4, 7)).items():
+            if n not in skip:
+                self.bm.faces.new([v[k] for k in f]).material_index = i
+
+    def tube(self, a, b, r, mat, sides=12, r2=None):
+        i, a, b = self.slot(mat), Vector(a), Vector(b)
+        q = (b - a).to_track_quat('Z', 'Y')
+        rings = []
+        for p, rad in ((a, r), (b, r if r2 is None else r2)):
+            rings.append([self.bm.verts.new(p + q @ Vector((math.cos(t) * rad, math.sin(t) * rad, 0)))
+                          for t in (2 * math.pi * k / sides for k in range(sides))])
+        for k in range(sides):
+            f = self.bm.faces.new((rings[0][k], rings[0][(k + 1) % sides], rings[1][(k + 1) % sides], rings[1][k]))
+            f.material_index, f.smooth = i, True
+        for ring, rev in ((rings[0], True), (rings[1], False)):
+            self.bm.faces.new(ring[::-1] if rev else ring).material_index = i
+
+    def loft(self, sections, mat, smooth=True):
+        """Closed skin through rings with equal point counts."""
+        i = self.slot(mat)
+        rings = [[self.bm.verts.new(p) for p in s] for s in sections]
+        n = len(rings[0])
+        for a, b in zip(rings, rings[1:]):
+            for k in range(n):
+                f = self.bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]))
+                f.material_index, f.smooth = i, smooth
+        self.bm.faces.new(rings[0][::-1]).material_index = i
+        self.bm.faces.new(rings[-1]).material_index = i
+
+    def wall(self, along, u0, u1, at, thick, z0, z1, mat, holes=(), inside=None):
+        """A straight wall with openings. along "x": the wall runs in x and fills y from at to at + thick.
+        holes: (u0, u1, z0, z1). inside: another material for the last 2 cm on the far side."""
+        us = sorted({u0, u1, *(min(max(h[k], u0), u1) for h in holes for k in (0, 1))})
+        for a, b in zip(us, us[1:]):
+            mid, cuts, z = (a + b) / 2, sorted((h[2], h[3]) for h in holes if h[0] < (a + b) / 2 < h[1]), z0
+            for lo, hi in cuts + [(z1, z1)]:
+                if lo - z > .001:
+                    for t0, t1, m in ((at, at + thick - .02, mat), (at + thick - .02, at + thick, inside)) if inside else ((at, at + thick, mat),):
+                        self.box(*((a, b, t0, t1) if along == "x" else (t0, t1, a, b)), z, lo, m)
+                z = max(z, hi)
+
+    def finish(self, bevel=0.0):
+        me = bpy.data.meshes.new(self.name)
+        bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
+        # Box-projected UVs, 1 UV unit = 1 metre, so any tiling texture lands at real size.
+        uv = self.bm.loops.layers.uv.new("UVMap")
+        for f in self.bm.faces:
+            n = f.normal
+            ax = max(range(3), key=lambda k: abs(n[k]))
+            for l in f.loops:
+                c = l.vert.co
+                l[uv].uv = (c.y, c.z) if ax == 0 else (c.x, c.z) if ax == 1 else (c.x, c.y)
+        self.bm.to_mesh(me)
+        self.bm.free()
+        for s in self.slots:
+            me.materials.append(material(s))
+        ob = bpy.data.objects.new(self.name, me)
+        bpy.context.scene.collection.objects.link(ob)
+        if bevel:
+            m = ob.modifiers.new("Bevel", "BEVEL")
+            m.width, m.segments, m.limit_method = bevel, 2, 'ANGLE'
+            m.harden_normals = True
+        return ob
+
+
+# -------------------------------------------------- preview materials
+MEM = 6  # remembered spheres a preview can show at once
+
+
+def memory_group():
+    """WorldMemoryMask.hlsl for the preview: a few spheres, and one switch for the whole city."""
+    g = bpy.data.node_groups.get("WorldMemory")
+    if g:
+        return g
+    g = bpy.data.node_groups.new("WorldMemory", "ShaderNodeTree")
+    g.interface.new_socket("Mask", in_out="OUTPUT", socket_type="NodeSocketFloat")
+    n, l = g.nodes, g.links
+    geo, out = n.new("ShaderNodeNewGeometry"), n.new("NodeGroupOutput")
+    top = n.new("ShaderNodeValue")
+    top.name = "All"
+    prev = top.outputs[0]
+    for i in range(MEM):
+        d, s, q, m, x = (n.new(t) for t in ("ShaderNodeVectorMath", "ShaderNodeMath", "ShaderNodeMath", "ShaderNodeMapRange", "ShaderNodeMath"))
+        d.operation, d.name, s.operation, s.name, q.operation, x.operation = "DISTANCE", "C%d" % i, "SUBTRACT", "R%d" % i, "DIVIDE", "MAXIMUM"
+        q.inputs[1].default_value, m.interpolation_type = 3.0, "SMOOTHSTEP"
+        l.new(geo.outputs["Position"], d.inputs[0])
+        l.new(d.outputs["Value"], s.inputs[1])
+        l.new(s.outputs[0], q.inputs[0])
+        l.new(q.outputs[0], m.inputs["Value"])
+        l.new(m.outputs["Result"], x.inputs[0])
+        l.new(prev, x.inputs[1])
+        prev = x.outputs[0]
+    l.new(prev, out.inputs[0])
+    return g
+
+
+def set_memory(everything=0.0, spheres=()):
+    """spheres: [(x, y, z, radius)], newest last."""
+    g = memory_group()
+    g.nodes["All"].outputs[0].default_value = everything
+    for i in range(MEM):
+        x, y, z, r = (list(spheres)[-MEM:] + [(0, 0, 0, 0)] * MEM)[i]
+        g.nodes["C%d" % i].inputs[1].default_value = (x, y, z)
+        g.nodes["R%d" % i].inputs[0].default_value = r
+
+
+def memory_at(p, everything, spheres):
+    def one(s):
+        t = min(1, max(0, (s[3] - math.dist(p, s[:3])) / 3))
+        return t * t * (3 - 2 * t)
+    return max([everything] + [one(s) for s in spheres if s[3] > 0])
+
+
+def material(name):
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    col, rough, metal, emi, power, tex, metres = MATERIALS[name]
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = (*col, 1)
+    m.use_nodes = True
+    n, l = m.node_tree.nodes, m.node_tree.links
+    b = n["Principled BSDF"]
+    mask = n.new("ShaderNodeGroup")
+    mask.node_tree = memory_group()
+
+    def mix(kind, a, bb, blend="MIX", fac=None):
+        x = n.new("ShaderNodeMix")
+        x.data_type, k = kind, 6 if kind == "RGBA" else 2
+        if kind == "RGBA":
+            x.blend_type = blend
+        for sock, val in ((k, a), (k + 1, bb)):
+            if hasattr(val, "links"):
+                l.new(val, x.inputs[sock])
+            else:
+                x.inputs[sock].default_value = val
+        if fac is None:
+            l.new(mask.outputs[0], x.inputs[0])
+        elif hasattr(fac, "links"):
+            l.new(fac, x.inputs[0])
+        else:
+            x.inputs[0].default_value = fac
+        return x.outputs[2 if kind == "RGBA" else 0]
+
+    skin = name.startswith(("MI_Skin", "MI_Lips"))
+    colour, r_out = (*col, 1), rough
+    if tex:
+        uv, scale = n.new("ShaderNodeTexCoord"), n.new("ShaderNodeMapping")
+        scale.inputs["Scale"].default_value = (1 / metres,) * 3
+        l.new(uv.outputs["UV"], scale.inputs["Vector"])
+        pics = []
+        for suffix, space in (("C", "sRGB"), ("N", "Non-Color")):
+            t = n.new("ShaderNodeTexImage")
+            t.image = bpy.data.images.load(os.path.join(ART, "Textures", "T_%s_%s.jpg" % (tex, suffix)), check_existing=True)
+            t.image.colorspace_settings.name = space
+            l.new(scale.outputs[0], t.inputs["Vector"])
+            pics.append(t.outputs[0])
+        colour = mix("RGBA", (*(min(1, c * 2) for c in col), 1), pics[0], "MULTIPLY", 1.0)
+        # Unreal's normal maps point green down; Blender wants it up.
+        split, join, flip = n.new("ShaderNodeSeparateColor"), n.new("ShaderNodeCombineColor"), n.new("ShaderNodeInvert")
+        l.new(pics[1], split.inputs[0])
+        l.new(split.outputs[1], flip.inputs["Color"])
+        l.new(split.outputs[0], join.inputs[0])
+        l.new(flip.outputs[0], join.inputs[1])
+        l.new(split.outputs[2], join.inputs[2])
+        nm = n.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = .9
+        l.new(join.outputs[0], nm.inputs["Color"])
+        l.new(nm.outputs[0], b.inputs["Normal"])
+    if name == "MI_Asphalt":  # damp only in the low patches
+        noise, ramp, geo = n.new("ShaderNodeTexNoise"), n.new("ShaderNodeMapRange"), n.new("ShaderNodeNewGeometry")
+        noise.inputs["Scale"].default_value = .3
+        l.new(geo.outputs["Position"], noise.inputs["Vector"])
+        for k, v in ((1, .50), (2, .62), (3, rough), (4, .10)):
+            ramp.inputs[k].default_value = v
+        l.new(noise.outputs[0], ramp.inputs[0])
+        r_out = ramp.outputs[0]
+
+    # Same rules as M_MemorySurface: dark and rough -> true colour and gloss. People always look like themselves.
+    if name.startswith(("MI_Skin", "MI_Lips", "MI_Eye", "MI_Hair", "MI_Pupil", "MI_Teeth")):
+        b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value = (*col, 1), rough
+    else:
+        dim = mix("RGBA", colour, (.62, .68, .78, 1), "MULTIPLY", 1.0)
+        l.new(mix("RGBA", dim, colour), b.inputs["Base Color"])
+        l.new(mix("FLOAT", max(rough, .55) if name in ("MI_Glass", "MI_CurtainGlass") else max(rough, .8), r_out), b.inputs["Roughness"])
+    b.inputs["Metallic"].default_value = metal
+    if skin:  # pores and uneven colour, so close-ups are not plastic
+        geo, pores, blotch, bump = n.new("ShaderNodeTexCoord"), n.new("ShaderNodeTexNoise"), n.new("ShaderNodeTexNoise"), n.new("ShaderNodeBump")
+        pores.inputs["Scale"].default_value, blotch.inputs["Scale"].default_value = 520, 26
+        bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = .22, .0012
+        for t in (pores, blotch):
+            l.new(geo.outputs["Object"], t.inputs["Vector"])
+        l.new(pores.outputs[0], bump.inputs["Height"])
+        l.new(bump.outputs[0], b.inputs["Normal"])
+        l.new(mix("RGBA", (*(c * .84 for c in col), 1), (min(1, col[0] * 1.16), col[1] * 1.02, col[2] * 1.02, 1), "MIX", blotch.outputs[0]), b.inputs["Base Color"])
+        b.inputs["Subsurface Weight"].default_value = .22
+        b.inputs["Subsurface Radius"].default_value = (.012, .005, .003)
+        b.inputs["Subsurface Scale"].default_value = 1.0
+    if name == "MI_GlassClear":
+        clear, both = n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeMixShader")
+        both.inputs[0].default_value = .07
+        l.new(clear.outputs[0], both.inputs[1])
+        l.new(b.outputs[0], both.inputs[2])
+        l.new(both.outputs[0], n["Material Output"].inputs[0])
+    if emi:
+        b.inputs["Emission Color"].default_value = (*emi, 1)
+        l.new(mix("FLOAT", 0.0, float(power)), b.inputs["Emission Strength"])
+    return m
+
+
+def fbx(ob, name):
+    """Writes one mesh for Unreal and returns its triangle count."""
+    folder = os.path.join(ART, "FBX")
+    os.makedirs(folder, exist_ok=True)
+    for o in bpy.context.scene.objects:
+        o.select_set(o == ob)
+    bpy.context.view_layer.objects.active = ob
+    me = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    me.calc_loop_triangles()
+    count = len(me.loop_triangles)
+    bpy.ops.export_scene.fbx(filepath=os.path.join(folder, name + ".fbx"), use_selection=True, object_types={"MESH"},
+                             use_mesh_modifiers=True, mesh_smooth_type="FACE", bake_anim=False,
+                             axis_forward="-Z", axis_up="Y", add_leaf_bones=False)
+    return count

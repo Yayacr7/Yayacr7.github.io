@@ -2,13 +2,15 @@
 #
 # Edit this file, then run:  python3 Tools/Story/compile_story.py
 #
-#   == ID | TITLE | set | look           look = how strong the drawn style is, 0 to 1
+#   == ID | TITLE | set | look | sky     look = how strong the drawn style is, 0 to 1. sky: leave out, or dusk
 #   @ NAME mark pose                     where somebody starts
 #   [SIZE NAMES lens f-stop side move]   a camera shot. Lines under it belong to it
+#   [GLIDE path lens f-stop side move]   a shot of things, not people, along a path in Tools/Story/world.py
+#   [POV path lens f-stop side move]     the same, but through Micah's eyes
 #   NAME (feeling): words
 #   {COMMAND ...}                        a beat, a move or a piece of motion art
 #
-# Sizes: EXTREME CLOSE MEDIUM OVER TWO WIDE LOW HIGH.  Sides: L or R.  Moves: hold push pull drift orbit rise whip hand
+# Sizes: EXTREME CLOSE MEDIUM OVER TWO WIDE LOW HIGH.  Sides: L or R.  Moves: hold push pull drift orbit rise whip hand even
 
 character MICAH | Micah Dunn | 1.83 | #7fd3ff | 41. Building super. Six years ago he was Keepsake, and six years ago he died.
 character POSY | Posy Abrams | 1.58 | #ffd27a | 78. Fourth floor, fifty-one years. Lives beside an oxygen machine and an old radio.
@@ -16,6 +18,71 @@ character NADIA | Nadia Okafor | 1.72 | #ff9d6b | 39. Emergency dispatcher. She 
 character CRANE | Ansel Crane | 1.88 | #ff4d4d | 52. The Hunter. He built the sensors that used to find people for Keepsake to save.
 character THEO | Theo Lindqvist | 1.42 | #b6f07a | 11. Films everything.
 character HAMID | Hamid Rahal | 1.70 | #e0b0ff | 60. Coffee cart, same corner, twenty years.
+
+== S0 | THINGS I KEPT | micah_flat | 0.08 | dusk
+@ MICAH micah_sink stand
+# One slow, unbroken look at his life before we see his face.
+[GLIDE life 35 f2.8 L even]
+{SFX tape_play}
+{BEAT 2.3}
+NADIA (on an old tape): My name is Nadia. For nine years I was the voice in his ear.
+{BEAT 0.9}
+NADIA (on an old tape): He never once asked who he was saving. He asked if they had somebody to call.
+{BEAT 0.8}
+NADIA (on an old tape): People want to know what he was like. He was late. He was always, always late.
+{BEAT 0.7}
+NADIA (on an old tape): So I would like to ask you all to do one thing for him.
+{BEAT 0.3}
+[GLIDE tape 75 f2.0 L push]
+{SFX tape_stop}
+{BEAT 0.9}
+[CLOSE MICAH 75 f1.8 L push]
+{BEAT 1.0}
+MICAH (to himself): Not tonight, Nads.
+POSY (through the heating pipe): Mike! The radio's quit again!
+MICAH (calling up): Ten minutes, Posy!
+[GLIDE lens 75 f2.0 R push]
+{SFX lens_wake}
+{BEAT 1.5}
+[EXTREME MICAH 100 f1.8 L hold]
+MICAH (stunned): No. You've been dead as long as I have.
+# Now everything is fast.
+[GLIDE grab_lens 35 f2.8 L whip]
+{MOVE MICAH micah_desk 0.7}
+{SFX grab}
+{BEAT 0.4}
+[GLIDE grab_fuse 50 f2.8 R whip]
+{SFX jar}
+{BEAT 0.4}
+[LOW MICAH 24 f2.8 R whip]
+{WORD 2,191 DAYS | stamp}
+{BEAT 1.0}
+[POV breaker 24 f5.6 L hand]
+{HUD 14.2 | KEEPSAKE LENS | WAKING AFTER 2,191 DAYS}
+{BEAT 2.3}
+{TAG breaker | BREAKER PANEL | FITTED 1961. RUNNING HOT}
+{BEAT 1.0}
+MICAH (reading): Too hot. Everything's pulling too hard.
+[POV ceiling 24 f5.6 R hand]
+{TAG posy | POSY, ONE FLOOR UP | OXYGEN MACHINE: STEADY}
+{BEAT 1.6}
+[POV window 26 f5.6 R hand]
+{SFX lens_lock}
+{TAG south_grid | SOUTH GRID | 104 PERCENT}
+{BEAT 0.7}
+{TAG glass_tower | GLASS TOWER | 107 PERCENT}
+{BEAT 0.4}
+MICAH (low): That's no heatwave. Somebody's leaning on the whole city.
+{BEAT 0.6}
+[EXTREME MICAH 100 f1.8 R push]
+{SFX lens_off}
+{BEAT 0.9}
+MICAH (deciding): Not my job. I fix radios.
+{SPLIT MICAH | CRANE | 2.4}
+[GLIDE dark_lens 50 f2.8 L pull]
+{TITLE 0 | REKINDLE | Tuesday, 8:24 PM}
+{BEAT 1.9}
+{WIPE ink}
 
 == S1 | LIGHTS OUT | posy_flat | 0.10
 @ MICAH posy_table kneel

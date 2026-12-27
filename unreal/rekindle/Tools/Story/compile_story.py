@@ -17,7 +17,7 @@ SENSOR_W, SENSOR_H = 23.76, 13.365      # Unreal's 16:9 Digital Film filmback, m
 WORDS_PER_SECOND = 2.7                  # calm film speech; replaced by the real length once voices exist
 FRAME = dict(EXTREME=.30, CLOSE=.52, MEDIUM=1.0, OVER=.80, LOW=1.25, HIGH=1.6)  # metres of picture height
 OFF_AXIS = dict(EXTREME=18, CLOSE=26, MEDIUM=36, OVER=14, LOW=30, HIGH=30)      # degrees off the eyeline
-MOVES = {"hold", "push", "pull", "drift", "orbit", "rise", "whip", "hand"}
+MOVES = {"hold", "push", "pull", "drift", "orbit", "rise", "whip", "hand", "even"}
 POSES = {"stand": 0.0, "sit": 0.44, "kneel": 0.50}
 SIZES = set(FRAME) | {"TWO", "WIDE"}
 WALL = 0.25                             # closest a camera may come to a wall
@@ -43,9 +43,9 @@ def parse(text):
             chars[p[0]] = dict(id=p[0], name=p[1], height=float(p[2]), color=p[3], about=p[4])
         elif line.startswith("=="):
             p = [x.strip() for x in line.strip("= ").split("|")]
-            if len(p) != 4 or p[2] not in W.SETS:
+            if len(p) not in (4, 5) or p[2] not in W.SETS or (len(p) == 5 and p[4] != "dusk"):
                 bad("expected == ID | TITLE | set | look, with a set from world.py")
-            scene, shot = dict(id=p[0], title=p[1], set=p[2], look=float(p[3]), cast={}, shots=[]), None
+            scene, shot = dict(id=p[0], title=p[1], set=p[2], look=float(p[3]), sky=p[4] if len(p) == 5 else "", cast={}, shots=[]), None
             scenes.append(scene)
         elif line.startswith("@"):
             p = line[1:].split()
@@ -54,6 +54,12 @@ def parse(text):
             scene["cast"][p[0]] = dict(mark=p[1], pose=p[2])
         elif line.startswith("["):
             p = line.strip("[]").split()
+            if len(p) == 6 and p[0] in ("GLIDE", "POV"):
+                if p[1] not in W.GLIDES or p[4] not in "LR" or p[5] not in MOVES:
+                    bad("expected [GLIDE path lens f-stop L|R move], with a path from world.py")
+                shot = dict(size=p[0], who=[], path=p[1], lens=float(p[2]), fstop=float(p[3][1:]), side=p[4], move=p[5], items=[])
+                scene["shots"].append(shot)
+                continue
             if len(p) != 6 or p[0] not in SIZES or p[4] not in "LR" or p[5] not in MOVES:
                 bad("expected [SIZE NAMES lens f-stop L|R move]")
             who = p[1].split(",")
@@ -124,6 +130,12 @@ def time_scene(sc):
                 mode = a[1]
                 d = 1.5 if mode != "drift" else 2.6
                 art.append(dict(type="word", start=round(t, 2), end=round(t + d, 2), text=a[0], sub=mode))
+            elif k == "HUD":
+                art.append(dict(type="hud", start=round(t, 2), end=round(t + float(a[0].split()[0]), 2), text=a[1], sub=a[2], tags=[]))
+            elif k == "TAG":
+                if a[0] not in W.TAGS or not any(x["type"] == "hud" for x in art):
+                    raise StoryError("line %d: a tag needs a place in world.TAGS and a HUD before it" % it["line"])
+                [x for x in art if x["type"] == "hud"][-1]["tags"].append(dict(at=round(t, 2), place=a[0], text=a[1], sub=a[2]))
             elif k == "BURST":
                 art.append(dict(type="burst", start=round(t, 2), end=round(t + .9, 2)))
                 t += .5
@@ -169,7 +181,7 @@ def partner(sc, who, t):
     """Who this person is talking to: the nearest other speaker in time."""
     best, gap = None, 1e9
     for ln in sc["lines"]:
-        if ln["who"] != who:
+        if ln["who"] != who and ln["who"] in sc["cast"]:   # not a voice on a tape or through a wall
             g = min(abs(ln["start"] - t), abs(ln["end"] - t))
             if g < gap:
                 best, gap = ln["who"], g
@@ -298,12 +310,37 @@ def frame_group(sc, chars, sh, line_side, box):
     return cam, (mid[0], mid[1], mid[2] - h * .14), lens, focus, score[0]
 
 
+def ease(move, t):
+    """How far along its move a camera is. The same curve as StorySubsystem::FrameShot."""
+    t = min(1.0, max(0.0, t))
+    soft = t * t * (3 - 2 * t)
+    return .85 * t + .15 * soft if move == "even" else soft
+
+
+def camera_at(sh, t):
+    """Camera and aim of a shot at scene time t, in metres."""
+    k = ease(sh["move"], (t - sh["start"]) / max(sh["end"] - sh["start"], .1))
+    if "path" not in sh:
+        return tuple(tuple(p + (q - p) * k for p, q in zip(sh[u], sh[u + "_end"])) for u in ("cam", "aim"))
+    stops = W.GLIDES[sh["path"]]
+    n = len(stops) - 1
+    i = min(int(k * n), n - 1)
+    f = k * n - i
+    four = [stops[min(max(i + j, 0), n)] for j in (-1, 0, 1, 2)]
+    return tuple(tuple(.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f ** 3)
+                       for a, b, c, d in zip(*(s[u] for s in four))) for u in (0, 1))
+
+
 def place_cameras(sc, chars):
     box = W.SETS[sc["set"]]
     tries = []
     for side in (1, -1):
         cams = []
         for sh in sc["shots"]:
+            if sh["size"] in ("GLIDE", "POV"):
+                c0, a0 = W.GLIDES[sh["path"]][0]
+                cams.append((c0, a0, sh["lens"], "", False))
+                continue
             f = frame_group if sh["size"] in ("TWO", "WIDE") else frame_single
             cams.append(f(sc, chars, sh, side, box))
         lost = sum(abs(math.log(c[2] / s["lens"])) for c, s in zip(cams, sc["shots"])) + 3 * sum(c[4] for c in cams)
@@ -326,6 +363,8 @@ def place_cameras(sc, chars):
             end = (aim[0] + ox, aim[1] + oy, cam[2])
         elif sh["move"] == "rise":
             cam, end = (cam[0], cam[1], cam[2] - .35), (cam[0], cam[1], cam[2] + .5)
+        if "path" in sh:
+            end, aim2 = W.GLIDES[sh["path"]][-1]
         cam = tuple(min(max(v, box[i] + WALL), box[i + 3] - WALL) for i, v in enumerate(cam))
         end = tuple(min(max(v, box[i] + WALL), box[i + 3] - WALL) for i, v in enumerate(end))
         sh.update(cam=cam, cam_end=end, aim=aim, aim_end=aim2, real_lens=round(lens, 1), focus=focus, hidden=hidden)
@@ -339,10 +378,11 @@ def to_json(chars, scenes, missions):
     out = dict(version=2, characters=list(chars.values()), scenes=[], steps=missions["steps"],
                barks=[dict(kind=k, lines=v) for k, v in missions["barks"].items()])
     for sc in scenes:
-        s = dict(id=sc["id"], title=sc["title"], set=sc["set"], look=sc["look"], duration=sc["duration"], lines=[
+        s = dict(id=sc["id"], title=sc["title"], set=sc["set"], look=sc["look"], sky=sc["sky"], duration=sc["duration"], lines=[
             {k: ln[k] for k in ("id", "who", "feel", "text", "start", "end")} for ln in sc["lines"]],
             art=[dict(type=a["type"], start=a["start"], end=a["end"], number=a.get("number", 0), text=a.get("text", ""),
-                      sub=a.get("sub", ""), who=a.get("who", [])) for a in sc["art"]],
+                      sub=a.get("sub", ""), who=a.get("who", []),
+                      **({"tags": [dict(at=g["at"], until=next(x["end"] for x in sc["shots"] if x["start"] <= g["at"] < x["end"]), pos=ue(W.TAGS[g["place"]]), text=g["text"], sub=g["sub"]) for g in a["tags"]]} if "tags" in a else {})) for a in sc["art"]],
             events=sc["events"], poses=sc["poses"], cast=[], moves=[], shots=[])
         for w, c in sc["cast"].items():
             m = W.MARKS[c["mark"]]
@@ -353,7 +393,8 @@ def to_json(chars, scenes, missions):
         for sh in sc["shots"]:
             s["shots"].append(dict(start=round(sh["start"], 2), end=round(sh["end"], 2), size=sh["size"], move=sh["move"],
                                    lens=sh["real_lens"], fstop=sh["fstop"], focus=sh["focus"], cam=ue(sh["cam"]), cam_end=ue(sh["cam_end"]),
-                                   aim=ue(sh["aim"]), aim_end=ue(sh["aim_end"])))
+                                   aim=ue(sh["aim"]), aim_end=ue(sh["aim_end"]),
+                                   **({"path": [ue(p) for stop in W.GLIDES[sh["path"]] for p in stop]} if "path" in sh else {})))
         out["scenes"].append(s)
     out["places"] = [dict(id=k, pos=ue(v), radius=v[3] * 100) for k, v in W.PLACES.items()]
     return out
@@ -368,12 +409,12 @@ def screenplay(chars, scenes):
         total += sc["duration"]
         o += ["", "## %s. %s" % (sc["id"], sc["title"]), "", "*%s, about %d seconds, %d shots*" % (sc["set"].replace("_", " "), sc["duration"], len(sc["shots"])), ""]
         for sh in sc["shots"]:
-            o.append("`%s %s, %.0f mm, f/%.1f, %s`" % (sh["size"], " + ".join(sh["who"]), sh["real_lens"], sh["fstop"], sh["move"]))
+            o.append("`%s %s, %.0f mm, f/%.1f, %s`" % (sh["size"], " + ".join(sh["who"]) or sh["path"].replace("_", " "), sh["real_lens"], sh["fstop"], sh["move"]))
             o.append("")
             for it in sh["items"]:
                 if it["kind"] == "SAY":
                     o += ["**%s** *(%s)* %s" % (it["who"], it["feel"], it["text"]), ""]
-                elif it["kind"] in ("TITLE", "SPLIT", "FREEZE", "WIPE", "WORD", "BURST"):
+                elif it["kind"] in ("TITLE", "SPLIT", "FREEZE", "WIPE", "WORD", "BURST", "HUD", "TAG"):
                     o += ["> MOTION ART: %s %s" % (it["kind"].lower(), " / ".join(x for x in it["args"])), ""]
                 elif it["kind"] in ("SURGE", "BLACKOUT", "SFX"):
                     o += ["> %s %s" % (it["kind"], " ".join(it["args"])), ""]
@@ -405,12 +446,15 @@ def validate(chars, scenes, missions):
                 ok(math.hypot(pa[0] - pb[0], pa[1] - pb[1]) > .7, "%s: %s and %s stand in each other" % (sc["id"], a, b))
         prev = None
         for i, sh in enumerate(sc["shots"]):
-            tag = "%s shot %d (%s %s)" % (sc["id"], i + 1, sh["size"], ",".join(sh["who"]))
+            tag = "%s shot %d (%s %s)" % (sc["id"], i + 1, sh["size"], ",".join(sh["who"]) or sh["path"])
             for key in ("cam", "cam_end"):
                 ok(inside(sh[key], box, .2), tag + ": camera goes through a wall")
             ok(not sh["hidden"], tag + ": somebody blocks the view")
             ok(sh["end"] - sh["start"] >= .8, tag + ": shorter than 0.8 s")
-            ok(sh["end"] - sh["start"] <= 17, tag + ": longer than 17 s (%.1f)" % (sh["end"] - sh["start"]))
+            if "path" in sh:
+                for q in range(41):
+                    ok(inside(camera_at(sh, sh["start"] + (sh["end"] - sh["start"]) * q / 40)[0], box, .1), tag + ": the path leaves the room")
+            ok(sh["end"] - sh["start"] <= (40 if "path" in sh else 17), tag + ": too long (%.1f)" % (sh["end"] - sh["start"]))
             ok(sh["real_lens"] >= sh["lens"] * .45, tag + ": room too small, lens fell to %.0f mm" % sh["real_lens"])
             # The person we film really is in the picture, at the start and the end of the move.
             for t, cam in ((sh["start"] + .3, sh["cam"]), (sh["end"] - .05, sh["cam_end"])):
@@ -419,7 +463,7 @@ def validate(chars, scenes, missions):
                         continue
                     x, y = project(person_at(sc, chars, w, t)[1], cam, sh["aim"], sh["real_lens"])
                     ok(abs(x) < .98 and abs(y) < .98, tag + ": %s is out of frame (%.2f, %.2f)" % (w, x, y))
-            if prev and prev["who"] == sh["who"] and prev["size"] == sh["size"]:
+            if prev and prev.get("path") == sh.get("path") and prev["who"] == sh["who"] and prev["size"] == sh["size"]:
                 ok(False, tag + ": same framing twice in a row looks like a jump")
             prev = sh
         for a, b in zip(sc["lines"], sc["lines"][1:]):
@@ -429,6 +473,17 @@ def validate(chars, scenes, missions):
         full = [a for a in sc["art"] if a["type"] in ("title", "split", "freeze", "wipe")]
         for a, b in zip(full, full[1:]):
             ok(a["end"] <= b["start"] + .01, "%s: %s and %s overlap" % (sc["id"], a["type"], b["type"]))
+        for h in (a for a in sc["art"] if a["type"] == "hud"):
+            for sh in sc["shots"]:
+                if sh["start"] < h["end"] - .05 and sh["end"] > h["start"] + .05:
+                    ok(sh["size"] == "POV", "%s: the lens display is up during a shot that is not through his eyes" % sc["id"])
+            for g in h["tags"]:
+                sh = [x for x in sc["shots"] if x["start"] <= g["at"] < x["end"]][0]
+                pos = W.TAGS[g["place"]]
+                for t in (min(g["at"] + .6, sh["end"]), sh["end"] - .1):
+                    cam, aim = camera_at(sh, t)
+                    x, y = project(pos, cam, aim, sh["real_lens"])
+                    ok(abs(x) < .92 and abs(y) < .85, "%s: label %s is off screen at %.1f s (%.2f, %.2f)" % (sc["id"], g["place"], t, x, y))
         kinds = {a["type"] for a in sc["art"]}
         ok(len(kinds) >= 3, sc["id"] + ": fewer than 3 kinds of motion art")
     places, prev_cut = set(W.PLACES), None

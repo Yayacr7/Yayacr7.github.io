@@ -4617,7 +4617,7 @@
   {
    "id": "m2_restore",
    "type": "restore",
-   "share": 0.35,
+   "share": 0.3,
    "text": "Bring back a third of the block",
    "bark": "Nadia: Three cameras just woke up. None of them are ours."
   },
@@ -4675,7 +4675,7 @@
   {
    "id": "m4_restore",
    "type": "restore",
-   "share": 0.75,
+   "share": 0.65,
    "text": "Wake the block. Let him come",
    "bark": "I'm done being hard to find."
   },

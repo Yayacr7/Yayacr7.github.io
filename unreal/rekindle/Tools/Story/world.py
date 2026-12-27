@@ -37,6 +37,7 @@ ROOMS = {
 # Sets for the cutscenes: the space a camera may use. "open" sets are outdoors.
 SETS = {
     "posy_flat": ROOMS["posy"]["box"],
+    "micah_flat": ROOMS["micah"]["box"],
     "stairwell": (-39.7, 15.3, POSY_Z, -37.2, 30.7, POSY_Z + 3.1),
     "a_roof": (-39.6, 15.4, A_ROOF, -28.4, 30.6, A_ROOF + 9.0),
     "avenue": (-46.0, -14.6, 0.0, 46.0, 14.6, 14.0),
@@ -52,6 +53,9 @@ MARKS = {
     "posy_table":  (-33.3, 19.4, POSY_Z, -20.0),
     "posy_window": (-33.6, 16.6, POSY_Z, -90.0),
     "posy_door":   (-36.0, 22.3, POSY_Z, -35.0),
+    # Micah's flat, one floor below. His desk stands under the windows.
+    "micah_sink": (-30.6, 20.6, MICAH_Z, -140.0),
+    "micah_desk": (-32.7, 17.1, MICAH_Z, -90.0),
     # Landing outside the flats
     "landing_a": (-38.4, 21.6, POSY_Z, 90.0),
     "landing_b": (-38.5, 24.0, POSY_Z, -90.0),
@@ -79,6 +83,33 @@ MARKS = {
     "terrace_mid":  (8.6, 20.0, TERRACE_Z, -120.0),
     "terrace_side": (12.6, 19.0, TERRACE_Z, 180.0),
     "terrace_near": (7.6, 18.7, TERRACE_Z, -110.0),
+}
+
+# Camera paths for shots without people: stops of (camera, aim). The camera runs smoothly through all of them.
+_M = MICAH_Z
+_LENS, _FUSES = (-31.38, 15.92, _M + .82), (-33.55, 15.85, _M + .82)
+GLIDES = {
+    # The whole desk, then round the corner and along the wall he never takes down.
+    "life":      [((-35.2, 16.75, _M + 1.18), (-34.7, 15.80, _M + .80)), ((-34.0, 16.62, _M + 1.10), (-33.6, 15.80, _M + .82)),
+                  ((-32.8, 16.62, _M + 1.10), (-32.4, 15.80, _M + .82)), ((-31.6, 16.85, _M + 1.16), (-31.0, 15.95, _M + .86)),
+                  ((-30.35, 17.6, _M + 1.40), (-28.6, 17.2, _M + 1.30)), ((-29.75, 18.8, _M + 1.52), (-28.35, 18.8, _M + 1.50)),
+                  ((-29.70, 20.0, _M + 1.54), (-28.35, 20.1, _M + 1.52)), ((-29.55, 20.9, _M + 1.52), (-28.35, 21.0, _M + 1.50))],
+    "tape":      [((-32.95, 16.55, _M + 1.10), (-32.62, 15.88, _M + .80)), ((-32.85, 16.40, _M + 1.04), (-32.62, 15.88, _M + .80))],
+    "lens":      [((-31.75, 16.60, _M + 1.05), _LENS), ((-31.60, 16.35, _M + .98), _LENS)],
+    "grab_lens": [((-32.0, 16.9, _M + 1.35), _LENS), ((-31.75, 16.6, _M + 1.10), _LENS)],
+    "grab_fuse": [((-33.3, 16.8, _M + 1.20), _FUSES), ((-33.42, 16.5, _M + 1.02), _FUSES)],
+    "breaker":   [((-32.7, 17.1, _M + 1.70), (-36.9, 18.7, _M + 1.45)), ((-33.2, 17.3, _M + 1.70), (-36.9, 19.2, _M + 1.45))],
+    "ceiling":   [((-33.2, 17.3, _M + 1.70), (-32.0, 18.3, _M + 2.95)), ((-33.2, 17.4, _M + 1.70), (-31.9, 18.4, _M + 3.0))],
+    "window":    [((-32.75, 15.95, _M + 1.72), (-31.35, 13.0, _M + 2.55)), ((-32.75, 15.85, _M + 1.72), (-31.40, 13.0, _M + 2.70))],
+    "dark_lens": [((-31.75, 16.60, _M + 1.0), _LENS), ((-31.95, 16.95, _M + 1.08), _LENS)],
+}
+
+# Things the lens can name: where the label is pinned.
+TAGS = {
+    "breaker":   (-36.93, 19.6, _M + 1.55),
+    "posy":      (-31.2, 18.6, POSY_Z + .9),
+    "south_grid": (-20.0, -300.0, 110.0),
+    "glass_tower": (12.0, -20.0, 30.0),
 }
 
 # Places the missions send you to, and how close counts (metres).

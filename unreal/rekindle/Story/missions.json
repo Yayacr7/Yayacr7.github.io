@@ -1,6 +1,7 @@
 {
   "_help": "The order of play. type: cutscene, goto, surge, restore, hide, escape. Edit, then run Tools/Story/compile_story.py",
   "steps": [
+    {"id": "m0_kept",     "type": "cutscene", "scene": "S0"},
     {"id": "m1_lights",   "type": "cutscene", "scene": "S1"},
     {"id": "m1_down",     "type": "goto", "place": "a_hall_door", "text": "Find a battery in the basement stairwell", "bark": "Every floor's dark. Keep a hand on the wall."},
     {"id": "m1_back",     "type": "goto", "place": "posy_door", "text": "Get back to Posy", "bark": "Dead. All of them. Twenty minutes, she said."},
