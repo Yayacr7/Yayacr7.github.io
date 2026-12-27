@@ -347,9 +347,13 @@ def gauss(*pairs):
     return out
 
 
-def sculpt(co, p, mood):
+LIP_Y, LIP_Z = (0, .004, .008, .012, .016, .020, .024, .028), (-.07245, -.07225, -.07195, -.0719, -.0724, -.0728, -.07315, -.0735)
+
+
+def sculpt(co, p, mood, base):
     """Who this is, how old, and what the face is doing. Metres from the point between the eyes: x out of the face."""
     x, y, z = co.T.copy()
+    x0, y0, z0 = base.T  # the plain head, where the lip line is known
     ay, sy = np.abs(y), np.sign(y)
     f, d, face = p["face"], np.zeros_like(co), ss(-.045, -.01, x)
     jaw = ss(-.05, -.10, z) * ss(-.09, -.03, x) * ss(.012, .035, ay) * ss(-.135, -.115, z)
@@ -399,12 +403,13 @@ def sculpt(co, p, mood):
     lower = gauss(z, -.0085, .005, ay, .032, .013) * face
     d[:, 2] += lower * (.0018 * e.get("smile", 0) + .0010 * e.get("hard", 0))
     co = co + d
-    open_ = e.get("open", 0) * .20  # radians of jaw
+    open_ = e.get("open", 0) * .15  # radians of jaw
     if open_:
         x, y, z = co.T
-        line = -.0725 + .0012 * ss(0, .02, np.abs(y))
-        w = np.where(x > -.004, ss(line + .0006, line - .0016, z), ss(-.045, -.085, z)) * ss(-.085, -.045, x) * ss(-.150, -.118, z)
-        w = w * np.where(np.abs(y) > .024, ss(.036, .024, np.abs(y)) * ss(-.060, -.084, z) + (1 - ss(.036, .024, np.abs(y))) * ss(-.058, -.095, z), 1)
+        # Where the lips really meet, read off the mesh. Below it the jaw turns; toward the corners less and less.
+        line = np.interp(np.abs(y0), LIP_Y, LIP_Z)
+        gap, near = np.sqrt(np.clip(1 - (y0 / .0245) ** 2, 0, 1)), ss(0, .024, line - z0)
+        w = np.where(x0 > -.004, (z0 < line) * (gap + (1 - gap) * near), ss(-.045, -.085, z0)) * ss(-.085, -.045, x0) * ss(-.150, -.118, z0)
         a, px, pz = open_ * w, x + .075, z + .035
         co = np.stack([px * np.cos(a) + pz * np.sin(a) - .075, y, -px * np.sin(a) + pz * np.cos(a) - .035], 1)
     return co
@@ -418,11 +423,16 @@ def head(p, J, look, mood, name):
         co += fem * 1.15
     if p.get("child"):
         co += kid * .75 + fem * .5
+    plain = quad_mesh("plain", HEAD["pos"].astype(float), HEAD["quads"])
+    base = np.empty(len(plain.data.vertices) * 3)
+    plain.data.vertices.foreach_get("co", base)
+    base = base.reshape(-1, 3)
+    bpy.data.objects.remove(plain)
     ob = quad_mesh(name, co, HEAD["quads"])
     me = ob.data
     co = np.empty(len(me.vertices) * 3)
     me.vertices.foreach_get("co", co)
-    co = sculpt(co.reshape(-1, 3), p, mood)
+    co = sculpt(co.reshape(-1, 3), p, mood, base)
     size = p.get("head", 1.0)
     eyes_at = J["eyes"]
     yaw, pitch = look
@@ -438,7 +448,11 @@ def head(p, J, look, mood, name):
     me.update()
     bm = bmesh.new()
     bm.from_mesh(me)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z < -.200], context="FACES")
+    dead = [f for f in bm.faces if f.calc_center_median().z < -.200]
+    if FACES[mood].get("open"):  # the lips are one skin in the mesh: part it where they meet
+        low = base[:, 2] < np.interp(np.abs(base[:, 1]), LIP_Y, LIP_Z)
+        dead += [f for f in bm.faces if len({bool(low[v.index]) for v in f.verts}) == 2 and all(abs(base[v.index][1]) < .0232 and base[v.index][0] > .004 for v in f.verts)]
+    bmesh.ops.delete(bm, geom=dead, context="FACES")
     bmesh.ops.triangulate(bm, faces=bm.faces)
     bm.to_mesh(me)
     bm.free()
@@ -448,7 +462,7 @@ def head(p, J, look, mood, name):
     me.polygons.foreach_get("vertices", tri)
     pos, tri = pos.reshape(-1, 3), tri.reshape(-1, 3)
     c = pos[tri].mean(1)
-    drop = FACES[mood].get("open", 0) * .018
+    drop = FACES[mood].get("open", 0) * .014
     up = -.0635 + .0022 * np.exp(-((np.abs(c[:, 1]) - .0055) / .004) ** 2) - np.abs(c[:, 1]) * .24
     lo = -.0835 - drop + 1.1 * np.abs(c[:, 1]) ** 1.35 * .9
     lip = (np.abs(c[:, 1]) < .0262) & (c[:, 2] < up) & (c[:, 2] > lo) & (c[:, 0] > .008)

@@ -41,7 +41,7 @@ Running step 5 again rebuilds the materials, meshes and level. It **keeps** Leve
 Push into a wall to climb it. Run along one at speed to wall run.
 
 Type these in the console (the ` key):
-`rk.Step 9` jumps to a story step (0 to 24) · `rk.Style 0|1|2` drawn style off, subtle, full ·
+`rk.Step 9` jumps to a story step (0 to 21) · `rk.Style 0|1|2` drawn style off, subtle, full ·
 `rk.SteppedFrames 0|1` · `rk.ReduceFlashes 0|1` for light-sensitive eyes
 
 ## 4. The story

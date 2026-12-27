@@ -132,7 +132,7 @@ Total cutscene time: about 10 min 53 s.
 
 **MICAH** *(listening)* No. Listen. No trains. No fans. That's not the building.
 
-`WIDE MICAH, 22 mm, f/2.8, push`
+`WIDE MICAH, 23 mm, f/2.8, push`
 
 **MICAH** *(low)* That's everybody.
 
@@ -169,7 +169,7 @@ Total cutscene time: about 10 min 53 s.
 
 *posy flat, about 68 seconds, 12 shots*
 
-`WIDE MICAH + POSY, 16 mm, f/2.8, push`
+`WIDE MICAH + POSY, 14 mm, f/2.8, push`
 
 > MOTION ART: word BEEP / pulse
 
@@ -221,7 +221,7 @@ Total cutscene time: about 10 min 53 s.
 
 **POSY** *(warm)* Since the day you moved back and fixed my door without asking. I went to your funeral, you know. Terrible sandwiches.
 
-`TWO MICAH + POSY, 35 mm, f/2.0, drift`
+`TWO MICAH + POSY, 27 mm, f/2.0, drift`
 
 **MICAH** *(low)* You can't tell anyone. If they know it's me, he'll know.
 
@@ -256,7 +256,7 @@ Total cutscene time: about 10 min 53 s.
 
 **NADIA** *(shaking)* No. No, you don't get to say it like that. Like you've been at the store.
 
-`TWO MICAH + NADIA, 34 mm, f/2.0, drift`
+`TWO MICAH + NADIA, 33 mm, f/2.0, drift`
 
 **MICAH** *(soft)* You got old.
 
@@ -386,7 +386,7 @@ Total cutscene time: about 10 min 53 s.
 
 **THEO** *(small)* Theo. My phone's on four percent.
 
-`MEDIUM MICAH, 39 mm, f/2.0, push`
+`MEDIUM MICAH, 50 mm, f/2.0, push`
 
 **MICAH** *(gentle)* Okay, Theo. Save the phone. Tell me the best room you've ever been in.
 

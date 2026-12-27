@@ -201,10 +201,30 @@ def inside(p, box, pad=WALL):
     return all(box[i] + pad - 1e-6 <= p[i] <= box[i + 3] - pad + 1e-6 for i in range(3))
 
 
+def through(a, b, box):
+    """True when the line from a to b passes through a box."""
+    lo, hi = 0.0, 1.0
+    for i in range(3):
+        d = b[i] - a[i]
+        if abs(d) < 1e-9:
+            if not box[i] < a[i] < box[i + 3]:
+                return False
+            continue
+        p, q = sorted(((box[i] - a[i]) / d, (box[i + 3] - a[i]) / d))
+        lo, hi = max(lo, p), min(hi, q)
+    return lo < hi
+
+
 def blocked(cam, target, others, radius=.27):
-    """True when somebody else stands between the camera and the person we are filming."""
+    """True when somebody, or something, stands between the camera and the face we are filming."""
     d = sub(target, cam)
     L = length(d)
+    n = math.hypot(d[0], d[1]) or 1
+    for side in (-.09, 0, .09):  # one ear, the nose, the other ear
+        ear = (target[0] - d[1] / n * side, target[1] + d[0] / n * side, target[2] - .03)
+        near = add(cam, sub(ear, cam), 1 - min(.12 / L, .5))
+        if any(through(cam, near, box) for box in W.OBSTACLES):
+            return True
     for o in others:
         k = sum((o[i] - cam[i]) * d[i] for i in range(3)) / (L * L)
         if .05 < k < .93:
@@ -242,7 +262,7 @@ def frame_single(sc, chars, sh, line_side, box):
     lift = dict(LOW=-.55, HIGH=.9).get(sh["size"], .04)
     others = [person_at(sc, chars, w, t)[1] for w in sc["cast"] if w != who and not (sh["size"] == "OVER" and w == other)]
     best = None
-    for extra in (0, 8, 16, 26, 38, 52, 68):
+    for extra in (0, 8, 16, 26, 38, 52, 68, 84):
         if sh["size"] == "OVER":
             # Just behind the near person's shoulder.
             back = .75
@@ -291,7 +311,7 @@ def frame_group(sc, chars, sh, line_side, box):
     width = max(need_w, need_h * SENSOR_W / SENSOR_H)
     lift = .10 if sh["size"] == "TWO" else .55
     best = None
-    for extra in (0, 12, -12, 25, -25, 40, -40, 55, -55):
+    for extra in (0, 12, -12, 25, -25, 40, -40, 55, -55, 70, -70):
         dx, dy = turn(ax, ay, 90 * line_side + extra)
         want = width * sh["lens"] / SENSOR_W
         d = (dx, dy, lift / want)

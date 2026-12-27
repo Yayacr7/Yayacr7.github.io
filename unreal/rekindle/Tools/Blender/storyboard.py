@@ -2,6 +2,8 @@
 
   python Tools/Blender/storyboard.py -- OUT_DIR [S0 S1 ...] [--shots 1,3] [--size 960] [--samples 40]
 
+  python Tools/Blender/storyboard.py -- x --sight     only checks that nothing stands between a camera and a face
+
 Needs Blender's Python (pip install bpy). The motion art and subtitles are added by Tools/Story/animatic.py.
 These are previews. They are lit and shaded by Blender on a processor, not by Lumen on a graphics card.
 """
@@ -86,15 +88,16 @@ def rig(sc, t, cam, aim, face, colour, everything, spheres):
     if sc["sky"] == "dusk":
         w[0].default_value, w[1].default_value = (.62, .44, .46, 1), .9
         light("SUN", "Sun", (0, 0, 60), 2.2, (1, .50, .25), aim=(60, 8, 52))
-        light("SPOT", "Beam", (-27.0, -6.0, 19.0), 24000, (1, .55, .24), .15, (-32.4, 16.3, 8.4), 26)
+        light("SPOT", "Beam", (-27.0, -6.0, 19.0), 11000, (1, .55, .24), .15, (-32.4, 16.3, 8.4), 26)
         light("AREA", "Bounce", (-32.5, 18.6, W.MICAH_Z + 2.9), 60, (1, .70, .48), 3.5, (-32.5, 18.6, W.MICAH_Z))
         light("AREA", "Bounce", (-32.5, 18.8, W.MICAH_Z + 1.2), 18, (.72, .74, 1), 2.0, (-32.5, 15.8, W.MICAH_Z + .8))
     elif sc["id"] == "S8":
         w[0].default_value, w[1].default_value = (.50, .52, .66, 1), .55
         light("SUN", "Sun", (0, 0, 60), 3.6, (1, .70, .44), aim=(-60, 8, 50))
     else:
-        w[0].default_value, w[1].default_value = (.055, .085, .16, 1), .55
-        light("SUN", "Moon", (0, 0, 60), .16, (.55, .70, 1), aim=(-22, 38, 0))
+        roof = sc["set"] == "a_roof"  # out in the open: more sky, more moon
+        w[0].default_value, w[1].default_value = (.055, .085, .16, 1), 1.3 if roof else .55
+        light("SUN", "Moon", (0, 0, 60), .60 if roof else .16, (.55, .70, 1), aim=(-22, 38, 0))
     for x, y, z, lm, r, g, b, rad, _ in city.lights(city.layout()):
         if math.dist((x, y, z), aim) < 26:
             k = kit.memory_at((x, y, z), everything, spheres)
@@ -110,6 +113,31 @@ def rig(sc, t, cam, aim, face, colour, everything, spheres):
 
 
 CHARS = None
+
+
+def sight(scenes):
+    """Fires rays from every camera at the face it films. Prints the shots where a thing is in the way."""
+    deps, bad = bpy.context.evaluated_depsgraph_get(), 0
+    for sc in scenes:
+        for n, sh in enumerate(sc["shots"], 1):
+            if "path" in sh:
+                continue
+            for w in sh["who"][-1:] if sh["size"] not in ("TWO", "WIDE") else sh["who"]:
+                hits = {}
+                for k in (.05, .5, .95):
+                    t = sh["start"] + (sh["end"] - sh["start"]) * k
+                    cam, eye = Vector(cs.camera_at(sh, t)[0]), Vector(cs.person_at(sc, CHARS, w, t)[1])
+                    side = (eye - cam).cross(Vector((0, 0, 1))).normalized() * .06
+                    for p in (eye, eye + side, eye - side, eye - Vector((0, 0, .08))):
+                        d = p - cam
+                        hit, at, _, _, ob, _ = bpy.context.scene.ray_cast(deps, cam, d.normalized(), distance=d.length - .15)
+                        if hit and "Glass" not in ob.name:
+                            name = "%s near %.1f %.1f %.1f" % (ob.name, *at)
+                            hits[name] = hits.get(name, 0) + 1
+                if sum(hits.values()) > 2:
+                    bad += 1
+                    print("BLOCKED %s shot %d %s %s: %s of 12 rays" % (sc["id"], n, sh["size"], w, hits))
+    print("%d shots with something in the way" % bad)
 
 
 def main():
@@ -128,6 +156,9 @@ def main():
     sc_.world = bpy.data.worlds.new("W")
     sc_.world.use_nodes = True
     place_kit(city.everything())
+    if "--sight" in args:
+        bpy.context.view_layer.update()
+        return sight(scenes)
     r = sc_.render
     r.engine, sc_.cycles.device, sc_.cycles.samples, sc_.cycles.use_denoising = "CYCLES", "CPU", samples, True
     sc_.cycles.max_bounces, sc_.cycles.use_adaptive_sampling, r.use_persistent_data = 5, True, False
@@ -177,7 +208,7 @@ def main():
                         look = (max(-50, min(50, turn)), max(-20, min(20, math.degrees(math.atan2(e2[2] - eye[2], math.hypot(e2[0] - eye[0], e2[1] - eye[1]))))))
                     key = (w, pose, "talk" if line else None, round(look[0] / 12), round(look[1] / 10), mood)
                     if key not in made:
-                        made[key] = people.person(w, pose, None, look, mood)
+                        made[key] = people.person(w, pose, None, tuple(math.radians(v) for v in look), mood)
                         for m in [k for k in made if k[0] == w and k != key][:-2]:
                             bpy.data.objects.remove(made.pop(m))
                     o = made[key]
@@ -191,7 +222,7 @@ def main():
                 camera.rotation_euler = (Vector(aim) - Vector(cam)).to_track_quat('-Z', 'Y').to_euler()
                 data.lens = sh["real_lens"]
                 data.dof.focus_distance, data.dof.aperture_fstop = math.dist(cam, face or aim), sh["fstop"]
-                sc_.view_settings.exposure = float(opt("--exposure", .6 if power else 1.5))
+                sc_.view_settings.exposure = float(opt("--exposure", 1.0 if sc["sky"] == "dusk" else .6 if power else 2.2 if sc["set"] == "office" else 1.5))
                 r.filepath = os.path.join(out, "%s_%02d%s.jpg" % (sid, n, "abcdefg"[q] if len(times) > 1 else ""))
                 bpy.ops.render.render(write_still=True)
                 print("SHOT", r.filepath, flush=True)
