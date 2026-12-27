@@ -88,8 +88,8 @@ export class Surface extends T.MeshStandardNodeMaterial {
   constructor(p) { super(p); }
   setupOutput(builder, out) {
     const { mem, person, isDrawn } = this.userData, C = out.rgb, luma = C.dot(vec3(.2126, .7152, .0722));
-    // Blackout: moonlit, not flat grey. A third of the colour stays, and the shadows lean blue.
-    const dark = mix(vec3(luma), C, mix(.34, .8, U.dusk)).mul(mix(vec3(.70, .80, .98), vec3(1, .95, .92), U.dusk));
+    // Blackout: muted, moonlit. A fifth of the colour stays, and the shadows lean blue.
+    const dark = mix(vec3(luma), C, mix(.20, .8, U.dusk)).mul(mix(vec3(.70, .80, .98), vec3(1, .95, .92), U.dusk));
     const m = saturate(mem.x.add(person.mul(.6)));
     return super.setupOutput(builder, vec4(mix(dark, C, m).add(isDrawn ? U.accent.mul(pulseAt(positionWorld)).mul(3) : 0), out.a));
   }
@@ -100,7 +100,7 @@ export function makeSurface({ glass = false, side = T.FrontSide } = {}) {
   const id = varying(int(attribute('mat', 'uint')).toFloat().add(.01)).toInt().toVar();
   const m = new Surface({ side }), a = cell(id, 0).toVar(), b = cell(id, 1).toVar(), c = cell(id, 2).toVar(), d = cell(id, 3).toVar();
   const P = positionWorld, at = memoryAt(P).toVar(), mem = at.x;
-  const layer = int(c.x.clamp(0, maxLayer)), st = uv().mul(c.y), pic = texture(layersC, st).depth(layer).rgb, bump = texture(layersN, st).depth(layer).rgb;
+  const layer = int(c.x.clamp(0, maxLayer)), st0 = uv().mul(c.y), st = vec2(st0.x, select(layer.equal(int(maxLayer)), st0.y.oneMinus(), st0.y)).toVar(), pic = texture(layersC, st).depth(layer).rgb, bump = texture(layersN, st).depth(layer).rgb;
   // Dirt and age at the scale of a wall, so nothing looks tiled.
   const flat = normalWorldGeometry.y.abs().greaterThan(.6), W = select(flat, P.xz, vec2(P.x.add(P.z), P.y)), grime = texture(layersC, W.mul(.083)).depth(int(3)).r, big = texture(layersC, W.mul(.021).add(.37)).depth(int(3)).r;
   const outdoors = at.y.lessThan(.5).select(1, 0);

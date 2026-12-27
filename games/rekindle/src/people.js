@@ -35,6 +35,16 @@ function morphNormals(pos, index, moves, normal) {
   return moves.map((d) => { for (let i = 0; i < p.length; i++) p[i] = pos[i] + d[i]; const s = all(p), out = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) out[i * 3 + j] = s[key[i] * 3 + j] - rest[key[i] * 3 + j]; return out; });
 }
 
+/** Skin under hair is not bare: roots and shade fill the gaps between the strands. Marks every point of the head by how much hair grows round it. */
+function scalp(geo, sheet, under) {
+  const H = geo.hair; if (!H) return; const R = .013, key = (x, y, z) => (Math.floor(x / R) + 512) * 1048576 + (Math.floor(y / R) + 512) * 1024 + Math.floor(z / R) + 512, cells = new Map(), p = H.attributes.position.array;
+  for (let i = 0; i < p.length; i += 3) { const k = key(p[i], p[i + 1], p[i + 2]), c = cells.get(k); if (c) c.push(i); else cells.set(k, [i]); }
+  for (const name of ['face', 'facefar']) { const g = geo[name]; if (!g) continue; const a = g.attributes.position.array, info = g.attributes.info.array;
+    for (let i = 0; i < a.length / 3; i++) { if (info[i * 4] !== 0) continue; const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2]; let n = 0; for (let dx = -1; dx < 2; dx++) for (let dy = -1; dy < 2; dy++) for (let dz = -1; dz < 2; dz++) for (const j of cells.get(key(x + dx * R, y + dy * R, z + dz * R)) ?? []) { const d = (p[j] - x) ** 2 + (p[j + 1] - y) ** 2 + (p[j + 2] - z) ** 2; if (d < R * R) n += 1 - d / (R * R); } info[i * 4 + 3] = 255 * clamp01((n - 2) / 9); } }
+  // the colour of the hair itself, read off its own sheet
+  const c = new OffscreenCanvas(256, 256).getContext('2d', { willReadFrequently: true }); c.drawImage(sheet.image, 0, 0, 256, 256); const q = c.getImageData(0, 0, 256, 256).data, uv = H.attributes.uv.array, sum = [0, 0, 0]; let n = 0; for (let i = 0; i < uv.length; i += 14) { const o = (Math.min(255, Math.max(0, Math.floor(uv[i + 1 - i % 2] * 256))) * 256 + Math.min(255, Math.max(0, Math.floor(uv[i - i % 2] * 256)))) * 4; if (q[o + 3] > 150) { for (let k = 0; k < 3; k++) sum[k] += (q[o + k] / 255) ** 2.2; n++; } }
+  if (n) under.value.setRGB(...sum.map((v) => v / n * .75));
+}
 function build(who) {
   if (bodies[who]) return bodies[who];
   const { file, sheets } = files[who], { rig, bones, keys } = file.info, mats = makeFlesh(sheets), geo = {};
@@ -52,6 +62,7 @@ function build(who) {
       if (name === 'face') g.morphAttributes.normal = morphNormals(pos, index, moves, q).map((o) => new T.BufferAttribute(o, 3));
     }
   }
+  scalp(geo, sheets.skinC, mats.under);
   return bodies[who] = { rig, bones, geo, mats, keys };
 }
 
@@ -61,6 +72,8 @@ export function blend(out, a, b, k) { for (const n in out) { if (typeof out[n] =
 
 const q = new T.Quaternion(), q2 = new T.Quaternion(), e = new T.Euler(), m1 = new T.Matrix4(), t1 = V(), t2 = V(), t3 = V(), X = V(), Y = V(), Z = V();
 /** Rotation whose y axis is `along` and whose x axis leans toward `front`. */
+/** Speech is small. A jaw stops at a third of what it can do, and lips cannot be pushed far forward while it hangs open. */
+function soft(n, v, jaw) { return n === 'jawOpen' ? .34 * Math.tanh(v / .34) : n === 'mouthPucker' ? Math.min(v, .62) * (1 - .9 * Math.min(jaw, .6)) : n.startsWith('mouthLowerDown') ? .42 * Math.tanh(v / .42) : v; }
 function frame(along, front, out) { Y.copy(along).normalize(); Z.crossVectors(front, Y); if (Z.lengthSq() < 1e-6) Z.crossVectors(V(0, 0, 1), Y); Z.normalize(); X.crossVectors(Y, Z); return out.setFromRotationMatrix(m1.makeBasis(X, Y, Z)); }
 function elbow(a, b, la, lb, hint, out) {
   t1.subVectors(b, a); let d = t1.length(); const most = (la + lb) * .999; if (d > most) { b.copy(a).addScaledVector(t1, most / d); t1.subVectors(b, a); d = most; } d = Math.max(d, Math.abs(la - lb) + .01); t1.normalize();
@@ -172,7 +185,7 @@ export class Person {
     set('eyeLookOutLeft', Math.max(0, x)); set('eyeLookInRight', Math.max(0, x)); set('eyeLookOutRight', Math.max(0, -x)); set('eyeLookInLeft', Math.max(0, -x)); both('eyeLookUp', Math.max(0, y)); both('eyeLookDown', Math.max(0, -y));
     // A recorded voice brings its own face (callable-lipsync): the mouth is all its own, brows and cheeks add to the mood; eyes and blinks stay ours, because they belong to who he looks at.
     const T0 = L?.voice?.out ?? (L ? spelled(L.text, L.share) : null), hush = this.quiet = (this.quiet ?? 0) + ((T0 ? 1 : 0) - (this.quiet ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 14)); if (T0) this.lastFace = T0;
-    if (hush > .01 && this.lastFace) for (const n in this.lastFace) { const v = this.lastFace[n]; if (/^(jaw|mouth|tongue)/.test(n)) w[n] = (w[n] ?? 0) * (1 - hush) + (v * (L?.voice ? 1.12 : loud || 1) + (/Smile|Frown|Dimple/.test(n) ? (w[n] ?? 0) * .6 : 0)) * hush; else if (/^(brow|cheek|nose)/.test(n)) w[n] = (w[n] ?? 0) + v * .8 * hush; else if (n.startsWith('eyeWide') || n.startsWith('eyeSquint')) w[n] = Math.max(w[n] ?? 0, v * .8 * hush); }
+    if (hush > .01 && this.lastFace) for (const n in this.lastFace) { const v = soft(n, this.lastFace[n], this.lastFace.jawOpen ?? 0); if (/^(jaw|mouth|tongue)/.test(n)) w[n] = (w[n] ?? 0) * (1 - hush) + (v * (L?.voice ? 1.12 : loud || 1) + (/Smile|Frown|Dimple/.test(n) ? (w[n] ?? 0) * .6 : 0)) * hush; else if (/^(brow|cheek|nose)/.test(n)) w[n] = (w[n] ?? 0) + v * .8 * hush; else if (n.startsWith('eyeWide') || n.startsWith('eyeSquint')) w[n] = Math.max(w[n] ?? 0, v * .8 * hush); }
     for (const [m, keys] of this.faces) { const f = m.morphTargetInfluences; for (let i = 0; i < keys.length; i++) f[i] = clamp01(w[keys[i]] ?? 0); }
   }
   gasp() { return this.open ?? 0; }

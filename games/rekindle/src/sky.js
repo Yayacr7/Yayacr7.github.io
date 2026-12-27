@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
-import { Fn, cameraPosition, dot, exp, float, floor, fract, max, mix, mx_fractal_noise_float, normalize, positionWorld, pow, saturate, smoothstep, step, uniform, vec3, vec4 } from 'three/tsl';
+import { Fn, cameraPosition, dot, exp, float, floor, fract, max, mix, normalize, positionWorld, pow, saturate, smoothstep, step, uniform, vec3, vec4 } from 'three/tsl';
 import { U, hash } from './surface.js';
+import { cloudsAt, duskAt } from './clouds.js';
 
 export const MOON = new T.Vector3(-.45, .62, .64).normalize();
 export const SUN = new T.Vector3(-.86, .235, .45).normalize();
@@ -10,14 +11,16 @@ export const moonDir = uniform(MOON);
 export const skyColor = Fn(([dir]) => {
   const d = normalize(dir).toVar(), h = saturate(d.y), low = pow(h.oneMinus(), 5);
   const night = mix(vec3(.016, .026, .056), vec3(.0035, .0065, .018), pow(h, .5)).toVar();
-  const c = d.xz.div(max(d.y, .06).add(.12)), cloud = smoothstep(-.05, .55, mx_fractal_noise_float(vec3(c.mul(.9), U.time.mul(.006)), 3)).mul(smoothstep(.02, .22, d.y));
+  const V = cloudsAt(d).toVar(), cloud = V.w.oneMinus();
   const mu = saturate(dot(d, vec3(MOON.x, MOON.y, MOON.z))), halo = pow(mu, 26).mul(.10).add(pow(mu, 360).mul(.6)), disc = smoothstep(.99955, .99972, mu);
   const cellp = d.mul(190), s = hash(floor(cellp)), star = step(.9972, s).mul(smoothstep(.42, .05, fract(cellp).sub(.5).length())).mul(cloud.oneMinus()).mul(smoothstep(.04, .3, d.y));
-  night.addAssign(vec3(.55, .68, 1).mul(halo).mul(cloud.mul(1.6).add(.6))); night.addAssign(vec3(1, .97, .9).mul(disc.mul(7)).mul(cloud.mul(.8).oneMinus())); night.addAssign(star.mul(.7).mul(U.share.mul(.75).oneMinus()));
-  night.addAssign(vec3(.026, .036, .062).mul(cloud).mul(.7));
-  night.addAssign(vec3(.34, .19, .085).mul(low).mul(U.share).mul(.55)); night.addAssign(cloud.mul(vec3(.10, .055, .03)).mul(U.share).mul(h.oneMinus()));
-  const sm = saturate(dot(d, vec3(SUN.x, SUN.y, SUN.z))), dusk = mix(vec3(1.0, .46, .20), vec3(.16, .23, .42), smoothstep(0, .42, h)).toVar();
-  dusk.addAssign(vec3(1, .55, .22).mul(pow(sm, 6).mul(.8).add(pow(sm, 220).mul(9)))); dusk.assign(mix(dusk, vec3(1, .55, .42).mul(pow(sm, 3).mul(.7).add(.42)), cloud.mul(.75)));
+  night.addAssign(vec3(.55, .68, 1).mul(halo).mul(V.w)); night.addAssign(vec3(1, .97, .9).mul(disc.mul(7)).mul(V.w)); night.addAssign(star.mul(.7).mul(U.share.mul(.75).oneMinus()));
+  // Clouds at night: silver where the moon comes through, black against it, and lit from below by every street that has its lights back.
+  night.assign(night.mul(V.w)); night.addAssign(vec3(.42, .54, .84).mul(V.x).mul(1.5)); night.addAssign(vec3(.010, .015, .028).mul(V.z)); night.addAssign(vec3(.30, .165, .075).mul(V.y).mul(U.share).mul(.85));
+  night.addAssign(vec3(.34, .19, .085).mul(low).mul(U.share).mul(.55));
+  // Evening: takram's atmosphere for the air, then the sun itself, then the clouds in front of it.
+  const sm = saturate(dot(d, vec3(SUN.x, SUN.y, SUN.z))), dusk = duskAt(d).mul(vec3(1.6, 1.75, 2.1)).add(vec3(.030, .044, .085).mul(smoothstep(0, .5, h).mul(.6).add(.4))).toVar();
+  dusk.addAssign(vec3(1, .55, .22).mul(pow(sm, 9).mul(.55).add(pow(sm, 260).mul(7)))); dusk.assign(dusk.mul(V.w).add(vec3(1, .50, .24).mul(V.x).mul(5.5)).add(vec3(.20, .16, .22).mul(V.z)).add(vec3(.42, .17, .11).mul(V.y).mul(.55)));
   return mix(night, dusk, U.dusk);
 });
 

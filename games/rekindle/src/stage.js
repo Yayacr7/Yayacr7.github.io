@@ -7,12 +7,13 @@ import { Memory } from './memory.js';
 import { World, SHADOW_LAYER } from './world.js';
 import { CAST, VIEW, loadPerson } from './people.js';
 import { MOON, SUN, makeEnv, makeSky } from './sky.js';
+import { Clouds } from './clouds.js';
 import { GLOW, LOOK, Post, RAYS } from './post.js';
 
 export const QUALITY = {
-  low: { name: 'low', tex: 512, lamps: 3, shadows: 1, sun: 1024, ao: 0, ssr: false, traa: false, dof: true, glow: 4, airScale: .4, rays: 0, speed: false, detail: .5, most: 1280 * 720 },
-  medium: { name: 'medium', tex: 512, lamps: 5, shadows: 2, sun: 2048, ao: 8, ssr: true, traa: false, dof: true, glow: 6, airScale: .5, rays: 24, speed: true, detail: 1, most: 1600 * 900 },
-  high: { name: 'high', tex: 1024, lamps: 8, shadows: 2, sun: 4096, ao: 12, ssr: true, traa: true, dof: true, glow: 6, airScale: .5, rays: 40, speed: true, detail: 1.6, most: 2560 * 1440 },
+  low: { name: 'low', tex: 512, lamps: 3, shadows: 1, sun: 1024, ao: 0, wake: 0, ssr: false, traa: false, dof: true, glow: 4, airScale: .4, rays: 0, speed: false, detail: .5, most: 1280 * 720 },
+  medium: { name: 'medium', tex: 512, lamps: 5, shadows: 2, sun: 2048, ao: 10, wake: 2, ssr: true, traa: false, dof: true, glow: 6, airScale: .5, rays: 24, speed: true, detail: 1, most: 1600 * 900 },
+  high: { name: 'high', tex: 1024, lamps: 8, shadows: 2, sun: 4096, ao: 16, wake: 3, ssr: true, traa: true, dof: true, glow: 6, airScale: .5, rays: 40, speed: true, detail: 1.6, most: 2560 * 1440 },
 };
 const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); };
 
@@ -27,7 +28,7 @@ export class Stage {
     makeTable(w.materials, w.layers); await loadLayers([`assets/surfaces_C${small}.webp`, `assets/surfaces_N${small}.webp`], w.layers.length + 1, q.tex, s.renderer); tick();
     s.scene = new T.Scene(); s.camera = new T.PerspectiveCamera(60, 16 / 9, .05, 9500);
     s.memory = new Memory(w.rooms); s.world = new World(s.scene, near, far, solid, q); await s.world.open(); tick();
-    s.scene.add(s.sky = makeSky()); s.light(); s.post = new Post(s.renderer, s.scene, s.camera, s.key, q); s.time = 0; s.setDusk(0); tick();
+    s.clouds = await Clouds.open(get); s.scene.add(s.sky = makeSky()); s.light(); s.post = await Post.open(s.renderer, s.scene, s.camera, s.key, q); s.time = 0; s.setDusk(0); tick();
     return s;
   }
   light() {
@@ -52,7 +53,7 @@ export class Stage {
   }
   /** focus: the point the shadows and lamps gather round. */
   frame(dt, focus) {
-    this.time += dt; shareMemory(this.memory, this.time); this.setEnv(); const c = this.camera, w = this.world; c.updateMatrixWorld(); VIEW.p.copy(c.position); VIEW.k = .577 / Math.tan(c.fov * Math.PI / 360);
+    this.time += dt; shareMemory(this.memory, this.time); this.clouds.draw(this.renderer, dt, this.dir); this.setEnv(); const c = this.camera, w = this.world; c.updateMatrixWorld(); VIEW.p.copy(c.position); VIEW.k = .577 / Math.tan(c.fov * Math.PI / 360);
     w.update(c); w.updateLights(c.position, focus, this.memory, dt, this.time);
     this.key.intensity = this.bright * (this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0 && this.dusk < .08 ? .3 : 1);
     this.fill.intensity = this.soft * (this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0 ? 1.35 : 1);

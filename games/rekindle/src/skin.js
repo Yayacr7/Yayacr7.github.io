@@ -54,18 +54,20 @@ const bumps = (N, st, k = 1) => { const t = texture(N, st).xy.mul(2).sub(1).toVa
 function common(m, extra) {
   const at = memoryAt(positionWorld).toVar(), out = at.y.lessThan(.5).select(1, 0), info = varying(attribute('info', 'vec4')), ao = info.y;
   m.aoNode = mix(mix(.34, 1, smoothstep(0, 60, positionWorld.y)), U.indoor, out.oneMinus()).mul(ao); m.metalnessNode = float(0);
-  Object.assign(m.userData, { mem: at, person: float(1), isDrawn: true, ...extra }); return { kind: info.x.mul(255), ao, thin: info.z };
+  Object.assign(m.userData, { mem: at, person: float(1), isDrawn: true, ...extra }); return { kind: info.x.mul(255), ao, thin: info.z, hairy: info.w };
 }
 
+/** A wet eye mirrors lamps, but small and tight: a wide glare hides the pupil and the look goes dead. */
+class Wet extends T.PhysicalLightingModel { direct(given, builder) { super.direct({ ...given, lightColor: given.lightColor.mul(.10) }, builder); } }
 /** sheets: { skinC, skinN, wearC, wearN } */
 export function makeFlesh(s) {
   const st = uv(), out = {};
   { // face, ears, neck, eyeballs, mouth
-    const m = out.face = new Person({ side: T.FrontSide }), { kind, ao, thin } = common(m), eye = is(kind, 3), mouth = is(kind, 4), skin = is(kind, 0), pic = texture(s.skinC, st).rgb;
+    const under = out.under = uniform(new T.Color(.02, .015, .012)), m = out.face = new Person({ side: T.FrontSide }), { kind, ao, thin, hairy } = common(m), eye = is(kind, 3), mouth = is(kind, 4), skin = is(kind, 0), bare = texture(s.skinC, st).rgb, pic = mix(bare, under.mul(bare.g.mul(.8).add(.75)), smoothstep(.05, .8, hairy.add(bare.r.sub(bare.g).mul(.2))).mul(skin).mul(.92));
     // creases: a second look at the shade baked in Blender, redder in skin than in air
     m.colorNode = vec4(pic.mul(pow(ao, mix(vec3(.36, .44, .47), vec3(1.6), mouth))).mul(mix(1, .82, eye)), 1);
-    m.normalNode = select(kind.lessThan(.5), bumps(s.skinN, st, .9), normalViewGeometry); m.roughnessNode = mix(texture(s.skinN, st).b, .34, mouth).clamp(.2, 1);
-    m.userData.model = () => new Flesh({ skin, thin, open: smoothstep(.0, .42, ao) });
+    m.normalNode = select(kind.lessThan(.5), bumps(s.skinN, st, .9), normalViewGeometry); m.roughnessNode = mix(mix(texture(s.skinN, st).b, 1, hairy.mul(skin)), .5, mouth).clamp(.2, 1);
+    m.userData.model = () => new Flesh({ skin, thin, open: smoothstep(.0, .42, ao).mul(mix(1, .5, mouth)) });
   }
   { // hands and clothes
     const m = out.body = new Person({ side: T.DoubleSide }), { kind, ao } = common(m), cloth = is(kind, 1), skin = is(kind, 0), pic = texture(s.wearC, st).rgb, f = fabric(st.mul(vec2(46, 23)));
@@ -82,11 +84,11 @@ export function makeFlesh(s) {
     const lash = is(kind, 5); m.userData.model = () => new Strands({ along, jitter: pic.g.sub(.2).mul(.35), shine: lash.oneMinus() });
   }
   { // cornea and tears: nothing but reflection
-    const m = out.wet = new Person({ side: T.FrontSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending }); common(m, { isDrawn: false }); m.aoNode = float(.30);
+    const m = out.wet = new Person({ side: T.FrontSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending }); common(m, { isDrawn: false }); m.aoNode = float(.10);
     m.colorNode = vec4(0, 0, 0, 1); m.roughnessNode = float(.06); m.normalNode = normalViewGeometry;
     const r = positionViewDirection.negate().reflect(normalViewGeometry), g = (x, y, p) => pow(saturate(dot(r, vec3(x, y, .72).normalize())), p);
     m.emissiveNode = vec3(1, .96, .9).mul(g(-.42, .52, 420)).add(vec3(.5, .62, .8).mul(g(.5, .18, 160)).mul(.10)).mul(GLINT);
-    m.userData.model = () => new T.PhysicalLightingModel();
+    m.userData.model = () => new Wet();
   }
   return out;
 }

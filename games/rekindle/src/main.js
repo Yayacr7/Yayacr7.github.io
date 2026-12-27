@@ -171,5 +171,5 @@ class Game {
   /** Auto graphics: if the frame rate stays low, draw fewer pixels first. Never raised again, so it does not pump. */
   speedCheck(dt) { if (q.has('test') || !this.auto || this.mode === 'pause') return; const f = this.fps; f.push(dt); if (f.length < 90) return; const s = [...f].sort((a, b) => a - b)[45]; f.length = 0; const st = this.stage; if (s > 1 / 42 && (st.scale ?? 1) > .55) { st.scale = Math.max(.55, (st.scale ?? 1) * .84); st.resize(innerWidth, innerHeight, devicePixelRatio); } }
 }
-import * as poses from './poses.js'; import { Film } from './film.js'; Game.prototype.poses = poses; Game.prototype.film = Film.of; Game.prototype.more = more;
+import * as poses from './poses.js'; import { Film } from './film.js'; Game.prototype.poses = poses; Game.prototype.film = Film.of; Game.prototype.grade = LOOK; Game.prototype.more = more;
 const game = new Game(); window.rekindle = game; game.open().catch((e) => { console.error(e); $('loadText').textContent = 'The city could not be drawn here. Rekindle needs WebGL 2: try an up-to-date Chrome, Edge, Firefox or Safari.'; });
