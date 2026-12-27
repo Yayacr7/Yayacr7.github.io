@@ -3,6 +3,7 @@ import * as T from 'three/webgpu';
 import { float, mix, positionWorld, step, uniform } from 'three/tsl';
 import { MeshBVH } from 'three-mesh-bvh';
 import { solidWorld } from './load.js';
+import { LOOSE, Physics } from './physics.js';
 import { U, makeSkyline, makeSurface } from './surface.js';
 import { smooth } from './memory.js';
 
@@ -38,7 +39,7 @@ class Kind {
     if (glass) this.a.renderOrder = 5;
     this.dirty = true;
   }
-  matrix(i, size, out) { const { p, yaw } = this.at[i]; return out.makeRotationY(yaw).setPosition(p).multiply(size); }
+  matrix(i, size, out) { const { p, yaw, q } = this.at[i]; if (q) return out.makeRotationFromQuaternion(q).setPosition(p).multiply(size); return out.makeRotationY(yaw).setPosition(p).multiply(size); }
   update(eye, frustum, scale, sphere = tmpS, m = tmpM) {
     let a = 0, b = 0, s = 0; const reach = this.reach * scale;
     for (let i = 0; i < this.n; i++) {
@@ -69,7 +70,7 @@ export class World {
       this.kinds[name] = new Kind(name, geometryOf(near, name), far.meshes[name] ? geometryOf(far, name) : null, mats, list, { reach: tower ? 60 : building ? (quality.shadows > 1 ? quality.tex < 2048 ? 14 : 22 : 9) : /Car|Cab|Bus|Cart/.test(name) ? 20 : flat ? 12 : 16, scene });
     }
     // Something to walk on and bump into.
-    const [p, i] = solidWorld(solid, this.info.layout), g = this.ground = new T.BufferGeometry();
+    const [p, i] = this.mesh = solidWorld(solid, this.info.layout.filter(([m]) => !LOOSE[m])), g = this.ground = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setIndex(new T.BufferAttribute(i, 1));
     this.bvh = new MeshBVH(g, { maxLeafSize: 8 });
     this.makeLights(quality);
@@ -135,38 +136,21 @@ export class World {
       if (c.x * c.d > 205) c.x = -205 * c.d;
       this.kinds[c.m].at[c.i].p.x = c.x;
     }
+    this.solid.traffic(this.moving); this.solid.step(dt);
   }
 
   // ---- solid
-  /** Pushes an upright capsule out of the walls. p is the feet. Returns what it touched. */
-  collide(p, r, h) {
-    let ground = false, wall = null, ceil = false;
-    seg.start.set(p.x, p.y + r, p.z); seg.end.set(p.x, p.y + h - r, p.z);
-    box.setFromPoints([seg.start, seg.end]).expandByScalar(r + .02);
-    this.bvh.shapecast({
-      intersectsBounds: (b) => b.intersectsBox(box),
-      intersectsTriangle: (t) => {
-        const d = t.closestPointToSegment(seg, a, b); if (d >= r) return;
-        n.subVectors(b, a); if (d > 1e-5) n.divideScalar(d); else { t.getNormal(n); }
-        if (n.y > .55) { ground = true; const up = (r - d) / Math.max(n.y, .3); seg.start.y += up; seg.end.y += up; return; }
-        if (n.y < -.6) ceil = true; else if (Math.abs(n.y) < .3) wall = (wall ?? new T.Vector3()).copy(n);
-        if (n.y > 0 && n.y < .55) { n.y = 0; n.normalize(); }
-        seg.start.addScaledVector(n, r - d); seg.end.addScaledVector(n, r - d);
-      },
-    });
-    p.set(seg.start.x, seg.start.y - r, seg.start.z);
-    for (const c of this.moving) { // moving cars are boxes
-      const dx = p.x - c.x, dz = p.z - c.z, hx = c.len / 2 + r, hz = .95 + r, top = c.m === 'SM_Bus' ? 3.0 : 1.38; if (Math.abs(dx) > hx || Math.abs(dz) > hz || p.y > top) continue;
-      if (p.y > top - .45) { p.y = top; ground = true; continue; }
-      if (hx - Math.abs(dx) < hz - Math.abs(dz)) p.x = c.x + Math.sign(dx) * hx; else p.z = c.z + Math.sign(dz || 1) * hz;
-    }
-    return { ground, wall, ceil };
-  }
+  /** The solid copy of the city, for bodies. */
+  async open() { this.solid = await Physics.open(...this.mesh, this.kinds); this.mesh = null; this.solid.traffic(this.moving); }
   /** First thing hit from a point along a direction: { distance, point, normal } or null. */
   ray(from, dir, far = 100) {
     ray.origin.copy(from); ray.direction.copy(dir).normalize(); const h = this.bvh.raycastFirst(ray, T.DoubleSide, 0, far); if (!h) return null;
     const nn = h.face.normal.clone(); if (nn.dot(ray.direction) > 0) nn.negate(); return { distance: h.distance, point: h.point, normal: nn };
   }
+  /** Can an eye at one point see the other? Walls, and also cars and buses, hide what is behind them. */
+  sight(from, to) { if (!this.clear(from, to)) return false; const d = v.subVectors(to, from).length(); eye.origin.copy(from); eye.direction.copy(v).divideScalar(d); for (const c of this.moving) { if (Math.abs(c.x - from.x) > d + 7) continue; box.min.set(c.x - c.len / 2 + .1, 0, c.z - .9); box.max.set(c.x + c.len / 2 - .1, c.m === 'SM_Bus' ? 2.95 : 1.34, c.z + .9); if (eye.intersectBox(box, a) && a.distanceTo(from) < d) return false; } return true; }
+  /** Metres from a point to the nearest wall, up to `most`: what keeps the lens out of the plaster. */
+  gap(p, most) { b.copy(p); const h = this.bvh.closestPointToPoint(b, near1, 0, most); return h ? h.distance : most; }
   clear(from, to) { v.subVectors(to, from); const d = v.length(); return !this.ray(from, v, d - .05); }
   floor(p, up = 1.2, down = 60) { const h = this.ray(v2.set(p.x, p.y + up, p.z), DOWN, up + down); return h ? h.point.y : null; }
 
@@ -176,7 +160,7 @@ export class World {
     camera.getWorldPosition(this.eye); for (const k of Object.values(this.kinds)) k.update(this.eye, tmpF, this.quality.detail);
   }
 }
-const DOWN = new T.Vector3(0, -1, 0), v2 = new T.Vector3(), seg = new T.Line3(), box = new T.Box3(), a = new T.Vector3(), b = new T.Vector3(), n = new T.Vector3(), ray = new T.Ray();
+const DOWN = new T.Vector3(0, -1, 0), v2 = new T.Vector3(), box = new T.Box3(), a = new T.Vector3(), b = new T.Vector3(), ray = new T.Ray(), eye = new T.Ray(), near1 = {};
 
 import { memoryAt } from './surface.js';
 /** Which room a point is in, as a shader number. */

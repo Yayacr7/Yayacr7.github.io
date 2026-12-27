@@ -40,7 +40,7 @@ export class Player {
     this.counter = Math.max(0, this.counter - dt); this.roll = Math.max(0, this.roll - dt); this.skid = Math.max(0, this.skid - dt); { const h = Math.hypot(this.v.x, this.v.z); this.flow = clamp01(this.flow + dt * (this.wall || this.dash > 0 ? .10 : h > 9 ? .05 : !this.ground ? 0 : -.45)); if (h > 8 && this.ground) this.noise(11); }
     const F = this.fight, wasStep = F.step, blow = F.advance(dt); if (blow) g.heroBlow(blow); if (F.step >= 0 && F.step !== wasStep && wasStep >= 0) this.lunge();
     // ---- buttons
-    if (input.has('crouch')) { if (!this.ground && !this.wall && !this.hop) { this.diving = true; this.rollAt = this.game.time; } else this.crouched = !this.crouched && this.ground; } if (this.ground) this.diving = false;
+    if (input.has('crouch')) { if (!this.ground && !this.wall && !this.hop) { this.diving = true; this.rollAt = this.game.time; } else if (!this.crouched || g.stage.world.solid.room(this.p, TALL)) this.crouched = !this.crouched && this.ground; } if (this.ground) this.diving = false;
     if (input.has('attack') && !this.wall && !this.crouched && F.attack()) this.lunge();
     if (input.has('dash')) {
       if (this.ground) { if (!this.crouched && F.dodge()) { const d = want ?? V(-Math.cos(this.yaw), 0, Math.sin(this.yaw)); this.v.x = d.x * 11.5; this.v.z = d.z * 11.5; this.dodgeWay = d; sfx('dodge'); } }
@@ -50,7 +50,7 @@ export class Player {
     this.early = Math.max(0, (this.early ?? 0) - dt); if (this.charge >= 0) this.charge += dt; if (this.ground && this.early > 0 && this.charge < 0) { this.charge = input.down.has('jump') ? 0 : .01; this.early = 0; if (!input.down.has('jump')) input.up.add('jump'); }
     if (input.up.has('jump') && this.charge >= 0) { if (this.ground || this.airTime < .12) { const k = clamp01(this.charge / MOVE.charge); this.crouched = false; this.v.y = leapUp(this.charge); if (want) { this.v.x += want.x * MOVE.leapForward * k * .6; this.v.z += want.z * MOVE.leapForward * k * .6; } this.ground = false; this.airTime = 1; this.climbLeft = MOVE.climbTime; this.gain(.06 + .10 * k * (this.speed > 8)); if (k > .6) { c.kick = Math.max(c.kick, 7); sfx('leap'); g.fx?.ring(this.p); } else sfx('jump'); } this.charge = -1; }
     if (input.has('surge') && this.energy >= 34) { this.energy -= 34; this.boost = MOVE.boostTime; this.canDash = true; this.climbLeft = MOVE.climbTime; this.surging = 0; c.kick = 14; c.shake = Math.max(c.shake, .5); g.surge(); }
-    if (input.fast && this.crouched && moving) this.crouched = false;
+    if (input.fast && this.crouched && moving && g.stage.world.solid.room(this.p, TALL)) this.crouched = false;
     // ---- speed
     const boost = (this.boost > 0 ? MOVE.boost : 1) * (1 + .32 * smooth(this.flow)), most = (this.crouched ? MOVE.crouch : input.fast ? MOVE.sprint : MOVE.walk) * boost, held = F.step >= 0;
     if (this.dash > 0) { this.dash -= dt; this.v.copy(this.dashWay).multiplyScalar(MOVE.dash); if (this.dash <= 0) this.v.copy(this.dashWay).multiplyScalar(MOVE.sprint * 1.15 * boost); }
@@ -96,20 +96,19 @@ export class Player {
   }
   moveBody(dt) {
     if (this.vault) { this.onVault(dt); return; } if (this.hop) { this.onHop(dt); if (this.hop) return; }
-    const w = this.game.stage.world, dist = this.v.length() * dt, n = Math.max(1, Math.ceil(dist / .16)), h = this.crouched ? 1.15 : TALL; let touched = false;
-    for (let i = 0; i < n; i++) {
-      const before = t3.copy(this.p).clone(); this.p.addScaledVector(this.v, dt / n); t2.copy(this.p); t2.y += STEP; const hit = w.collide(t2, R, h - STEP); t2.y -= STEP; this.p.copy(t2);
-      if (hit.wall && !this.wall) { const into = this.v.x * hit.wall.x + this.v.z * hit.wall.z; if (into < 0) { this.v.x -= hit.wall.x * into; this.v.z -= hit.wall.z * into; } } if (hit.ceil && this.v.y > 0) this.v.y = 0;
-      const f = this.floor(this.p, STEP + .15, this.ground ? .55 : .05); if (f !== null && this.v.y <= .01 && this.p.y <= f + (this.ground ? .5 : .03)) { if (!this.ground) this.onLand(); this.p.y = this.ground && f < this.p.y - .02 ? Math.max(f, this.p.y - 9 * dt / n) : f > this.p.y + .02 ? Math.min(f, this.p.y + Math.max(7, this.speed * 1.2) * dt / n + .02) : f; this.v.y = 0; touched = true; } else if (this.v.y <= 0 && !this.wall) touched = false;
-      if (!Number.isFinite(this.p.x)) this.p.copy(before);
-    }
+    // The body itself belongs to Rapier: it slides on walls, takes kerbs and stairs in its stride, stands on cars and shoves what is loose.
+    const w = this.game.stage.world, solid = w.solid, h = this.crouched ? 1.15 : TALL, y0 = this.p.y, was = this.ground, down = was && this.v.y <= .01 && !this.wall; t2.copy(this.v).multiplyScalar(dt); if (down) t2.y = -Math.max(.02, dt * 2.5);
+    const hit = solid.move(this.p, t2, h, down); let touched = false;
+    if (hit.wall && !this.wall) { const into = this.v.x * hit.wall.x + this.v.z * hit.wall.z; if (into < 0) { this.v.x -= hit.wall.x * into; this.v.z -= hit.wall.z * into; } } if (hit.ceil && this.v.y > 0) this.v.y = 0;
+    if (hit.ground && this.v.y <= .01) { if (!this.ground) this.onLand(); this.v.y = 0; touched = true; if (was) this.rise = Math.max(-.5, Math.min(.5, (this.rise ?? 0) + y0 - this.p.y)); } // the feet are on the stair at once, the body rolls up after them
+    this.rise = (this.rise ?? 0) * Math.exp(-dt * 13);
     if (!touched) { this.airTime += dt; } else { this.airTime = 0; if (!this.ground) this.ground = true; this.climbLeft = MOVE.climbTime; this.canDash = true; if (this.wall) this.leave(); this.safeT = (this.safeT ?? 0) + dt; if (this.safeT > 1) { this.safeT = 0; this.safe.copy(this.p); } }
     if (!touched && this.airTime > .05) this.ground = false; if (this.p.y < -6 || Math.abs(this.p.x) > 75 || Math.abs(this.p.z) > 60) { this.p.copy(this.safe); this.v.set(0, 0, 0); }
   }
   onLand() {
     const drop = -this.v.y; if (this.diving && drop > 6) { // the fall becomes speed: down, over the shoulder, and off again
       const h = Math.hypot(this.v.x, this.v.z), d = h > .5 ? t1.set(this.v.x / h, 0, this.v.z / h) : t1.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), v = Math.min(18, Math.max(h, 6) + drop * .28); this.v.x = d.x * v; this.v.z = d.z * v; this.roll = .42; this.gain(.3); this.diving = false; this.ground = true; this.cam.dip = .3; this.cam.kick = Math.max(this.cam.kick, 6); this.noise(12); this.game.audio?.play('dodge'); this.game.fx?.ring(this.p, .8); return; }
-    this.diving = false; if (drop > 9) this.noise(20); if (drop > MOVE.heavy) this.flow = 0; const fall = -this.v.y, k = clamp01(fall / MOVE.heavy); this.cam.dip = .42 * k; this.land = k > .45 ? k : this.land; this.ground = true; if (fall > MOVE.heavy) { this.game.audio?.play('land_heavy'); this.cam.shake = Math.max(this.cam.shake, .55); this.game.fx?.ring(this.p, 1.5); } else if (fall > 3) this.game.audio?.play('land'); }
+    this.diving = false; if (drop > 9) this.noise(20); if (drop > MOVE.heavy) this.flow = 0; const fall = -this.v.y, k = clamp01(fall / MOVE.heavy); this.cam.dip = .42 * k; this.land = k > .45 ? k : this.land; this.ground = true; if (fall > MOVE.heavy) { this.game.audio?.play('land_heavy'); this.cam.shake = Math.max(this.cam.shake, .55); this.game.fx?.ring(this.p, 1.5); this.game.stage.world.solid.blast(this.p, 3.5, 3); } else if (fall > 3) this.game.audio?.play('land'); }
   pose(dt, moving, most) {
     const b = this.body, F = this.fight, hv = Math.hypot(this.v.x, this.v.z); let w, rate = 16;
     if (!this.wall && F.step < 0 && hv > .4 && !(F.dodging && !this.push)) this.yaw = turnTo(this.yaw, Math.atan2(-this.v.z, this.v.x), 1 - Math.exp(-dt * (this.ground ? 12 : 7)));
@@ -120,12 +119,14 @@ export class Player {
     else if (this.wall?.type === 'climb') { w = poses.climb(this.phase); rate = 22; } else if (this.wall) { const side = Math.sign(-this.wall.n.x * Math.sin(this.yaw) - this.wall.n.z * Math.cos(this.yaw)) || 1; w = poses.wallrun(this.phase, side); rate = 20; } else if (this.dash > 0) { w = poses.dash(); rate = 30; } else if (this.mantling > 0) w = poses.mantle();
     else if (!this.ground) { w = poses.air(this.v.y, hv, b.clock); rate = 9; } else if (this.crouched) w = poses.crouch(b.clock, hv); else if (this.land > .1 && hv < 3) { w = poses.land(smooth(this.land)); rate = 26; } else if (hv > .5) { w = poses.locomotion(this.phase, hv, this.lean); rate = 22; } else w = this.game.hunter?.near(9) ? poses.guard(b.clock) : poses.stand(b.clock, 0, .15);
     if (this.charge > .12 && this.ground) { const k = clamp01(this.charge / MOVE.charge), q = poses.charge(k); if (hv > 2) { w.turn[2] += .2 * k; w.hip[1] -= .05 * k; } else w = q; rate = 18; }
-    b.want = w; b.rate = rate; b.spin = this.roll > 0 ? smooth(1 - this.roll / .42) * Math.PI * 2 : this.hop ? 0 : (b.spin > 3.2 ? 0 : (b.spin ?? 0) + ((this.diving && !this.ground ? 2.0 : 0) - (b.spin ?? 0)) * (1 - Math.exp(-dt * 9))); if (Math.abs(b.spin) < .004) b.spin = 0; b.position.copy(this.p); b.yaw = this.yaw; t1.copy(this.v).applyAxisAngle(UP, -this.yaw); b.vel.copy(t1); b.look = this.game.hunter?.near(14) ? this.game.hunter.body.eyes(this.eyeTo ??= V()) : null; b.mood = F.step >= 0 || this.charge > .2 ? 'hard' : this.hurt > .1 ? 'hurt' : 'calm'; b.group.updateMatrixWorld(true); b.update(dt); }
+    b.want = w; b.rate = rate; b.spin = this.roll > 0 ? smooth(1 - this.roll / .42) * Math.PI * 2 : this.hop ? 0 : (b.spin > 3.2 ? 0 : (b.spin ?? 0) + ((this.diving && !this.ground ? 2.0 : 0) - (b.spin ?? 0)) * (1 - Math.exp(-dt * 9))); if (Math.abs(b.spin) < .004) b.spin = 0; b.position.copy(this.p); b.position.y += this.rise ?? 0; b.yaw = this.yaw; t1.copy(this.v).applyAxisAngle(UP, -this.yaw); b.vel.copy(t1); b.look = this.game.hunter?.near(14) ? this.game.hunter.body.eyes(this.eyeTo ??= V()) : null; b.mood = F.step >= 0 || this.charge > .2 ? 'hard' : this.hurt > .1 ? 'hurt' : 'calm'; b.group.updateMatrixWorld(true); b.update(dt); }
 
   /** Behind the right shoulder, low, wide when fast. */
   camera(dt, cam) {
     const c = this.cam, w = this.game.stage.world, v = this.speed, calm = this.game.calm ? .35 : 1, indoors = this.feetRoom >= 0; c.kick += -c.kick * (1 - Math.exp(-dt * 3.5)); c.dip += -c.dip * (1 - Math.exp(-dt * 7)); c.shake = Math.max(0, c.shake - dt * 1.7);
     const base = indoors ? 2.15 : this.game.hunter?.near(6) ? 3.9 : 3.1, arm = armAt(base, v) * (this.crouched ? .85 : 1); c.arm += (arm - c.arm) * (1 - Math.exp(-dt * 4)); c.fov += (fovAt(58, v, c.kick * calm) - c.fov) * (1 - Math.exp(-dt * 7));
+    // Banking: the harder he turns at speed, the more the picture leans into it (the tangent of the turn, as a runner leans).
+    const turned = Math.atan2(Math.sin(this.yaw - (c.was ?? this.yaw)), Math.cos(this.yaw - (c.was ?? this.yaw))) / Math.max(dt, .001); c.was = this.yaw; c.turn = (c.turn ?? 0) + (turned - (c.turn ?? 0)) * (1 - Math.exp(-dt * 5)); const bank = Math.max(-.075, Math.min(.075, Math.atan(v * c.turn / 9.81) * .09)) * (v > 5 ? 1 : 0);
     const lag = 1 - Math.exp(-dt * (v > 14 ? 24 : 15)); c.at.x += (this.p.x - c.at.x) * lag; c.at.z += (this.p.z - c.at.z) * lag; c.at.y += (this.p.y - c.at.y) * (1 - Math.exp(-dt * (this.ground ? 10 : 18)));
     // If nobody touches the look control at speed, drift behind him.
     if (this.idleLook > 1.1 && Math.hypot(this.v.x, this.v.z) > 3 && !this.wall) c.yaw = turnTo(c.yaw, Math.atan2(-this.v.z, this.v.x), 1 - Math.exp(-dt * .9));
@@ -140,7 +141,9 @@ export class Player {
     // In a fight a soft light hangs over the two of them, so every blow reads.
     const h = this.game.hunter; if (h?.near(8)) { const q = this.game.stage.soften ??= { p: V(), rgb: V() }; q.p.copy(this.p).add(h.p).multiplyScalar(.5).addScaledVector(back, .8); q.p.y = this.p.y + (indoors ? 2.3 : 3.4); q.rgb.set(.66 + .34 * mem, .76, 1 - .4 * mem).multiplyScalar((5 - 3.2 * mem) * ex); } else this.game.stage.soften = null;
     c.now = far < (c.now ?? far) ? far : (c.now ?? far) + (far - (c.now ?? far)) * (1 - Math.exp(-dt * 5)); cam.position.copy(head).addScaledVector(back, c.now); const f = w.floor(cam.position, .3, 2); if (f !== null && cam.position.y < f + .22) cam.position.y = f + .22;
-    const q = c.shake ** 2 * .11 * calm, t = this.body.clock; cam.position.x += Math.sin(t * 61) * q; cam.position.y += Math.sin(t * 53 + 1) * q; cam.up.set(0, 1, 0); cam.lookAt(t1.copy(head).addScaledVector(back, -4)); const roll = (this.wall?.type === 'run' ? .12 * Math.sign(right.dot(this.wall.n)) : 0) + (this.lean ?? 0) * -.10; c.roll += (roll * calm - c.roll) * (1 - Math.exp(-dt * 6)); cam.rotateZ(c.roll);
+    // The last word is the wall's: if the lens is closer to anything than its own near plane, it comes in until it is clear.
+    for (let i = 0; i < 7 && w.gap(cam.position, .3) < .17; i++) cam.position.lerp(head, .16);
+    const q = c.shake ** 2 * .11 * calm, t = this.body.clock; cam.position.x += Math.sin(t * 61) * q; cam.position.y += Math.sin(t * 53 + 1) * q; cam.up.set(0, 1, 0); cam.lookAt(t1.copy(head).addScaledVector(back, -4)); const roll = (this.wall?.type === 'run' ? .12 * Math.sign(right.dot(this.wall.n)) : 0) + (this.lean ?? 0) * -.10 + bank; c.roll += (roll * calm - c.roll) * (1 - Math.exp(-dt * 6)); cam.rotateZ(c.roll);
     if (Math.abs(cam.fov - c.fov) > .02) { cam.fov = c.fov; cam.updateProjectionMatrix(); } this.body.visible = c.now > .55;
   }
 }

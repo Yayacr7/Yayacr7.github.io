@@ -26,7 +26,7 @@ export class Stage {
     const w = near.info.world, small = q.tex < 1024 ? '_s' : ''; s.info = w; s.near = near;
     makeTable(w.materials, w.layers); await loadLayers([`assets/surfaces_C${small}.webp`, `assets/surfaces_N${small}.webp`], w.layers.length + 1, q.tex, s.renderer); tick();
     s.scene = new T.Scene(); s.camera = new T.PerspectiveCamera(60, 16 / 9, .05, 9500);
-    s.memory = new Memory(w.rooms); s.world = new World(s.scene, near, far, solid, q); tick();
+    s.memory = new Memory(w.rooms); s.world = new World(s.scene, near, far, solid, q); await s.world.open(); tick();
     s.scene.add(s.sky = makeSky()); s.light(); s.post = new Post(s.renderer, s.scene, s.camera, s.key, q); s.time = 0; s.setDusk(0); tick();
     return s;
   }

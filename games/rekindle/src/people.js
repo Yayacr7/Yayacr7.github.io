@@ -6,6 +6,11 @@ import { loadSheet, makeFlesh } from './skin.js';
 import { SHADOW_LAYER } from './world.js';
 import { BROWS, blinkAt, glanceAt, mouthAt } from './speech.js';
 import { clamp01, smooth } from './memory.js';
+import { LipsyncEn } from '@met4citizen/talkinghead/modules/lipsync-en.mjs';
+const reader = new LipsyncEn(), read = {};
+/** When a line has no recording, its spelling still says what the mouth does: TalkingHead's English reader (MIT) turns words into mouth shapes. */
+function spelled(text, share) { const r = read[text] ??= reader.wordsToVisemes(reader.preProcessText(text)), n = r.visemes.length, end = n ? r.times[n - 1] + r.durations[n - 1] : 0, t = share * end; const o = {}; for (let i = 0; i < n; i++) { const mid = r.times[i] + r.durations[i] / 2, k = 1 - Math.abs(t - mid) / (r.durations[i] * .5 + .55); if (k > 0) for (const [s, v] of Object.entries(VISEME[r.visemes[i]] ?? {})) o[s] = Math.max(o[s] ?? 0, v * smooth(k)); } return o; }
+const lr = (n, v) => ({ [n + 'Left']: v, [n + 'Right']: v }), VISEME = { aa: { jawOpen: .52, ...lr('mouthLowerDown', .2) }, E: { jawOpen: .28, ...lr('mouthStretch', .3), ...lr('mouthUpperUp', .15) }, I: { jawOpen: .18, ...lr('mouthStretch', .4), ...lr('mouthUpperUp', .2) }, O: { jawOpen: .38, mouthFunnel: .55 }, U: { jawOpen: .15, mouthPucker: .7, mouthFunnel: .2 }, PP: { mouthClose: .06, ...lr('mouthPress', .6), mouthRollLower: .3, mouthRollUpper: .2 }, FF: { jawOpen: .05, mouthRollLower: .5, ...lr('mouthUpperUp', .3) }, TH: { jawOpen: .15, tongueOut: .25 }, DD: { jawOpen: .14, ...lr('mouthLowerDown', .2) }, kk: { jawOpen: .2, ...lr('mouthStretch', .1) }, CH: { jawOpen: .1, mouthFunnel: .5 }, SS: { jawOpen: .05, ...lr('mouthStretch', .35), ...lr('mouthLowerDown', .25) }, nn: { jawOpen: .14, ...lr('mouthLowerDown', .15) }, RR: { jawOpen: .14, mouthPucker: .4 } };
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const CAST = ['MICAH', 'NADIA', 'CRANE', 'HAMID', 'POSY', 'THEO', 'CIVILIAN1', 'CIVILIAN2', 'CIVILIAN3', 'CIVILIAN4'];
@@ -116,8 +121,9 @@ export class Person {
       const hw = Math.max(-1.1, Math.min(1.1, w * .82)), hv = Math.max(-.55, Math.min(.5, pitch * .7)); hy += hw; hp += -hv; gx = Math.max(-1, Math.min(1, (w - hw) * 2.2)); gy = Math.max(-1, Math.min(1, (pitch - hv) * 2.6));
     }
     const k = snap ? 1 : 1 - Math.exp(-dt * 5.5); this.lookNow ??= [0, 0]; this.lookNow[0] += (hy - this.lookNow[0]) * k; this.lookNow[1] += (hp - this.lookNow[1]) * k;
-    const nod = this.talk * (Math.sin(this.clock * 3.1) * .022 + Math.sin(this.clock * 7.3 + this.seed) * .012), sway = Math.sin(this.clock * .7 + this.seed) * .012;
-    const qk = qc.clone().slerp(qh, -.0), qn = qk.clone().multiply(Q([p.head[0] * .4, this.lookNow[0] * .4, -(this.lookNow[1] + nod) * .4])), qhd = qk.clone().multiply(Q([p.head[0] + sway, this.lookNow[0], -(this.lookNow[1] + nod)])).multiply(q.setFromEuler(e.set(0, 0, p.chest[2] * .6 + p.turn[2] * .55)));
+    const S0 = this.line?.voice?.neck, N0 = this.neckNow ??= [0, 0, 0]; for (let i = 0; i < 3; i++) N0[i] += ((S0?.[i] ?? 0) - N0[i]) * (snap ? 1 : 1 - Math.exp(-dt * 16)); // the nods and tilts that belong to the words
+    const nod = N0[0] * 1.15 + (S0 ? .25 : 1) * this.talk * (Math.sin(this.clock * 3.1) * .022 + Math.sin(this.clock * 7.3 + this.seed) * .012), sway = Math.sin(this.clock * .7 + this.seed) * .012;
+    const qk = qc.clone().slerp(qh, -.0), qn = qk.clone().multiply(Q([p.head[0] * .4 + N0[2] * .4, (this.lookNow[0] + N0[1]) * .4, -(this.lookNow[1] + nod) * .4])), qhd = qk.clone().multiply(Q([p.head[0] + sway + N0[2], this.lookNow[0] + N0[1], -(this.lookNow[1] + nod)])).multiply(q.setFromEuler(e.set(0, 0, p.chest[2] * .6 + p.turn[2] * .55)));
     B.neck.position.copy(neck); B.neck.quaternion.copy(qn); B.head.position.copy(at(this.skull, J.neck, qn, neck)); B.head.quaternion.copy(qhd);
     this.headAt.copy(J.eyes).sub(this.skull).applyQuaternion(qhd).add(B.head.position).applyMatrix4(this.group.matrixWorld);
     // Arms and legs
@@ -164,7 +170,9 @@ export class Person {
     set('browInnerUp', iu + beat); both('browDown', dn + Math.max(0, stir) * .08, lean); both('browOuterUp', ou + beat * .6, lean * 1.5); both('mouthSmile', sm + Math.max(0, stir) * .03, lean); both('mouthFrown', fr); both('mouthDimple', set1 * .25, lean * 2); both('cheekSquint', ch); both('noseSneer', sn); set('jawForward', dn * .10 + set1 * .05); set('mouthShrugUpper', fr * .15); set('mouthShrugLower', fr * .3 + set1 * .1);
     const bl = blinkAt(c, this.seed), x = this.eyeX, y = this.eyeY; both('eyeBlink', Math.max(bl, this.shut ?? 0, (.13 - Math.min(0, y) * .2) * (1 - (this.wide ?? 0)))); both('eyeSquint', sq * (1 - bl)); both('eyeWide', this.wide ?? 0);
     set('eyeLookOutLeft', Math.max(0, x)); set('eyeLookInRight', Math.max(0, x)); set('eyeLookOutRight', Math.max(0, -x)); set('eyeLookInLeft', Math.max(0, -x)); both('eyeLookUp', Math.max(0, y)); both('eyeLookDown', Math.max(0, -y));
-    if (this.track) Object.assign(w, this.track); // a recorded face (ARKit names) wins over all of the above
+    // A recorded voice brings its own face (callable-lipsync): the mouth is all its own, brows and cheeks add to the mood; eyes and blinks stay ours, because they belong to who he looks at.
+    const T0 = L?.voice?.out ?? (L ? spelled(L.text, L.share) : null), hush = this.quiet = (this.quiet ?? 0) + ((T0 ? 1 : 0) - (this.quiet ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 14)); if (T0) this.lastFace = T0;
+    if (hush > .01 && this.lastFace) for (const n in this.lastFace) { const v = this.lastFace[n]; if (/^(jaw|mouth|tongue)/.test(n)) w[n] = (w[n] ?? 0) * (1 - hush) + (v * (L?.voice ? 1.12 : loud || 1) + (/Smile|Frown|Dimple/.test(n) ? (w[n] ?? 0) * .6 : 0)) * hush; else if (/^(brow|cheek|nose)/.test(n)) w[n] = (w[n] ?? 0) + v * .8 * hush; else if (n.startsWith('eyeWide') || n.startsWith('eyeSquint')) w[n] = Math.max(w[n] ?? 0, v * .8 * hush); }
     for (const [m, keys] of this.faces) { const f = m.morphTargetInfluences; for (let i = 0; i < keys.length; i++) f[i] = clamp01(w[keys[i]] ?? 0); }
   }
   gasp() { return this.open ?? 0; }

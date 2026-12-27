@@ -36,7 +36,7 @@ export function solidWorld(file, layout) {
   const parts = layout.filter(([m]) => file.meshes[m]);
   for (const [m] of parts) { nv += file.meshes[m].n; nt += file.meshes[m].tris; }
   const boxes = layout.filter(([m]) => m.startsWith('SM_Tower'));
-  const pos = new Float32Array((nv + boxes.length * 8) * 3), idx = new Uint32Array((nt + boxes.length * 12) * 3), cache = {};
+  const pos = new Float32Array((nv + boxes.length * 8 + 4) * 3), idx = new Uint32Array((nt + boxes.length * 12 + 2) * 3), cache = {};
   let v = 0, t = 0;
   for (const [m, x, y, z, yaw] of parts) {
     const info = file.meshes[m], c = cache[m] ??= [file.read(info.pos, info.n, Float32Array), file.index(info)];
@@ -53,5 +53,7 @@ export function solidWorld(file, layout) {
     idx.set([0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5].map((k) => k + v), t);
     v += 8; t += 36;
   }
+  // The sill of the lobby's stair door: the two floors stop a hand's width apart there.
+  pos.set([-2.6, .02, -30.3, -1, .02, -30.3, -2.6, .02, -29.9, -1, .02, -29.9], v * 3); idx.set([0, 2, 1, 1, 2, 3].map((k) => k + v), t);
   return [pos, idx];
 }

@@ -1,0 +1,7 @@
+{ "barks": [
+  { "kind": "hunter_patrol", "lines": ["Every candle in this city casts a shadow.", "Take your time, Micah. I've taken mine."] },
+  { "kind": "hunter_cutoff", "lines": ["I know where that alley goes.", "Wrong way, Micah.", "I drew the maps you run on."] },
+  { "kind": "hunter_flank", "lines": ["Don't watch the light. Watch your back.", "You always forgot your left side."] },
+  { "kind": "civilian_panic", "lines": ["It's him. Move, move!", "Get inside! Get inside!", "Leave the bags. Run!"] },
+  { "kind": "civilian_thanks", "lines": ["You came. You actually came.", "I knew it. I told everyone."] }
+] }

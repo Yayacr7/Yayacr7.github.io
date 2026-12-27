@@ -1,45 +1,24 @@
-// The walk map: every spot a person can stand, half a metre apart, and which spots connect.
-export const CELL = .5, X0 = -56, Z0 = -40, NX = 224, NZ = 160, SLOTS = 12;
+// The walk map: a navigation mesh of the street, the alleys, the rooms, the stairs and the roofs (navcat, MIT). Built from the solid city by tools/nav.mjs.
+import { DEFAULT_QUERY_FILTER as ALL, addTile, buildTile, createFindNearestPolyResult, createNavMesh, findNearestPoly, findPath, raycast } from 'navcat';
+const MAX = 6, cut = (v) => Math.round(v * 1000) / 1000;
 
 export class Nav {
-  /** heights: spot heights, column by column. first[c]..first[c+1] are the spots of column c. to: SLOTS links a spot, -1 when unused. */
-  constructor({ first, y, to }) { Object.assign(this, { first, y, to }); this.n = y.length; this.g = new Float32Array(this.n); this.from = new Int32Array(this.n); this.mark = new Uint32Array(this.n); this.run = 0;
-    this.col = new Uint32Array(this.n); for (let c = 0; c < NX * NZ; c++) for (let i = first[c]; i < first[c + 1]; i++) this.col[i] = c; }
+  constructor(mesh) { this.mesh = mesh; this.hit = createFindNearestPolyResult(); }
+  /** Tiles travel as plain data; the links between them are made again here. */
   static load(buf) {
-    const h = new Uint32Array(buf, 0, 1)[0];
-    return new Nav({ first: new Uint32Array(buf, 4, NX * NZ + 1), y: new Float32Array(buf, 4 + (NX * NZ + 1) * 4, h), to: new Int32Array(buf, 4 + (NX * NZ + 1 + h) * 4, h * SLOTS) });
+    const b = new Uint8Array(buf), n = new DataView(b.buffer, b.byteOffset).getUint32(0, true), d = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))), m = createNavMesh(); Object.assign(m, d.head);
+    for (const t of d.tiles) addTile(m, buildTile(t)); return new Nav(m);
   }
-  x(i) { return X0 + (this.col[i] % NX + .5) * CELL; }
-  z(i) { return Z0 + (Math.floor(this.col[i] / NX) + .5) * CELL; }
-  /** The nearest spot to a point, or -1. */
-  at(x, y, z, reach = 3) {
-    const cx = Math.floor((x - X0) / CELL), cz = Math.floor((z - Z0) / CELL); let best = -1, far = 1e9;
-    for (let dz = -reach; dz <= reach; dz++) for (let dx = -reach; dx <= reach; dx++) {
-      const a = cx + dx, b = cz + dz; if (a < 0 || b < 0 || a >= NX || b >= NZ) continue;
-      for (let i = this.first[b * NX + a]; i < this.first[b * NX + a + 1]; i++) {
-        const d = Math.hypot(this.x(i) - x, (this.y[i] - y) * 2, this.z(i) - z);
-        if (d < far && Math.abs(this.y[i] - y) < 2.2) { far = d; best = i; }
-      }
-    }
-    return best;
+  /** The closest place to stand: { p: [x, y, z], ref }, or null when there is none within reach metres. */
+  at(x, y, z, reach = 1.5) { const h = findNearestPoly(this.hit, this.mesh, [x, y, z], [reach, 1.6, reach], ALL); return h.success && Math.abs(h.position[1] - y) < 2.2 ? { p: [...h.position], ref: h.nodeRef } : null; }
+  /** Corners of the shortest way as [x, y, z], or null when it cannot be walked. */
+  path(a, b) {
+    const s = this.at(...a) ?? this.at(...a, 3), e = this.at(...b) ?? this.at(...b, 3); if (!s || !e) return null; const r = findPath(this.mesh, s.p, e.p, [1, 1.6, 1], ALL); if (!r.success || !r.path.length) return null;
+    const last = r.path.at(-1).position; if (Math.hypot(last[0] - e.p[0], last[2] - e.p[2]) > .8 || Math.abs(last[1] - e.p[1]) > 1.2) return null; return r.path.map((q) => [...q.position]);
   }
-  /** Way from one point to another as a list of [x, y, z], or null when there is none. */
-  path(a, b, most = 60000) {
-    const s = this.at(...a), e = this.at(...b); if (s < 0 || e < 0) return null;
-    const { g, from, mark } = this, run = ++this.run, ex = this.x(e), ey = this.y[e], ez = this.z(e), heap = [], cost = [];
-    const push = (i, f) => { let k = heap.length; heap.push(i); cost.push(f); while (k) { const p = (k - 1) >> 1; if (cost[p] <= f) break; heap[k] = heap[p]; cost[k] = cost[p]; k = p; } heap[k] = i; cost[k] = f; };
-    const pop = () => { const top = heap[0], i = heap.pop(), f = cost.pop(), n = heap.length; if (n) { let k = 0; for (;;) { let c = k * 2 + 1; if (c >= n) break; if (c + 1 < n && cost[c + 1] < cost[c]) c++; if (cost[c] >= f) break; heap[k] = heap[c]; cost[k] = cost[c]; k = c; } heap[k] = i; cost[k] = f; } return top; };
-    g[s] = 0; from[s] = -1; mark[s] = run; push(s, 0);
-    while (heap.length && most--) {
-      const i = pop();
-      if (i === e) { const out = []; for (let k = i; k >= 0; k = from[k]) out.push([this.x(k), this.y[k], this.z(k)]); return out.reverse(); }
-      for (let k = 0; k < SLOTS; k++) {
-        const j = this.to[i * SLOTS + k]; if (j < 0) break;
-        const d = g[i] + Math.hypot(this.x(j) - this.x(i), this.z(j) - this.z(i)) + Math.abs(this.y[j] - this.y[i]);
-        if (mark[j] !== run || d < g[j] - 1e-4) { mark[j] = run; g[j] = d; from[j] = i; push(j, d + Math.hypot(this.x(j) - ex, this.y[j] - ey, this.z(j) - ez)); }
-      }
-    }
-    return null;
-  }
+  /** Metres to walk, or Infinity. */
+  far(a, b) { const w = this.path(a, b); let d = w ? 0 : Infinity; for (let i = 1; w && i < w.length; i++) d += Math.hypot(w[i][0] - w[i - 1][0], w[i][1] - w[i - 1][1], w[i][2] - w[i - 1][2]); return d; }
+  /** A straight walk along the ground, with nothing in between. */
+  straight(a, b) { const s = this.at(...a); if (!s) return false; const r = raycast(this.mesh, s.ref, s.p, b, ALL); return r.t >= 1; }
 }
-export const WAYS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+export { ALL, MAX, cut };

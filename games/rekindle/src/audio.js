@@ -1,14 +1,36 @@
-// Every sound is made here, in code. A recorded line at assets/voice/<line id>.mp3 plays by itself once assets/voice/list.json names it.
+// Every sound effect is made here, in code. Speech comes in packs, one per scene: assets/voice/<scene>.mp3 and, beside it, the face that goes with every moment of it (tools/voice.mjs).
 import { clamp01 } from './memory.js';
+import { unzip } from './load.js';
+export const keyOf = (who, text) => { let h = 2166136261; for (const c of `${who}|${text}`) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+const LEAD = .1, ready = {}, asked = {};
+/** One spoken line: how far it has got, and the face at this moment. */
+class Said {
+  constructor(pack, row) { this.pack = pack; [this.at, this.len, this.from, this.n] = row; this.gap = pack.head.gap; this.secs = this.len - this.gap * 2; this.out = {}; this.neck = [0, 0, 0]; }
+  get time() { return this.clock ? this.clock.currentTime - this.t0 : null; }
+  /** t: seconds since the line began. Fills out (ARKit names) and neck (nod, turn, tilt). */
+  face(t) { const W = this.pack.head.names, w = W.length + 3, f = Math.max(0, Math.min(this.n - 1.001, (t + this.gap - LEAD) * 25)), i = Math.floor(f), k = f - i, F = this.pack.face, a = (this.from + i) * w, b = a + w, g = (j) => F[a + j] + (F[b + j] - F[a + j]) * k; for (let j = 0; j < W.length; j++) this.out[W[j]] = g(j) / 255; for (let j = 0; j < 3; j++) this.neck[j] = (g(W.length + j) - 128) / 200; return this; }
+  stop() { if (this.src) { const t = this.clock.currentTime; this.g.gain.setTargetAtTime(0, t, .03); this.src.stop(t + .15); this.src = null; } this.clock = null; }
+}
 export class Audio {
-  constructor() { this.volume = .8; this.voices = new Set(); }
+  constructor() { this.volume = .8; }
+  /** Fetches a pack once. The sound is unpacked the first time it can be played. */
+  pack(id) { return asked[id] ??= Promise.all([`assets/voice/${id}.bin`, `assets/voice/${id}.mp3`].map((u) => fetch(u).then((r) => { if (!r.ok) throw Error(u); return r.arrayBuffer(); }))).then(async ([b, mp3]) => { const u = await unzip(new Uint8Array(b)), n = new DataView(u.buffer, u.byteOffset).getUint32(0, true); const p = ready[id] = { head: JSON.parse(new TextDecoder().decode(u.subarray(4, 4 + n))), face: u.subarray(4 + n), mp3 }; this.unpack(p); return p; }).catch(() => null); }
+  unpack(p) { if (!p || p.sound || p.busy || !this.c) return; p.busy = true; this.c.decodeAudioData(p.mp3.slice(0)).then((s) => { p.sound = s; p.mp3 = null; }).catch(() => {}); }
+  /** Says a line from a pack. how: { radio, from (seconds already gone), gain, pan }. Null when there is no recording of it. */
+  speak(id, who, text, how = {}) {
+    const p = ready[id], row = p?.head.lines[keyOf(who, text)]; if (!row) return null; const s = new Said(p, row), c = this.c; this.said?.stop(); this.said = s; if (!c || !p.sound) { this.unpack(p); return s; }
+    const src = s.src = c.createBufferSource(), g = s.g = c.createGain(), pan = c.createStereoPanner?.(); src.buffer = p.sound; g.gain.value = (how.gain ?? 1) * 1.5; let out = src; if (how.radio) { const a = c.createBiquadFilter(), b = c.createBiquadFilter(); a.type = 'highpass'; a.frequency.value = 420; b.type = 'lowpass'; b.frequency.value = 3300; b.Q.value = 1.2; out = out.connect(a).connect(b); }
+    out.connect(g); (pan ? (pan.pan.value = how.pan ?? 0, g.connect(pan)) : g).connect(this.m); if (how.room) { const w = c.createGain(); w.gain.value = how.room; g.connect(w).connect(this.wet); } const from = s.gap - LEAD + (how.from ?? 0); src.start(0, row[0] + from, Math.max(.05, row[1] - from)); s.clock = c; s.t0 = c.currentTime - (how.from ?? 0); return s;
+  }
+  lineSecs(id, who, text) { const r = ready[id]?.head.lines[keyOf(who, text)]; return r ? r[1] - ready[id].head.gap * 2 : null; }
+  hush() { this.said?.stop(); this.said = null; }
   start() {
     if (this.c) { this.c.resume?.(); return; } const C = window.AudioContext ?? window.webkitAudioContext; if (!C) return; const c = this.c = new C(), m = this.m = c.createGain(); m.gain.value = this.volume; const lim = c.createDynamicsCompressor(); m.connect(lim).connect(c.destination);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const wet = this.wet = c.createConvolver(), ir = c.createBuffer(2, c.sampleRate * 2.4, c.sampleRate); for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / q.length) ** 3.2; } wet.buffer = ir; const wg = c.createGain(); wg.gain.value = .28; wet.connect(wg).connect(m);
     // beds: wind, the hum of a living city, a low chord, a heartbeat for the chase
     this.wind = this.bed(300, .8); this.hum = this.bed(900, .4); this.city = this.tone([55, 82.5, 110.4], 'sawtooth', 260); this.chord = this.tone([73.4, 110, 146.8, 174.6], 'triangle', 700); this.fear = this.tone([36.7, 38.9], 'sawtooth', 180); this.beat = 0;
-    fetch('assets/voice/list.json').then((r) => r.ok ? r.json() : []).then((l) => { this.voices = new Set(l); }).catch(() => {});
+    for (const p of Object.values(ready)) this.unpack(p);
   }
   bed(f, q) { const c = this.c, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(this.m); s.start(); return { g, b }; }
   tone(fs, type, cut) { const c = this.c, b = c.createBiquadFilter(), g = c.createGain(); b.type = 'lowpass'; b.frequency.value = cut; g.gain.value = 0; for (const f of fs) { const o = c.createOscillator(), k = c.createGain(); o.type = type; o.frequency.value = f; o.detune.value = Math.random() * 8 - 4; k.gain.value = 1 / fs.length; o.connect(k).connect(b); o.start(); } b.connect(g).connect(this.m); g.connect(this.wet); return { g, b }; }
@@ -19,7 +41,6 @@ export class Audio {
   }
   hit(f0, f1, len, vol, type = 'sine', wet = 0, at = 0) { const c = this.c, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(10, f1), t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0004, t + len); o.connect(g).connect(this.m); if (wet) g.connect(this.wet); o.start(t); o.stop(t + len); }
   puff(len, f, vol, f1 = f, type = 'bandpass', at = 0, wet = 0) { const c = this.c, t = c.currentTime + at, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len); g.gain.setValueAtTime(.0005, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.03, len / 4)); g.gain.exponentialRampToValueAtTime(.0004, t + len); s.connect(b).connect(g).connect(this.m); if (wet) g.connect(this.wet); s.start(t, Math.random()); s.stop(t + len); }
-  voice(line) { if (!this.c || !this.voices.has(line.id)) return; this.say?.pause(); this.say = new window.Audio(`assets/voice/${line.id}.mp3`); this.say.volume = this.volume; this.say.play().catch(() => {}); }
   play(n) {
     if (!this.c) return; const P = (...a) => this.puff(...a), H = (...a) => this.hit(...a);
     switch (n) {

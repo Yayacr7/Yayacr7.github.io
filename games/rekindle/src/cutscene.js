@@ -3,29 +3,21 @@ import * as T from 'three/webgpu';
 import { LOOK } from './post.js';
 import { VIEW } from './people.js';
 import * as poses from './poses.js';
-import { clamp01, smooth } from './memory.js';
+import { smooth } from './memory.js';
+import { Film } from './film.js';
 const at = (p, o = new T.Vector3()) => o.set(p[0] / 100, p[2] / 100, p[1] / 100), RAD = Math.PI / 180, SENSOR = 13.365;
-const ease = (m, k) => { k = clamp01(k); const s = smooth(k); return m === 'even' ? .85 * k + .15 * s : s; };
-const c0 = new T.Vector3(), a0 = new T.Vector3(), v = new T.Vector3();
+const c0 = new T.Vector3(), v = new T.Vector3();
 export const hexColor = (h) => new T.Color(h);
 
-/** Where the camera of a shot is, and what it looks at. */
-export function cameraAt(sh, t, cam, aim) {
-  const k = ease(sh.move, (t - sh.start) / Math.max(sh.end - sh.start, .1));
-  if (!sh.path) { at(sh.cam, cam).lerp(at(sh.cam_end, c0), k); at(sh.aim, aim).lerp(at(sh.aim_end, a0), k); return; }
-  const n = sh.path.length / 2 - 1, i = Math.min(Math.floor(k * n), n - 1), f = k * n - i, P = (j, u) => sh.path[Math.min(Math.max(i + j, 0), n) * 2 + u];
-  for (const [u, o] of [[0, cam], [1, aim]]) { const [a, b, c, d] = [-1, 0, 1, 2].map((j) => P(j, u)), q = b.map((_, x) => .5 * (2 * b[x] + (c[x] - a[x]) * f + (2 * a[x] - 5 * b[x] + 4 * c[x] - d[x]) * f * f + (3 * b[x] - a[x] - 3 * c[x] + d[x]) * f ** 3)); at(q, o); }
-}
-
 export class Cutscene {
-  constructor(game, scene) { Object.assign(this, { game, sc: scene, t: 0, done: false, fired: new Set(), cast: {}, shot: null }); this.look = Object.fromEntries(game.story.characters.map((c) => [c.id, c])); }
+  constructor(game, scene) { Object.assign(this, { game, sc: scene, t: 0, done: false, fired: new Set(), cast: {}, shot: null, film3: Film.of(scene.id) }); this.look = Object.fromEntries(game.story.characters.map((c) => [c.id, c])); }
   async start() {
     const { game: g, sc } = this, st = g.stage;
     for (const m of sc.cast) { const p = this.cast[m.who] = g.person(m.who); p.visible = true; p.hold = null; at(m.pos, p.position); p.yaw = m.yaw * -RAD; p.vel.set(0, 0, 0); p.act0 = m.pose; p.base = m.pose; p.walk = 0; p.mood = 'calm'; p.line = null; p.look = null; p.rate = 7; }
     this.dusk = sc.id === 'S8' ? .9 : { dusk: 1 }[sc.sky] ?? g.night(); st.setDusk(this.dusk); if (sc.id === 'S0' || sc.id === 'S8') st.memory.all = 1;
     LOOK.accent.value.set(0x1f8bff); this.step(0, true); if (sc.art.some((a) => a.type === 'split')) this.wantPanels = true;
   }
-  end() { const w = this.game.stage.world; w.torch = null; this.game.stage.soften = null; w.rimRgb.value.setScalar(0); for (const p of Object.values(this.cast)) { p.line = null; p.look = null; p.mood = 'calm'; p.rate = 12; } LOOK.blur.value = 0; LOOK.freeze.value = 0; this.done = true; }
+  end() { this.game.audio.hush(); const w = this.game.stage.world; w.torch = null; this.game.stage.soften = null; w.rimRgb.value.setScalar(0); for (const p of Object.values(this.cast)) { p.line = null; p.look = null; p.mood = 'calm'; p.rate = 12; } LOOK.blur.value = 0; LOOK.freeze.value = 0; LOOK.fade.value = 0; this.done = true; }
   /** Where someone stands at time t, and how fast they walk. */
   place(who, t) {
     const m = this.sc.cast.find((c) => c.who === who); let p = m.pos, yaw = m.yaw, v = 0;
@@ -33,12 +25,13 @@ export class Cutscene {
     return { p, yaw, v };
   }
   step(dt, first = false) {
-    const { game: g, sc } = this, st = g.stage, t = this.t += dt, cam = st.camera; if (t >= sc.duration) { this.end(); return; }
+    const { game: g, sc } = this, st = g.stage, cam = st.camera; let t = this.t += dt; if (t >= sc.duration) { this.end(); return; }
     const sh = sc.shots.find((s) => t >= s.start && t < s.end) ?? sc.shots[sc.shots.length - 1], cut = sh !== this.shot; if (cut) { this.shot = sh; st.cut = true; }
-    const line = sc.lines.find((l) => t >= l.start && t < l.end); this.line = line; if (line && !this.fired.has(line.id)) { this.fired.add(line.id); g.audio?.voice(line); }
+    const line = sc.lines.find((l) => t >= l.start && t < l.end); this.line = line; if (line && !this.fired.has(line.id)) { this.fired.add(line.id); this.voice = first ? null : g.audio.speak(sc.id, line.who, line.text, { radio: !this.cast[line.who], from: t - line.start, room: .25 }); }
+    if (line && this.voice) { const s = this.voice.time; if (s !== null && s < this.voice.secs + .3) { const late = s - (t - line.start); if (late > .05) t = this.t += Math.min(late, .12); } this.voice.face(t - line.start); } // the picture follows the sound
     for (const [who, p] of Object.entries(this.cast)) {
       const { p: q, yaw, v } = this.place(who, t); at(q, p.position); p.yaw = yaw * -RAD; for (const c of sc.poses) if (c.who === who && t >= c.t) p.act0 = c.pose;
-      const talking = line?.who === who; p.line = talking ? { text: line.text, share: (t - line.start) / (line.end - line.start) } : null; if (talking) p.mood = line.mood; else if (line && p.mood !== 'calm' && t - line.start > 1) p.mood = 'calm';
+      const talking = line?.who === who; p.line = talking ? { text: line.text, share: (t - line.start) / (line.end - line.start), voice: this.voice } : null; if (talking) p.mood = line.mood; else if (line && p.mood !== 'calm' && t - line.start > 1) p.mood = 'calm';
       p.walk = (p.walk + dt * v / 1.35) % 1; p.vel.set(v, 0, 0); let w; const a = p.act0, seed = p.seed;
       if (v > .1 && a !== 'sit' && a !== 'kneel') w = poses.locomotion(p.walk, v); else if (a === 'sit') w = poses.sit(p.clock, seed); else if (a === 'kneel') w = poses.kneel(p.clock, seed); else w = poses.stand(p.clock, seed, p.mood === 'hard' || p.mood === 'shout' ? .7 : 0);
       if (poses.GESTURES.includes(a)) poses.hands(w, a); else if (talking && v < .1) { const beat = Math.floor((t - line.start) / 2.1), k = smooth(Math.sin(((t - line.start) / 2.1 % 1) * Math.PI) * 1.4), kind = p.mood === 'hard' || p.mood === 'shout' ? ['point', 'one', 'open'] : p.mood === 'hurt' ? ['chest', 'rest', 'one'] : ['one', 'open', 'rest']; poses.hands(w, kind[(beat + line.id.length + line.text.length) % 3], k * (a === 'sit' ? .5 : .85)); w.chest[1] += Math.sin(p.clock * 1.3) * .04; }
@@ -48,14 +41,18 @@ export class Cutscene {
       if (other && other.position.distanceTo(p.position) < 14) p.look = (p.look ?? new T.Vector3()).copy(other.eyes(v0)); else p.look = null;
       p.group.updateMatrixWorld(true); p.update(dt, first || cut && dt === 0); if (first) p.update(0, true);
     }
-    cameraAt(sh, t, cam.position, aim); const hand = g.calm ? 0 : .5, n = t * .9; v.set(Math.sin(n * 1.7) + Math.sin(n * 3.1) * .5, Math.sin(n * 2.3) + Math.sin(n * 1.1), 0).multiplyScalar(.0022 * hand * aim.distanceTo(cam.position)); aim.add(v); cam.up.set(0, 1, 0); cam.lookAt(aim);
-    const fov = 2 * Math.atan(SENSOR / 2 / sh.lens) / RAD; if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    // The timeline (Theatre.js) says where the camera is, how long the lens, how nervous the hand.
+    const crew = this.film3.at(t), C = crew.c; cam.position.copy(C.pos); aim.copy(C.aim); const hand = (g.calm ? 0 : 1) * C.hand * .75, n = t * .9; v.set(Math.sin(n * 1.7) + Math.sin(n * 3.1) * .5 + Math.sin(n * 7.9) * .12, Math.sin(n * 2.3) + Math.sin(n * 1.1) + Math.sin(n * 6.7) * .14, Math.sin(n * 1.3) * .6).multiplyScalar(.0022 * hand * aim.distanceTo(cam.position)); aim.add(v); cam.up.set(0, 1, 0); cam.lookAt(aim);
+    const fov = 2 * Math.atan(SENSOR / 2 / C.lens) / RAD; if (Math.abs(cam.fov - fov) > .005) { cam.fov = fov; cam.updateProjectionMatrix(); }
     // The operator: a close shot keeps its eyes on the upper third, whoever is standing there and however tall they are.
-    const star = !sh.path && /CLOSE|EXTREME|OVER/.test(sh.size) && this.cast[sh.focus]; if (star) { cam.updateMatrixWorld(true); const e = v.copy(star.eyes(v0)).applyMatrix4(cam.matrixWorldInverse), h = Math.tan(fov * RAD / 2), x = Math.atan2(e.x, -e.z), y = Math.atan2(e.y, -e.z), X = Math.atan(h * cam.aspect), keep = (a, lo, hi) => Math.max(0, a - hi) + Math.min(0, a - lo), dx = keep(x / X, -.42, .42) * X, dy = keep(y / (fov * RAD / 2), sh.size === 'EXTREME' ? .02 : .10, sh.size === 'EXTREME' ? .26 : .36) * fov * RAD / 2; const N = this.nudge ??= [0, 0], s = cut || first ? 1 : 1 - Math.exp(-dt * 2.2); N[0] += (dx - N[0]) * s; N[1] += (dy - N[1]) * s; cam.rotateY(-N[0]); cam.rotateX(N[1]); }
+    const star = !sh.path && /CLOSE|EXTREME|OVER/.test(sh.size) && this.cast[sh.focus]; if (star) { cam.updateMatrixWorld(true); const e = v.copy(star.eyes(v0)).applyMatrix4(cam.matrixWorldInverse), h = Math.tan(fov * RAD / 2), x = Math.atan2(e.x, -e.z), y = Math.atan2(e.y, -e.z), X = Math.atan(h * cam.aspect), keep = (a, lo, hi) => Math.max(0, a - hi) + Math.min(0, a - lo), dx = keep(x / X, -.42, .42) * X, dy = keep(y / (fov * RAD / 2), sh.size === 'EXTREME' ? .02 : .10, sh.size === 'EXTREME' ? .26 : .36) * fov * RAD / 2; const N = this.nudge ??= [0, 0], s = cut || first ? 1 : 1 - Math.exp(-dt * 2.2); N[0] += (dx - N[0]) * s; N[1] += (dy - N[1]) * s; cam.rotateY(-N[0]); cam.rotateX(N[1]); } if (C.roll && !g.calm) cam.rotateZ(C.roll * RAD); LOOK.fade.value = crew.l.fade;
     VIEW.p.copy(cam.position); VIEW.k = .577 / Math.tan(cam.fov * Math.PI / 360); for (const p of Object.values(this.cast)) { p.filmed = true; p.detail(); } // a cut never shows the light model for a frame
     // Focus rides on the eyes of the person the shot is about.
-    const who = this.cast[sh.focus], d = Math.max(.25, who ? who.eyes(v0).sub(cam.position).dot(cam.getWorldDirection(c0)) : aim.distanceTo(cam.position)); LOOK.focus.value += (d - LOOK.focus.value) * (cut || first ? 1 : 1 - Math.exp(-dt * 4));
-    LOOK.blur.value = Math.min(3.2, (sh.lens / 50) ** 2 * (2.8 / sh.fstop) * 1.5); this.focusPoint = who?.position ?? aim;
+    const who = this.cast[sh.focus], dir = cam.getWorldDirection(c0), deep = (p) => p.sub(cam.position).dot(dir), R = crew.f; let d = Math.max(.25, who ? deep(who.eyes(v0)) : aim.distanceTo(cam.position));
+    // Pulled focus: from the one the shot is about to the one who has just started to speak, or to the thing he is looking at.
+    if (R.rack > .001) { const o = this.cast[sc.cast[R.who]?.who], e = o ? o.eyes(v0) : v0.copy(R.to), x = project(v.copy(e), cam), far = deep(v0.copy(o ? o.eyes(v) : R.to)); if (x.front && Math.abs(x.sx) < 1.05 && Math.abs(x.sy) < 1.05 && far > .3) d = 1 / (1 / d + (1 / far - 1 / d) * R.rack); }
+    LOOK.focus.value += (d - LOOK.focus.value) * (cut || first ? 1 : 1 - Math.exp(-dt * (R.rack > .001 ? 14 : 5)));
+    LOOK.blur.value = Math.min(3.2, (C.lens / 50) ** 2 * (2.8 / C.fstop) * 1.5); this.focusPoint = who?.position ?? aim;
     for (const e of sc.events) if (t >= e.t && !this.fired.has(e)) { this.fired.add(e); if (e.type === 'surge') { const m = this.cast.MICAH ?? who, p = m?.position ?? cam.position; g.surgeAt([p.x, p.y + 1, p.z], true); } else if (e.type === 'blackout') { st.memory.all = 0; g.audio?.play('power_down'); g.look.peak = .8; } else g.audio?.play(e.name, e); }
     this.film(st, who, cut || first); LOOK.freeze.value = 0; for (const a of sc.art) if (a.type === 'freeze' && t >= a.start && t < a.end) { const p = this.cast[a.who[0]], q = p ? p.eyes(v0).sub(cam.position).dot(cam.getWorldDirection(c0)) : 3; LOOK.freeze.value = smooth((t - a.start) / .1) * smooth((a.end - t) / .12); LOOK.figure.value.set(0, 0, q - .75, q + .55); }
   }
@@ -71,7 +68,7 @@ export class Cutscene {
     const best = (list, d) => { let o = null, m = 0; for (const [a, h] of list) { const p = put(a, h, d), q = p.distanceTo(e) * Math.min(1, ...others.map((o) => o.distanceTo(p) / 1.5)); if (q > d * .85) return p; if (q > m) { m = q; o = p; } } return o; };
     if (cut || !this.keyAt) { this.keyAt = best([[-1.0, .55], [-.72, .5], [-1.0, .3], [-1.35, .6], [.8, .55], [-.45, .75], [1.1, .4], [-.3, .3]], far).sub(e); this.rimAt = best([[2.35, .7], [2.7, .9], [2.0, .5], [-2.5, .8], [-2.1, .5], [1.7, 1.2]], 1.7).sub(e); }
     const k = this.keyAt.clone().add(e), r = this.rimAt.clone().add(e), fall = Math.min(1, (this.keyAt.length() / far) ** 1.7), back = Math.min(1, (this.rimAt.length() / 1.7) ** 1.9), t = w.torch?.film ? w.torch : w.torch = { film: true, on: true, p: k, dir: new T.Vector3(), rgb: new T.Vector3(), angle: .7 }, s = cut ? 1 : .06; t.p.lerp(k, s); t.dir.subVectors(e, t.p).setY(e.y - .12 - t.p.y).normalize();
-    const warm = new T.Vector3(1, .74, .47), cool = new T.Vector3(.80, .88, 1); t.rgb.copy(cool).lerp(warm, Math.max(m, st.dusk > .5 ? 1 : st.dusk)).multiplyScalar((5.0 + 1.6 * Math.max(m, st.dusk)) * ex * fall * Math.max(.6, far / 2)); w.rim.position.copy(r); w.rimRgb.value.copy(warm).lerp(cool, Math.max(m, .1)).multiplyScalar(5.0 * back * ex);
+    const L = this.film3.l ?? { key: 1, rim: 1, warm: 0, flick: 0 }, T1 = this.t, flick = g0() ? 1 : 1 - L.flick * (.5 + .5 * Math.sin(T1 * 41) * Math.sin(T1 * 17.3)) * (Math.sin(T1 * 5.1) > -.2 ? 1 : .25), warm = new T.Vector3(1, .74, .47), cool = new T.Vector3(.80, .88, 1); t.rgb.copy(cool).lerp(warm, Math.max(m, st.dusk > .5 ? 1 : st.dusk, L.warm)).multiplyScalar(L.key * flick * (5.0 + 1.6 * Math.max(m, st.dusk)) * ex * fall * Math.max(.6, far / 2)); w.rim.position.copy(r); w.rimRgb.value.copy(warm).lerp(cool, Math.max(m, .1)).multiplyScalar(5.0 * back * ex * L.rim * flick);
   }
   /** Stills for the split panels, one camera for each person. */
   async shootPanels(art) {
@@ -89,6 +86,7 @@ export class Cutscene {
     });
   }
 }
+const g0 = () => window.rekindle?.calm; // no flicker for people who asked for calm
 const aim = new T.Vector3(), v0 = new T.Vector3(), up = new T.Vector3(0, 1, 0);
 /** World point to the 1920 x 1080 page. The page covers the screen, so a wider or taller screen is allowed for. */
 export function project(p, cam) { v.copy(p).applyMatrix4(cam.matrixWorldInverse); const front = v.z < 0; v.applyMatrix4(cam.projectionMatrix); const a = cam.aspect, page = 16 / 9, kx = a > page ? 1 : a / page, ky = a > page ? page / a : 1; return { x: front ? 960 + v.x * 960 * kx : -999, y: 540 - v.y * 540 * ky, front, sx: v.x, sy: v.y }; }

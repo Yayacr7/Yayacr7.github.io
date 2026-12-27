@@ -3,8 +3,14 @@ import { build } from 'esbuild';
 import path from 'node:path';
 import fs from 'node:fs'; import { Compiler } from 'inkjs/full';
 // The story is written once, for both versions of the game.
-fs.copyFileSync('../../unreal/rekindle/Content/Story/story.json', 'story/story.json'); fs.writeFileSync('story/radio.json', new Compiler(fs.readFileSync('story/radio.ink', 'utf8')).Compile().ToJson());
+fs.copyFileSync('../../unreal/rekindle/Content/Story/story.json', 'story/story.json'); fs.writeFileSync('story/tale.json', new Compiler(fs.readFileSync('story/tale.ink', 'utf8')).Compile().ToJson());
+import { gzipSync } from 'node:zlib';
+// Rapier carries its machine code as text inside the script; send it as a file of its own instead, a third of the size.
+const rapier = { name: 'rapier', setup(b) { b.onLoad({ filter: /rapier3d-compat[\\/]dist[\\/]rapier\.mjs$/ }, (a) => ({ loader: 'js', contents: fs.readFileSync(a.path, 'utf8').replace(/\w+\.toByteArray\("([A-Za-z0-9+/=]{100000,})"\)\.buffer/, (_, code) => { fs.writeFileSync('assets/rapier.bin', gzipSync(Buffer.from(code, 'base64'), { level: 9 })); return 'globalThis.rapierCode'; }) })); } };
 const three = path.resolve('node_modules/three');
-await build({ entryPoints: ['src/main.js'], bundle: true, format: 'esm', minify: !process.argv.includes('--dev'), target: ['es2022'], outfile: 'game.js', legalComments: 'linked', logLevel: 'warning',
-  loader: { '.json': 'json' }, alias: { 'three/webgpu': `${three}/build/three.webgpu.js`, 'three/tsl': `${three}/build/three.tsl.js`, 'three/addons': `${three}/examples/jsm`, three: `${three}/build/three.webgpu.js` } });
-console.log('built game.js');
+const studio = process.argv.includes('studio'); // the Theatre.js editor (AGPL): for our own desk only, never published
+if (!fs.existsSync('story/film.json')) await import('./tools/direct.mjs');
+if (studio) fs.writeFileSync('studio.html', fs.readFileSync('index.html', 'utf8').replace('game.js', 'game.studio.js'));
+await build({ entryPoints: ['src/main.js'], bundle: true, format: 'esm', minify: !process.argv.includes('--dev'), target: ['es2022'], outfile: studio ? 'game.studio.js' : 'game.js', define: { STUDIO: String(studio), 'process.env.NODE_ENV': '"production"' }, legalComments: 'linked', logLevel: 'warning',
+  plugins: [rapier], loader: { '.json': 'json' }, alias: { 'three/webgpu': `${three}/build/three.webgpu.js`, 'three/tsl': `${three}/build/three.tsl.js`, 'three/addons': `${three}/examples/jsm`, three: `${three}/build/three.webgpu.js` } });
+console.log('built', studio ? 'studio.html' : 'game.js');
