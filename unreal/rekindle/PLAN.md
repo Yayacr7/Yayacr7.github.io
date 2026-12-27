@@ -39,15 +39,62 @@ Bursts are limited to 3 flashes a second at most.
 | Area | Do | Do not |
 |---|---|---|
 | Surfaces | Scanned brick, concrete, asphalt; grime where water runs, chipped edges, patched road, gum, stains, faded paint | Clean or repeating walls, same dirt everywhere |
-| Wet street | Damp patches in gutters and dips, mostly rough asphalt | Mirror floor across the whole road |
+| Wet street | Wet asphalt sheen, puddles in dips and gutters, some rough dry patches | One even mirror across the whole road |
 | Light | Real lamp colours and brightness, light only from things you can see, soft shadow, true blacks with detail | Neon everywhere, rim light with no reason to be there, heavy bloom |
 | Camera | Real lens lengths, natural depth of field, slight grain, gentle highlight roll-off | Strong lens flare, whole-screen colour fringing, heavy vignette |
 | Skin | Subsurface scattering, pores, uneven colour, stubble, small marks, dry and oily areas | Smooth, even, waxy skin |
 | Eyes | Wet line, soft shadow from the lids, slight redness, tiny constant movement | Glowing or oversized irises |
 | Hair | Strand groom with flyaways, uneven hairline, fine face hair | Solid cap, perfect shine |
 | Clothes | Everyday jacket, hoodie, shirt, denim, boots; weave, seams, pilling, creases at elbows and knees, layers that slide | Skin-tight body paint, plastic armor, spotless cloth |
-| Skyline | Detailed skyscrapers around the block, some windows lit by batteries | Flat backdrop, empty sky |
+| Skyline | Dense towers to the horizon (see The city below) | Flat backdrop, empty sky, copied landmarks |
 | Motion | Weight, starts and stops, uneven breathing, tired posture | Floating, constant hero poses |
+
+## The city: massive to look at, one block to play
+You play one block. The city around it runs to the horizon. All distances are first guesses, to be tuned in Unreal.
+
+| Ring | Distance | What it is |
+|---|---|---|
+| 0 Playable block | 0 to 100 m | Full detail, collision, props, street life, readable shop interiors |
+| 1 Canyon | 100 to 400 m | Full modular towers on every side, streets that carry on, parked traffic. No entry |
+| 2 District | 400 m to 2 km | Same modular kit, fewer props, denser and taller, varied roofs |
+| 3 Horizon | 2 to 8 km | Merged low-detail towers in haze, bridges, cranes, red roof lights |
+
+- **Height:** walk-ups and shops at street level, 20 to 40 floors behind them, a few towers of 60 or more.
+  Setbacks, water towers, plant rooms and spires, so no two rooflines match.
+- **No landmark copies:** an invented city. No real skyscrapers, company names or logos.
+- **Streets are closed off by the story** (stalled traffic, police barriers, dark tunnels), not invisible walls.
+- **Views are planned:** street level looking up, the fire escape gap, and the rooftop reveal, where the whole city opens up.
+
+### Building surfaces
+| Surface | Must have |
+|---|---|
+| Glass facades | Panels tilted slightly differently so reflections break up, dirt at the edges, blinds, rooms with depth behind |
+| Brick | Real mortar depth, repairs, soot, water marks under sills |
+| Steel | Brushed and painted types, rust at joints, rivets or weld lines |
+| Weathered concrete | Board marks, cracks, rain streaks, darker base |
+| Window interiors | Fake-depth rooms (interior mapping) far away, a few modelled rooms on the playable block |
+| Wet asphalt | Wet sheen with puddles in dips and gutters, rough dry patches left so it is not one big mirror |
+
+### The skyline is part of the game
+In the blackout the whole city is dark: moonlit outlines, haze, red roof lights on batteries.
+Each surge also wakes a far district, whose windows come on floor by floor. The skyline becomes the progress bar,
+and it shows the Hunter where to look. Full block restored = city lit to the horizon.
+So lit windows are the reward, and are not there at the start.
+
+### How Unreal 5.9 does it (from Epic's docs, not yet run by us)
+- **Nanite** for all solid buildings, placed as instances of one modular kit. Hard limit: 16 million loaded instances.
+- **World Partition with HLODs.** The current map is a single level, so step 2 moves it over.
+- **Lumen reach:** software ray tracing covers 200 m (up to 800 m). Lighting and reflections from the far city need
+  **Far Field**, which needs hardware ray tracing and built HLOD1, and reaches 10 km by default.
+- **Small lit windows** light a scene unevenly in Lumen. Window light on the street comes from a few real lights;
+  far windows are only seen, not used as light sources.
+- **Clear mirror reflections** also need hardware ray tracing, so glass is the biggest cost to watch.
+- **Fallback for a weaker PC:** no Far Field, rings 2 and 3 as simpler meshes, fewer reflective panels.
+
+### City light
+Low moon down the street, haze between the rings so depth reads, one warm and one cold side to each shot,
+wet ground picking up lamps, headlights cutting through steam. The halftone layer fades out with distance,
+so far towers never fill with dots.
 
 ## Changes to the idea itself
 - **Hero:** ordinary clothes only. No suit under the jacket. He is a man in hiding, and that is the costume.
@@ -61,16 +108,17 @@ Bursts are limited to 3 flashes a second at most.
 2. **Style off first:** it must look real beside night street photos (comparison only, never in the game).
    Style is not allowed to hide weak models, skin or cloth.
 3. **Style on second:** same shots at Subtle and Full. Faces, clothes and the route must stay easy to read.
-4. Three views: wide, 2 metres, and close-up. Style also checked in motion for shimmer and crawling dots.
+4. Four views: rooftop skyline, wide street, 2 metres, and close-up. Style also checked in motion for shimmer and crawling dots.
 5. Five people who do not know the project say what looks fake and what looks messy. Fix the top answer first.
-6. Frame rate measured on Yahya's PC with style off and on.
+6. Frame rate measured on Yahya's PC with style off and on, from the rooftop view (the heaviest one).
 
 ## Order of work, stop after each step
 1. Run Phase 1 in Unreal 5.9 and fix it. Proof: video of a surge.
 2. Beauty corner, 20 m of street: style off, then the hybrid layer. Proof: gate, in blackout, surge peak and remembered.
+   Then a skyline test: rough boxes for rings 1 to 3, to prove height, density and frame rate before detail.
 3. Hero: face, eyes, hair, clothes. Proof: gate, plus a turnaround.
 4. Movement: street, fire escape, rooftops, dive back. Proof: Yahya plays it.
-5. Full block, Niagara surge, the Hunter.
+5. Full block, finished skyline rings that light up with surges, Niagara surge, the Hunter.
 6. Cutscene (about 45 s) with facial capture and recorded voices, then the win and lose loop. Proof: gate.
 
 Keep: surge, alert and test code. Retire: code-made buildings, cars, cylinder hero, plain glowing ring,
