@@ -103,6 +103,16 @@ def person(who, out):
             if (np.cross(q[j] - q[i], q[k] - q[i]) * (q[i] - c)).sum() < 0:
                 g["tri"] = g["tri"][:, ::-1]
         g["n"] = unit(np.asarray(g["nor"], float)) if g["nor"] is not None else smooth(g["pos"], g["tri"])
+    # The body came with a face of its own. Above the join it is hidden inside the new head, until the mouth opens: cut it away.
+    h, c = parts["skin"]["pos"], np.asarray(J["skull"])
+    low, turnto = h[h[:, 2] < h[:, 2].min() + .10], lambda q: ((np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0]) + np.pi) / (2 * np.pi) * 16).astype(int) % 16
+    rim = np.array([low[turnto(low) == k][:, 2].min() if (turnto(low) == k).any() else h[:, 2].min() for k in range(16)])
+    for k, g in parts.items():
+        if g["kind"] == "skin2":
+            m = g["pos"][g["tri"]].mean(1)
+            gone = (m[:, 2] > rim[turnto(m)] + .035) & (np.linalg.norm(m[:, :2] - c[:2], axis=1) < .16)
+            g["tri"] = g["tri"][~gone]
+            print("CUT", who, k, int(gone.sum()), "of", len(gone), flush=True)
     solid = [(g["pos"], g["tri"]) for k, g in parts.items() if g["kind"] in ("skin", "skin2", "cloth", "shoe", "mouth", "eye")]
     book = {}
     if not crowd:  # fewer, wider locks for when the camera is far away
@@ -154,6 +164,9 @@ def person(who, out):
                     m.append(turn(mv))
             if m:
                 d["morph"] = np.concatenate(m).astype(np.float32)
+                if mesh == "face":
+                    from tuck import tuck
+                    tuck(d, keys, who)
         name = f"{who}_{mesh}"
         book[name] = {"verts": len(pos), "tris": len(d["index"]), "keys": keys, "parts": {}}
         with open(os.path.join(out, name + ".raw"), "wb") as f:

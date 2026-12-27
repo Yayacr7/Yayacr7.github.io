@@ -65,7 +65,7 @@ export function makeFlesh(s) {
     // creases: a second look at the shade baked in Blender, redder in skin than in air
     m.colorNode = vec4(pic.mul(pow(ao, mix(vec3(.36, .44, .47), vec3(1.6), mouth))).mul(mix(1, .82, eye)), 1);
     m.normalNode = select(kind.lessThan(.5), bumps(s.skinN, st, .9), normalViewGeometry); m.roughnessNode = mix(texture(s.skinN, st).b, .34, mouth).clamp(.2, 1);
-    m.userData.model = () => new Flesh({ skin, thin, open: smoothstep(.06, .50, ao) });
+    m.userData.model = () => new Flesh({ skin, thin, open: smoothstep(.0, .42, ao) });
   }
   { // hands and clothes
     const m = out.body = new Person({ side: T.DoubleSide }), { kind, ao } = common(m), cloth = is(kind, 1), skin = is(kind, 0), pic = texture(s.wearC, st).rgb, f = fabric(st.mul(vec2(46, 23)));
@@ -82,7 +82,7 @@ export function makeFlesh(s) {
     const lash = is(kind, 5); m.userData.model = () => new Strands({ along, jitter: pic.g.sub(.2).mul(.35), shine: lash.oneMinus() });
   }
   { // cornea and tears: nothing but reflection
-    const m = out.wet = new Person({ side: T.FrontSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending }); common(m, { isDrawn: false }); m.aoNode = null;
+    const m = out.wet = new Person({ side: T.FrontSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending }); common(m, { isDrawn: false }); m.aoNode = float(.30);
     m.colorNode = vec4(0, 0, 0, 1); m.roughnessNode = float(.06); m.normalNode = normalViewGeometry;
     const r = positionViewDirection.negate().reflect(normalViewGeometry), g = (x, y, p) => pow(saturate(dot(r, vec3(x, y, .72).normalize())), p);
     m.emissiveNode = vec3(1, .96, .9).mul(g(-.42, .52, 420)).add(vec3(.5, .62, .8).mul(g(.5, .18, 160)).mul(.10)).mul(GLINT);

@@ -1,6 +1,7 @@
 // Plays a scene from story.json: people on their marks, a moving camera with a real lens, focus, words on lips and the drawn layer.
 import * as T from 'three/webgpu';
 import { LOOK } from './post.js';
+import { VIEW } from './people.js';
 import * as poses from './poses.js';
 import { clamp01, smooth } from './memory.js';
 const at = (p, o = new T.Vector3()) => o.set(p[0] / 100, p[2] / 100, p[1] / 100), RAD = Math.PI / 180, SENSOR = 13.365;
@@ -49,6 +50,9 @@ export class Cutscene {
     }
     cameraAt(sh, t, cam.position, aim); const hand = g.calm ? 0 : .5, n = t * .9; v.set(Math.sin(n * 1.7) + Math.sin(n * 3.1) * .5, Math.sin(n * 2.3) + Math.sin(n * 1.1), 0).multiplyScalar(.0022 * hand * aim.distanceTo(cam.position)); aim.add(v); cam.up.set(0, 1, 0); cam.lookAt(aim);
     const fov = 2 * Math.atan(SENSOR / 2 / sh.lens) / RAD; if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    // The operator: a close shot keeps its eyes on the upper third, whoever is standing there and however tall they are.
+    const star = !sh.path && /CLOSE|EXTREME|OVER/.test(sh.size) && this.cast[sh.focus]; if (star) { cam.updateMatrixWorld(true); const e = v.copy(star.eyes(v0)).applyMatrix4(cam.matrixWorldInverse), h = Math.tan(fov * RAD / 2), x = Math.atan2(e.x, -e.z), y = Math.atan2(e.y, -e.z), X = Math.atan(h * cam.aspect), keep = (a, lo, hi) => Math.max(0, a - hi) + Math.min(0, a - lo), dx = keep(x / X, -.42, .42) * X, dy = keep(y / (fov * RAD / 2), sh.size === 'EXTREME' ? .02 : .10, sh.size === 'EXTREME' ? .26 : .36) * fov * RAD / 2; const N = this.nudge ??= [0, 0], s = cut || first ? 1 : 1 - Math.exp(-dt * 2.2); N[0] += (dx - N[0]) * s; N[1] += (dy - N[1]) * s; cam.rotateY(-N[0]); cam.rotateX(N[1]); }
+    VIEW.p.copy(cam.position); VIEW.k = .577 / Math.tan(cam.fov * Math.PI / 360); for (const p of Object.values(this.cast)) { p.filmed = true; p.detail(); } // a cut never shows the light model for a frame
     // Focus rides on the eyes of the person the shot is about.
     const who = this.cast[sh.focus], d = Math.max(.25, who ? who.eyes(v0).sub(cam.position).dot(cam.getWorldDirection(c0)) : aim.distanceTo(cam.position)); LOOK.focus.value += (d - LOOK.focus.value) * (cut || first ? 1 : 1 - Math.exp(-dt * 4));
     LOOK.blur.value = Math.min(3.2, (sh.lens / 50) ** 2 * (2.8 / sh.fstop) * 1.5); this.focusPoint = who?.position ?? aim;
@@ -62,8 +66,12 @@ export class Cutscene {
     const w = st.world, cam = st.camera; const p = who ?? Object.values(this.cast).filter((o) => o.position.distanceTo(cam.position) < 9).sort((a, b) => a.position.distanceTo(cam.position) - b.position.distanceTo(cam.position))[0]; if (!p) { w.torch = null; w.rimRgb.value.setScalar(0); return; }
     const e = p.eyes(new T.Vector3()), to = new T.Vector3().subVectors(cam.position, e).setY(0).normalize(), face = new T.Vector3(1, 0, 0).applyAxisAngle(up, p.yaw), side = cut || !this.side ? (this.side = Math.sign(to.x * face.z - to.z * face.x) || 1) : this.side, m = st.memory.at([e.x, e.y - .3, e.z]), ex = 1 / Math.max(.5, LOOK.exposure.value), far = Math.min(3, 1.4 + e.distanceTo(cam.position) * .3);
     const put = (angle, high, d) => { const v = to.clone().applyAxisAngle(up, angle * side); v.y = high; v.normalize(); const h = w.ray(e, v, d + .3); return e.clone().addScaledVector(v, h ? Math.max(.5, h.distance - .25) : d); };
-    const k = put(-1.0, .55, far), r = put(2.35, .7, 1.7), t = w.torch?.film ? w.torch : w.torch = { film: true, on: true, p: k, dir: new T.Vector3(), rgb: new T.Vector3(), angle: .7 }, s = cut ? 1 : .06; t.p.lerp(k, s); t.dir.subVectors(e, t.p).setY(e.y - .12 - t.p.y).normalize();
-    const warm = new T.Vector3(1, .74, .47), cool = new T.Vector3(.62, .76, 1); t.rgb.copy(cool).lerp(warm, Math.max(m, st.dusk > .5 ? 1 : st.dusk)).multiplyScalar(7.5 * ex * Math.max(.6, far / 2)); w.rim.position.copy(r); w.rimRgb.value.copy(warm).lerp(cool, Math.max(m, .1)).multiplyScalar(6.5 * ex);
+    // Room for the lamp: try the best angle first, then others, and keep the one with the most air. Its strength follows its distance.
+    const others = Object.values(this.cast).filter((o) => o !== p).map((o) => o.eyes(new T.Vector3()));
+    const best = (list, d) => { let o = null, m = 0; for (const [a, h] of list) { const p = put(a, h, d), q = p.distanceTo(e) * Math.min(1, ...others.map((o) => o.distanceTo(p) / 1.5)); if (q > d * .85) return p; if (q > m) { m = q; o = p; } } return o; };
+    if (cut || !this.keyAt) { this.keyAt = best([[-1.0, .55], [-.72, .5], [-1.0, .3], [-1.35, .6], [.8, .55], [-.45, .75], [1.1, .4], [-.3, .3]], far).sub(e); this.rimAt = best([[2.35, .7], [2.7, .9], [2.0, .5], [-2.5, .8], [-2.1, .5], [1.7, 1.2]], 1.7).sub(e); }
+    const k = this.keyAt.clone().add(e), r = this.rimAt.clone().add(e), fall = Math.min(1, (this.keyAt.length() / far) ** 1.7), back = Math.min(1, (this.rimAt.length() / 1.7) ** 1.9), t = w.torch?.film ? w.torch : w.torch = { film: true, on: true, p: k, dir: new T.Vector3(), rgb: new T.Vector3(), angle: .7 }, s = cut ? 1 : .06; t.p.lerp(k, s); t.dir.subVectors(e, t.p).setY(e.y - .12 - t.p.y).normalize();
+    const warm = new T.Vector3(1, .74, .47), cool = new T.Vector3(.80, .88, 1); t.rgb.copy(cool).lerp(warm, Math.max(m, st.dusk > .5 ? 1 : st.dusk)).multiplyScalar((5.0 + 1.6 * Math.max(m, st.dusk)) * ex * fall * Math.max(.6, far / 2)); w.rim.position.copy(r); w.rimRgb.value.copy(warm).lerp(cool, Math.max(m, .1)).multiplyScalar(5.0 * back * ex);
   }
   /** Stills for the split panels, one camera for each person. */
   async shootPanels(art) {

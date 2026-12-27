@@ -36,6 +36,8 @@ function build(who) {
   for (const [name, m] of Object.entries(file.meshes)) {
     const g = geo[name] = new T.BufferGeometry(), n = m.n, p = file.read(m.pos, n, Uint16Array), q = file.read(m.nor, n, Int8Array), pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), info = new Uint8Array(n * 4), index = file.index(m);
     for (let i = 0; i < n; i++) { for (let j = 0; j < 3; j++) { pos[i * 3 + j] = p[i * 4 + j] / 65535 * m.span + m.lo[j]; nor[i * 4 + j] = q[i * 4 + j]; } info[i * 4] = p[i * 4 + 3] & 255; info[i * 4 + 1] = p[i * 4 + 3] >> 8; info[i * 4 + 2] = q[i * 4 + 3] * 2; }
+    // The light model throws the shadow, so it stays just inside the full one.
+    if (name === 'bodyfar' || name === 'facefar') { const d = name === 'bodyfar' ? .011 : .004; for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) pos[i * 3 + j] -= nor[i * 4 + j] / 127 * d; }
     g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 4, true)); g.setAttribute('info', new T.BufferAttribute(info, 4, true)); g.setAttribute('uv', new T.BufferAttribute(file.read(m.uv, n, Float32Array), 2));
     g.setAttribute('skinIndex', new T.BufferAttribute(Uint16Array.from(file.read(m.joints, n, Uint8Array)), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(file.read(m.weights, n, Uint8Array), 4, true));
     g.setIndex(new T.BufferAttribute(n < 65536 ? new Uint16Array(index) : index, 1)); g.boundingSphere = new T.Sphere(V(0, 1, 0), 2.4);
@@ -142,8 +144,13 @@ export class Person {
       th.position.copy(at(J['thumb' + s], base, hq, hp)); th.quaternion.copy(hq).multiply(q.setFromAxisAngle(ta, g * .75));
     }
     if (this.spin) { const c = V(J.hip.x, .30 * h + p.hip[1] * h * .5, 0), r = new T.Quaternion().setFromAxisAngle(V(0, 0, 1), -this.spin); for (const o of this.bones) { o.position.sub(c).applyQuaternion(r).add(c); o.quaternion.premultiply(r); } } // head over heels
-    const close = this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.crowd ? 5 : 6.5); if (close !== this.isNear) { this.isNear = close; for (const m of this.near) m.visible = close; for (const m of this.far) close ? m.layers.disable(0) : m.layers.enable(0); }
-    if (close || snap) this.act(dt, gx, gy, snap);
+    if (this.detail() || snap || this.filmed) this.act(dt, gx, gy, snap);
+  }
+
+  /** The full model close to the lens, the light one further off. */
+  detail() {
+    const close = this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.crowd ? 5 : this.filmed ? 11 : 6.5); if (close !== this.isNear) { this.isNear = close; for (const m of this.near) m.visible = close; for (const m of this.far) close ? m.layers.disable(0) : m.layers.enable(0); }
+    return close;
   }
 
   /** The face: words, mood, blinks, and eyes that never sit still. 52 ARKit shapes, so a recorded performance can drive the same names. */
