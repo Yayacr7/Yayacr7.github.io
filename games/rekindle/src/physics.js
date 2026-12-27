@@ -37,7 +37,10 @@ export class Physics {
     L.computeColliderMovement(this.man, d, undefined, BODY); let m = L.computedMovement();
     // Resting a hair too close to a surface, the solver can answer "nowhere". Lift him a centimetre and ask again.
     const want = Math.hypot(d.x, d.z); if (want > .004 && Math.hypot(m.x, m.z) < want * .9 && !this.steep()) { this.man.setTranslation({ x: p.x, y: p.y + up + .012, z: p.z }); L.computeColliderMovement(this.man, { x: d.x, y: 0, z: d.z }, undefined, BODY); m = L.computedMovement(); m.y += .012; }
- T0.ground = L.computedGrounded(); T0.wall = null; T0.ceil = false; T0.car = false;
+    // Caught on the end of a rail or the edge of a door: if there is a way past within a hand's width, step round it.
+    if (keep && want > .004 && m.x * d.x + m.z * d.z < want * want * .35) { const ground = L.computedGrounded(), nx = -d.z / want, nz = d.x / want, fx = d.x / want, fz = d.z / want, go = (o, x, y, z) => { this.man.setTranslation({ x: p.x + o.x, y: p.y + up + .012 + o.y, z: p.z + o.z }); L.computeColliderMovement(this.man, { x, y, z }, undefined, BODY); const r = L.computedMovement(); return { x: r.x, y: r.y, z: r.z }; }, none = { x: 0, y: 0, z: 0 };
+      for (const o of [.12, -.12, .25, -.25]) { const side = go(none, nx * o, 0, nz * o); if (Math.abs(side.x * nx + side.z * nz) < Math.abs(o) * .8) continue; const on = go(side, fx * .16, 0, fz * .16); if (on.x * fx + on.z * fz < .11) continue; const k = Math.min(1, want / Math.abs(o)) * .8; T0.ground = ground; T0.wall = null; T0.ceil = T0.car = false; p.x += side.x * k; p.y += Math.max(0, side.y * k); p.z += side.z * k; return T0; } go(none, d.x, 0, d.z); m = L.computedMovement(); }
+    T0.ground = L.computedGrounded(); T0.wall = null; T0.ceil = false; T0.car = false;
     for (let i = 0; i < L.numComputedCollisions(); i++) { const c = L.computedCollision(i), n = c.normal1; if (n.y < -.6) T0.ceil = true; else if (Math.abs(n.y) < .3) (T0.wall ??= new T.Vector3()).set(n.x, 0, n.z).normalize(); }
     p.x += m.x; p.y += m.y; p.z += m.z; return T0;
   }

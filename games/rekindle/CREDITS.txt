@@ -27,5 +27,12 @@ SOFTWARE.
 
 BODIES AND CLOTHES: MakeHuman base mesh and clothes, CC0 (public domain), from the npm package ara3d-data 1.4.0, changed by us.
 
+SKY: cloud shapes and the evening air come from takram three-geospatial (@takram/three-clouds 0.7.6 and @takram/three-atmosphere 0.19.1), MIT License, by Shota Matsuda, Takram, cut down by us with tools/sky.mjs.
+https://github.com/takram-design-engineering/three-geospatial
+
+VOICES: computer voices made with Kokoro-82M (Apache-2.0). They are stand-ins until real actors record the lines. No real person was recorded or copied. The faces that go with them were worked out from the sound with callable-lipsync (Apache-2.0).
+
+MOVEMENT: ideas (not code) from Kinema by Pranshul Chandhok (MIT).
+
 Hair, skin textures, fabrics, the city, story and sounds: made for this game. No real person's likeness is used.
-Code libraries: see game.js.LEGAL.txt. Fonts: see fonts/.
+Code libraries and their licences: see LIBRARIES.txt. Fonts: see fonts/.

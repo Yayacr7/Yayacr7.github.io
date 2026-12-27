@@ -139,7 +139,7 @@ export class Player {
     // An edge of light, so a dark coat never melts into a dark street.
     const mem = this.game.stage.memory.at([this.p.x, this.p.y + 1, this.p.z]), ex = 1 / Math.max(.5, LOOK.exposure.value); w.rim.position.copy(this.p).addScaledVector(back, -1.15).addScaledVector(right, -.55); w.rim.position.y = this.p.y + 2.35; w.rimRgb.value.set(.62 + .38 * mem, .78, 1 - .45 * mem).multiplyScalar(2.1 * ex);
     // In a fight a soft light hangs over the two of them, so every blow reads.
-    const h = this.game.hunter; if (h?.near(8)) { const q = this.game.stage.soften ??= { p: V(), rgb: V() }; q.p.copy(this.p).add(h.p).multiplyScalar(.5).addScaledVector(back, .8); q.p.y = this.p.y + (indoors ? 2.3 : 3.4); q.rgb.set(.66 + .34 * mem, .76, 1 - .4 * mem).multiplyScalar((5 - 3.2 * mem) * ex); } else this.game.stage.soften = null;
+    const h = this.game.hunter; if (h?.near(8)) { const q = this.game.stage.soften = this.fightLamp ??= { p: V(), rgb: V() }; q.p.copy(this.p).add(h.p).multiplyScalar(.5).addScaledVector(back, .8); q.p.y = this.p.y + (indoors ? 2.3 : 3.4); q.rgb.set(.66 + .34 * mem, .76, 1 - .4 * mem).multiplyScalar((5 - 3.2 * mem) * ex); } else this.game.stage.soften = this.game.rescue?.lamp ?? null;
     c.now = far < (c.now ?? far) ? far : (c.now ?? far) + (far - (c.now ?? far)) * (1 - Math.exp(-dt * 5)); cam.position.copy(head).addScaledVector(back, c.now); const f = w.floor(cam.position, .3, 2); if (f !== null && cam.position.y < f + .22) cam.position.y = f + .22;
     // The last word is the wall's: if the lens is closer to anything than its own near plane, it comes in until it is clear.
     for (let i = 0; i < 7 && w.gap(cam.position, .3) < .17; i++) cam.position.lerp(head, .16);

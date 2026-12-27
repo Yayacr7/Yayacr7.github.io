@@ -65,7 +65,7 @@ export class Stage {
     basis.lookAt(this.dirNow, zero, up); inv.copy(basis).invert(); snap.applyMatrix4(inv); snap.x = Math.round(snap.x / step) * step; snap.y = Math.round(snap.y / step) * step; snap.applyMatrix4(basis); t.copy(snap); this.key.position.copy(snap).addScaledVector(this.dirNow, 130);
     const g = w.pool; GLOW.at.array.forEach((v, i) => { const l = g[i]; if (!l) { GLOW.rgb.array[i].set(0, 0, 0, 0); return; } v.set(l.position.x, l.position.y, l.position.z, l.distance); const q = l.userData.rgb.value; GLOW.rgb.array[i].set(q.x, q.y, q.z, 0); });
     if (this.post.rays) { this.post.rays.density.value = inside ? 13 : 1.1; RAYS.power.value = this.dusk > .08 ? (inside ? .16 : .32) * Math.min(1, this.dusk * 1.6) : inside ? .02 : .05; }
-    U.indoor.value = .19 + .22 * this.dusk; const m = this.memory.at([c.position.x, c.position.y, c.position.z]), want = ((inside ? 2.55 : 2.95) - (inside ? 1.45 : 1.85) * m) * (1 - (inside ? .1 : .18) * this.dusk) * (inside ? 1.45 - .3 * m : 1); LOOK.exposure.value += (want - LOOK.exposure.value) * Math.min(1, dt * 2 + (this.cut ? 1 : 0)); this.cut = false;
+    U.indoor.value = .19 + .22 * this.dusk; const m = this.memory.at([c.position.x, c.position.y, c.position.z]), want = ((inside ? 2.55 : 3.25) - (inside ? 1.45 : 2.15) * m) * (1 - (inside ? .1 : .18) * this.dusk) * (inside ? 1.45 - .3 * m : 1); LOOK.exposure.value += (want - LOOK.exposure.value) * Math.min(1, dt * 2 + (this.cut ? 1 : 0)); this.cut = false;
     this.sky.position.copy(c.position); this.post.render();
   }
 }

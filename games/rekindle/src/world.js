@@ -111,7 +111,7 @@ export class World {
     if (!torch && k.held) k.beam = 0;
     if (held || k.held) {
       k.beam = Math.max(0, Math.min(1, (k.beam ?? 0) + dt * (held && k.fade <= 0 ? 5 : held ? 0 : -6))); if (k.fade > 0 && !k.held) { k.fade = Math.max(0, k.fade - dt * 6); } else {
-        k.held = k.beam > 0 && !!torch; if (k.held) { const L = this.key; L.position.copy(torch.p); L.target.position.copy(torch.p).addScaledVector(torch.dir, 6); L.distance = 26; L.angle = torch.angle ?? .5; L.penumbra = .9; L.decay = torch.film ? 1.2 : .8; k.any.value = 1; k.lamp = null; if (torch.film) k.rgb.value.copy(torch.rgb); else k.rgb.value.set(1, .90, .74).multiplyScalar(4.6 * k.beam); } else { this.key.angle = 1.22; this.key.penumbra = .55; this.key.decay = 1.6; k.any.value = 0; k.rgb.value.setScalar(0); }
+        k.held = k.beam > 0 && !!torch; if (k.held) { const L = this.key; L.position.copy(torch.p); L.target.position.copy(torch.p).addScaledVector(torch.dir, 6); L.distance = 26; L.angle = torch.angle ?? .5; L.penumbra = .9; L.decay = torch.film ? 1.2 : .55; k.any.value = 1; k.lamp = null; if (torch.film) k.rgb.value.copy(torch.rgb); else k.rgb.value.set(1, .90, .74).multiplyScalar(1.9 * k.beam); } else { this.key.angle = 1.22; this.key.penumbra = .55; this.key.decay = 1.6; k.any.value = 0; k.rgb.value.setScalar(0); }
       }
     }
     if (k.held) { /* the torch has it */ } else if (k.lamp !== big && k.fade <= 0) { k.lamp = big; if (big) { this.key.position.copy(big.p); this.key.target.position.set(big.p.x, big.p.y - 4, big.p.z + .01); this.key.distance = big.reach * 1.25; k.room.value = big.room; } }

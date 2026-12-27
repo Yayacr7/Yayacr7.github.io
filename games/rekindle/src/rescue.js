@@ -27,7 +27,9 @@ export class Rescue {
       if (this.done === 1 && this.climb > 0) this.climb = Math.max(0, this.climb - dt / 3.4); const h = .25 + this.climb * 1.6, on = this.climb > 0; p.position.set(this.at.x, this.y0 + (on ? h : 0), this.at.z + this.side * (on ? h * .235 - .34 : -.45));
       if (on) { w = poses.climb(this.done === 1 ? this.clock * .8 : .1 + Math.sin(this.clock * 7) * .004); w.head = [0, 0, this.done === 1 ? .25 : .1]; p.look = this.done ? null : see; } else { p.yaw += Math.atan2(Math.sin(-Math.PI / 2 * this.side * -1 - p.yaw), Math.cos(Math.PI / 2 * this.side - p.yaw)) * Math.min(1, dt * 5); w = poses.hands(poses.stand(p.clock, 3), 'chest'); p.look = see; p.mood = 'warm'; }
     } else { const q = this.him, pump = Math.sin(this.clock * 2.6); w = poses.kneel(p.clock, 1); w.chest = [0, 0, .28 + pump * .05]; w.gl = w.gr = .45 + pump * .3; p.look = this.done === 1 && this.clock % 5 > 3 ? see : q.eyes(this.eye2 ??= V()); p.mood = this.done === 1 ? 'warm' : 'hurt'; q.want = poses.down(1); q.group.updateMatrixWorld(true); q.update(dt, q.fresh); q.fresh = false; }
+    // A phone light beside them, so they can be found in the dark.
+    const f = this.done < 0 ? 0 : 1; this.lamp = f ? { p: V(this.at.x, this.at.y + (this.kind === 'ladder' ? 3.1 : 1.5), this.at.z - this.side * 1.15), rgb: V(.95, .92, 1).multiplyScalar(7 + .5 * Math.sin(this.clock * 7.3)) } : null;
     p.want = w; p.group.updateMatrixWorld(true); p.update(dt, p.fresh); p.fresh = false; return this.done && !this.told ? (this.told = true, this.done > 0 ? 'lit' : 'missed') : null;
   }
-  end() { this.group.removeFromParent(); this.her.visible = false; if (this.him) this.him.visible = false; }
+  end() { this.lamp = null; this.group.removeFromParent(); this.her.visible = false; if (this.him) this.him.visible = false; }
 }
