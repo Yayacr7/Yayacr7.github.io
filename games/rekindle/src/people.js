@@ -78,7 +78,7 @@ export class Person {
     this.near = []; this.far = []; this.faces = []; const crowd = this.crowd = !b.geo.facefar;
     for (const [name, g] of Object.entries(b.geo)) {
       const light = name.endsWith('far'), m = new T.SkinnedMesh(g, b.mats[light ? name.slice(0, -3) : name]); m.frustumCulled = false; m.receiveShadow = name !== 'wet'; m.bind(skel, new T.Matrix4()); this.group.add(m); if (name === 'wet') m.renderOrder = 2; if (name === 'lash') m.renderOrder = 3;
-      if ((light || crowd) && name !== 'wet') { m.castShadow = true; m.layers.enable(SHADOW_LAYER); }
+      if ((light || crowd && name !== 'hair') && name !== 'wet') { m.castShadow = true; m.layers.enable(SHADOW_LAYER); }
       if (light) this.far.push(m); else if ((!crowd || name === 'wet') && !(name === 'lash' && g.index.count > 30000)) this.near.push(m); if (g.morphAttributes.position) this.faces.push([m, b.keys[name]]);
     }
     this.isNear = null; if (this.faces.length) this.K = Object.fromEntries(b.keys.face.map((k, i) => [k, i])); this.face = this.faces[0]?.[0];

@@ -66,7 +66,7 @@ export class World {
     for (const [name, list] of Object.entries(spots)) {
       if (name.startsWith('SM_Skyline')) { const g = geometryOf(near, name), o = new T.Mesh(g, sky); o.applyMatrix4(g.userData.unpack); o.frustumCulled = false; scene.add(o); continue; }
       const building = /Fill|WalkupA|StoneB|GlassC/.test(name), tower = /Tower/.test(name), flat = /Flat/.test(name);
-      this.kinds[name] = new Kind(name, geometryOf(near, name), far.meshes[name] ? geometryOf(far, name) : null, mats, list, { reach: tower ? 60 : building ? 30 : /Car|Cab|Bus|Cart/.test(name) ? 20 : flat ? 12 : 16, scene });
+      this.kinds[name] = new Kind(name, geometryOf(near, name), far.meshes[name] ? geometryOf(far, name) : null, mats, list, { reach: tower ? 60 : building ? (quality.shadows > 1 ? quality.tex < 2048 ? 14 : 22 : 9) : /Car|Cab|Bus|Cart/.test(name) ? 20 : flat ? 12 : 16, scene });
     }
     // Something to walk on and bump into.
     const [p, i] = solidWorld(solid, this.info.layout), g = this.ground = new T.BufferGeometry();
