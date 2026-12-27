@@ -21,6 +21,7 @@ export class Motion {
   /** rig: joints of the body the library was baked on (its own, or Micah's for everybody without one: a pose is counted in shares of height, so it fits anyone). */
   constructor(who, rig, seed = 1) {
     this.who = OWN.includes(who) ? who : 'MICAH'; const L = lib[this.who]; this.info = INFO[this.who]; this.root = L.scene.clone(true); this.mixer = new T.AnimationMixer(this.root); this.actions = {}; this.L = L; this.h = rig.height; this.out = POSE(); this.phase = (seed * .37) % 1; this.idleAt = -1; this.seed = seed; this.used = 0;
+    this.side = {}; // clips laid beside the one that plays, each by its own share (the banks, in flight)
     this.J = Object.fromEntries(Object.entries(rig.joints).map(([k, v]) => [k, V(...v)])); this.N = {}; this.list = [];
     this.root.traverse((o) => { if (this.info && o.name in { hips: 1, spine: 1, chest: 1, neck: 1, head: 1 } || /^(upper|fore|hand|fingA|thigh|shin|foot)[LR]$/.test(o.name)) { const up = this.N[o.parent.name] ?? null, n = this.N[o.name] = { o, up, w: new T.Quaternion(), r: new T.Quaternion(), g: new T.Quaternion() }; n.w.copy(up ? up.w : q1.identity()).multiply(o.quaternion); n.r.copy(n.w).invert(); this.list.push(n); } }); this.home = this.N.hips.o.position.clone();
   }
@@ -36,6 +37,8 @@ export class Motion {
     }
     if (at !== null) { x.paused = false; x.enabled = true; x.timeScale = 0; x.time = Math.max(0, Math.min(this.len(n) - 1e-3, at)); } else x.timeScale = rate; return this;
   }
+  /** Mix a share of another looping clip into the one that plays. It has to be asked for every frame, or it fades away by itself. */
+  beside(n, share) { const s = this.side[n] ??= { now: 0 }; s.to = c01(share); }
   /** Walk, jog, run and sprint, mixed by speed and kept in step with each other. */
   go(v, dt, fade = .18) {
     if (!this.gait) { const was = this.now; let first = true; for (const g of GAITS) { const x = this.action(g); x.reset(); x.timeScale = 0; x.play(); if (was) { if (first) { was.weight = was.getEffectiveWeight(); was.stopFading(); was.crossFadeTo(x, fade, false); first = false; } else x.fadeIn(fade); } } this.gait = true; this.now = null; this.name = 'gait'; this.since = 0; }
@@ -47,9 +50,12 @@ export class Motion {
     const n = mode === 'alert' ? 'idle_alert' : typeof mode === 'number' ? IDLES[mode] : null; if (n) { this.play(n, { fade: mode === 'alert' ? .35 : fade }); return this; }
     const mine = IDLES.includes(this.name) && !this.gait; if (!mine || this.name === 'idle_alert' && this.since > this.len('idle_alert') || this.since > this.len(this.name) * (1 + (this.idleAt + this.seed) % 2)) { this.idleAt++; const deck = [0, 1, 0, 2, 4, 3], to = IDLES[deck[(this.idleAt + (this.seed | 0)) % deck.length]]; if (to !== this.name) this.play(to, { fade: mine ? .9 : .35 }); else this.since = 0; } return this;
   }
+  fading(x) { return !!x._weightInterpolant; }
   /** Moves time on and returns the pose. */
   step(dt) {
-    this.since = (this.since ?? 0) + dt; this.mixer.update(dt); const N = this.N, J = this.J, h = this.h, p = this.out; for (const n of this.list) { if (n.up) n.w.multiplyQuaternions(n.up.w, n.o.quaternion); else n.w.copy(n.o.quaternion); turnQ(q1.multiplyQuaternions(n.w, n.r), n.g); }
+    this.since = (this.since ?? 0) + dt;
+    let rest = 1; for (const n in this.side) { const s = this.side[n], x = this.action(n); s.now += ((s.to ?? 0) - s.now) * (1 - Math.exp(-dt * 9)); s.to = 0; if (s.now < .01) { s.now = 0; if (this.now !== x && x.enabled && x.isRunning() && !this.fading(x)) x.stop(); continue; } if (this.now === x) continue; if (!x.isRunning()) { x.reset(); x.play(); } x.enabled = true; x.weight = s.now; rest -= s.now; } if (this.now && Object.keys(this.side).length) this.now.weight = Math.max(.001, rest);
+    this.mixer.update(dt); const N = this.N, J = this.J, h = this.h, p = this.out; for (const n of this.list) { if (n.up) n.w.multiplyQuaternions(n.up.w, n.o.quaternion); else n.w.copy(n.o.quaternion); turnQ(q1.multiplyQuaternions(n.w, n.r), n.g); }
     turnV(a.copy(N.hips.o.position).sub(this.home), b); const hip = d.copy(b).add(J.hip); p.hip[0] = b.x / h; p.hip[1] = b.y / h; p.hip[2] = b.z / h; const qh = N.hips.g, qc = N.chest.g, inC = q2.copy(qc).invert(); angles(qh, p.turn); angles(q1.copy(qh).invert().multiply(qc), p.chest); angles(q1.copy(inC).multiply(N.head.g), p.head);
     for (const s of 'LR') {
       const l = s === 'L', H = l ? p.hl : p.hr, E = l ? p.el : p.er, u = a.subVectors(J['elbow' + s], J['shoulder' + s]).applyQuaternion(N['upper' + s].g), ua = u.length(), f = b.subVectors(J['wrist' + s], J['elbow' + s]).applyQuaternion(N['fore' + s].g).add(u); line.copy(f).normalize(); c.copy(u).addScaledVector(line, -u.dot(line)).multiplyScalar(1.6 / ua).addScaledVector(X1.copy(X).applyQuaternion(N['upper' + s].g), -.18).applyQuaternion(inC).normalize(); c.toArray(E); f.applyQuaternion(inC).divideScalar(h).toArray(H);

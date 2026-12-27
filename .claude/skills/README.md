@@ -26,6 +26,9 @@ Added Dec 8, 2026 (same commit `38c4a02`, copied unmodified), 25 more for browse
 | Genres | `platformer`, `roguelike`, `rpg`, `fps-shooter`, `tower-defense`, `card-game`, `visual-novel`, `survival-crafting`, `puzzle` |
 | Workflow | `game-jam` |
 
+Added Dec 27, 2026 (newer commit `07bce98`, copied unmodified, same licence): `game-visuals`, `web-game-playtest`,
+`game-loop`. For a new game the studio's `/prototype` still comes first; `game-loop` is for improving one that exists.
+
 Left out on purpose: the 44 Godot, Unity, Unreal, Roblox, Bevy, pygame, LÖVE, Defold and Ebitengine
 skills (no game here uses those engines), `steam-publish` (not selling on Steam), and the router,
 `prototype-fast` and `game-docs` (the game studio's `/prototype` and `design/game-brief.md` already do
@@ -34,4 +37,4 @@ those jobs; two competing flows would confuse which one runs).
 The other skills in this folder (`prototype`, `start`, `cut`...) come from Claude Code Game Studios
 (MIT, see `../LICENSE-claude-code-game-studios`).
 
-To update: clone the source repository, read what changed, and copy the same 32 folders over these ones.
+To update: clone the source repository, read what changed, and copy the same 35 folders over these ones.

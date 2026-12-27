@@ -134,9 +134,17 @@
    "seconds": 1.2667,
    "source": "Quaternius Universal Animation Library 2: NinjaJump_Land"
   },
+  "air_double": {
+   "seconds": 0.9,
+   "source": "Quaternius Universal Animation Library 2: DoubleJump"
+  },
   "get_up": {
    "seconds": 1.5333,
    "source": "Quaternius Universal Animation Library 2: LayToIdle"
+  },
+  "air_flip": {
+   "seconds": 1.2,
+   "source": "Quaternius Universal Animation Library 2: JogToFlip"
   },
   "vault": {
    "seconds": 0.7333,
@@ -250,6 +258,11 @@
    "source": "Procedural keyframes for flight, not motion capture",
    "loop": 1
   },
+  "fly_cruise": {
+   "seconds": 1.4,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
   "fly_bank_l": {
    "seconds": 1.2,
    "source": "Procedural keyframes for flight, not motion capture",
@@ -272,6 +285,16 @@
   },
   "fly_takeoff": {
    "seconds": 1.1,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 0
+  },
+  "fly_leap": {
+   "seconds": 0.8,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 0
+  },
+  "fly_settle": {
+   "seconds": 0.8,
    "source": "Procedural keyframes for flight, not motion capture",
    "loop": 0
   },
@@ -418,9 +441,17 @@
    "seconds": 1.2667,
    "source": "Quaternius Universal Animation Library 2: NinjaJump_Land"
   },
+  "air_double": {
+   "seconds": 0.9,
+   "source": "Quaternius Universal Animation Library 2: DoubleJump"
+  },
   "get_up": {
    "seconds": 1.5333,
    "source": "Quaternius Universal Animation Library 2: LayToIdle"
+  },
+  "air_flip": {
+   "seconds": 1.2,
+   "source": "Quaternius Universal Animation Library 2: JogToFlip"
   },
   "vault": {
    "seconds": 0.7333,
@@ -534,6 +565,11 @@
    "source": "Procedural keyframes for flight, not motion capture",
    "loop": 1
   },
+  "fly_cruise": {
+   "seconds": 1.4,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
   "fly_bank_l": {
    "seconds": 1.2,
    "source": "Procedural keyframes for flight, not motion capture",
@@ -556,6 +592,16 @@
   },
   "fly_takeoff": {
    "seconds": 1.1,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 0
+  },
+  "fly_leap": {
+   "seconds": 0.8,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 0
+  },
+  "fly_settle": {
+   "seconds": 0.8,
    "source": "Procedural keyframes for flight, not motion capture",
    "loop": 0
   },
@@ -702,9 +748,17 @@
    "seconds": 1.2667,
    "source": "Quaternius Universal Animation Library 2: NinjaJump_Land"
   },
+  "air_double": {
+   "seconds": 0.9,
+   "source": "Quaternius Universal Animation Library 2: DoubleJump"
+  },
   "get_up": {
    "seconds": 1.5333,
    "source": "Quaternius Universal Animation Library 2: LayToIdle"
+  },
+  "air_flip": {
+   "seconds": 1.2,
+   "source": "Quaternius Universal Animation Library 2: JogToFlip"
   },
   "vault": {
    "seconds": 0.7333,
@@ -818,6 +872,11 @@
    "source": "Procedural keyframes for flight, not motion capture",
    "loop": 1
   },
+  "fly_cruise": {
+   "seconds": 1.4,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
   "fly_bank_l": {
    "seconds": 1.2,
    "source": "Procedural keyframes for flight, not motion capture",
@@ -840,6 +899,16 @@
   },
   "fly_takeoff": {
    "seconds": 1.1,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 0
+  },
+  "fly_leap": {
+   "seconds": 0.8,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 0
+  },
+  "fly_settle": {
+   "seconds": 0.8,
    "source": "Procedural keyframes for flight, not motion capture",
    "loop": 0
   },

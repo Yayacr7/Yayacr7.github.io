@@ -1,6 +1,6 @@
 # Where the motion comes from
 
-`MICAH.glb`, `NADIA.glb`, `CRANE.glb`: the same 54 moves on three bodies, one clip for each move. A move that travels also has a `_rm` clip that keeps its root motion; the plain clip stays in place, because the game moves the body. `clips.json` holds lengths, sources, stride lengths and the moment a blow lands.
+`MICAH.glb`, `NADIA.glb`, `CRANE.glb`: the same 59 moves on three bodies, one clip for each move. A move that travels also has a `_rm` clip that keeps its root motion; the plain clip stays in place, because the game moves the body. `clips.json` holds lengths, sources, stride lengths and the moment a blow lands.
 
 Everything here is made by `tools/mocap.py` with Blender 5.3.1. Everyone else in the game (Hamid, Posy, Theo, the crowd) borrows Micah's library: `src/motion.js` reads it as shares of body height, so it fits anybody.
 
@@ -23,7 +23,7 @@ LAFAN1 (Ubisoft, no commercial use, no changes), the Bandai Namco Research Motio
 
 ## Drawn by hand, not recorded
 
-The five idles, the flying jump (`fly`) and its landing (`fly_land`) are Yahya's signature moves, written as key poses from Yahya's description. The seven flight clips (`fly_hover`, `fly_forward`, `fly_bank_l`, `fly_bank_r`, `fly_dive`, `fly_brake`, `fly_takeoff`) are key poses round the same silhouette. No free recording of a person flying was found. The small sway under the idles is taken from CMU 140_07. In flight the game adds a drawn layer on top: a slow bob, a tip toward where he is going, a roll into the turn.
+The five idles, the flying jump (`fly`) and its landing (`fly_land`) are Yahya's signature moves, written as key poses from Yahya's description. The ten flight clips (`fly_leap` off a run, `fly_takeoff` straight up, `fly_forward` the signature pose in a burst, `fly_cruise` arms swept back, `fly_bank_l`, `fly_bank_r`, `fly_dive`, `fly_brake`, `fly_hover`, `fly_settle` coming down into a run) are key poses drawn from Yahya's written brief. The Unreal showcase named in that brief was not opened, and nothing was copied from it. No free recording of a person flying was found. The small sway under the idles is taken from CMU 140_07. In flight the game adds a drawn layer on top: a slow bob, a tip toward where he is going, a roll into the turn with the head leading it. From Quaternius 2 come the flip off a wall (`air_flip`), falling when the energy is gone (`air_fall`) and hitting the ground after it (`air_impact`).
 
 ## The clips
 
@@ -48,13 +48,15 @@ The five idles, the flying jump (`fly`) and its landing (`fly_land`) are Yahya's
 | `sit_talk` | 2.90 | Quaternius Universal Animation Library: Sitting_Talking_Loop | library only |
 | `kneel_work` | 5.17 | Quaternius Universal Animation Library: Fixing_Kneeling | library only |
 | `air_hang` | 2.00 | Quaternius Universal Animation Library 2: LiftAir_Idle_Loop | library only |
-| `air_fall` | 1.30 | Quaternius Universal Animation Library 2: LiftAir_Fall_Air_Loop | library only |
+| `air_fall` | 1.30 | Quaternius Universal Animation Library 2: LiftAir_Fall_Air_Loop | yes |
 | `wall_run_l` | 0.73 | Quaternius Universal Animation Library 2: WallRun_L_Loop | yes |
 | `wall_run_r` | 0.73 | Quaternius Universal Animation Library 2: WallRun_R_Loop | yes |
-| `air_impact` | 0.67 | Quaternius Universal Animation Library 2: LiftAir_Fall_Impact | library only |
+| `air_impact` | 0.67 | Quaternius Universal Animation Library 2: LiftAir_Fall_Impact | yes |
 | `air_start` | 0.97 | Quaternius Universal Animation Library 2: NinjaJump_Start | library only |
 | `air_land` | 1.27 | Quaternius Universal Animation Library 2: NinjaJump_Land | library only |
+| `air_double` | 0.90 | Quaternius Universal Animation Library 2: DoubleJump | library only |
 | `get_up` | 1.53 | Quaternius Universal Animation Library 2: LayToIdle | yes |
+| `air_flip` | 1.20 | Quaternius Universal Animation Library 2: JogToFlip | yes |
 | `vault` | 0.73 | Quaternius Universal Animation Library 2: SafetyVault | yes |
 | `prone_swim` | 1.33 | Quaternius Universal Animation Library: Swim_Fwd_Loop | library only |
 | `jab` | 0.83 | Quaternius Universal Animation Library: Punch_Jab | yes |
@@ -77,11 +79,14 @@ The five idles, the flying jump (`fly`) and its landing (`fly_land`) are Yahya's
 | `fly` | 1.10 | Yahya's signature move, keyframed for Rekindle, not motion capture | yes |
 | `fly_hover` | 3.20 | Procedural keyframes for flight, not motion capture | yes |
 | `fly_forward` | 1.60 | Procedural keyframes for flight, not motion capture | yes |
+| `fly_cruise` | 1.40 | Procedural keyframes for flight, not motion capture | yes |
 | `fly_bank_l` | 1.20 | Procedural keyframes for flight, not motion capture | yes |
 | `fly_bank_r` | 1.20 | Procedural keyframes for flight, not motion capture | yes |
 | `fly_dive` | 0.40 | Procedural keyframes for flight, not motion capture | yes |
 | `fly_brake` | 1.00 | Procedural keyframes for flight, not motion capture | yes |
 | `fly_takeoff` | 1.10 | Procedural keyframes for flight, not motion capture | yes |
+| `fly_leap` | 0.80 | Procedural keyframes for flight, not motion capture | yes |
+| `fly_settle` | 0.80 | Procedural keyframes for flight, not motion capture | yes |
 | `fly_land` | 1.50 | Yahya's signature move, keyframed for Rekindle, not motion capture | yes |
 
 ## Making it again

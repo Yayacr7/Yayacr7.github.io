@@ -159,14 +159,25 @@ def signature(life):
     a, b, c_ = pose(**hv, turn=[0, .04, .07], chest=[0, -.04, .02], hip=[0, .004, 0]), pose(**{**hv, 'hl': [.05, -.325, -.155], 'hr': [.085, -.33, .150], 'fr': [-.075, .105, .012]}, turn=[.03, .06, .10], chest=[-.03, -.05, .04], hip=[0, .016, .004]), pose(**{**hv, 'hl': [.085, -.345, -.135], 'fl': [.0, .042, -.012]}, turn=[-.03, .01, .06], chest=[.03, -.02, .02], hip=[0, -.004, -.004])
     J['fly_hover'] = breathe(timeline([(0, a), (1.0, b), (2.1, c_), (3.2, a)], 3.2), life, .5)
     fw = dict(**legs(1.22, .03, .02), **tuck, **point, chest=[0, .12, -.12], head=[.04, -.22, -.82]); a, b = pose(**fw, turn=[-.08, .16, 1.22]), pose(**{**fw, **legs(1.25, .05, .035), 'hr': [.06, .398, .025]}, turn=[-.04, .12, 1.25], hip=[0, .006, 0]); J['fly_forward'] = timeline([(0, a), (.8, b), (1.6, a)], 1.6)
+    # cruising: a dart. Both arms swept back along the hips, legs together, chin up to see where he is going
+    back = dict(hl=[-.050, -.380, -.085], hr=[-.050, -.380, .085], el=[-.9, .05, -.5], er=[-.9, .05, .5], gl=[.45], gr=[.45]); cz = dict(**legs(1.45, .0, .010, .008), **back, chest=[0, 0, -.13], head=[0, 0, -.92])
+    a, b = pose(**cz, turn=[0, 0, 1.45]), pose(**{**cz, 'hl': [-.060, -.374, -.096], 'hr': [-.044, -.383, .080]}, turn=[.025, 0, 1.465], hip=[0, .005, 0]); J['fly_cruise'] = timeline([(0, a), (.7, b), (1.4, a)], 1.4); cruise = a
     for side, n in ((-1, 'fly_bank_l'), (1, 'fly_bank_r')):  # roll into the turn, look through it, the low arm opens like a wing
-        k = dict(**legs(1.12, .035, .02), chest=[side * .16, -side * .14, -.10], head=[-side * .20, -side * .42, -.74]); arm = {**tuck, **point}
-        if side < 0: arm.update(hl=[-.05, -.300, -.20], el=[-.9, .3, -.5], gl=[.3])
-        else: arm.update(hr=[.10, .335, .19], er=[-.6, .1, .8], gr=[.5])
-        a, b = pose(**k, **arm, turn=[side * .72, -side * .10, 1.12]), pose(**k, **arm, turn=[side * .80, -side * .12, 1.15], hip=[0, .008, 0]); J[n] = timeline([(0, a), (.6, b), (1.2, a)], 1.2)
+        k = dict(**legs(1.34, .035, .02), chest=[side * .16, -side * .14, -.10], head=[-side * .20, -side * .42, -.74]); arm = dict(back)
+        if side < 0: arm.update(hl=[-.04, -.335, -.185], el=[-.9, .2, -.5], gl=[.25])
+        else: arm.update(hr=[-.04, -.335, .185], er=[-.9, .2, .5], gr=[.25])
+        a, b = pose(**k, **arm, turn=[side * .72, -side * .10, 1.34]), pose(**k, **arm, turn=[side * .80, -side * .12, 1.37], hip=[0, .008, 0]); J[n] = timeline([(0, a), (.6, b), (1.2, a)], 1.2)
     dv = dict(**legs(1.40, .0, .008, .006), hl=[-.055, -.385, -.065], hr=[-.055, -.385, .065], el=[-.9, 0, -.5], er=[-.9, 0, .5], gl=[.7], gr=[.7], chest=[0, 0, -.06], head=[0, 0, -.42]); a, b = pose(**dv, turn=[0, 0, 1.42]), pose(**{**dv, 'hl': [-.065, -.380, -.075], 'hr': [-.05, -.387, .06]}, turn=[.02, 0, 1.44]); J['fly_dive'] = timeline([(0, a), (.18, b), (.4, a)], .4)
-    rear = pose(turn=[0, .05, -.34], chest=[0, 0, .10], head=[0, -.05, .20], hl=[.16, -.10, -.30], hr=[.18, -.09, .29], el=[-.5, -.6, -.6], er=[-.5, -.6, .6], gl=[.05], gr=[.05], fl=[.21, .06, -.03], fr=[.12, .12, .03], tl=[-.35], tr=[.05], kl=[1, .2, -.2], kr=[1, .2, .25]); J['fly_brake'] = timeline([(0, pose(**fw, turn=[-.08, .16, 1.22])), (.24, rear, 'snap'), (.42, rear), (1.0, J['fly_hover'][0])], 1.0)
+    rear = pose(turn=[0, .05, -.34], chest=[0, 0, .10], head=[0, -.05, .20], hl=[.16, -.10, -.30], hr=[.18, -.09, .29], el=[-.5, -.6, -.6], er=[-.5, -.6, .6], gl=[.05], gr=[.05], fl=[.21, .06, -.03], fr=[.12, .12, .03], tl=[-.35], tr=[.05], kl=[1, .2, -.2], kr=[1, .2, .25]); J['fly_brake'] = timeline([(0, cruise), (.24, rear, 'snap'), (.42, rear), (1.0, J['fly_hover'][0])], 1.0)
     gath = pose(hip=[-.02, -.235, 0], turn=[0, .1, .62], chest=[0, 0, .32], head=[0, 0, -.55], hl=[-.10, -.33, -.11], hr=[.10, -.36, .06], el=[-1, .1, -.6], er=[-.7, .1, .7], gl=[.95], gr=[.95], fl=[.10, 0, -.045], fr=[-.12, .02, .05], tr=[.6], kl=[1, 0, -.4], kr=[1, 0, .4]); burst = pose(hip=[.01, .03, 0], turn=[-.04, .12, .16], chest=[0, .10, -.14], head=[0, -.08, -.36], **tuck, **point, fl=[-.04, .02, -.012], fr=[-.08, .07, .012], tl=[1.2], tr=[1.25]); J['fly_takeoff'] = timeline([(0, J['idle_alert'][0]), (.26, gath), (.36, gath), (.50, burst, 'snap'), (.78, burst), (1.10, pose(**fw, turn=[-.08, .16, 1.22]))], 1.1)
+    # off a run: the last step loads one leg, it drives, the chest is thrown forward and the body flattens out behind the fist
+    load = pose(hip=[.01, -.120, 0], turn=[.02, -.10, .34], chest=[0, -.10, .16], head=[0, .10, -.36], hl=[.16, -.24, -.09], hr=[-.12, -.29, .10], el=[-.7, -.5, -.5], er=[-.9, .1, .5], gl=[.7], gr=[.9], fl=[.10, 0, -.01], fr=[-.20, .10, .02], tr=[.9], kl=[1, 0, -.1], kr=[1, -.2, .15])
+    drive = pose(hip=[.03, .02, 0], turn=[-.03, .10, .62], chest=[0, .10, -.04], head=[0, -.10, -.60], hl=[-.03, -.270, -.075], el=[-1, 0, -.5], gl=[.9], hr=[.20, .16, .05], er=[-.5, -.4, .7], gr=[.9], fl=[-.26, .05, -.01], fr=[.10, .20, .02], tl=[1.2], tr=[.4], kl=[1, -.3, -.1], kr=[1, .1, .15])
+    J['fly_leap'] = timeline([(0, load), (.10, load), (.26, drive, 'snap'), (.52, pose(**fw, turn=[-.08, .16, 1.22])), (.80, pose(**fw, turn=[-.08, .16, 1.22]))], .8)
+    # and back into a run: the chest comes up, the feet swing under him, one reaches for the ground
+    swing = pose(turn=[0, 0, .52], chest=[0, 0, -.10], head=[0, 0, -.40], hl=[-.02, -.33, -.15], hr=[.02, -.33, .15], el=[-.8, .1, -.7], er=[-.8, .1, .7], gl=[.3], gr=[.3], fl=[-.02, .12, -.015], fr=[-.16, .19, .015], tl=[.5], tr=[.9], kl=[1, 0, -.1], kr=[1, -.1, .15])
+    reach2 = pose(hip=[0, -.02, 0], turn=[0, .06, .02], chest=[0, -.06, .02], head=[0, 0, -.06], hl=[-.03, -.29, -.15], hr=[.12, -.26, .14], el=[-.8, -.2, -.6], er=[-.7, -.4, .6], gl=[.4], gr=[.4], fl=[.15, .05, -.012], fr=[-.12, .15, .015], tl=[-.25], tr=[.7], kl=[1, .1, -.1], kr=[1, 0, .15])
+    J['fly_settle'] = timeline([(0, cruise), (.26, swing), (.50, reach2), (.80, reach2)], .8)
     half = pose(hip=[-.01, -.085, 0], turn=[.02, .06, .34], chest=[0, 0, .18], head=[0, 0, -.30], hl=[.10, -.36, -.08], hr=[.08, -.37, .08], fl=[.07, 0, -.035], fr=[-.09, .008, .04], tr=[.2], kl=[1, 0, -.3], kr=[1, 0, .35]); up = J['idle_alert'][0].copy()
     J['fly_land'] = timeline([(0, reach), (.13, deep, 'fall'), (.30, low), (.62, low), (.90, push, 'push'), (1.16, half), (1.5, up)], 1.5)
     return J
@@ -195,7 +206,10 @@ def gather(R, cache):
     for name, n in (('jump_loop', 'Jump_Loop'), ('crouch', 'Crouch_Idle_Loop'), ('talk', 'Idle_Talking_Loop'), ('sit_talk', 'Sitting_Talking_Loop'), ('kneel_work', 'Fixing_Kneeling')): add(name, loop(q(n, keep='mean')), Q + n, loop=1)
     u = lambda n, **k: channels(cache['u'], cache['u:' + n], R, **k); K2 = 'Quaternius Universal Animation Library 2: '
     for name, n in (('air_hang', 'LiftAir_Idle_Loop'), ('air_fall', 'LiftAir_Fall_Air_Loop'), ('wall_run_l', 'WallRun_L_Loop'), ('wall_run_r', 'WallRun_R_Loop')): add(name, loop(u(n, keep='mean')), K2 + n, loop=1)
-    for name, n in (('air_impact', 'LiftAir_Fall_Impact'), ('air_start', 'NinjaJump_Start'), ('air_land', 'NinjaJump_Land'), ('get_up', 'LayToIdle')): add(name, u(n), K2 + n)
+    for name, n in (('air_impact', 'LiftAir_Fall_Impact'), ('air_start', 'NinjaJump_Start'), ('air_land', 'NinjaJump_Land'), ('air_double', 'DoubleJump'), ('get_up', 'LayToIdle')): add(name, u(n), K2 + n)
+    r = u('JogToFlip', keep='mean'); up = r[:, AT['hip']][:, 1:2].clip(0)  # the game throws him, the clip only turns him over
+    for n in ('fl', 'fr', 'hip'): r[:, AT[n]][:, 1:2] -= up
+    add('air_flip', r, K2 + 'JogToFlip')
     r = u('SafetyVault'); f = np.minimum(r[:, AT['fl']][:, 1], r[:, AT['fr']][:, 1]).clip(0)[:, None] * .8  # the game itself carries him over the car
     for n in ('fl', 'fr', 'hip'): r[:, AT[n]][:, 1:2] -= f
     add('vault', r, K2 + 'SafetyVault')
@@ -207,7 +221,7 @@ def gather(R, cache):
     g = c('13_17', keep='follow', heading='chest'); up = np.minimum(g[:, AT['hl']][:, 1], g[:, AT['hr']][:, 1]) - .5 * np.maximum(g[:, AT['hl']][:, 0], g[:, AT['hr']][:, 0]); t = np.r_[0, np.linalg.norm(np.diff(smooth(g[:, :18], 2), axis=0), axis=1)]; L = 54; k = [t[i:i + L].sum() - 1.2 * up[i:i + L].mean() + 3 * np.abs(g[i, :36] - g[i + L, :36]).sum() / 10 for i in range(0, len(g) - L)]; a = int(np.argmin(k)); w = loop(g[a:a + L + 1]); f = (np.array([1, 0, 0.]) * 0); w[:, AT['hip']] -= [w[:, AT['hip']][:, 0].mean(), 0, w[:, AT['hip']][:, 2].mean()]; w[:, AT['root']] = 0; add('guard', w, M + '13_17', loop=1)
     for name, n in (('wait_a', '140_07'), ('wait_b', '137_28'), ('wait_c', '141_20')):
         r = c(n, keep='mean', heading='chest'); t = np.linalg.norm(np.diff(smooth(r[:, :12], 3), axis=0), axis=1); L = min(len(r) - 1, 210); a = int(np.argmin([t[i:i + L - 1].sum() for i in range(0, len(r) - L)])) if len(r) > L + 1 else 0; w = loop(r[a:a + L + 1]); w[:, AT['hip']][:, [0, 2]] -= w[:, AT['hip']][:, [0, 2]].mean(0); add(name, w, M + n, loop=1)
-    for name, r in signature(o['wait_a']).items(): add(name, r, ('Procedural keyframes for flight, not motion capture' if name.startswith('fly_') and name != 'fly_land' else "Yahya's signature move, keyframed for Rekindle, not motion capture"), loop=int(name not in ('fly_land', 'fly_brake', 'fly_takeoff')))
+    for name, r in signature(o['wait_a']).items(): add(name, r, ('Procedural keyframes for flight, not motion capture' if name.startswith('fly_') and name != 'fly_land' else "Yahya's signature move, keyframed for Rekindle, not motion capture"), loop=int(name not in ('fly_land', 'fly_brake', 'fly_takeoff', 'fly_leap', 'fly_settle')))
     info['fly_land']['deep'] = .13; info['fly_land']['rise'] = .62
     return o, info
 
@@ -255,7 +269,7 @@ def main():
     P = cache['q'] = Pack('q', PACKS + '/q/AnimationLibrary_Godot_Standard.gltf')
     for n in ('Sprint_Loop', 'Crouch_Fwd_Loop', 'Jump_Start', 'Jump_Land', 'Roll', 'Hit_Chest', 'Hit_Head', 'Death01', 'Jump_Loop', 'Crouch_Idle_Loop', 'Idle_Talking_Loop', 'Sitting_Talking_Loop', 'Fixing_Kneeling', 'Punch_Jab', 'Punch_Cross', 'Swim_Fwd_Loop'): cache['q:' + n] = P.clip(n)
     P = cache['u'] = Pack('u', PACKS + '/u/UAL2.glb')
-    for n in ('LiftAir_Idle_Loop', 'LiftAir_Fall_Air_Loop', 'LiftAir_Fall_Impact', 'NinjaJump_Start', 'NinjaJump_Land', 'SafetyVault', 'WallRun_L_Loop', 'WallRun_R_Loop', 'LayToIdle'): cache['u:' + n] = P.clip(n)
+    for n in ('LiftAir_Idle_Loop', 'LiftAir_Fall_Air_Loop', 'LiftAir_Fall_Impact', 'NinjaJump_Start', 'NinjaJump_Land', 'JogToFlip', 'DoubleJump', 'SafetyVault', 'WallRun_L_Loop', 'WallRun_R_Loop', 'LayToIdle'): cache['u:' + n] = P.clip(n)
     for f, L in dict(MovementAdvanced=['Dodge_Backward', 'Dodge_Forward', 'Dodge_Left', 'Dodge_Right'], CombatMelee=['Melee_Unarmed_Attack_Punch_A']).items():
         P = cache['k:' + f] = Pack('k', f'{PACKS}/k/Rig_Medium_{f}.glb')
         for n in L: cache[f'k:{f}:{n}'] = P.clip(n)
