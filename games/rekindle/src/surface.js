@@ -93,7 +93,7 @@ class LivingModel extends T.PhysicalLightingModel {
     const fuzz = pow(nv.oneMinus(), 3).mul(saturate(nl.add(.35)));
     reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb.add(.02)).mul(fuzz).mul(cloth.mul(.35)));
     const through = pow(saturate(positionViewDirection.negate().dot(lightDirection)), 4).mul(hair);
-    reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb.add(.01)).mul(through).mul(.5));
+    reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb.add(.01)).mul(through).mul(.22));
   }
 }
 

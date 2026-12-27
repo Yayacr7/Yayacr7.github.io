@@ -37,7 +37,7 @@ class Game {
   colorOf(w) { return story.characters.find((c) => c.id === w)?.color ?? '#fff'; }
   async open() {
     let want = q.get('q') ?? this.set.quality; this.auto = want === 'auto'; if (this.auto) want = touchy ? 'low' : 'medium';
-    const nav = fetch('assets/nav.bin').then((r) => r.arrayBuffer()); this.stage = await Stage.open($('view'), { quality: want, forceWebGL: q.has('gl'), onLoad: (k) => { document.querySelector('#load .t i').style.width = k * 92 + '%'; } }); this.nav = Nav.load((await unzip(new Uint8Array(await nav))).buffer);
+    const nav = fetch('assets/nav.bin').then((r) => r.arrayBuffer()); this.stage = await Stage.open($('view'), { quality: want, forceWebGL: !q.has('webgpu'), onLoad: (k) => { document.querySelector('#load .t i').style.width = k * 92 + '%'; } }); this.nav = Nav.load((await unzip(new Uint8Array(await nav))).buffer);
     this.input = new Input($('view')); this.input.touch($('pad')); this.input.sens = this.set.sens; if (touchy) this.input.mode = 'touch';
     this.art = new Art($('art')); this.fx = new Fx(this.stage.scene, this.stage.quality); this.blinds(); this.player = new Player(this); this.hunter = new Hunter(this); this.crowd = new Crowd(this, want === 'low' ? 8 : 16); this.ui = new UI(this); this.ink = { trust: this.save.trust, open: this.save.open };
     await document.fonts?.load('40px Anton').catch(() => {}); const size = () => this.stage.resize(innerWidth, innerHeight, devicePixelRatio); size(); addEventListener('resize', size); document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play') this.pause(); });
@@ -56,7 +56,7 @@ class Game {
 
   // ---- menus
   titleShot() { this.stage.memory.reset(); this.stage.memory.all = 1; this.stage.setDusk(1); this.shotAt = new T.Vector3(-20, 0, 4); const m = this.person('MICAH'); m.visible = true; m.position.set(-33.2, this.stage.world.floor(new T.Vector3(-33.2, 18.2, -15.9)) ?? 17, -15.9); this.titleY = m.position.y; }
-  menu() { this.stage.world.torch = null;
+  menu() { this.stage.soften = null; this.stage.world.torch = null; this.stage.world.rimRgb.value.setScalar(0);
     this.mode = 'title'; this.scene = null; this.input.active = false; this.input.unlock(); this.crowd.show(true); for (const p of Object.values(this.people)) p.visible = p.who === 'MICAH'; this.titleShot(); show($('title'), true); show($('pause'), false); const nav = $('menu'); nav.replaceChildren(); const add = (t, fn, small, main) => { const b = document.createElement('button'); b.className = 'go' + (main ? ' main' : ''); b.textContent = t; if (small) { const s = document.createElement('small'); s.textContent = small; b.append(s); } b.onclick = () => { this.audio.start(); this.audio.play('ui'); fn(); }; nav.append(b); return b; };
     const s = this.save, cur = story.steps[s.step]; if (s.step > 0 && !s.done) add('Continue', () => this.begin(s.step), this.chapter(s.step), true); add(s.step > 0 || s.done ? 'New story' : 'Start the story', () => { this.save.trust = this.save.open = 0; this.ink = { trust: 0, open: 0 }; this.begin(0); }, null, !(s.step > 0 && !s.done)); if (s.best > 0) add('Chapters', () => this.chapters()); add('Free run', () => this.free(), 'The whole block, no story. Crane comes if you are loud.'); add('Settings', () => this.settings(() => { show($('title'), true); show($('pause'), false); })); nav.firstChild.focus({ preventScroll: true });
   }
@@ -113,7 +113,7 @@ class Game {
 
   // ---- things that happen
   surge() { const p = this.player.p; this.surgeCount++; this.surgeAt([p.x, p.y + 1, p.z]); this.newSurge = true; this.later(1.1, () => this.bark('civilian_surge', 'SOMEONE', 12)); if (this.hunter.active && this.hunter.p.distanceTo(p) < FIGHT.surgeReach) { if (this.hunter.receive(FIGHT.surgePower, true, p)) this.slowFor(FIGHT.slow); } }
-  surgeAt(p, quiet = false) { const m = this.stage.memory; m.surge(p, quiet); this.audio.play('surge'); this.fx.surge({ x: p[0], y: p[1], z: p[2] }); this.look.peak = Math.max(this.look.peak, this.calm ? .4 : 1); if (!quiet) this.burst = { t: 0, seed: this.surgeCount, p: new T.Vector3(...p) }; }
+  surgeAt(p, quiet = false) { const m = this.stage.memory; this.stage.surgeLight(p, this.set.flashes); m.surge(p, quiet); this.audio.play('surge'); this.fx.surge({ x: p[0], y: p[1], z: p[2] }); this.look.peak = Math.max(this.look.peak, this.calm ? .4 : 1); if (!quiet) this.burst = { t: 0, seed: this.surgeCount, p: new T.Vector3(...p) }; }
   slowFor(s) { if (!this.calm) this.slow = s; }
   word(t, len = 1, mode = 'stamp') { this.words.push({ t: 0, len, text: t, mode, seed: this.words.length + 1 }); }
   heroBlow(n) { const h = this.hunter, p = this.player, d = new T.Vector3().subVectors(h.p, p.p), far = d.length(); if (h.active && !h.fight.down && far < FIGHT.reach && (d.x * Math.cos(p.yaw) - d.z * Math.sin(p.yaw)) / Math.max(far, .1) > .2) { const down = h.receive(FIGHT.power[n - 1], n === 3, p.p); p.cam.kick = Math.max(p.cam.kick, down ? 11 : n === 3 ? 6 : 2.5); p.cam.shake = Math.max(p.cam.shake, n === 3 ? .6 : .32); this.stop = down ? .14 : n === 3 ? .09 : .045; this.fx.hit(h.body.B.chest.getWorldPosition(new T.Vector3()).lerp(h.body.eyes(), n === 2 ? .2 : .75).addScaledVector(d.normalize(), -.18), n === 3); if (down) this.slowFor(FIGHT.slow); } }
@@ -123,7 +123,7 @@ class Game {
 
   // ---- the loop
   frame(now) {
-    let real = Math.min(.05, (now - this.last) / 1000); this.last = now; this.speedCheck(real); this.input.poll(real); if (this.input.has('pause')) { if (this.mode === 'play') this.pause(); else if (this.mode === 'pause') this.resume(); this.input.end(); }
+    let real = Math.max(0, Math.min(.05, (now - this.last) / 1000)); this.last = now; this.speedCheck(real); this.input.poll(real); if (this.input.has('pause')) { if (this.mode === 'play') this.pause(); else if (this.mode === 'pause') this.resume(); this.input.end(); }
     if (this.mode === 'pause') { this.input.end(); return; } if (this.shooting) return; this.tick(real); this.input.end();
   }
   tick(real) {

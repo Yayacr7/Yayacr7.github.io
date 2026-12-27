@@ -24,7 +24,7 @@ export class Cutscene {
     this.dusk = sc.id === 'S8' ? .9 : { dusk: 1 }[sc.sky] ?? g.night(); st.setDusk(this.dusk); if (sc.id === 'S0' || sc.id === 'S8') st.memory.all = 1;
     LOOK.accent.value.set(0x1f8bff); this.step(0, true); if (sc.art.some((a) => a.type === 'split')) this.wantPanels = true;
   }
-  end() { const w = this.game.stage.world; w.torch = null; w.rimRgb.value.setScalar(0); for (const p of Object.values(this.cast)) { p.line = null; p.look = null; p.mood = 'calm'; p.rate = 12; } LOOK.blur.value = 0; LOOK.freeze.value = 0; this.done = true; }
+  end() { const w = this.game.stage.world; w.torch = null; this.game.stage.soften = null; w.rimRgb.value.setScalar(0); for (const p of Object.values(this.cast)) { p.line = null; p.look = null; p.mood = 'calm'; p.rate = 12; } LOOK.blur.value = 0; LOOK.freeze.value = 0; this.done = true; }
   /** Where someone stands at time t, and how fast they walk. */
   place(who, t) {
     const m = this.sc.cast.find((c) => c.who === who); let p = m.pos, yaw = m.yaw, v = 0;
@@ -57,6 +57,8 @@ export class Cutscene {
   }
   /** The lights a camera crew would bring: a key from the side of the face away from the lens, and a rim behind. */
   film(st, who, cut) {
+    const seen = Object.values(this.cast).filter((o) => o.position.distanceTo(st.camera.position) < 16), far0 = who ? who.position.distanceTo(st.camera.position) : 9;
+    if (seen.length && far0 > 2.6) { const c = new T.Vector3(); for (const o of seen) c.add(o.position); c.divideScalar(seen.length); const up1 = st.world.ray(v0.copy(c).setY(c.y + 1.2), up, 3.2); c.y += up1 ? 1.2 + Math.max(.3, up1.distance - .35) : 3.8; const m = st.memory.at([c.x, c.y, c.z]); st.soften = { p: c, rgb: new T.Vector3(.60, .74, 1).lerp(new T.Vector3(1, .78, .54), Math.max(m, st.dusk)).multiplyScalar((6.5 - 4 * m) / Math.max(.5, LOOK.exposure.value)) }; } else st.soften = null;
     const w = st.world, cam = st.camera; const p = who ?? Object.values(this.cast).filter((o) => o.position.distanceTo(cam.position) < 9).sort((a, b) => a.position.distanceTo(cam.position) - b.position.distanceTo(cam.position))[0]; if (!p) { w.torch = null; w.rimRgb.value.setScalar(0); return; }
     const e = p.eyes(new T.Vector3()), to = new T.Vector3().subVectors(cam.position, e).setY(0).normalize(), face = new T.Vector3(1, 0, 0).applyAxisAngle(up, p.yaw), side = cut || !this.side ? (this.side = Math.sign(to.x * face.z - to.z * face.x) || 1) : this.side, m = st.memory.at([e.x, e.y - .3, e.z]), ex = 1 / Math.max(.5, LOOK.exposure.value), far = Math.min(3, 1.4 + e.distanceTo(cam.position) * .3);
     const put = (angle, high, d) => { const v = to.clone().applyAxisAngle(up, angle * side); v.y = high; v.normalize(); const h = w.ray(e, v, d + .3); return e.clone().addScaledVector(v, h ? Math.max(.5, h.distance - .25) : d); };

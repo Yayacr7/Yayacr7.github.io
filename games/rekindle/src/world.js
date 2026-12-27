@@ -31,7 +31,7 @@ class Kind {
     this.at = spots.map(([, x, y, z, yaw]) => ({ p: new T.Vector3(x, z, -y), yaw: yaw * RAD }));
     const glass = name.endsWith('_Glass'), mat = glass ? mats.glass : mats.solid, size = near.userData.unpack;
     this.size = size; this.far = far?.userData.unpack ?? size;
-    const box = near.boundingBox.clone().applyMatrix4(size); this.mid = box.getCenter(new T.Vector3()); this.r = box.getSize(new T.Vector3()).length() / 2;
+    const box = this.box = near.boundingBox.clone().applyMatrix4(size); this.room = /Flat|Office|Lobby/.test(name); this.mid = box.getCenter(new T.Vector3()); this.r = box.getSize(new T.Vector3()).length() / 2;
     const put = (g, m, layer) => { const o = new T.InstancedMesh(g, m, this.n); o.frustumCulled = false; o.layers.set(layer); o.receiveShadow = layer === 0; o.castShadow = layer !== 0; o.count = 0; o.name = name; scene.add(o); return o; };
     this.a = put(near, mat, 0); if (far) this.b = put(far, mat, 0);
     if (!glass) this.s = put(far ?? near, mats.solid, SHADOW_LAYER);
@@ -44,10 +44,11 @@ class Kind {
     for (let i = 0; i < this.n; i++) {
       const { p, yaw } = this.at[i], c = Math.cos(yaw), q = Math.sin(yaw);
       sphere.center.set(p.x + this.mid.x * c + this.mid.z * q, p.y + this.mid.y, p.z - this.mid.x * q + this.mid.z * c); sphere.radius = this.r + .3;
-      const d = Math.max(0, sphere.center.distanceTo(eye) - this.r);
-      if (this.s && d < 70) this.s.setMatrixAt(s++, this.matrix(i, this.far, m));
+      // How far the eye is from the real box, not from a ball round it: a long building is only "near" at its own wall.
+      const ex = eye.x - p.x, ez = eye.z - p.z, B = this.box, lx = ex * c - ez * q, ly = eye.y - p.y, lz = ex * q + ez * c, gap = (x, l, h) => Math.max(l - x, 0, x - h), d = Math.hypot(gap(lx, B.min.x, B.max.x), gap(ly, B.min.y, B.max.y), gap(lz, B.min.z, B.max.z));
+      if (this.s && d < (this.room ? 10 : scale < 1 ? 45 : 70)) this.s.setMatrixAt(s++, this.matrix(i, this.far, m));
       if (!frustum.intersectsSphere(sphere)) continue;
-      if (this.b && d > reach) this.b.setMatrixAt(b++, this.matrix(i, this.far, m)); else if (this.b || d < Math.max(60, reach)) this.a.setMatrixAt(a++, this.matrix(i, this.size, m));
+      if (this.b && d > reach) this.b.setMatrixAt(b++, this.matrix(i, this.far, m)); else if (this.b || d < (this.room ? 30 : Math.max(60, reach))) this.a.setMatrixAt(a++, this.matrix(i, this.size, m));
     }
     for (const [o, n] of [[this.a, a], [this.b, b], [this.s, s]]) if (o) { o.count = n; o.visible = n > 0; if (n) o.instanceMatrix.needsUpdate = true; }
   }
@@ -65,7 +66,7 @@ export class World {
     for (const [name, list] of Object.entries(spots)) {
       if (name.startsWith('SM_Skyline')) { const g = geometryOf(near, name), o = new T.Mesh(g, sky); o.applyMatrix4(g.userData.unpack); o.frustumCulled = false; scene.add(o); continue; }
       const building = /Fill|WalkupA|StoneB|GlassC/.test(name), tower = /Tower/.test(name), flat = /Flat/.test(name);
-      this.kinds[name] = new Kind(name, geometryOf(near, name), far.meshes[name] ? geometryOf(far, name) : null, mats, list, { reach: tower ? 60 : building ? 22 : /Car|Cab|Bus|Cart/.test(name) ? 20 : flat ? 12 : 16, scene });
+      this.kinds[name] = new Kind(name, geometryOf(near, name), far.meshes[name] ? geometryOf(far, name) : null, mats, list, { reach: tower ? 60 : building ? 30 : /Car|Cab|Bus|Cart/.test(name) ? 20 : flat ? 12 : 16, scene });
     }
     // Something to walk on and bump into.
     const [p, i] = solidWorld(solid, this.info.layout), g = this.ground = new T.BufferGeometry();
