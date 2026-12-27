@@ -58,6 +58,26 @@ def shoot(cam, obs, path, yaw=35, close=None, tilt=14):
     bpy.ops.render.render(write_still=True)
 
 
+def face_shots(folder, who, body, face, eyes, says):
+    """One close-up per expression, lit like the cutscenes: a warm key, a cool edge."""
+    cam = studio(700, 40)
+    bpy.context.scene.objects["Sun"].data.energy = .5
+    kit.set_memory(1.0)
+    bpy.context.scene.render.resolution_y = 700
+    face.location = eyes
+    for at, power, color, size in (((1.1, -.9, .5), 26, (1, .80, .58), .7), ((-.9, .9, .5), 30, (.50, .70, 1), .5), ((1.2, .9, 0), 5, (.8, .88, 1), 1.0)):
+        l = bpy.data.objects.new("L", bpy.data.lights.new("L", "AREA"))
+        l.data.energy, l.data.color, l.data.size = power, color, size
+        l.location = eyes + Vector(at)
+        l.rotation_euler = (eyes - l.location).to_track_quat('-Z', 'Y').to_euler()
+        bpy.context.scene.collection.objects.link(l)
+    cam.data.lens = 85
+    for name, mix in says.items():
+        for k in face.data.shape_keys.key_blocks[1:]:
+            k.value = mix.get(k.name, 0)
+        shoot(cam, [face], os.path.join(folder, "SM_%s_%s.jpg" % (who, name)), 68, (eyes.x - .04, 0, eyes.z - .03, .88), 2)
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
 
@@ -69,8 +89,8 @@ def main():
     kit.set_memory(1.0)
     small = None
     for name in [a for a in args[1:] if a.startswith("SM_")]:
-        if name in city.PAIRS:
-            obs = list(city.PAIRS[name]())
+        if name in city.PAIRS | city.FILLS:
+            obs = list((city.PAIRS | city.FILLS)[name]())
         elif name in city.BUILDERS:
             obs = [city.BUILDERS[name]()]
         else:

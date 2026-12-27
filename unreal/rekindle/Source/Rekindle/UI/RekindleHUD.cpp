@@ -58,6 +58,34 @@ void ARekindleHUD::DrawPlay(FMotionArtPainter& Paint)
 	DrawMeter(Paint, FString::Printf(TEXT("HUNTER  %s"), bSeen ? TEXT("SEES YOU") : StageNames[int32(Alert->GetStage())]),
 		Alert->GetAlertLevel() / 100.f, FLinearColor(1.f, 0.2f, 0.16f), Left, Top + 96.f);
 
+	if (Hunter && Hunter->IsActive() && (Hero->GetGuardShare() < 1.f || FVector::Dist(Hunter->GetActorLocation(), Hero->GetActorLocation()) < 900.0))
+	{
+		const float Guard = Hero->GetGuardShare();
+		DrawMeter(Paint, TEXT("GUARD"), Guard, Guard > 0.4f ? FLinearColor(0.9f, 0.9f, 0.95f) : FLinearColor(1.f, 0.45f, 0.2f), Left, Top - 48.f);
+		const Combat::FCrane& Fight = Hunter->GetFight();
+		const FVector Head = Project(Hunter->GetActorLocation() + FVector(0.0, 0.0, 125.0), false);
+		if (Head.Z > 0.0 && Canvas->ClipX > 0.f)
+		{
+			const float X = float(Head.X), Y = float(Head.Y);
+			if (Fight.State == Combat::ECrane::Windup)
+			{
+				// Closes in on him as the blow comes. Dodge when the lines meet.
+				const float Open = 46.f * (1.f - Fight.InState / Fight.T.Windup) + 5.f;
+				DrawRect(FLinearColor(1.f, 0.2f, 0.16f), X - Open - 14.f, Y - 2.f, 14.f, 5.f);
+				DrawRect(FLinearColor(1.f, 0.2f, 0.16f), X + Open, Y - 2.f, 14.f, 5.f);
+			}
+			else if (Fight.IsDown())
+			{
+				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), X - 40.f, Y, 80.f, 5.f);
+				DrawRect(FLinearColor(0.6f, 0.9f, 0.7f), X - 40.f, Y, 80.f * (1.f - Fight.InState / Fight.T.DownTime), 5.f);
+			}
+			else
+			{
+				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), X - 40.f, Y, 80.f, 5.f);
+				DrawRect(FLinearColor(1.f, 0.78f, 0.4f), X - 40.f, Y, 80.f * FMath::Clamp(Fight.Poise / Fight.Most, 0.f, 1.f), 5.f);
+			}
+		}
+	}
 	if (Hero->GetCharge() > 0.f)
 	{
 		Paint.Box(885.f, 700.f, 150.f, 6.f, FLinearColor(0.f, 0.f, 0.f, 0.5f));

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "Core/CombatRules.h"
 #include "Core/StoryRules.h"
 #include "HunterCharacter.generated.h"
 
@@ -28,6 +29,12 @@ public:
 	bool SeesPlayer() const { return bSees; }
 	Story::EHunter GetState() const { return Brain.State; }
 
+	/** One of your blows, or a surge at close range. Returns true when it puts him down for a few seconds. */
+	bool ReceiveHit(float Power, bool bHeavy, const FVector& From);
+
+	const Combat::FCrane& GetFight() const { return Fight; }
+	bool IsDown() const { return Fight.IsDown(); }
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hunter")
 	float SearchSpeed = 330.f;
 
@@ -51,8 +58,12 @@ private:
 	bool CheckSight(const APawn& Player) const;
 	void MoveToward(const FVector& Where, float Speed);
 	void Say(const TCHAR* Kind);
+	void Strike(class ARekindleCharacter& Player);
+	void TickBody(float DeltaTime);
 
 	Story::FHunterBrain Brain;
+	Combat::FCrane Fight;
+	float HitLean = 0.f;
 	Story::EHunter LastState = Story::EHunter::Away;
 	FVector Goal = FVector::ZeroVector;
 	FVector LastSeen = FVector::ZeroVector;

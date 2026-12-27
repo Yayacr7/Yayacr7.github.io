@@ -12,6 +12,11 @@ import json, math, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import world as W
 
+# How each stage direction looks on a face. Anything not listed is calm.
+MOODS = {"kind": "warm", "easy": "warm", "amused": "warm", "warm": "warm", "dry": "calm", "pleased": "warm", "small smile": "warm", "first real smile": "warm", "cold": "hard", "furious": "shout",
+         "shaking": "hurt", "breaking": "hurt", "ashamed": "hurt", "barely": "hurt", "hurting": "hurt", "wrecked": "hurt", "undone": "hurt", "scared": "hurt", "breathing": "warm", "gently": "warm",
+         "grim": "hard", "dangerous": "hard", "still": "hard", "level": "hard", "cold again": "hard", "urgent": "hurt", "thin": "hurt", "out of breath": "hurt", "stunned": "hurt"}
+
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SENSOR_W, SENSOR_H = 23.76, 13.365      # Unreal's 16:9 Digital Film filmback, mm
 WORDS_PER_SECOND = 2.7                  # calm film speech; replaced by the real length once voices exist
@@ -399,7 +404,7 @@ def to_json(chars, scenes, missions):
                barks=[dict(kind=k, lines=v) for k, v in missions["barks"].items()])
     for sc in scenes:
         s = dict(id=sc["id"], title=sc["title"], set=sc["set"], look=sc["look"], sky=sc["sky"], duration=sc["duration"], lines=[
-            {k: ln[k] for k in ("id", "who", "feel", "text", "start", "end")} for ln in sc["lines"]],
+            {**{k: ln[k] for k in ("id", "who", "feel", "text", "start", "end")}, "mood": MOODS.get(ln["feel"], "calm")} for ln in sc["lines"]],
             art=[dict(type=a["type"], start=a["start"], end=a["end"], number=a.get("number", 0), text=a.get("text", ""),
                       sub=a.get("sub", ""), who=a.get("who", []),
                       **({"tags": [dict(at=g["at"], until=next(x["end"] for x in sc["shots"] if x["start"] <= g["at"] < x["end"]), pos=ue(W.TAGS[g["place"]]), text=g["text"], sub=g["sub"]) for g in a["tags"]]} if "tags" in a else {})) for a in sc["art"]],

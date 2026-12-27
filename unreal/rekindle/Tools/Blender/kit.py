@@ -64,10 +64,10 @@ MATERIALS = {
     "MI_Foliage":    ((0.05, 0.12, 0.03), 0.7, 0.0, None, 0, None, 1),
     "MI_Bread":      ((0.42, 0.20, 0.07), 0.75, 0.0, None, 0, None, 1),
     # Rooms seen through windows. The walls glow a little, as if a lamp were on: no real light per window.
-    "MI_RoomWarm":   ((0.40, 0.30, 0.20), 0.9, 0.0, (1.0, 0.60, 0.28), 1.25, None, 1),
-    "MI_RoomWarmDim": ((0.34, 0.25, 0.17), 0.9, 0.0, (1.0, 0.54, 0.24), 0.55, None, 1),
-    "MI_RoomCool":   ((0.34, 0.36, 0.38), 0.9, 0.0, (0.68, 0.84, 1.0), 1.0, None, 1),
-    "MI_RoomCoolDim": ((0.28, 0.30, 0.32), 0.9, 0.0, (0.62, 0.80, 1.0), 0.45, None, 1),
+    "MI_RoomWarm":   ((0.40, 0.30, 0.20), 0.9, 0.0, (1.0, 0.60, 0.28), .62, None, 1),
+    "MI_RoomWarmDim": ((0.34, 0.25, 0.17), 0.9, 0.0, (1.0, 0.54, 0.24), 0.30, None, 1),
+    "MI_RoomCool":   ((0.34, 0.36, 0.38), 0.9, 0.0, (0.68, 0.84, 1.0), .50, None, 1),
+    "MI_RoomCoolDim": ((0.28, 0.30, 0.32), 0.9, 0.0, (0.62, 0.80, 1.0), 0.24, None, 1),
     "MI_RoomDark":   ((0.085, 0.08, 0.075), 0.9, 0.0, None, 0, None, 1),
     # People. Skin and hair are only good enough for the stand-ins; MetaHumans bring their own.
     "MI_SkinWarm":   ((0.50, 0.27, 0.18), 0.48, 0.0, None, 0, None, 1),
@@ -85,17 +85,17 @@ MATERIALS = {
     "MI_HairBrown":  ((0.055, 0.028, 0.016), 0.52, 0.0, None, 0, None, 1),
     "MI_HairGrey":   ((0.25, 0.24, 0.235), 0.55, 0.0, None, 0, None, 1),
     "MI_HairWhite":  ((0.55, 0.54, 0.52), 0.6, 0.0, None, 0, None, 1),
-    "MI_Denim":      ((0.055, 0.085, 0.16), 0.88, 0.0, None, 0, "Denim", 0.25),
-    "MI_CoatOlive":  ((0.075, 0.075, 0.045), 0.86, 0.0, None, 0, "Canvas", 0.25),
-    "MI_CoatBlack":  ((0.022, 0.022, 0.026), 0.92, 0.0, None, 0, "Wool", 0.25),
-    "MI_Hoodie":     ((0.15, 0.155, 0.165), 0.95, 0.0, None, 0, "Knit", 0.15),
-    "MI_KnitRust":   ((0.27, 0.085, 0.035), 0.95, 0.0, None, 0, "Knit", 0.15),
-    "MI_KnitMustard": ((0.36, 0.21, 0.04), 0.95, 0.0, None, 0, "Knit", 0.15),
-    "MI_ShirtNavy":  ((0.022, 0.032, 0.075), 0.85, 0.0, None, 0, "Canvas", 0.25),
-    "MI_ShirtWhite": ((0.52, 0.51, 0.48), 0.85, 0.0, None, 0, "Canvas", 0.25),
-    "MI_TrouserGrey": ((0.075, 0.075, 0.08), 0.9, 0.0, None, 0, "Wool", 0.25),
-    "MI_TrouserBrown": ((0.11, 0.075, 0.05), 0.9, 0.0, None, 0, "Canvas", 0.25),
-    "MI_JacketYellow": ((0.55, 0.30, 0.02), 0.6, 0.0, None, 0, "Canvas", 0.25),
+    "MI_Denim":      ((0.055, 0.085, 0.16), 0.88, 0.0, None, 0, "Denim", 0.13),
+    "MI_CoatOlive":  ((0.075, 0.075, 0.045), 0.86, 0.0, None, 0, "Canvas", 0.10),
+    "MI_CoatBlack":  ((0.022, 0.022, 0.026), 0.92, 0.0, None, 0, "Wool", 0.12),
+    "MI_Hoodie":     ((0.15, 0.155, 0.165), 0.95, 0.0, None, 0, "Knit", 0.08),
+    "MI_KnitRust":   ((0.27, 0.085, 0.035), 0.95, 0.0, None, 0, "Knit", 0.08),
+    "MI_KnitMustard": ((0.36, 0.21, 0.04), 0.95, 0.0, None, 0, "Knit", 0.08),
+    "MI_ShirtNavy":  ((0.022, 0.032, 0.075), 0.85, 0.0, None, 0, "Canvas", 0.10),
+    "MI_ShirtWhite": ((0.52, 0.51, 0.48), 0.85, 0.0, None, 0, "Canvas", 0.10),
+    "MI_TrouserGrey": ((0.075, 0.075, 0.08), 0.9, 0.0, None, 0, "Wool", 0.12),
+    "MI_TrouserBrown": ((0.11, 0.075, 0.05), 0.9, 0.0, None, 0, "Canvas", 0.10),
+    "MI_JacketYellow": ((0.55, 0.30, 0.02), 0.6, 0.0, None, 0, "Canvas", 0.10),
     "MI_Gear":       ((0.020, 0.034, 0.062), 0.46, 0.35, None, 0, "Gear", 0.24),
     "MI_GearTrim":   ((0.30, 0.20, 0.09), 0.38, 0.6, None, 0, "Gear", 0.24),
     "MI_Paper":      ((0.5, 0.5, 0.5), 0.88, 0.0, None, 0, "Paper", 1.0),
@@ -453,17 +453,17 @@ def material(name):
     return m
 
 
-def fbx(ob, name):
+def fbx(ob, name, armature=None):
     """Writes one mesh for Unreal and returns its triangle count."""
     folder = os.path.join(ART, "FBX")
     os.makedirs(folder, exist_ok=True)
     for o in bpy.context.scene.objects:
-        o.select_set(o == ob)
+        o.select_set(o in (ob, armature))
     bpy.context.view_layer.objects.active = ob
     me = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     me.calc_loop_triangles()
     count = len(me.loop_triangles)
-    bpy.ops.export_scene.fbx(filepath=os.path.join(folder, name + ".fbx"), use_selection=True, object_types={"MESH"},
-                             use_mesh_modifiers=True, mesh_smooth_type="FACE", bake_anim=False,
+    bpy.ops.export_scene.fbx(filepath=os.path.join(folder, name + ".fbx"), use_selection=True, object_types={"MESH", "ARMATURE"} if armature else {"MESH"},
+                             use_mesh_modifiers=not armature, mesh_smooth_type="FACE", bake_anim=False,
                              axis_forward="-Z", axis_up="Y", add_leaf_bones=False)
     return count

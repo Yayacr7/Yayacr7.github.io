@@ -53,13 +53,13 @@ class Wall:
         self.b.tube(self.p(*a), self.p(*c), r, m, sides)
 
 
-def room(w, rnd, u0, u1, z0, z1, back, lit, deep=2.4):
+def room(w, rnd, u0, u1, z0, z1, back, lit, deep=2.4, wide=.5):
     """What you see through a window: a real little room. Walls, floor, ceiling and somebody's things.
     back: how far behind the wall face the room starts."""
     r = rnd.random()
     kind = "Warm" if r < lit * .72 else "Cool" if r < lit else None
     far, near = ("MI_Room" + kind, "MI_Room" + kind + "Dim") if kind else ("MI_RoomDark", "MI_RoomDark")
-    a, c, lo, hi, o0, o1 = u0 - .5, u1 + .5, z0 - .55, z1 + .22, -back, -back - deep
+    a, c, lo, hi, o0, o1 = u0 - wide, u1 + wide, z0 - .55, z1 + .22, -back, -back - deep
     w.quad(((a, o1, lo), (c, o1, lo), (c, o1, hi), (a, o1, hi)), far)
     w.quad(((a, o0, lo), (a, o1, lo), (a, o1, hi), (a, o0, hi)), near)
     w.quad(((c, o1, lo), (c, o0, lo), (c, o0, hi), (c, o1, hi)), near)
@@ -330,16 +330,16 @@ def fire_escape(w, u0, u1, zs, gap):
         w.tube((u - .2, o1 + .05, z - 1.75 + k * .3), (u + .2, o1 + .05, z - 1.75 + k * .3), .010, "MI_Metal", 6)
 
 
-def shopfront(w, u0, u1, h, cloth, sign, name, rnd, wall="MI_PaintGreen"):
+def shopfront(w, u0, u1, h, cloth, sign, name, rnd, wall="MI_PaintGreen", ceil=3.2):
     """One shop: recessed door, big panes, a lit room with counter and shelves, a sign board and an awning."""
     b, back, door = w.b, .38, u0 + .15 if rnd.random() < .5 else u1 - 1.25
     top, bulk = 2.72, .52
     a, c = u0 - .02, u1 + .02
     far, near = -4.2, -.34
-    w.quad(((a, far, 0), (c, far, 0), (c, far, 3.2), (a, far, 3.2)), "MI_RoomWarm")
-    w.quad(((a, near, 0), (a, far, 0), (a, far, 3.2), (a, near, 3.2)), "MI_RoomWarmDim")
-    w.quad(((c, far, 0), (c, near, 0), (c, near, 3.2), (c, far, 3.2)), "MI_RoomWarmDim")
-    w.quad(((a, near, 3.2), (a, far, 3.2), (c, far, 3.2), (c, near, 3.2)), "MI_RoomWarmDim")
+    w.quad(((a, far, 0), (c, far, 0), (c, far, ceil), (a, far, ceil)), "MI_RoomWarm")
+    w.quad(((a, near, 0), (a, far, 0), (a, far, ceil), (a, near, ceil)), "MI_RoomWarmDim")
+    w.quad(((c, far, 0), (c, near, 0), (c, near, ceil), (c, far, ceil)), "MI_RoomWarmDim")
+    w.quad(((a, near, ceil), (a, far, ceil), (c, far, ceil), (c, near, ceil)), "MI_RoomWarmDim")
     w.quad(((a, far, .02), (a, 0, .02), (c, 0, .02), (c, far, .02)), "MI_Trim")
     # Bulkhead with sunk panels, glass, bars, transom
     spans = [(u0, door - .04), (door + 1.14, u1)]
@@ -393,7 +393,7 @@ def shopfront(w, u0, u1, h, cloth, sign, name, rnd, wall="MI_PaintGreen"):
     for k in range(max(2, round((u1 - u0) / 1.6))):
         u = u0 + .8 + k * 1.6
         if u < u1 - .3:
-            w.tube((u, -1.7, 3.2), (u, -1.7, 2.62), .006, "MI_Rubber", 5)
+            w.tube((u, -1.7, ceil), (u, -1.7, 2.62), .006, "MI_Rubber", 5)
             b.lathe(w.p(u, -1.7, 2.42), [(.15, 0), (.13, .06), (.05, .16), (.03, .22), (0, .22)], "MI_PaintBlack", 18)
             b.lathe(w.p(u, -1.7, 2.42), [(.10, .02), (.10, .0), (.06, -.05), (0, -.06)], "MI_Bulb", 14)
     # Sign board: moulded frame and raised letters, a row of small lamps over it
@@ -420,6 +420,140 @@ def shopfront(w, u0, u1, h, cloth, sign, name, rnd, wall="MI_PaintGreen"):
         for u in (us[0], us[-1]):
             b.pipe([w.p(u, .02, z1), w.p(u, out, z1), w.p(u, .03, z0)], .013, "MI_Metal", 6)
         w.tube((us[0], out, z1), (us[-1], out, z1), .013, "MI_Metal", 6)
+
+
+def entrance(w, c, h, stone, number):
+    """The way into a block of flats: steps, stone surround with a hood, double doors with glass, lamps."""
+    b = w.b
+    for k in range(2):
+        w.box(c - 1.5 + k * .15, c + 1.5 - k * .15, 0, .62 - k * .30, k * .14, (k + 1) * .14, stone)
+    for s in (-1, 1):
+        w.box(*sorted((c + s * 1.02, c + s * 1.42)), -.30, .10, 0, 2.95, stone)
+        w.box(*sorted((c + s * .98, c + s * 1.46)), -.05, .14, .28, .48, stone)
+        w.box(*sorted((c + s * .98, c + s * 1.46)), -.05, .15, 2.80, 2.95, stone)
+        w.prism([(.10, 2.55), (.16, 2.58), (.30, 2.86), (.42, 2.92), (.42, 2.97), (.10, 2.97)], *sorted((c + s * 1.10, c + s * 1.34)), stone)
+        b.lathe(w.p(c + s * 1.70, .16, 1.98), [(.03, .22), (.09, .19), (.11, .16), (.10, .16), (.085, -.10), (.03, -.14), (0, -.16)], "MI_Bulb", 6, smooth=False)
+        b.pipe([w.p(c + s * 1.70, 0, 2.26), w.p(c + s * 1.70, .12, 2.30), w.p(c + s * 1.70, .16, 2.20)], .012, "MI_PaintBlack", 6)
+        p, q = sorted((c + s * .02, c + s * 1.02))                              # one leaf of the door
+        for e in ((p, p + .11, .28, 2.62), (q - .11, q, .28, 2.62), (p, q, .28, .55), (p, q, 1.02, 1.12), (p, q, 2.50, 2.62)):
+            w.box(e[0], e[1], -.26, -.20, e[2], e[3], "MI_WoodDark")
+        w.box(p + .11, q - .11, -.245, -.225, .55, 1.02, "MI_WoodDark")
+        w.box(p + .20, q - .20, -.225, -.205, .63, .94, "MI_WoodDark")
+        w.box(p + .11, q - .11, -.235, -.228, 1.12, 2.50, "MI_GlassClear", True)
+        b.pipe([w.p(c + s * .10, -.20, 1.14), w.p(c + s * .10, -.13, 1.16), w.p(c + s * .10, -.13, 1.52), w.p(c + s * .10, -.20, 1.54)], .013, "MI_Brass", 8)
+    w.prism([(-.3, 2.95), (.42, 2.95), (.46, 3.0), (.50, 3.06), (.56, 3.10), (.56, 3.16), (-.3, 3.26)], c - 1.62, c + 1.62, stone)
+    w.box(c - 1.02, c + 1.02, -.30, -.18, 2.62, 2.95, "MI_WoodDark")
+    way = {"x": (0, w.out), "y": (w.out, 0)}[w.along]
+    b.text(number, w.p(c, -.18, 2.78), .20, .012, "MI_Brass", way)
+    for q in ((c - 1.02, -2.6, c + 1.02, -2.6),):                               # the lit hall behind
+        w.quad(((c - 1.02, -2.6, .1), (c + 1.02, -2.6, .1), (c + 1.02, -2.6, 2.95), (c - 1.02, -2.6, 2.95)), "MI_RoomWarm")
+        for s in (-1, 1):
+            w.quad(((c + s * 1.02, -2.6, .1), (c + s * 1.02, -.3, .1), (c + s * 1.02, -.3, 2.95), (c + s * 1.02, -2.6, 2.95)), "MI_RoomWarmDim")
+        w.quad(((c - 1.02, -2.6, .27), (c - 1.02, -.2, .27), (c + 1.02, -.2, .27), (c + 1.02, -2.6, .27)), "MI_Trim")
+        w.quad(((c - 1.02, -2.6, 2.95), (c - 1.02, -.3, 2.95), (c + 1.02, -.3, 2.95), (c + 1.02, -2.6, 2.95)), "MI_RoomWarmDim")
+    w.box(c - 1.75, c - 1.55, .0, .03, 1.15, 1.55, "MI_Brass")                  # bell panel
+    for k in range(8):
+        w.box(c - 1.72 + (k % 2) * .08, c - 1.66 + (k % 2) * .08, .03, .038, 1.20 + (k // 2) * .08, 1.25 + (k // 2) * .08, "MI_White")
+
+
+def walkup(name, w, d, floors, wall, seed, bays, shops=(), escape=False, setback=False, tank=False, frame="MI_White"):
+    """A whole building nobody enters, built to be looked at from the pavement and from the next roof.
+    Returns the solid mesh and its see-through glass."""
+    b, g, rnd = Build(name), Build(name + "_Glass"), random.Random(seed)
+    stone, ground, fh, t = "MI_Trim" if wall != "MI_Limestone" else "MI_Limestone", 4.6, 3.5, .42
+    top, hw, hd = ground + floors * fh, w / 2, d / 2
+
+    def storeys(face, half, n, zs, front, face_wall):
+        bay = 2 * half / n
+        ww, wh = min(1.45, bay * .5), 2.05
+        for f, z in enumerate(zs):
+            style = seed + (1 if front and f in (0, len(zs) - 1) else 0)
+            sill, head = z + .82, z + .82 + wh
+            face.box(-half, half, -t, 0, z, sill, face_wall)
+            face.box(-half, half, -t, 0, head, z + fh, face_wall)
+            for k in range(n):
+                c = -half + (k + .5) * bay
+                a0, a1 = c - ww / 2, c + ww / 2
+                corner = not front and abs(c) > half - 3.4                      # party-wall ends of the sides are blind
+                if corner:
+                    face.box(c - bay / 2, c + bay / 2, -t, 0, sill, head, face_wall)
+                    continue
+                face.box(c - bay / 2, a0, -t, 0, sill, head, face_wall)
+                face.box(a1, c + bay / 2, -t, 0, sill, head, face_wall)
+                sash(face, a0, a1, sill, head, style, stone, frame=frame)
+                room(face, rnd, a0, a1, sill, head, t, .42, 2.4, min(.5, (bay - ww) / 2 - .03))
+                if front and rnd.random() < .16:
+                    aircon(face, c, sill + .06, rnd)
+                elif front and rnd.random() < .10:                              # window box with geraniums
+                    face.box(a0 + .1, a1 - .1, .13, .33, sill - .10, sill + .08, "MI_WoodDark", r=.01)
+                    for q in range(26):
+                        u, o, zz = rnd.uniform(a0 + .15, a1 - .15), rnd.uniform(.14, .34), sill + rnd.uniform(.08, .30)
+                        m = "MI_PaintRed" if q % 3 == 0 else "MI_Foliage"
+                        face.quad(((u - .04, o, zz), (u, o + .03, zz - .02), (u + .04, o, zz + .01), (u, o - .02, zz + .05)), m)
+    zs = [ground + f * fh for f in range(floors)]
+    F, B_, R, L_ = Wall(b, g, "x", -hd, -1), Wall(b, g, "x", hd, 1, True), Wall(b, g, "y", hw, 1), Wall(b, g, "y", -hw, -1, True)
+    n = max(2, round(bays))
+    storeys(F, hw, n, zs, True, wall)
+    storeys(B_, hw, max(2, n - 1), zs, False, wall if floors > 7 else "MI_BrickTan")
+    m = max(2, round((d - .84) / 2.9))
+    for face in (R, L_):
+        storeys(face, hd - t, m, zs, False, wall if floors > 7 else "MI_BrickTan")
+        face.box(-hd + t, hd - t, -t, 0, 0, ground, wall)
+    B_.box(-hw, hw, -t, 0, 0, ground, wall)
+    # Belt courses, corner stones, cornice, parapet
+    for z in [ground - .30] + ([ground + fh * (floors - 1) - .1] if floors > 5 else []) + ([ground + fh * 2 - .1] if floors > 8 else []):
+        b.moulding(-hw, hw, -hd, hd, [(0, z), (.06, z), (.08, z + .05), (.14, z + .12), (.14, z + .20), (.05, z + .25), (0, z + .28)], stone)
+    if seed % 2:
+        for z in range(int((top - ground - .4) / .62)):
+            lo, k = ground + .02 + z * .62, .42 if z % 2 else .26
+            for s in (-1, 1):
+                F.box(*sorted((s * hw, s * (hw - k))), 0, .035, lo, lo + .56, stone, r=.012)
+    cornice(b, -hw, hw, -hd, hd, top - .62, stone if floors > 7 else "MI_Trim", 1.0 if floors < 7 else 1.25)
+    parapet(b, -hw, hw, -hd, hd, top + .30, .75, wall, stone)
+    # The ground floor front
+    if shops:
+        k = len(shops)
+        door = 2.9 if w > 8 else 0
+        span = (w - door) / k
+        for q in range(k):
+            u0 = -hw + q * span + (door if q >= k / 2 else 0)
+            shopfront(F, u0 + .32, u0 + span - .32, 3.75, shops[q][0], shops[q][1], shops[q][2], rnd, ("MI_PaintGreen", "MI_PaintBlack", "MI_PaintRed", "MI_WoodDark")[(seed + q) % 4])
+            for u in (u0 + .16, u0 + span - .16):                               # pilasters between shops
+                F.box(u - .16, u + .16, -t, .08, 0, ground - .3, stone)
+                F.box(u - .19, u + .19, -.02, .13, 0, .42, stone)
+                F.box(u - .19, u + .19, -.02, .14, ground - .62, ground - .42, stone)
+        F.box(-hw, hw, -t, 0, 3.75, ground, wall)
+        if door:
+            c = -hw + (k - k // 2) * span + door / 2 if k > 1 else -hw + door / 2
+            c = -hw + sum(1 for q in range(k) if q < k / 2) * span + door / 2
+            for a0, a1 in ((c - 1.45, c - 1.02), (c + 1.02, c + 1.45)):
+                F.box(a0, a1, -t, 0, 0, 3.75, wall)
+            F.box(c - 1.02, c + 1.02, -t, 0, 2.95, 3.75, wall)
+            entrance(F, c, ground, stone, str(100 + seed * 7))
+    if escape:
+        bay = w / n
+        k = n // 2
+        fire_escape(F, -hw + (k - 1) * bay + .15, -hw + (k + 1) * bay - .15, [z + .52 for z in zs[1:]], 0)
+    # Drain pipe and cable up the front corner
+    b.pipe([F.p(hw - .25, .09, top - .7), F.p(hw - .25, .09, 3.0), F.p(hw - .25, .16, 2.8), F.p(hw - .25, .16, .1)], .05, "MI_PaintBlack", 10)
+    if setback:
+        hw2, hd2, n2 = hw * .72, hd * .72, max(2, round(n * .7))
+        zs2 = [top + .02 + f * fh for f in range(3)]
+        F2, B2, R2, L2 = Wall(b, g, "x", -hd2, -1), Wall(b, g, "x", hd2, 1, True), Wall(b, g, "y", hw2, 1), Wall(b, g, "y", -hw2, -1, True)
+        storeys(F2, hw2, n2, zs2, True, wall)
+        storeys(B2, hw2, n2, zs2, False, wall)
+        for face in (R2, L2):
+            storeys(face, hd2 - t, max(2, round((hd2 - t) * 2 / 3.1)), zs2, False, wall)
+        b.box(-hw + .3, hw - .3, -hd + .3, hd - .3, top - .25, top, "MI_Concrete")
+        z = top + 3 * fh
+        cornice(b, -hw2, hw2, -hd2, hd2, z - .62, stone)
+        parapet(b, -hw2, hw2, -hd2, hd2, z + .30, .75, wall, stone)
+        rooftop(b, -hw2 + .3, hw2 - .3, -hd2 + .3, hd2 - .3, z, rnd, tank or w > 14)
+        for s in (-1, 1):                                                       # terrace life on the step
+            hvac(b, s * hw * .86, hd * .2, top, 1.6, 1.0, 1.0)
+    else:
+        rooftop(b, -hw + .3, hw - .3, -hd + .3, hd - .3, top, rnd, tank)
+    return b.finish(), g.finish()
 
 
 # ------------------------------------------------------------ street furniture

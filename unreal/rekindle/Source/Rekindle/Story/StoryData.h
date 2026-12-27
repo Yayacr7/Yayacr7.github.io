@@ -5,7 +5,7 @@
 
 /** Content/Story/story.json, read once. Made by Tools/Story/compile_story.py. */
 struct FStoryCharacter { FName Id; FString Name; FLinearColor Color = FLinearColor::White; float Height = 1.75f; };
-struct FStoryLine { FString Id; FName Who; FString Feel; FString Text; float Start = 0.f; float End = 0.f; };
+struct FStoryLine { FString Id; FName Who; FString Feel; FString Mood; FString Text; float Start = 0.f; float End = 0.f; };
 /** A label the Keepsake lens pins to a place in the world, between At and Until. */
 struct FStoryTag { float At = 0.f; float Until = 0.f; FVector Pos = FVector::ZeroVector; FString Text; FString Sub; };
 struct FStoryArt { FString Type; float Start = 0.f; float End = 0.f; int32 Number = 0; FString Text; FString Sub; TArray<FName> Who; TArray<FStoryTag> Tags; };

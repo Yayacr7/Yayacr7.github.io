@@ -314,6 +314,10 @@ def make_skyline(mpc):
     return m
 
 
+CLEAR = ("MI_GlassClear", "MI_GlassTint")
+SEE_THROUGH = ("SM_Cab", "SM_Car", "SM_Bus", "SM_CoffeeCart", "SM_NewsBox", "SM_MicahFlat")  # solid pieces with clear parts in them
+
+
 def make_glass(mpc):
     """Clear panes of the buildings you can enter."""
     m = fresh_material("M_GlassClear")
@@ -331,7 +335,8 @@ def make_glass(mpc):
 def make_person(mpc):
     """Skin, hair and eyes of the Blender stand-ins. MetaHumans bring their own, much better ones."""
     m = fresh_material("M_StandInSkin")
-    m.set_editor_property("used_with_nanite", True)
+    for use in ("used_with_nanite", "used_with_skeletal_mesh", "used_with_morph_targets"):
+        m.set_editor_property(use, True)
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_SUBSURFACE_PROFILE)
     g = Graph(m, mpc)
     g.out(g.vector("BaseColor", .5, .3, .2), MP.MP_BASE_COLOR)
@@ -382,15 +387,15 @@ def make_instances(parents, data, textures):
     for name, v in data["materials"].items():
         person = name.startswith(PERSON)
         mi = asset(name, MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-        mel.set_material_instance_parent(mi, parents["glass" if name == "MI_GlassClear" else "person" if person else "surface"])
+        mel.set_material_instance_parent(mi, parents["glass" if name in CLEAR else "person" if person else "surface"])
         # The textures average mid grey, so a textured surface needs twice its colour to land on it.
         colour = [min(1.0, c * 2) for c in v["color"]] if v["texture"] else v["color"]
-        if name != "MI_GlassClear":
+        if name not in CLEAR:
             mel.set_material_instance_vector_parameter_value(mi, "BaseColor", unreal.LinearColor(*colour, 1))
             mel.set_material_instance_scalar_parameter_value(mi, "Roughness", float(v["roughness"]))
         if person:
             mel.set_material_instance_scalar_parameter_value(mi, "Scatter", .7 if name.startswith(PERSON[:2]) else 0.0)
-        elif name != "MI_GlassClear":
+        elif name not in CLEAR:
             mel.set_material_instance_vector_parameter_value(mi, "EmissiveColor", unreal.LinearColor(*v["emissive"], 1))
             for key, value in (("Metallic", v["metallic"]), ("EmissiveStrength", v["emissive_strength"]),
                                ("Puddles", 1.0 if v["puddles"] else 0.0), ("Tiling", 1.0 / v["metres"]),
@@ -457,7 +462,7 @@ def import_meshes(names, folder, instances, options):
                 unreal.log_warning("[Rekindle] %s: no material called %s" % (name, slot))
         exact = folder == MESH_DIR and not name.startswith(SIMPLE_HULL)
         nanite = mesh.get_editor_property("nanite_settings")
-        nanite.set_editor_property("enabled", not name.endswith("_Glass"))  # Nanite cannot draw see-through panes
+        nanite.set_editor_property("enabled", not name.endswith("_Glass") and not name.startswith(SEE_THROUGH))  # Nanite cannot draw see-through panes
         if exact:
             # Collision is read from the fallback mesh, so it has to be the whole mesh or doorways close up.
             nanite.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.PERCENT_TRIANGLES)
@@ -469,6 +474,40 @@ def import_meshes(names, folder, instances, options):
         eal.save_loaded_asset(mesh)
     log("%d meshes imported into %s" % (len(out), folder))
     return out
+
+
+def import_faces(instances):
+    """The heads that act in the cutscenes: skeletal meshes with shape keys. Returns {who: asset} and how far they came in turned."""
+    ui = unreal.FbxImportUI()
+    for k, v in dict(import_mesh=True, import_as_skeletal=True, mesh_type_to_import=unreal.FBXImportType.FBXIT_SKELETAL_MESH, automated_import_should_detect_type=False,
+                     import_animations=False, import_materials=False, import_textures=False, create_physics_asset=False).items():
+        ui.set_editor_property(k, v)
+    ui.skeletal_mesh_import_data.set_editor_property("import_morph_targets", True)
+    names = sorted(f[:-4] for f in os.listdir(os.path.join(ROOT, "Art", "FBX")) if f.startswith("SK_"))
+    out = import_files(fbx_files(names), PEOPLE_DIR, ui)
+    for name, mesh in out.items():
+        if not isinstance(mesh, unreal.SkeletalMesh):
+            raise RuntimeError("%s did not come in as a skeletal mesh." % name)
+    # The same lopsided box as for the city, but Unreal pads the bounds of skeletal meshes, so take the nearest quarter turn.
+    b = out.pop("SK_AxisCheck").get_bounds()
+    x, y = b.origin.x, b.origin.y
+    if math.hypot(x, y) < 100:
+        raise RuntimeError("The heads came in at the wrong scale: the test box sits at %.1f, %.1f instead of about 200, -350." % (x, y))
+    turn = min((0, 90, 180, -90), key=lambda t: abs((math.degrees(math.atan2(y, x) - math.atan2(-350, 200)) - t + 180) % 360 - 180))
+    for name, mesh in out.items():
+        slots = mesh.get_editor_property("materials")
+        for m in slots:
+            slot = str(m.get_editor_property("material_slot_name")).split(".")[0]
+            if slot in instances:
+                m.set_editor_property("material_interface", instances[slot])
+            else:
+                unreal.log_warning("[Rekindle] %s: no material called %s" % (name, slot))
+        mesh.set_editor_property("materials", slots)
+        if len(mesh.get_all_morph_target_names()) < 20:
+            unreal.log_warning("[Rekindle] %s has no shape keys, so this face will not move." % name)
+        eal.save_loaded_asset(mesh)
+    log("%d acting faces, turned by %d degrees" % (len(out), turn))
+    return turn
 
 
 def solve_axes(lo, hi, src_lo, src_hi):
@@ -715,7 +754,7 @@ def person_keys(scene, cast):
     return [(t, p, (0.0, 0.0, y)) for t, p, y in keys]
 
 
-def build_cinematics(story):
+def build_cinematics(story, eyes, turn):
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     names = ["LS_" + s["id"] for s in story["scenes"]]
     mine = [a for a in eas.get_all_level_actors() if a.actor_has_tag(TAG)]
@@ -734,6 +773,8 @@ def build_cinematics(story):
             continue  # only ever a voice
         people[who] = spawn(unreal.StoryActor, first["pos"], first["yaw"], label="Story_" + who, folder="Rekindle/Cast", tag=TAG)
         people[who].set_editor_property("who", who)
+        people[who].set_editor_property("face_at", {pose: unreal.Vector(*place(*at)) for pose, at in eyes.get(who, {}).items()})
+        people[who].set_editor_property("face_yaw", float(-turn))
 
     smooth, straight = unreal.MovieSceneKeyInterpolation.SMART_AUTO, unreal.MovieSceneKeyInterpolation.LINEAR
     shots = 0
@@ -794,11 +835,12 @@ def main():
         meshes = import_meshes(sorted(data["triangles"]), MESH_DIR, instances, options)
         task.enter_progress_frame(1, "Importing the people")
         people = import_meshes(crew, PEOPLE_DIR, instances, options)
+        turn = import_faces(instances)
         task.enter_progress_frame(1, "Building the level")
         les = open_level()
         build_level(data, story, meshes, people, posts)
         task.enter_progress_frame(1, "Filming the cutscenes")
-        build_cinematics(story)
+        build_cinematics(story, json.loads(read("Art", "faces.json"))["eyes"], turn)
         les.save_current_level()
         task.enter_progress_frame(1, "Done")
     log("DONE. Press Play. The story starts by itself.")

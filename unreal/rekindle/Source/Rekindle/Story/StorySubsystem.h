@@ -79,6 +79,7 @@ public:
 	bool IsCoverSlash() const { return bSlashCover; }
 	float GetBars() const { return Bars; }
 	const AHunterCharacter* GetHunter() const { return Hunter; }
+	AHunterCharacter* GetHunterToFight() { return Hunter; }
 	const FString& GetProblem() const { return Problem; }
 
 	/** Quiet lookups: null when the asset has not been made yet. */

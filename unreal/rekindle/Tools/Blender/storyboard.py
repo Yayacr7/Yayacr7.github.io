@@ -21,11 +21,6 @@ import kit  # noqa: E402
 import people  # noqa: E402
 import world as W  # noqa: E402
 
-MOODS = {"kind": "warm", "easy": "warm", "amused": "warm", "warm": "warm", "dry": "calm", "pleased": "warm", "small smile": "warm", "first real smile": "warm", "cold": "hard", "furious": "shout",
-         "shaking": "hurt", "breaking": "hurt", "ashamed": "hurt", "barely": "hurt", "hurting": "hurt", "wrecked": "hurt", "undone": "hurt", "scared": "hurt", "breathing": "warm", "gently": "warm",
-         "grim": "hard", "dangerous": "hard", "still": "hard", "level": "hard", "cold again": "hard", "urgent": "hurt", "thin": "hurt", "out of breath": "hurt", "stunned": "hurt"}
-
-
 def light(kind, name, loc, power, col, size=.5, aim=None, angle=None):
     d = bpy.data.lights.new(name, kind)
     d.energy, d.color = power, col
@@ -197,7 +192,7 @@ def main():
                     pose = [p["pose"] for p in sc["poses"] if p["who"] == w and p["t"] <= t][-1]
                     line = next((l for l in sc["lines"] if l["who"] == w and l["start"] <= t <= l["end"]), None)
                     felt = [l for l in sc["lines"] if l["who"] == w and l["start"] <= t]
-                    mood = MOODS.get(felt[-1]["feel"], "calm") if felt else "calm"
+                    mood = cs.MOODS.get(felt[-1]["feel"], "calm") if felt else "calm"
                     if line:
                         mood = {"warm": "warm_talk", "hurt": "hurt_talk", "hard": "hard_talk", "shout": "shout"}.get(mood, "talk")
                     other = cs.partner(sc, w, t)

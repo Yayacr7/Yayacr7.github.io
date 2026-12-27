@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "Core/CombatRules.h"
 #include "Core/TraversalRules.h"
 #include "RekindleCharacter.generated.h"
 
@@ -36,6 +37,13 @@ public:
 
 	/** Crouched inside a hiding place. */
 	bool IsHiddenFromHunter() const;
+
+	/** One of Crane's blows. Dodging early slows the world and gives energy back. */
+	void ReceiveBlow(float Power, const FVector& From);
+
+	/** True once his guard is gone: the next time Crane reaches him, he is caught. */
+	bool IsGuardBroken() const { return Fight.Guard <= 0.f; }
+	float GetGuardShare() const { return Fight.Guard / Fight.T.Guard; }
 
 	/** 0 to 1 while a leap is being charged. */
 	float GetCharge() const;
@@ -80,6 +88,9 @@ private:
 	void OnJumpPressed();
 	void OnJumpReleased();
 	void OnDash();
+	void OnAttack();
+	void TickFight(float DeltaTime);
+	void SetSlow(float Seconds);
 	void OnCrouch();
 	void OnSprint(const FInputActionValue& Value);
 	void OnSkip();
@@ -91,6 +102,9 @@ private:
 	void TickCamera(float DeltaTime);
 
 	Traversal::FTuning Tune;
+	Combat::FHero Fight;
+	float SlowLeft = 0.f;
+	float BodyLean = 0.f;
 	EWall Wall = EWall::None;
 	FVector WallNormal = FVector::ZeroVector;
 	FVector WallWay = FVector::ZeroVector;
@@ -129,6 +143,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> DashAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> AttackAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> CrouchAction;

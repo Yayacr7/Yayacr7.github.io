@@ -612,7 +612,7 @@ void UStorySubsystem::RunEvents(float From, float To)
 	for (const FStoryLine& L : Scene->Lines)
 	{
 		if (!Now(L.Start)) { continue; }
-		if (AStoryActor* A = FindActor(L.Who)) { A->Speak(L.Id, L.End - L.Start); }
+		if (AStoryActor* A = FindActor(L.Who)) { A->Speak(L.Id, L.Text, L.Mood, L.End - L.Start); }
 		if (USoundBase* Take = Cast<USoundBase>(FindAsset(TEXT("/Game/Audio/VO/") + L.Id)))
 		{
 			Voice = UGameplayStatics::SpawnSound2D(this, Take);

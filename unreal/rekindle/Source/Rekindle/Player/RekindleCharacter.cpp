@@ -1,5 +1,6 @@
 #include "Player/RekindleCharacter.h"
 #include "Hunter/HideSpot.h"
+#include "Hunter/HunterCharacter.h"
 #include "Story/StorySubsystem.h"
 #include "World/WorldMemorySubsystem.h"
 #include "Camera/CameraComponent.h"
@@ -18,6 +19,7 @@
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Kismet/GameplayStatics.h"
 #include "UObject/ConstructorHelpers.h"
 
 ARekindleCharacter::ARekindleCharacter()
@@ -97,6 +99,8 @@ void ARekindleCharacter::Tick(float DeltaTime)
 	{
 		ChargeHeld += DeltaTime;
 	}
+
+	TickFight(DeltaTime);
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	const float Boost = BoostLeft > 0.f ? Tune.BoostScale : 1.f;
@@ -220,6 +224,108 @@ void ARekindleCharacter::TickWalls(float DeltaTime)
 	Move->Velocity = WallWay * Tune.WallRunSpeed * Boost - WallNormal * 80.0 + FVector(0.0, 0.0, Rise);
 }
 
+// ------------------------------------------------------------------ fight
+void ARekindleCharacter::SetSlow(float Seconds)
+{
+	SlowLeft = Seconds;
+	UGameplayStatics::SetGlobalTimeDilation(this, Seconds > 0.f ? Fight.T.SlowScale : 1.f);
+}
+
+void ARekindleCharacter::OnAttack()
+{
+	if (bInScene || Wall != EWall::None || IsCrouched() || !Fight.Attack())
+	{
+		return;
+	}
+	// A small step into the blow, turned toward Crane when he is anywhere near.
+	FVector Way = GetLastMovementInputVector().GetSafeNormal2D();
+	double Step = 260.0;
+	const UStorySubsystem* StoryNow = GetWorld()->GetSubsystem<UStorySubsystem>();
+	const AHunterCharacter* Crane = StoryNow ? StoryNow->GetHunter() : nullptr;
+	if (Crane && Crane->IsActive())
+	{
+		const FVector To = Crane->GetActorLocation() - GetActorLocation();
+		if (To.Size() < Fight.T.Lunge)
+		{
+			Way = To.GetSafeNormal2D();
+			Step = FMath::Clamp((To.Size2D() - 120.0) / Fight.T.HitAt[Fight.Step], 0.0, 1500.0);
+		}
+	}
+	if (Way.IsNearlyZero())
+	{
+		Way = GetActorForwardVector();
+	}
+	SetActorRotation(FRotator(0.0, Way.Rotation().Yaw, 0.0));
+	if (!GetCharacterMovement()->IsFalling())
+	{
+		LaunchCharacter(Way * Step, true, false);
+	}
+}
+
+void ARekindleCharacter::ReceiveBlow(float Power, const FVector& From)
+{
+	if (bInScene)
+	{
+		return;
+	}
+	UStorySubsystem* StoryNow = GetWorld()->GetSubsystem<UStorySubsystem>();
+	const auto Sound = [&](const TCHAR* Name) { if (StoryNow) { StoryNow->PlaySfx(Name, GetActorLocation()); } };
+	switch (Fight.Receive(Power))
+	{
+	case Combat::EBlow::Perfect:
+		SurgeEnergy = FMath::Min(MaxSurgeEnergy, SurgeEnergy + Fight.T.PerfectEnergy);
+		SetSlow(Fight.T.SlowTime);
+		FovKick = FMath::Max(FovKick, 8.f);
+		Sound(TEXT("fight_perfect"));
+		break;
+	case Combat::EBlow::Dodged: Sound(TEXT("fight_miss")); break;
+	case Combat::EBlow::Hit:
+	case Combat::EBlow::Broken:
+		LaunchCharacter((GetActorLocation() - From).GetSafeNormal2D() * 620.0 + FVector(0.0, 0.0, 120.0), true, true);
+		BodyLean = 22.f;
+		LandKick = 30.f;
+		Sound(TEXT("fight_hurt"));
+		break;
+	case Combat::EBlow::Missed: break;
+	}
+}
+
+void ARekindleCharacter::TickFight(float DeltaTime)
+{
+	if (SlowLeft > 0.f)
+	{
+		SlowLeft -= DeltaTime / Fight.T.SlowScale; // counts real seconds, not slowed ones
+		if (SlowLeft <= 0.f)
+		{
+			SetSlow(0.f);
+		}
+	}
+	const int32 Blow = Fight.Advance(DeltaTime);
+	if (Blow > 0)
+	{
+		UStorySubsystem* StoryNow = GetWorld()->GetSubsystem<UStorySubsystem>();
+		AHunterCharacter* Crane = StoryNow ? StoryNow->GetHunterToFight() : nullptr;
+		const FVector To = Crane ? Crane->GetActorLocation() - GetActorLocation() : FVector::ZeroVector;
+		if (Crane && Crane->IsActive() && To.Size() < Fight.T.Reach && FVector::DotProduct(To.GetSafeNormal2D(), GetActorForwardVector()) > 0.2)
+		{
+			const bool bDown = Crane->ReceiveHit(Fight.T.HitPower[Blow - 1], Blow == 3, GetActorLocation());
+			FovKick = FMath::Max(FovKick, bDown ? 11.f : (Blow == 3 ? 6.f : 2.5f));
+			if (bDown)
+			{
+				SetSlow(Fight.T.SlowTime);
+			}
+		}
+		else if (StoryNow)
+		{
+			StoryNow->PlaySfx(TEXT("fight_swing"), GetActorLocation());
+		}
+	}
+	// Until there is a real body with real animation, the stand-in at least puts its weight into things.
+	const float Want = Fight.Step >= 0 ? (Fight.InStep < Fight.T.HitAt[Fight.Step] ? 9.f : -(12.f + 6.f * Fight.Step)) : (Fight.IsDodging() ? -20.f : 0.f);
+	BodyLean = FMath::FInterpTo(BodyLean, Want, DeltaTime, 18.f);
+	StandInBody->SetRelativeRotation(FRotator(BodyLean, 0.0, 0.0));
+}
+
 // ------------------------------------------------------------------ camera
 void ARekindleCharacter::TickCamera(float DeltaTime)
 {
@@ -260,6 +366,11 @@ void ARekindleCharacter::Landed(const FHitResult& Hit)
 void ARekindleCharacter::SetInScene(bool bIn)
 {
 	bInScene = bIn;
+	if (SlowLeft > 0.f)
+	{
+		SetSlow(0.f);
+	}
+	Fight.Refill();
 	ChargeHeld = -1.f;
 	DashLeft = 0.f;
 	LeaveWall();
@@ -274,6 +385,11 @@ void ARekindleCharacter::ResetTo(const FTransform& Where)
 {
 	const FRotator Facing(0.0, Where.Rotator().Yaw, 0.0);
 	LeaveWall();
+	Fight.Refill();
+	if (SlowLeft > 0.f)
+	{
+		SetSlow(0.f);
+	}
 	DashLeft = 0.f;
 	ClimbLeft = Tune.WallClimbTime;
 	GetCharacterMovement()->StopMovementImmediately();
@@ -327,6 +443,7 @@ void ARekindleCharacter::BuildInput()
 	SurgeAction = NewObject<UInputAction>(this);
 	SprintAction = NewObject<UInputAction>(this);
 	DashAction = NewObject<UInputAction>(this);
+	AttackAction = NewObject<UInputAction>(this);
 	CrouchAction = NewObject<UInputAction>(this);
 	SkipAction = NewObject<UInputAction>(this);
 
@@ -375,7 +492,9 @@ void ARekindleCharacter::BuildInput()
 	InputMap->MapKey(SprintAction, EKeys::LeftShift);
 	InputMap->MapKey(SprintAction, EKeys::Gamepad_RightTrigger);
 	InputMap->MapKey(DashAction, EKeys::E);
-	InputMap->MapKey(DashAction, EKeys::Gamepad_FaceButton_Left);
+	InputMap->MapKey(DashAction, EKeys::Gamepad_LeftShoulder);
+	InputMap->MapKey(AttackAction, EKeys::LeftMouseButton);
+	InputMap->MapKey(AttackAction, EKeys::Gamepad_FaceButton_Left);
 	InputMap->MapKey(CrouchAction, EKeys::C);
 	InputMap->MapKey(CrouchAction, EKeys::Gamepad_FaceButton_Right);
 	InputMap->MapKey(SkipAction, EKeys::Tab);
@@ -410,6 +529,7 @@ void ARekindleCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 		Input->BindAction(SprintAction, ETriggerEvent::Started, this, &ARekindleCharacter::OnSprint);
 		Input->BindAction(SprintAction, ETriggerEvent::Completed, this, &ARekindleCharacter::OnSprint);
 		Input->BindAction(DashAction, ETriggerEvent::Started, this, &ARekindleCharacter::OnDash);
+		Input->BindAction(AttackAction, ETriggerEvent::Started, this, &ARekindleCharacter::OnAttack);
 		Input->BindAction(CrouchAction, ETriggerEvent::Started, this, &ARekindleCharacter::OnCrouch);
 		Input->BindAction(SkipAction, ETriggerEvent::Triggered, this, &ARekindleCharacter::OnSkip);
 		Input->BindAction(SurgeAction, ETriggerEvent::Started, this, &ARekindleCharacter::OnSurge);
@@ -500,7 +620,25 @@ void ARekindleCharacter::OnJumpReleased()
 
 void ARekindleCharacter::OnDash()
 {
-	if (bInScene || !bCanDash || !GetCharacterMovement()->IsFalling())
+	if (bInScene)
+	{
+		return;
+	}
+	if (!GetCharacterMovement()->IsFalling())
+	{
+		// The same button on the ground is the dodge.
+		if (!IsCrouched() && Fight.Dodge())
+		{
+			const FVector Side = GetLastMovementInputVector().GetSafeNormal2D();
+			LaunchCharacter((Side.IsNearlyZero() ? -GetActorForwardVector() : Side) * 1150.0, true, false);
+			if (UStorySubsystem* StoryNow = GetWorld()->GetSubsystem<UStorySubsystem>())
+			{
+				StoryNow->PlaySfx(TEXT("dodge"), GetActorLocation());
+			}
+		}
+		return;
+	}
+	if (!bCanDash)
 	{
 		return;
 	}

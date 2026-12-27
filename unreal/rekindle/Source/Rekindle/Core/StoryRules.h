@@ -97,6 +97,7 @@ namespace Story
 			bool bNewSurge = false;
 			float Distance = 1e9f;
 			float ToGoal = 1e9f;    // distance left to the place he is checking
+			bool bGuardBroken = true; // false while the player can still fight him off (Core/CombatRules.h)
 		};
 
 		void Go(EHunter S) { if (State != S) { State = S; InState = 0.f; } }
@@ -125,7 +126,7 @@ namespace Story
 				break;
 			case EHunter::Chase:
 				LostFor = bSees ? 0.f : LostFor + S.Dt;
-				if (S.Distance < 170.f && bSees) { Go(EHunter::Caught); }
+				if (S.Distance < 170.f && bSees && S.bGuardBroken) { Go(EHunter::Caught); }
 				else if (LostFor > 4.5f) { Go(EHunter::Search); Suspicion = 0.3f; }
 				break;
 			case EHunter::Ambush: // 0.9 s of warning before he lands

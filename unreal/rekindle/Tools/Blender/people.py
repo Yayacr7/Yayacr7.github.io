@@ -9,6 +9,7 @@ Heads and hands start from Blender's Human Base Meshes 1.4.1 (Dan Ulrich and oth
 Art/Source/head.npz, then sculpt() gives each person their own face, age and expression.
 Every person stands at the origin, faces +X, and is modelled in metres.
 """
+import json
 import math
 import os
 import random
@@ -19,6 +20,7 @@ import bmesh
 import numpy as np
 from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 from kit import ART, fbx, material  # noqa: E402
@@ -328,14 +330,17 @@ def hand(J, side, p, curl, mat, name, pointing):
     return dress(quad_mesh(name, co, quads if side == "R" else quads[:, ::-1]), mat)
 
 
-def quad_mesh(name, co, quads):
+def quad_mesh(name, co, quads, levels=None):
     me = bpy.data.meshes.new(name)
     me.from_pydata(co.tolist(), [], [list(dict.fromkeys(q)) for q in quads.tolist()])
     me.update()
     ob = link(name, me)
     m = ob.modifiers.new("s", "SUBSURF")
     m.levels = m.render_levels = 1
-    bake(ob)
+    if levels != 0:
+        bake(ob)
+    else:
+        ob.modifiers.clear()
     return ob
 
 
@@ -415,8 +420,83 @@ def sculpt(co, p, mood, base):
     return co
 
 
-def head(p, J, look, mood, name):
-    """Skin, lips, teeth, wet eyes that look at something, lashes, brows and hair."""
+# The face's vocabulary. Same names as Apple's ARKit set, so a phone or a MetaHuman performance can drive it too.
+KEYS = ["jawOpen", "mouthPucker", "mouthFunnel", "browInnerUp"] + [k + s for k in (
+    "mouthSmile", "mouthFrown", "mouthStretch", "mouthPress", "mouthLowerDown", "mouthUpperUp",
+    "browDown", "browOuterUp", "cheekSquint", "eyeSquint", "eyeWide", "eyeBlink", "noseSneer") for s in ("Left", "Right")] + [
+    "gazeLeft", "gazeRight", "gazeUp", "gazeDown"]  # the last four turn the eyeballs only
+
+
+def express(co, base, key):
+    """How far each point of the skin travels at full strength of one key. Left is +y: the person's own left."""
+    x0, y0, z0 = base.T
+    ay, sy, d = np.abs(y0), np.sign(y0), np.zeros_like(co)
+    face = ss(-.045, -.01, x0)
+    side = ss(-.005, .005, y0) if key.endswith("Left") else ss(.005, -.005, y0) if key.endswith("Right") else np.ones(len(co))
+    k = key.replace("Left", "").replace("Right", "")
+    line = np.interp(ay, LIP_Y, LIP_Z)
+    under = (z0 < line) * 1.0
+    corner = gauss(z0, -.071, .010, ay, .027, .011) * face
+    lips = np.exp(-((z0 - line) / .0085) ** 2) * ss(.030, .018, ay) * face
+    if k == "jawOpen":
+        gap, near = np.sqrt(np.clip(1 - (y0 / .0245) ** 2, 0, 1)), ss(0, .024, line - z0)
+        a = .19 * np.where(x0 > -.004, under * (gap + (1 - gap) * near), ss(-.045, -.085, z0)) * ss(-.085, -.045, x0) * ss(-.150, -.118, z0)
+        px, pz = co[:, 0] + .075, co[:, 2] + .035
+        return np.stack([px * np.cos(a) + pz * np.sin(a) - px, 0 * a, -px * np.sin(a) + pz * np.cos(a) - pz], 1)
+    if k in ("mouthPucker", "mouthFunnel"):
+        ring = np.exp(-((z0 - line) / .012) ** 2) * ss(.036, .012, ay) * face
+        d[:, 1] = -y0 * .42 * np.exp(-((z0 - line) / .014) ** 2) * ss(.048, .024, ay) * face
+        d[:, 0] = ring * (.0075 if k == "mouthPucker" else .0055)
+        if k == "mouthFunnel":
+            d[:, 2] = lips * (1 - 2 * under) * .0032
+    elif k == "mouthSmile":
+        d[:, 2], d[:, 1], d[:, 0] = corner * .0070, sy * corner * .0058, -corner * .0032
+        d += (gauss(z0, -.034, .013, ay, .038, .014) * face)[:, None] * np.array((.0025, 0, .0036))
+    elif k == "mouthFrown":
+        d[:, 2], d[:, 1] = -corner * .0052, sy * corner * .0010
+    elif k == "mouthStretch":
+        wide = np.exp(-((z0 - line) / .012) ** 2) * ss(.004, .024, ay) * ss(.046, .028, ay) * face
+        d[:, 1], d[:, 0], d[:, 2] = sy * wide * .0062, -wide * .0020, -wide * .0010
+    elif k == "mouthPress":
+        d[:, 2], d[:, 0] = -(line - z0) * -.30 * lips, -lips * .0020
+    elif k == "mouthLowerDown":
+        d[:, 2], d[:, 0] = -lips * under * .0046, lips * under * .0012
+    elif k == "mouthUpperUp":
+        d[:, 2], d[:, 0] = lips * (1 - under) * .0036, lips * (1 - under) * .0008
+    elif k == "browInnerUp":
+        inner = gauss(z0, .016, .013, ay, .012, .014) * face
+        d[:, 2] = inner * .0068
+        for q in (.034, .043, .052):  # the forehead folds
+            d[:, 0] += (np.exp(-((z0 - q - .004) / .0018) ** 2) - .8 * np.exp(-((z0 - q) / .0012) ** 2)) * ss(.040, .015, ay) * face * .0011
+    elif k == "browDown":
+        inner, outer = gauss(z0, .016, .012, ay, .014, .014) * face, gauss(z0, .016, .012, ay, .036, .014) * face
+        d[:, 2], d[:, 1], d[:, 0] = -inner * .0056 - outer * .0022, -sy * inner * .0030, inner * .0012
+    elif k == "browOuterUp":
+        d[:, 2] = gauss(z0, .017, .013, ay, .040, .014) * face * .0060
+    elif k == "cheekSquint":
+        d += (gauss(z0, -.026, .013, ay, .038, .015) * face)[:, None] * np.array((.0022, 0, .0042))
+    elif k == "eyeSquint":
+        d[:, 2] = gauss(z0, -.0085, .005, ay, .032, .013) * face * .0024
+    elif k == "noseSneer":
+        d[:, 2] = gauss(z0, -.032, .011, ay, .014, .008) * face * .0036 + gauss(z0, -.058, .006, ay, .012, .009) * face * .0016
+    elif k in ("eyeBlink", "eyeWide"):
+        # The upper lid is a shutter on a ball: every point slides round the eye, the edge furthest, the brow not at all.
+        r, t = np.hypot(co[:, 0], co[:, 2]), (ay - .0323) / .0125
+        th = np.arctan2(co[:, 2], co[:, 0])
+        shut = np.sqrt(np.clip(1 - t * t * .72, 0, 1)) * ss(1.45, .95, np.abs(t))
+        top, low, high = .40 * shut, -.46 * shut, .84
+        to = np.where(th > top, high - (high - th) * (high - low) / (high - top), low + (th - top) * .5)
+        if k == "eyeWide":
+            to = th + (.13 * shut) * ss(high, top, th)
+        w = ss(.0220, .0165, r) * (co[:, 0] > .002) * (th > (top * .45)) * (th < high) * (shut > 0)
+        a = th + (to - th) * w
+        lift = np.where(k == "eyeBlink", np.clip(.0134 - r, 0, .004), 0) * w  # over the ball, not through it
+        d[:, 0], d[:, 2] = np.cos(a) * (r + lift) - co[:, 0], np.sin(a) * (r + lift) - co[:, 2]
+    return d * side[:, None]
+
+
+def head(p, J, look, mood, name, keys=False):
+    """Skin, lips, teeth, wet eyes that look at something, lashes, brows and hair. keys: also the face's shape keys."""
     co = HEAD["pos"].astype(float).copy()
     fem, kid = HEAD["female"].astype(float), HEAD["kid"].astype(float)
     if p.get("female"):
@@ -448,14 +528,19 @@ def head(p, J, look, mood, name):
     me.update()
     bm = bmesh.new()
     bm.from_mesh(me)
-    dead = [f for f in bm.faces if f.calc_center_median().z < -.200]
-    if FACES[mood].get("open"):  # the lips are one skin in the mesh: part it where they meet
+    dead = [f for f in bm.faces if f.calc_center_median().z < (-.200 if f.calc_center_median().x > -.085 else -.148)]  # the nape ends inside the collar
+    if FACES[mood].get("open") or keys:  # the lips are one skin in the mesh: part it where they meet
         low = base[:, 2] < np.interp(np.abs(base[:, 1]), LIP_Y, LIP_Z)
         dead += [f for f in bm.faces if len({bool(low[v.index]) for v in f.verts}) == 2 and all(abs(base[v.index][1]) < .0232 and base[v.index][0] > .004 for v in f.verts)]
     bmesh.ops.delete(bm, geom=dead, context="FACES")
     bmesh.ops.triangulate(bm, faces=bm.faces)
     bm.to_mesh(me)
     bm.free()
+    tree0 = KDTree(len(co))
+    for i, v in enumerate(co):
+        tree0.insert(v, i)
+    tree0.balance()
+    was = np.array([tree0.find(v.co)[1] for v in me.vertices])  # which point of the whole head each one was
     n, t = len(me.vertices), len(me.polygons)
     pos, tri = np.empty(n * 3), np.empty(t * 3, dtype=np.int32)
     me.vertices.foreach_get("co", pos)
@@ -474,7 +559,7 @@ def head(p, J, look, mood, name):
     out = [ob]
 
     bm = bmesh.new()
-    mats = ["MI_EyeWhite", p["eye"], "MI_Pupil", "MI_Teeth"]
+    mats = ["MI_EyeWhite", p["eye"], "MI_Pupil", "MI_Teeth", p["lips"]]
     gaze = np.array(Matrix.Rotation(yaw * .28, 3, "Z") @ Matrix.Rotation(-pitch * .28, 3, "Y"))
     for s in (-1, 1):
         centre, r = np.array((0, s * .0323, 0)), .01205
@@ -492,13 +577,36 @@ def head(p, J, look, mood, name):
         ball(r * 1.004, .001, .20, 2)
         ball(r * 1.002, .20, .49, 1)
         ball(r, .48, 2.1, 0)
-    rows = []  # upper teeth
-    for j in range(23):
-        a = -1.05 + 2.1 * j / 22
-        v = np.array([(math.cos(a) * .024 - .0065 - .0004 * (j % 2), math.sin(a) * .0235, zz) for zz in (-.0600, -.0728)])
-        rows.append([bm.verts.new(q) for q in place(v, True)])
+        eye_n = len(bm.verts)
+    jaw_from = None
+    for top_, bot, back in ((-.0600, -.0750, 0), (-.0765, -.0840, .0022)):  # two rows of teeth, each tooth a little rounded
+        if back:
+            jaw_from = len(bm.verts)
+        rows = []
+        for j in range(57):
+            a, q = -1.05 + 2.1 * j / 56, abs(math.sin(math.pi * j / 4))
+            v = np.array([(math.cos(a) * .024 - .0065 - back - .0009 * (1 - q ** .5), math.sin(a) * .0235, zz) for zz in (top_, bot + (.0010 if not back else 0) * (1 - q ** .6))])
+            rows.append([bm.verts.new(q_) for q_ in place(v, True)])
+        for u, v in zip(rows, rows[1:]):
+            f = bm.faces.new((u[0], v[0], v[1], u[1]))
+            f.material_index, f.smooth = 3, True
+    rows = []  # tongue, and the dark behind it
+    for i in range(9):
+        t = i / 8
+        rows.append([bm.verts.new(q) for q in place(np.array([(.0135 - .032 * t, math.sin(b) * .0125 * math.sin(math.pi * (.18 + .55 * t)), -.0800 + .0035 * math.cos(b) + .004 * t) for b in (-1.6 + 3.2 * j / 10 for j in range(11))]), True)])
     for u, v in zip(rows, rows[1:]):
-        bm.faces.new((u[0], v[0], v[1], u[1])).material_index = 3
+        for j in range(10):
+            f = bm.faces.new((u[j], u[j + 1], v[j + 1], v[j]))
+            f.material_index, f.smooth = 4, True
+    bag_from = len(bm.verts)
+    rows = []
+    for i in range(9):
+        a = i / 8 * 1.5
+        rows.append([bm.verts.new(q) for q in place(np.array([(.006 - math.sin(a) * .040, math.cos(a) * .027 * math.cos(b), -.0745 + math.cos(a) * .022 * math.sin(b)) for b in (2 * math.pi * j / 20 for j in range(20))]), True)])
+    for u, v in zip(rows, rows[1:]):
+        for j in range(20):
+            f = bm.faces.new((u[j], v[j], v[(j + 1) % 20], u[(j + 1) % 20]))
+            f.material_index, f.smooth = 2, True
     em = bpy.data.meshes.new(name + "_eyes")
     bm.to_mesh(em)
     bm.free()
@@ -506,6 +614,39 @@ def head(p, J, look, mood, name):
         em.materials.append(material(m))
     out.append(link(name + "_eyes", em))
     out.append(strands(p, pos, tri, place, name + "_hair"))
+    if keys:
+        whole, here = {}, place(pos)
+        lids = KDTree(len(pos))
+        for i, v in enumerate(here):
+            lids.insert(v, i)
+        lids.balance()
+        for o in out:
+            o.shape_key_add(name="Basis")
+        hv = np.empty(len(out[2].data.vertices) * 3)
+        out[2].data.vertices.foreach_get("co", hv)
+        hv = hv.reshape(-1, 3)
+        near = np.array([lids.find(v)[1] for v in hv])
+        ev = np.empty(len(out[1].data.vertices) * 3)
+        out[1].data.vertices.foreach_get("co", ev)
+        ev = ev.reshape(-1, 3)
+        for key in KEYS:
+            eyes = ev.copy()
+            if key.startswith("gaze"):
+                skin = np.zeros_like(pos)
+                rot = {"gazeLeft": Matrix.Rotation(.30, 3, "Z"), "gazeRight": Matrix.Rotation(-.30, 3, "Z"), "gazeUp": Matrix.Rotation(-.22, 3, "Y"), "gazeDown": Matrix.Rotation(.24, 3, "Y")}[key]
+                R = turn @ np.array(rot) @ turn.T
+                for s, (a, b) in zip((-1, 1), ((0, eye_n // 2), (eye_n // 2, eye_n))):
+                    c = place(np.array((0, s * .0323, 0)), True)
+                    eyes[a:b] = (ev[a:b] - c) @ R.T + c
+            else:
+                skin = place(pos + express(co[was], base[was], key)) - here
+                if key == "jawOpen":  # lower teeth and tongue ride on the jaw
+                    pivot, R = place(np.array((-.075, 0, -.035)), True), turn @ np.array(Matrix.Rotation(.19, 3, "Y")) @ turn.T
+                    eyes[jaw_from:bag_from] = (ev[jaw_from:bag_from] - pivot) @ R.T + pivot
+            # Only points that move by a twentieth of a millimetre or more are kept: the files get much smaller.
+            still = lambda d: np.where(np.linalg.norm(d, axis=1, keepdims=True) < .00005, 0, d)  # noqa: E731
+            for o, v in zip(out, (here + still(skin), eyes, hv + still(skin[near]))):
+                o.shape_key_add(name=key).data.foreach_set("co", v.ravel())
     return out
 
 
@@ -591,10 +732,10 @@ def strands(p, pos, tri, place, name):
             grow(root, n, (.030 + .034 * up + .012 * rnd.random()) * (.55 + .45 * edge), lambda q, t: tuple(q), .0007, 13, curl=3.1, off=.003)
     if st == "bun":
         for _ in range(700 if LIGHT else 2600):
-            a, b, o = rnd.uniform(0, 6.28), rnd.uniform(-1.25, 1.25), len(verts)
+            a, b, o = rnd.uniform(0, 6.28), rnd.uniform(-1.56, 1.56), len(verts)
             for i in range(8):
-                t, r = a + i * .26, (.031 + .002 * rnd.random()) * math.cos(b * .9)
-                q = Vector((-.205 + math.sin(b) * .024, math.cos(t) * r, .062 + math.sin(t) * r))
+                t, r = a + i * .26, (.031 + .002 * rnd.random()) * max(.02, math.cos(b))
+                q = Vector((-.205 + math.sin(b) * .026, math.cos(t) * r, .062 + math.sin(t) * r))
                 w = .0014 if LIGHT else .0007
                 verts.extend((q - Vector((w, 0, 0)), q + Vector((w, 0, 0))))
                 if i:
@@ -616,8 +757,8 @@ def strands(p, pos, tri, place, name):
         lip = (z < -.0465) & (z > -.0635) & (ay < .029) & (x > .01)
         ids = np.where((jaw_ | lip) & ~mouth & (ay < .078))[0]
         full = p["beard"] > .015
-        for t in rs.choice(ids, (9500 if full else 7500) // (3 if LIGHT else 1), p=area[ids] / area[ids].sum()):
-            grow(cen[t] + rs.normal(0, .0006, 3), nor[t], p["beard"] * (.55 + .8 * rnd.random()), lambda q, tt: (.45, 0, -.85), .0004 if full else .00020, 4 if full else 1, off=.0004)
+        for t in rs.choice(ids, (9500 if full else 7500) // (3 if LIGHT and full else 1), p=area[ids] / area[ids].sum()):
+            grow(cen[t] + rs.normal(0, .0006, 3), nor[t], p["beard"] * (.55 + .8 * rnd.random()), lambda q, tt: (.45, 0, -.85), .0004 if full else .00016, 4 if full else 1, off=.0004)
     me = bpy.data.meshes.new(name)
     me.from_pydata(place(np.array([tuple(v) for v in verts]), False).tolist(), [], faces)
     me.materials.append(material(p["hair"]))
@@ -662,8 +803,9 @@ def cloth_uv(ob):
     layer.data.foreach_set("uv", uv.ravel())
 
 
-def person(who, pose="stand", gesture=None, look=(0, 0), mood="calm", light=False):
-    """Builds one person and returns the object. look: (yaw, pitch) of the gaze in radians. light: fewer triangles."""
+def person(who, pose="stand", gesture=None, look=(0, 0), mood="calm", light=False, split=False):
+    """Builds one person and returns the object. look: (yaw, pitch) of the gaze in radians. light: fewer triangles.
+    split: returns (body without its head, head with shape keys) for the cutscenes."""
     global LIGHT
     LIGHT = light
     p = PEOPLE[who]
@@ -722,27 +864,30 @@ def person(who, pose="stand", gesture=None, look=(0, 0), mood="calm", light=Fals
             for s in "LR":
                 y = J["hip" + s].y
                 if pose == "stand":
-                    ps.append((Vector((0, y * 1.1, hip.z)), Vector((-.012 * h, y * 1.25, z)), .070 * h + g, .078 * h + g, .95))
+                    ps.append((Vector((0, y * 1.1, hip.z)), Vector((-.004 * h, y * 1.25, z)), .070 * h + g, (.078 if bottom > .4 * h else .107) * h + g, .95))
                 else:
                     ps.append((J["hip" + s], J["hip" + s].lerp(J["knee" + s], .55), .066 * h + g, .062 * h + g, 1))
             if pose != "stand":
                 ps.append((hip, Vector((-.05 * h, 0, max(z, .12))), .09 * h, .07 * h, .8))
-        for s in "LR":
-            a, e, wr = J["shoulder" + s], J["elbow" + s], J["wrist" + s]
-            end = wr - (wr - e).normalized() * (.006 * h)
-            ps += [(neck + Vector((-.004 * h, 0, -.022 * h)), a, .031 * h + g, .033 * h + g, 1), (a, e, .0345 * h + g, .029 * h + g, 1), (e, end, .029 * h + g, .0225 * h + g, 1)]
-            bs += [(a, e, .55, .9), (e, end, .9, .75)]
+        for s in "LR":  # the yoke goes with the body, the sleeve is its own tube, sewn in at the shoulder
+            ps.append((neck + Vector((-.004 * h, 0, -.022 * h)), J["shoulder" + s], .031 * h + g, .033 * h + g, 1))
         o = capsules("u", ps, vox)
         push(o, folds(bs, seed + size * 900, size, (hip.z + .05 * h, .25 * h) if skirt else None))
-        for s in "LR":
-            wr, d = J["wrist" + s], (J["wrist" + s] - J["elbow" + s]).normalized()
-            cut(o, wr - d * sleeve * h, d, lambda c, wr=wr: (c - wr).length < .075 * h)
         if pose == "stand" or not skirt:
-            cut(o, (0, 0, bottom), (0, 0, -1), lambda c: abs(c.y) < .135 * h * w or c.z < bottom - .1)
+            cut(o, (0, 0, bottom), (0, 0, -1))
         cut(o, neck + Vector((.004 * h, 0, .012 * h)), Vector((-.36, 0, .93)), lambda c: c.z > neck.z - .03 * h and abs(c.y) < .07 * h)
-        return o
+        sleeves = []
+        for s in "LR":
+            a, e, wr = J["shoulder" + s], J["elbow" + s], J["wrist" + s]
+            d = (wr - e).normalized()
+            t = capsules("sleeve", [(a, e, .0345 * h + g, .029 * h + g, 1), (e, wr - d * .006 * h, .029 * h + g, .0225 * h + g, 1)], vox)
+            push(t, folds([(a, e, .55, .9), (e, wr, .9, .75)], seed + size * 900 + ord(s), size))
+            cut(t, wr - d * sleeve * h, d, lambda c, wr=wr: (c - wr).length < .075 * h)
+            sleeves.append(t)
+        return join([o] + sleeves, "u")
 
-    top = upper(.004, .004, top_low, .0075 * h / 1.8)
+    under = bool(p["coat"])  # a shirt lies closer when a coat goes over it
+    top = upper(.0 if under else .004, .004, top_low, (.0040 if under else .0075) * h / 1.8)
     thick(top, .004)
     obs.append(dress(top, p["top"]))
     if p["hood"]:  # the hood lies folded on the back of the neck
@@ -843,6 +988,14 @@ def person(who, pose="stand", gesture=None, look=(0, 0), mood="calm", light=Fals
     for o in obs:
         if o:
             cloth_uv(o)
+    if split:
+        # One head per person, with the point between the eyes at the origin, whatever the body is doing.
+        face = head(p, {"eyes": Vector((0, 0, 0))}, look, mood, "head", True)
+        for o in face:
+            cloth_uv(o)
+        for o, bone in zip(face, ("head", "head", "head")):
+            o.vertex_groups.new(name=bone).add(range(len(o.data.vertices)), 1.0, "REPLACE")
+        return join(obs, "SM_%s_%s_Body" % (who, pose)), join(face, "SK_%s_Face" % who), J
     body = head(p, J, look, mood, "head")
     if light:
         m = body[0].modifiers.new("d", "DECIMATE")
@@ -893,14 +1046,63 @@ def look_test(folder, only=None, light_=False):
         bpy.data.objects.remove(ob)
 
 
+CAST = [(w, q) for w, q in EXPORTS if w in ("MICAH", "POSY", "NADIA", "CRANE", "THEO", "HAMID")]
+
+
+def rig(ob, eyes):
+    """One bone is enough: the acting is in the shape keys. Unreal needs a skeleton to load shape keys at all."""
+    arm = bpy.data.objects.new("Face", bpy.data.armatures.new("Face"))
+    bpy.context.scene.collection.objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    b = arm.data.edit_bones.new("head")
+    b.head, b.tail = eyes + Vector((-.08, 0, -.08)), eyes + Vector((-.08, 0, .08))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    ob.parent = arm
+    ob.modifiers.new("Armature", "ARMATURE").object = arm
+    return arm
+
+
+def talk_test(folder, only=None):
+    """Close-ups of the face saying things, straight from the shape keys Unreal gets."""
+    import look as studio
+    says = {"rest": {}, "ah": dict(jawOpen=.75, mouthLowerDownLeft=.4, mouthLowerDownRight=.4), "oo": dict(mouthPucker=.95, jawOpen=.18),
+            "ee": dict(mouthStretchLeft=.8, mouthStretchRight=.8, mouthUpperUpLeft=.4, mouthUpperUpRight=.4, jawOpen=.2, cheekSquintLeft=.3, cheekSquintRight=.3),
+            "blink": dict(eyeBlinkLeft=1, eyeBlinkRight=1, mouthPressLeft=.8, mouthPressRight=.8),
+            "grief": dict(browInnerUp=1, mouthFrownLeft=.8, mouthFrownRight=.8, eyeSquintLeft=.6, eyeSquintRight=.6, jawOpen=.12),
+            "anger": dict(browDownLeft=1, browDownRight=1, noseSneerLeft=.8, noseSneerRight=.8, mouthLowerDownLeft=.7, mouthLowerDownRight=.7, mouthUpperUpLeft=.5, mouthUpperUpRight=.5, jawOpen=.28),
+            "joy": dict(mouthSmileLeft=1, mouthSmileRight=1, cheekSquintLeft=.8, cheekSquintRight=.8, eyeSquintLeft=.7, eyeSquintRight=.7, jawOpen=.25, gazeLeft=.6)}
+    for who in only or ("MICAH", "POSY", "NADIA", "CRANE", "THEO"):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        body, face, J = person(who, "stand", split=True)
+        studio.face_shots(folder, who, body, face, J["eyes"], says)
+
+
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "look" in args:
         k = args.index("look")
         look_test(args[k + 1], [a for a in args[k + 2:] if a != "light"], "light" in args)
+    if "talk" in args:
+        k = args.index("talk")
+        talk_test(args[k + 1], args[k + 2:])
     if "export" in args:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         for who, pose in EXPORTS:
             ob = person(who, pose, light=True)
             print("EXPORTED", ob.name, fbx(ob, "SM_%s_%s" % (who, pose)))
             bpy.data.objects.remove(ob)
+        cube = quad_mesh("SK_AxisCheck", np.array([(x, y, z) for z in (0, 4) for x, y in ((1, 1), (3, 1), (3, 6), (1, 6))], dtype=float), np.array(((3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))), 0)
+        cube.vertex_groups.new(name="head").add(range(8), 1.0, "REPLACE")
+        fbx(cube, "SK_AxisCheck", rig(cube, Vector((2, 3, 2))))
+        eyes, faces = {}, set()
+        for who, pose in CAST:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            body, face, J = person(who, pose, light=True, split=True)
+            eyes.setdefault(who, {})[pose] = [round(v, 5) for v in J["eyes"]]
+            print("EXPORTED", body.name, fbx(body, body.name))
+            if who not in faces:
+                faces.add(who)
+                print("EXPORTED", face.name, fbx(face, face.name, rig(face, Vector((0, 0, 0)))), "with", len(face.data.shape_keys.key_blocks) - 1, "shape keys")
+        with open(os.path.join(ART, "faces.json"), "w") as f:  # where each head sits on each body, metres
+            json.dump({"eyes": eyes, "keys": KEYS}, f, indent=1)

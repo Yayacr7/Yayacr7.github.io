@@ -25,135 +25,6 @@ import details as D  # noqa: E402
 from details import cart, lamp, scaffold, subway  # noqa: E402
 
 # ---------------------------------------------------------------- city pieces
-def building(name, w, d, floors, wall, seed, bays, shop=None, escape=False, setback=False, tank=False):
-    """Real recessed windows on all four sides, so light and reflections have something to catch."""
-    b, rnd = Build(name), random.Random(seed)
-    ground, fh, rec, t = 4.6, 3.5, 0.28, 0.45
-    top = ground + floors * fh
-    hw, hd = w / 2, d / 2
-
-    def side(width, depth, place, front):
-        """Draws one wall in local (u, out, z) space; place() turns that into box limits."""
-        n = max(2, round(bays * width / w))
-        bay = width / n
-        win_w, win_h = min(1.55, bay * 0.5), 2.05
-        z = ground
-        place(-width / 2, width / 2, -t, 0, z, z + 0.35, wall)
-        for f in range(floors):
-            z0 = ground + f * fh
-            sill, head = z0 + 0.8, z0 + 0.8 + win_h
-            if f:
-                place(-width / 2, width / 2, -t, 0, z0, z0 + 0.35, wall)
-            place(-width / 2, width / 2, -t, 0, z0 + 0.35, sill, wall)
-            place(-width / 2, width / 2, -t, 0, head, z0 + fh, wall)
-            for k in range(n):
-                c = -width / 2 + (k + 0.5) * bay
-                a0, a1 = c - win_w / 2, c + win_w / 2
-                place(c - bay / 2, a0, -t, 0, sill, head, wall)
-                place(a1, c + bay / 2, -t, 0, sill, head, wall)
-                r = rnd.random()
-                pane = "MI_WindowLit" if r < 0.36 else "MI_WindowCool" if r < 0.46 else "MI_Glass"
-                place(a0, a1, -rec - 0.04, -rec, sill, head, pane)
-                fr = 0.06
-                for u0, u1, z1, z2 in ((a0, a0 + fr, sill, head), (a1 - fr, a1, sill, head), (a0, a1, head - fr, head),
-                                       (a0, a1, sill, sill + fr), (a0, a1, sill + win_h * .5 - fr / 2, sill + win_h * .5 + fr / 2)):
-                    place(u0, u1, -rec, -rec + 0.07, z1, z2, "MI_Metal")
-                place(a0 - 0.12, a1 + 0.12, -0.02, 0.13, sill - 0.14, sill, "MI_Trim")
-                place(a0 - 0.12, a1 + 0.12, -0.02, 0.07, head, head + 0.22, "MI_Trim")
-                if front and f and rnd.random() < 0.13:
-                    place(c - 0.36, c + 0.36, -0.15, 0.38, sill, sill + 0.46, "MI_Metal")
-        for zc, out, h in ((ground - 0.1, 0.16, 0.34), (top - 0.15, 0.28, 0.28), (top + 0.13, 0.5, 0.3), (top + 0.43, 0.36, 0.55)):
-            place(-width / 2 - out, width / 2 + out, -t, out, zc, zc + h, "MI_Trim")
-        for k in range(int(width / 0.9)):  # cornice brackets
-            u = -width / 2 + 0.45 + k * 0.9
-            place(u - 0.09, u + 0.09, 0, 0.42, top - 0.35, top + 0.13, "MI_Trim")
-        # Ground floor
-        if front and shop:
-            piers = max(2, round(width / 5.2))
-            pw = width / piers
-            for k in range(piers + 1):
-                u = -width / 2 + k * pw
-                place(max(-width / 2, u - 0.3), min(width / 2, u + 0.3), -t, 0.08, 0, ground, "MI_Trim")
-            for k in range(piers):
-                u0, u1 = -width / 2 + k * pw + 0.3, -width / 2 + (k + 1) * pw - 0.3
-                place(u0, u1, -t, 0, 0, 0.55, "MI_Metal")
-                place(u0, u1, -0.36, -0.32, 0.55, 3.3, "MI_Shop")
-                place(u0, u1, -t, 0.05, 3.3, ground, "MI_Metal")
-                for q in range(int((u1 - u0) / .5)):  # goods and shelves standing in the light
-                    u = u0 + .2 + q * .5 + rnd.uniform(0, .15)
-                    tall = rnd.choice((.5, .8, 1.2, 1.55))
-                    place(u, u + rnd.uniform(.16, .34), -.31, -.24, .55, .55 + tall, rnd.choice(("MI_Metal", "MI_Trim", shop[0], "MI_Concrete")))
-                place(u0, u1, -.31, -.25, 2.45, 2.5, "MI_Metal")
-                for q in range(1, 4):
-                    u = u0 + (u1 - u0) * q / 4
-                    place(u - 0.035, u + 0.035, -0.32, -0.22, 0.55, 3.3, "MI_Metal")
-                # Sloped awning built from thin steps
-                for q in range(9):
-                    place(u0, u1, q * 0.15, (q + 1) * 0.15 + 0.01, 3.32 - q * 0.075, 3.38 - q * 0.075, shop[0])
-                place(u0, u1, 1.33, 1.37, 2.48, 2.76, shop[0])
-            for k, (u, l_) in enumerate(((-width * .27, width * .28), (width * .27, width * .22))):
-                place(u - l_ / 2, u + l_ / 2, 0.10, 0.16, 4.02, 4.09, shop[1])
-                place(u - l_ / 2, u + l_ / 2, 0.10, 0.16, 3.62, 3.69, shop[1])
-        else:
-            place(-width / 2, width / 2, -t, 0, 0, ground, wall)
-            place(-width / 2 - .1, width / 2 + .1, -t, 0.1, 0, 0.9, "MI_Trim")
-            if front:
-                place(-1.7, 1.7, -0.1, 0.25, 0, 3.7, "MI_Trim")
-                place(-1.1, 1.1, 0.2, 0.28, 0, 3.0, "MI_Shop")
-                place(-0.04, 0.04, 0.26, 0.32, 0, 3.0, "MI_Metal")
-                place(-1.9, 1.9, 0, 1.6, 3.5, 3.72, "MI_Metal")
-
-    B = b.box
-    side(w, d, lambda u0, u1, o0, o1, z0, z1, m: B(u0, u1, -hd - o1, -hd - o0, z0, z1, m), True)
-    side(w, d, lambda u0, u1, o0, o1, z0, z1, m: B(-u1, -u0, hd + o0, hd + o1, z0, z1, m), False)
-    side(d, w, lambda u0, u1, o0, o1, z0, z1, m: B(hw + o0, hw + o1, u0, u1, z0, z1, m), False)
-    side(d, w, lambda u0, u1, o0, o1, z0, z1, m: B(-hw - o1, -hw - o0, -u1, -u0, z0, z1, m), False)
-    B(-hw + 0.1, hw - 0.1, -hd + 0.1, hd - 0.1, top - 0.3, top, "MI_Concrete")
-
-    if escape:
-        for f in range(1, floors):
-            z = ground + f * fh + 0.45
-            y0, y1 = -hd - 1.25, -hd - 0.14
-            for k in range(8):
-                B(-w * .2, w * .2, y0 + k * .15, y0 + k * .15 + .06, z, z + .04, "MI_Metal")
-            for zz in (0.5, 1.0):
-                b.tube((-w * .2, y0, z + zz), (w * .2, y0, z + zz), .022, "MI_Metal", 6)
-            for k in range(13):
-                x = -w * .2 + k * w * .4 / 12
-                b.tube((x, y0, z), (x, y0, z + 1), .013, "MI_Metal", 6)
-            if f < floors - 1:
-                sx = 1 if f % 2 else -1
-                for yy in (y0 + .15, y0 + .75):
-                    b.tube((-sx * w * .13, yy, z), (sx * w * .13, yy, z + fh), .03, "MI_Metal", 6)
-                for k in range(1, 14):
-                    x = -sx * w * .13 + sx * w * .26 * k / 14
-                    B(x - .1, x + .1, y0 + .15, y0 + .75, z + fh * k / 14, z + fh * k / 14 + .025, "MI_Metal")
-    if setback:
-        hw2, hd2, z2 = hw * .7, hd * .7, top + 10.5
-        B(-hw2, hw2, -hd2, hd2, top, z2, wall)
-        for f in range(3):
-            for sgn in (-1, 1):
-                for k in range(5):
-                    c = -hw2 + (k + .5) * hw2 * 2 / 5
-                    lit = "MI_WindowLit" if rnd.random() < .45 else "MI_Glass"
-                    B(c - .7, c + .7, sgn * hd2 - .04, sgn * hd2 + .04, top + 1 + f * fh, top + 3 + f * fh, lit)
-                    c = -hd2 + (k + .5) * hd2 * 2 / 5
-                    B(sgn * hw2 - .04, sgn * hw2 + .04, c - .6, c + .6, top + 1 + f * fh, top + 3 + f * fh, lit)
-        B(-hw2 - .3, hw2 + .3, -hd2 - .3, hd2 + .3, z2, z2 + .6, "MI_Trim")
-    if tank:
-        cx, cy = w * .2, d * .12
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                b.tube((cx + sx * 1.1, cy + sy * 1.1, top), (cx + sx, cy + sy, top + 3), .09, "MI_Metal", 8)
-        b.tube((cx, cy, top + 3), (cx, cy, top + 6.2), 1.65, "MI_BrickTan", 24)
-        b.tube((cx, cy, top + 6.2), (cx, cy, top + 7.4), 1.8, "MI_Metal", 24, r2=.08)
-    for k in range(3):
-        x, y = rnd.uniform(-hw * .6, 0), rnd.uniform(-hd * .5, hd * .5)
-        if not setback:
-            B(x, x + 1.8, y, y + 1.3, top, top + 1.2, "MI_Metal")
-    return b.finish()
-
-
 def window(b, glass, along, c, at, out, sill, w, h, frame="MI_WoodDark", trim="MI_Trim", wall=.30):
     """Frame, sash bar, sill and lintel for a real opening. out: -1 when outside is toward smaller y or x."""
     def put(build, u0, u1, o0, o1, z0, z1, m):
@@ -198,19 +69,15 @@ def enter_a():
         for c in cols:
             front.append((c, f * h + .85, 1.15, 1.75, f in real))
         front.append((-38.45, f * h + .95, .9, 1.55, True))
-    holes = [(c - w / 2, c + w / 2, s, s + t) for c, s, w, t, _ in front] + [(-39.1, -37.8, 0, 2.5), (-36.6, -33.2, .7, 2.9), (-32.4, -28.7, .7, 2.9)]
+    holes = [(c - w / 2, c + w / 2, s, s + t) for c, s, w, t, _ in front] + [(-39.1, -37.8, 0, 2.5), (-36.75, -33.05, 0, 3.02), (-32.55, -28.55, 0, 3.02)]
     b.wall("x", x0, x1, y0, .30, 0, top + .9, "MI_Brick", holes, "MI_Plaster")
+    face, rnd = D.Wall(b, g, "x", y0, -1), random.Random(77)
     for c, s, w, t, open_ in front:
         window(b, g, "x", c, y0, -1, s, w, t)
         if not open_:
-            b.box(c - w / 2, c + w / 2, y0 + .2, y0 + .24, s, s + t, "MI_WindowLit" if (c * 7 + s) % 3 < 1.3 else "MI_Glass")
-    for u0, u1, m in ((-36.6, -33.2, "MI_AwningGreen"), (-32.4, -28.7, "MI_AwningRed")):  # two dark shops
-        b.box(u0, u1, y0 + .16, y0 + .2, .7, 2.9, "MI_Shop")
-        for k in range(1, 4):
-            b.box(u0 + (u1 - u0) * k / 4 - .03, u0 + (u1 - u0) * k / 4 + .03, y0 + .08, y0 + .18, .7, 2.9, "MI_Metal")
-        for q in range(8):
-            b.box(u0 - .1, u1 + .1, y0 - (q + 1) * .15 - .01, y0 - q * .15, 3.02 - q * .07, 3.07 - q * .07, m)
-        b.box(u0, u1, y0 - .06, y0, 3.12, 3.36, "MI_WoodDark")
+            D.room(face, rnd, c - w / 2, c + w / 2, s, s + t, .30, .45, 2.4, .5)
+    D.shopfront(face, -36.75, -33.05, 3.02, "MI_AwningGreen", "MI_SignGold", "LAMPS + RADIOS", rnd, "MI_PaintGreen", 2.95)
+    D.shopfront(face, -32.55, -28.55, 3.02, "MI_AwningRed", "MI_SignGold", "BAKERY", rnd, "MI_WoodDark", 2.95)
     b.box(-39.35, -37.55, y0 - .12, y0, 2.5, 2.75, "MI_Trim")
     for x in (-39.25, -37.65):
         b.box(x - .1, x + .1, y0 - .12, y0 + .02, 0, 2.5, "MI_Trim")
@@ -221,9 +88,19 @@ def enter_a():
         window(b, g, "x", c, y1, 1, s, w, t)
     b.wall("y", y0 + .3, y1 - .3, x0, .30, 0, top + .9, "MI_BrickTan", (), "MI_Plaster")
     b.wall("y", y0 + .3, y1 - .3, x1 - .30, .30, 0, top + .9, "MI_BrickTan")
-    b.box(x0 - .12, x1 + .12, y0 - .22, y0 + .4, top + .72, top + .95, "MI_Trim")
+    b.box(x0 - .12, x1 + .12, y0 - .10, y0 + .4, top + .72, top + .95, "MI_Trim")
+    face.prism([(0, top - .10), (.05, top - .10), (.08, top), (.06, top + .34), (.14, top + .40), (.46, top + .50), (.52, top + .60), (.64, top + .72), (.66, top + .82), (0, top + .90)], x0 - .1, x1 + .1, "MI_Trim")
     for k in range(13):
-        b.box(x0 + .3 + k * .92, x0 + .5 + k * .92, y0 - .18, y0, top + .3, top + .72, "MI_Trim")
+        u = x0 + .4 + k * .933
+        face.prism([(.04, top - .02), (.12, top), (.14, top + .10), (.12, top + .18), (.26, top + .34), (.42, top + .40), (.44, top + .50), (.04, top + .50)], u - .08, u + .08, "MI_Trim")
+    for f in range(1, 5):
+        face.prism([(0, f * h - .02), (.05, f * h), (.09, f * h + .08), (.09, f * h + .13), (0, f * h + .17)], x0, x1, "MI_Trim")
+    # On the roof: what the scenes play among
+    D.water_tank(b, -34.0, 27.4, top + 2.85, 1.45, 3.0, 2.2)
+    D.hvac(b, -38.7, 21.5, top, 1.5, 1.2, 1.1)
+    for x, y in ((-38.9, 17.2), (-38.4, 18.0), (-29.4, 29.0)):
+        b.lathe((x, y, top), [(.07, 0), (.07, .75), (.075, .77), (.06, .77), (.06, .5)], "MI_Metal", 14)
+    b.lathe((-38.6, 19.2, top), [(.17, 0), (.13, .06), (.13, .42), (.24, .46), (.27, .60), (.20, .72), (0, .76)], "MI_Steel", 24)
     # Floors. The stairwell (x -37..-31, y 24..30.7) stays open except for its landings.
     for f in range(0, 6):
         z, mat = f * h, "MI_WoodFloor" if f < 5 else "MI_Concrete"
@@ -295,9 +172,23 @@ def facade(b, along, u0, u1, at, out, z0, storey, floors, bay, wall, seed, lit=.
             put(c + ww / 2, c + bay / 2, -.4, .05 if big else 0, z + sill, z + sill + wh, wall)
             r = rnd.random()
             put(c - ww / 2, c + ww / 2, -.30, -.26, z + sill, z + sill + wh, "MI_WindowLit" if r < lit * .7 else "MI_WindowCool" if r < lit else "MI_Glass")
-            put(c - .03, c + .03, -.26, -.2, z + sill, z + sill + wh, "MI_Metal")
-            if not big:
+            for a0, a1, lo, hi in ((c - ww / 2, c - ww / 2 + .06, 0, wh), (c + ww / 2 - .06, c + ww / 2, 0, wh), (c - ww / 2, c + ww / 2, wh - .06, wh), (c - ww / 2, c + ww / 2, 0, .06), (c - .025, c + .025, 0, wh)):
+                put(a0, a1, -.26, -.18, z + sill + lo, z + sill + hi, "MI_Metal")
+            if big:
+                put(c - ww / 2, c + ww / 2, -.26, -.20, z + sill + wh * .30, z + sill + wh * .30 + .04, "MI_Metal")
+            else:
+                put(c - ww / 2, c + ww / 2, -.26, -.17, z + sill + wh / 2 - .03, z + sill + wh / 2 + .03, "MI_Metal")
                 put(c - ww / 2 - .1, c + ww / 2 + .1, -.02, .1, z + sill - .12, z + sill, "MI_Trim")
+                put(c - ww / 2 - .08, c + ww / 2 + .08, 0, .05, z + sill + wh, z + sill + wh + .2, "MI_Trim")
+            if rnd.random() < .45:  # a blind part way down behind the pane line
+                put(c - ww / 2 + .06, c + ww / 2 - .06, -.262, -.255, z + sill + wh * rnd.choice((.45, .6, .75)), z + sill + wh - .06, "MI_Linen")
+        if big:  # spandrel ribs
+            for k in range(n * 3):
+                c = u0 + (k + .5) * bay / 3
+                put(c - .02, c + .02, 0, .05, z + sill + wh, z + storey, wall)
+        elif f % 6 == 5:
+            face = D.Wall(b, None, along, at, out)
+            face.prism([(0, z + storey - .3), (.08, z + storey - .28), (.12, z + storey - .16), (.22, z + storey - .08), (.22, z + storey), (0, z + storey + .05)], u0, u1, "MI_Trim")
 
 
 def enter_b():
@@ -337,9 +228,14 @@ def enter_b():
     for c in n5[2:]:
         b.box(c - .7, c + .7, 22.8, 22.84, tz + .9, tz + 2.8, "MI_WindowLit" if int(c * 3) % 3 == 0 else "MI_Glass")
     facade(b, "x", x0, x1, 22.6, -1, tz + st, st, a["top"] - a["terrace"] - 1, 2.4, L, 53)
-    b.box(x0 - .4, x1 + .4, 22.2, y1 + .4, top, top + .7, "MI_Trim")
+    D.cornice(b, x0, x1, 22.6, y1, top - .5, L, 1.3)
+    b.box(x0, x1, 22.6, y1, top - .1, top + .5, "MI_Concrete")
     b.box(x0 + 3, x1 - 3, 25, y1 - 2.5, top + .7, top + 7, L)
     b.box(x0 + 7, x1 - 7, 27, y1 - 4.5, top + 7, top + 12, "MI_Trim")
+    D.cornice(b, x0 + 3, x1 - 3, 25, y1 - 2.5, top + 6.2, "MI_Trim")
+    D.cornice(b, x0 + 7, x1 - 7, 27, y1 - 4.5, top + 11.2, "MI_Trim")
+    for x in (x0 + 1.5, x1 - 1.5):
+        D.hvac(b, x, 30, top + .5, 1.6, 1.1, 1.2)
     b.tube((8, 30, top + 12), (8, 30, top + 24), .35, "MI_Metal", 10, r2=.06)
     # Floors and the wall between front rooms and the core (y 30..30.2)
     core = lambda z: [(-2.6, -1.4, z, z + 2.3)]  # noqa: E731
@@ -764,19 +660,35 @@ def tower(name, w, d, tiers, wall, seed, big=False):
     b, z, st = Build(name), 0, 3.8
     b.box(-w / 2, w / 2, -d / 2, d / 2, 0, 6, "MI_Trim")
     for k in range(int(w / 4)):
-        b.box(-w / 2 + k * 4 + .5, -w / 2 + k * 4 + 3.5, -d / 2 - .05, -d / 2 + .1, .6, 4.6, "MI_Shop" if (k + seed) % 3 else "MI_Glass")
+        u = -w / 2 + k * 4
+        b.box(u + .5, u + 3.5, -d / 2 - .02, -d / 2 + .1, .6, 4.6, "MI_Shop" if (k + seed) % 3 else "MI_Glass")
+        for q in range(4):
+            b.box(u + .5 + q * .98, u + .56 + q * .98, -d / 2 - .10, -d / 2, .6, 4.6, "MI_Metal")
+        b.box(u + .5, u + 3.5, -d / 2 - .09, -d / 2, 3.3, 3.38, "MI_Metal")
+        b.box(u + .3, u + 3.7, -d / 2 - .16, -d / 2, 4.6, 4.9, "MI_Trim")
     z = 6
     for t, (floors, share) in enumerate(tiers):
         hw, hd = w / 2 * share, d / 2 * share
         for along, u, at, out in (("x", hw, -hd, -1), ("x", hw, hd, 1), ("y", hd, -hw, -1), ("y", hd, hw, 1)):
+            u -= .4 if along == "y" else 0  # the long walls own the corners
             facade(b, along, -u, u, at, out, z, st, floors, 3.2 if big else 2.8, wall, seed * 9 + t * 4 + len(along) + out, .36, big)
         z += floors * st
         b.box(-hw + .1, hw - .1, -hd + .1, hd - .1, z - .2, z, "MI_Concrete")
-        b.box(-hw - .3, hw + .3, -hd - .3, -hd + .3, z - .2, z + .9, "MI_Trim")
-        b.box(-hw - .3, hw + .3, hd - .3, hd + .3, z - .2, z + .9, "MI_Trim")
-        b.box(-hw - .3, -hw + .3, -hd, hd, z - .2, z + .9, "MI_Trim")
-        b.box(hw - .3, hw + .3, -hd, hd, z - .2, z + .9, "MI_Trim")
+        if big:
+            b.moulding(-hw, hw, -hd, hd, [(0, z - .2), (.12, z - .2), (.12, z + .9), (-.3, z + .9), (-.3, z)], wall)
+        else:
+            D.cornice(b, -hw, hw, -hd, hd, z - .6, "MI_Trim", 1.4)
+            D.parapet(b, -hw, hw, -hd, hd, z + .3, .7, wall)
+        share2 = tiers[t + 1][1] if t + 1 < len(tiers) else .5
+        for k in range(3):  # machines on every step
+            D.hvac(b, -hw * .6 + k * hw * .6, -hd + (hd - d / 2 * share2) / 2 if t + 1 < len(tiers) else -hd * .75, z, 2.2, 1.2, 1.3)
     b.box(-hw * .5, hw * .5, -hd * .5, hd * .5, z, z + 6, wall)
+    D.cornice(b, -hw * .5, hw * .5, -hd * .5, hd * .5, z + 5.4, "MI_Trim")
+    if big:
+        for x, y in ((-hw * .3, 0), (hw * .3, hd * .2)):
+            b.pipe([(x, y, z + 6), (x, y, z + 14), (x, y, z + 20)], .16, "MI_Steel", 8, .04)
+    else:
+        D.water_tank(b, 0, 0, z + 6.4, 1.9, 3.8, 3.2)
     return b.finish()
 
 
@@ -877,16 +789,18 @@ def skyline_material():
 
 # The enterable buildings return two meshes: walls (exact collision) and clear glass (see-through, no Nanite).
 PAIRS = {"SM_WalkupA": enter_a, "SM_StoneB": enter_b, "SM_GlassC": enter_c}
-SHOPS = (("MI_AwningGreen", "MI_SignTeal"), ("MI_AwningRed", "MI_SignRose"), ("MI_AwningRed", "MI_SignGold"))
+GREEN, RED, NAVY, PLAIN = ("MI_AwningGreen", "MI_SignGold"), ("MI_AwningRed", "MI_White"), ("MI_CarBlue", "MI_SignGold"), (None, "MI_SignRose")
+FILLS = {
+    "SM_FillNarrow": lambda: D.walkup("SM_FillNarrow", 5.9, 18, 4, "MI_BrickTan", 3, 2, [(*GREEN, "SHOE REPAIR")], frame="MI_PaintGreen"),
+    "SM_FillBrick":  lambda: D.walkup("SM_FillBrick", 11.9, 20, 4, "MI_BrickDark", 5, 4, [(*RED, "CORNER DELI"), (*GREEN, "FLOWERS")], escape=True, tank=True),
+    "SM_FillTan":    lambda: D.walkup("SM_FillTan", 11.9, 20, 4, "MI_BrickTan", 8, 4, [(*NAVY, "BOOKS + RECORDS"), (*RED, "BARBER")], escape=True, frame="MI_PaintBlack"),
+    "SM_FillWide":   lambda: D.walkup("SM_FillWide", 25.9, 22, 8, "MI_Limestone", 11, 9, [(*GREEN, "HARDWARE"), (*PLAIN, "NOODLES"), (*NAVY, "TAILOR"), (*RED, "PHARMACY")], setback=True, frame="MI_PaintBlack"),
+    "SM_FillSouthA": lambda: D.walkup("SM_FillSouthA", 17.9, 22, 9, "MI_BrickDark", 21, 6, [(*RED, "LAUNDROMAT"), (*GREEN, "GROCERIES"), (*NAVY, "KEYS + LOCKS")], escape=True, tank=True),
+    "SM_FillSouthB": lambda: D.walkup("SM_FillSouthB", 17.9, 22, 13, "MI_Limestone", 23, 6, [(*NAVY, "STATIONERY"), (*GREEN, "TEA ROOM"), (*PLAIN, "MUSIC")], setback=True, frame="MI_PaintBlack"),
+    "SM_FillSouthC": lambda: D.walkup("SM_FillSouthC", 11.9, 22, 6, "MI_Brick", 27, 4, [(*GREEN, "HATS"), (*RED, "PIZZA")], escape=True, tank=True),
+    "SM_FillSouthD": lambda: D.walkup("SM_FillSouthD", 15.9, 22, 11, "MI_BrickTan", 29, 5, [(*NAVY, "FISH MARKET"), (*RED, "CAMERAS")], tank=True),
+}
 BUILDERS = {
-    "SM_FillNarrow": lambda: building("SM_FillNarrow", 5.9, 18, 4, "MI_BrickTan", 3, 2, SHOPS[0]),
-    "SM_FillBrick":  lambda: building("SM_FillBrick", 11.9, 20, 4, "MI_BrickDark", 5, 4, SHOPS[1], escape=True, tank=True),
-    "SM_FillTan":    lambda: building("SM_FillTan", 11.9, 20, 4, "MI_BrickTan", 8, 5, SHOPS[2], escape=True),
-    "SM_FillWide":   lambda: building("SM_FillWide", 25.9, 22, 8, "MI_Limestone", 11, 9, SHOPS[0], setback=True),
-    "SM_FillSouthA": lambda: building("SM_FillSouthA", 17.9, 22, 9, "MI_BrickDark", 21, 6, SHOPS[1], escape=True, tank=True),
-    "SM_FillSouthB": lambda: building("SM_FillSouthB", 17.9, 22, 13, "MI_Limestone", 23, 6, SHOPS[2], setback=True),
-    "SM_FillSouthC": lambda: building("SM_FillSouthC", 11.9, 22, 6, "MI_Brick", 27, 4, SHOPS[0], escape=True, tank=True),
-    "SM_FillSouthD": lambda: building("SM_FillSouthD", 15.9, 22, 11, "MI_BrickTan", 29, 5, SHOPS[1], tank=True),
     "SM_TowerStone": lambda: tower("SM_TowerStone", 34, 36, ((14, 1), (9, .8), (7, .58)), "MI_Limestone", 2),
     "SM_TowerBrick": lambda: tower("SM_TowerBrick", 36, 36, ((11, 1), (7, .76)), "MI_BrickDark", 3),
     "SM_TowerSteel": lambda: tower("SM_TowerSteel", 34, 38, ((30, 1), (12, .84)), "MI_Steel", 5, True),
@@ -905,7 +819,7 @@ CARS = ("SM_Cab", "SM_Bus", "SM_CarBlue", "SM_CarSand", "SM_CarGraphite")
 def everything():
     """{name: object} for every mesh in the kit."""
     out = {n: f() for n, f in BUILDERS.items()}
-    for n, f in PAIRS.items():
+    for n, f in (PAIRS | FILLS).items():
         out[n], out[n + "_Glass"] = f()
     out.update({n: b.finish() for n, b in small_props().items()})
     return out
@@ -917,9 +831,9 @@ def layout():
     out += [["SM_Street", 0, 0, 0, 0]] + [["SM_Skyline%d" % k, 0, 0, 0, 0] for k in range(3)]
     H = W.AVENUE_HALF
     for m, x, d in (("SM_FillNarrow", -43, 18), ("SM_FillBrick", -22, 20), ("SM_FillTan", -10, 20), ("SM_FillWide", 33, 22)):
-        out.append([m, x, H + d / 2, 0, 0])
+        out += [[n, x, H + d / 2, 0, 0] for n in (m, m + "_Glass")]
     for m, x in (("SM_FillSouthA", -37), ("SM_FillSouthB", -19), ("SM_FillSouthC", -4), ("SM_FillSouthD", 38)):
-        out.append([m, x, -H - 11, 0, 180])
+        out += [[n, x, -H - 11, 0, 180] for n in (m, m + "_Glass")]
     towers = ("SM_TowerStone", "SM_TowerSteel", "SM_TowerBrick", "SM_TowerPale")
     k = 0
     for s in (-1, 1):
@@ -946,6 +860,12 @@ def layout():
             ["SM_Hydrant", -26.0, 10.7, 0, 0], ["SM_Hydrant", 14.0, -10.7, 0, 180], ["SM_TrashBags", -20.0, 13.9, 0, 0], ["SM_TrashBags", 24.0, -13.6, 0, 180],
             ["SM_TrashBags", 37.0, 13.6, 0, 0], ["SM_Bench", 3.0, 11.2, 0, 0], ["SM_Bench", 12.0, -12.0, 0, 180],
             ["SM_Billboard", -37.0, -14.85, 13.0, 180], ["SM_Billboard", 33.0, 14.85, 14.0, 0]]
+    for x, s in ((-24, 1), (15, 1), (-13, -1), (33, -1)):
+        out.append(["SM_TrashCan", x, s * 10.3, 0, 0])
+    out += [["SM_NewsBox", -17.0, 10.35, 0, 180], ["SM_NewsBox", 22.0, -10.35, 0, 0]]
+    for x in (-33, -29.5, -2, 5.5, 11.5, 28, 34):
+        out.append(["SM_ParkingMeter", x, 9.95, 0, 180])
+        out.append(["SM_ParkingMeter", -x, -9.95, 0, 0])
     for x, s in ((-31, 1), (-5, 1), (20, 1), (38, 1), (-40, -1), (-8, -1), (6, -1), (30, -1)):
         out.append(["SM_Tree", x, s * 11.6, 0, x * 37 % 360])
     # Parked cars and the traffic that died where it was. Lanes at y 1.7, 5 and the parking row at 8.6.
@@ -985,7 +905,7 @@ def lights(items):
         s = 1 if yaw == 0 else -1
         if m == "SM_StreetLamp" and abs(x) < 60:
             out.append([x, y - s * 1.55, 5.9, 9000, 1.0, .72, .42, 20, True])
-        elif m.startswith("SM_Fill") and "Narrow" not in m:
+        elif m.startswith("SM_Fill") and "Narrow" not in m and "Glass" not in m:
             for dx in (-3.5, 3.5):
                 out.append([x + dx, s * (W.AVENUE_HALF - 1.6), 2.3, 1800, 1.0, .78, .52, 8, False])
     for r in W.ROOMS.values():

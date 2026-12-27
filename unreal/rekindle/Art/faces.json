@@ -1,0 +1,97 @@
+{
+ "eyes": {
+  "MICAH": {
+   "stand": [
+    0.09532,
+    0.0,
+    1.7019
+   ],
+   "kneel": [
+    0.15937,
+    0.0,
+    1.2019
+   ]
+  },
+  "POSY": {
+   "sit": [
+    0.0692,
+    0.0,
+    1.0294
+   ],
+   "stand": [
+    0.08816,
+    0.0,
+    1.4694
+   ]
+  },
+  "NADIA": {
+   "stand": [
+    0.09048,
+    0.0,
+    1.5996
+   ]
+  },
+  "CRANE": {
+   "stand": [
+    0.09552,
+    0.0,
+    1.7484
+   ]
+  },
+  "THEO": {
+   "stand": [
+    0.08928,
+    0.0,
+    1.3206
+   ],
+   "sit": [
+    0.07224,
+    0.0,
+    0.8806
+   ]
+  },
+  "HAMID": {
+   "stand": [
+    0.0948,
+    0.0,
+    1.581
+   ]
+  }
+ },
+ "keys": [
+  "jawOpen",
+  "mouthPucker",
+  "mouthFunnel",
+  "browInnerUp",
+  "mouthSmileLeft",
+  "mouthSmileRight",
+  "mouthFrownLeft",
+  "mouthFrownRight",
+  "mouthStretchLeft",
+  "mouthStretchRight",
+  "mouthPressLeft",
+  "mouthPressRight",
+  "mouthLowerDownLeft",
+  "mouthLowerDownRight",
+  "mouthUpperUpLeft",
+  "mouthUpperUpRight",
+  "browDownLeft",
+  "browDownRight",
+  "browOuterUpLeft",
+  "browOuterUpRight",
+  "cheekSquintLeft",
+  "cheekSquintRight",
+  "eyeSquintLeft",
+  "eyeSquintRight",
+  "eyeWideLeft",
+  "eyeWideRight",
+  "eyeBlinkLeft",
+  "eyeBlinkRight",
+  "noseSneerLeft",
+  "noseSneerRight",
+  "gazeLeft",
+  "gazeRight",
+  "gazeUp",
+  "gazeDown"
+ ]
+}

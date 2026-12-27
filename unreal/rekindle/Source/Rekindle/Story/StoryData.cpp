@@ -128,7 +128,7 @@ bool FStoryData::Load(FString& OutError)
 		Each(O, TEXT("lines"), [&S](const FObj& L)
 		{
 			FStoryLine& N = S.Lines.AddDefaulted_GetRef();
-			N.Id = Str(L, TEXT("id")); N.Who = FName(*Str(L, TEXT("who"))); N.Feel = Str(L, TEXT("feel")); N.Text = Str(L, TEXT("text"));
+			N.Id = Str(L, TEXT("id")); N.Who = FName(*Str(L, TEXT("who"))); N.Feel = Str(L, TEXT("feel")); N.Mood = Str(L, TEXT("mood")); N.Text = Str(L, TEXT("text"));
 			N.Start = Num(L, TEXT("start")); N.End = Num(L, TEXT("end"));
 		});
 		Each(O, TEXT("art"), [&S](const FObj& L)

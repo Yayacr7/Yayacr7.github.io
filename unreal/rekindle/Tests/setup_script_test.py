@@ -67,7 +67,25 @@ class StaticMesh(Rec):
         return box
 
 
-u.StaticMesh, u.Vector = StaticMesh, V
+class SkeletalMesh(Rec):
+    turn = 90
+
+    def __init__(self, name):
+        super().__init__()
+        self.name, self.p["materials"] = name, [Rec()]
+        self.p["materials"][0].p["material_slot_name"] = "MI_Teeth"
+
+    def get_bounds(self):  # centre of the test box (2, 3.5, 2), padded a bit as Unreal does
+        c, n = {0: (1, 0), 90: (0, 1), 180: (-1, 0), -90: (0, -1)}[SkeletalMesh.turn]
+        b = MagicMock()
+        b.origin = V((c * 2 + n * 3.5) * 100 + 9, (n * 2 - c * 3.5) * 100 - 7, 200)
+        return b
+
+    def get_all_morph_target_names(self):
+        return json.load(open(os.path.join(ROOT, "Art", "faces.json")))["keys"]
+
+
+u.StaticMesh, u.SkeletalMesh, u.Vector = StaticMesh, SkeletalMesh, V
 u.FrameNumber = lambda n: n
 u.Rotator = lambda roll=0, pitch=0, yaw=0: (roll, pitch, yaw)
 imported, spawned, nodes, wires, outs, made = {}, [], [], [], [], {}
@@ -77,8 +95,9 @@ def import_tasks(tasks):
     for t in tasks:
         check(os.path.getsize(t.p["filename"]) > 1000, t.p["filename"] + " exists")
         path = t.p["destination_path"] + "/" + t.p["destination_name"]
-        imported[path] = StaticMesh(path) if path.split("/")[-1].startswith("SM_") else Rec()
-        if t.p.get("options") and fix_works:
+        short = path.split("/")[-1]
+        imported[path] = StaticMesh(path) if short.startswith("SM_") else SkeletalMesh(path) if short.startswith("SK_") else Rec()
+        if t.p.get("options") and short.startswith("SM_") and fix_works:
             StaticMesh.turn = 0
 
 
@@ -290,8 +309,27 @@ old = Actor()
 old.actor_has_tag.side_effect = lambda t: t == mod.TAG
 eas.get_all_level_actors.return_value = [old]
 n = len(spawned)
-mod.build_cinematics(story)
+mod.build_cinematics(story, {}, 0)
 check(len(spawned) == n and all(made[k] is before[k] for k in made), "existing sequences are kept")
+
+# The acting faces: one head per person, a place for it on every body, turned back whatever the importer did.
+faces = json.load(open(os.path.join(ROOT, "Art", "faces.json")))
+for a in [a for a in spawned if a.cls is u.StoryActor]:
+    who = a.ep["who"]
+    need = {m["pose"] for s in story["scenes"] for m in s["cast"] + s["poses"] if m["who"] == who} | {"stand"}
+    check(os.path.exists(os.path.join(ROOT, "Art", "FBX", "SK_%s_Face.fbx" % who)), who + " has a face")
+    check(need - {"stand"} <= set(a.ep["face_at"]), "%s: a place for the head in %s, has %s" % (who, need, set(a.ep["face_at"])))
+    for pose, at in a.ep["face_at"].items():
+        check(os.path.exists(os.path.join(ROOT, "Art", "FBX", "SM_%s_%s_Body.fbx" % (who, pose))), who + " body " + pose)
+        check(60 < at.z < 180 and abs(at.y) < 12, "%s %s head at %.0f cm" % (who, pose, at.z))
+    check(a.ep["face_yaw"] == -90.0, "face turned back")
+for SkeletalMesh.turn in (0, 90, 180, -90):
+    check(mod.import_faces({}) == SkeletalMesh.turn, "face turn %d" % SkeletalMesh.turn)
+# Every shape the C++ moves exists in the faces, and every glass material is see-through.
+cpp = open(os.path.join(ROOT, "Source/Rekindle/Story/StoryActor.cpp")).read()
+used = set(re.findall(r'Set\(TEXT\("(\w+)"\)', cpp)) | {k + s for k in re.findall(r'Both\(TEXT\("(\w+)"\)', cpp) for s in ("Left", "Right")}
+check(len(used) > 25 and used <= set(faces["keys"]), "C++ moves unknown shapes: %s" % (used - set(faces["keys"])))
+check(set(mod.CLEAR) <= set(data["materials"]), "clear glass exists")
 
 # Files on disk
 for n in data["triangles"]:
