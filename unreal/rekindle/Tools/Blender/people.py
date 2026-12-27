@@ -519,6 +519,8 @@ def strands(p, pos, tri, place, name):
     verts, faces = [], []
 
     def grow(root, normal, length, comb, width, steps, curl=0.0, off=.0016, fall=.0, stiff=.45):
+        if LIGHT and steps > 4:  # fewer, wider strands
+            width, steps = width * 1.9, max(4, round(steps * .55))
         q, d = Vector(root), Vector(normal)
         phase, line_ = rnd.uniform(0, 6.28), []
         for i in range(steps + 1):
@@ -546,7 +548,7 @@ def strands(p, pos, tri, place, name):
                 faces.append((o + i * 2 - 2, o + i * 2 - 1, o + i * 2 + 1, o + i * 2))
 
     idx = np.where(scalp)[0]
-    count = dict(crop=11000, swept=9500, bun=8500, curls=7500, mop=9000)[st]
+    count = dict(crop=11000, swept=9500, bun=8500, curls=7500, mop=9000)[st] // (4 if LIGHT else 1)
     for t in rs.choice(idx, count, p=area[idx] / area[idx].sum()):
         a, b = rs.random(2)
         a, b = (1 - a, 1 - b) if a + b > 1 else (a, b)
@@ -574,12 +576,13 @@ def strands(p, pos, tri, place, name):
         else:  # curls, tied close at the sides
             grow(root, n, (.030 + .034 * up + .012 * rnd.random()) * (.55 + .45 * edge), lambda q, t: tuple(q), .0007, 13, curl=3.1, off=.003)
     if st == "bun":
-        for _ in range(2600):
+        for _ in range(700 if LIGHT else 2600):
             a, b, o = rnd.uniform(0, 6.28), rnd.uniform(-1.25, 1.25), len(verts)
             for i in range(8):
                 t, r = a + i * .26, (.031 + .002 * rnd.random()) * math.cos(b * .9)
                 q = Vector((-.205 + math.sin(b) * .024, math.cos(t) * r, .062 + math.sin(t) * r))
-                verts.extend((q - Vector((.0007, 0, 0)), q + Vector((.0007, 0, 0))))
+                w = .0014 if LIGHT else .0007
+                verts.extend((q - Vector((w, 0, 0)), q + Vector((w, 0, 0))))
                 if i:
                     faces.append((o + i * 2 - 2, o + i * 2 - 1, o + i * 2 + 1, o + i * 2))
     fine = p.get("female") or p.get("child")
@@ -599,7 +602,7 @@ def strands(p, pos, tri, place, name):
         lip = (z < -.0465) & (z > -.0635) & (ay < .029) & (x > .01)
         ids = np.where((jaw_ | lip) & ~mouth & (ay < .078))[0]
         full = p["beard"] > .015
-        for t in rs.choice(ids, 9500 if full else 7500, p=area[ids] / area[ids].sum()):
+        for t in rs.choice(ids, (9500 if full else 7500) // (3 if LIGHT else 1), p=area[ids] / area[ids].sum()):
             grow(cen[t] + rs.normal(0, .0006, 3), nor[t], p["beard"] * (.55 + .8 * rnd.random()), lambda q, tt: (.45, 0, -.85), .0004 if full else .00020, 4 if full else 1, off=.0004)
     me = bpy.data.meshes.new(name)
     me.from_pydata(place(np.array([tuple(v) for v in verts]), False).tolist(), [], faces)
@@ -647,6 +650,8 @@ def cloth_uv(ob):
 
 def person(who, pose="stand", gesture=None, look=(0, 0), mood="calm", light=False):
     """Builds one person and returns the object. look: (yaw, pitch) of the gaze in radians. light: fewer triangles."""
+    global LIGHT
+    LIGHT = light
     p = PEOPLE[who]
     h, w = p["h"], p["wide"]
     gesture = gesture or {"stand": "rest", "sit": "lap", "kneel": "work"}[pose]
@@ -668,6 +673,10 @@ def person(who, pose="stand", gesture=None, look=(0, 0), mood="calm", light=Fals
         f, k = J["foot" + s], J["knee" + s]
         d = (f - k).normalized()
         cut(t, f + d * .004 * h, d, lambda c, f=f: (c - f).length < .09 * h)
+    top_low = (.475 if p["coat"] is None or p["hood"] else .50) * h - DROP[pose]
+    if pose == "stand":  # slimmer wherever a coat, an apron or a top hangs over them, so jeans never poke through
+        over = min([top_low] + [p["coat_len"] * h] * bool(p["coat"]) + [.34 * h] * bool(p.get("apron")))
+        push(t, lambda co, no: -.015 * h * np.clip((co[:, 2] - over + .005 * h) / (.03 * h), 0, 1))
     thick(t, .004)
     obs.append(dress(t, p["legs"]))
 
@@ -719,7 +728,6 @@ def person(who, pose="stand", gesture=None, look=(0, 0), mood="calm", light=Fals
         cut(o, neck + Vector((.004 * h, 0, .012 * h)), Vector((-.36, 0, .93)), lambda c: c.z > neck.z - .03 * h and abs(c.y) < .07 * h)
         return o
 
-    top_low = (.475 if p["coat"] is None or p["hood"] else .50) * h - DROP[pose]
     top = upper(.004, .004, top_low, .0075 * h / 1.8)
     thick(top, .004)
     obs.append(dress(top, p["top"]))
@@ -816,7 +824,7 @@ def person(who, pose="stand", gesture=None, look=(0, 0), mood="calm", light=Fals
         for o in obs:
             if o and len(o.data.polygons) > 3000:
                 m = o.modifiers.new("d", "DECIMATE")
-                m.ratio = .22
+                m.ratio = .11
                 bake(o)
     for o in obs:
         if o:
@@ -824,7 +832,7 @@ def person(who, pose="stand", gesture=None, look=(0, 0), mood="calm", light=Fals
     body = head(p, J, look, mood, "head")
     if light:
         m = body[0].modifiers.new("d", "DECIMATE")
-        m.ratio = .30
+        m.ratio = .16
         bake(body[0])
         body[0].data.polygons.foreach_set("use_smooth", np.ones(len(body[0].data.polygons), dtype=bool))
     for o in body:
@@ -832,11 +840,12 @@ def person(who, pose="stand", gesture=None, look=(0, 0), mood="calm", light=Fals
     return join(obs + body, "SM_%s_%s" % (who, pose))
 
 
+LIGHT = False
 EXPORTS = [("MICAH", "stand"), ("MICAH", "kneel"), ("POSY", "sit"), ("POSY", "stand"), ("NADIA", "stand"), ("CRANE", "stand"), ("THEO", "stand"), ("THEO", "sit"),
            ("HAMID", "stand")] + [("CIVILIAN%d" % k, "stand") for k in range(1, 5)]
 
 
-def look_test(folder, only=None):
+def look_test(folder, only=None, light_=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine, sc.cycles.device, sc.cycles.samples, sc.cycles.use_denoising = "CYCLES", "CPU", 40, True
@@ -857,7 +866,7 @@ def look_test(folder, only=None):
         o.rotation_euler = (Vector((0, 0, 1.3)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
         sc.collection.objects.link(o)
     for who in only or PEOPLE:
-        ob = person(who)
+        ob = person(who, light=light_)
         print(who, len(ob.data.polygons))
         h = PEOPLE[who]["h"]
         for tag, at, dist, lens, res in (("face", .91, 1.15, 85, (520, 520)), ("body", .53, 5.0, 60, (360, 640))):
@@ -874,7 +883,7 @@ if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "look" in args:
         k = args.index("look")
-        look_test(args[k + 1], args[k + 2:])
+        look_test(args[k + 1], [a for a in args[k + 2:] if a != "light"], "light" in args)
     if "export" in args:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         for who, pose in EXPORTS:

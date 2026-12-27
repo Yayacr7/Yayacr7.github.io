@@ -86,9 +86,9 @@ def rig(sc, t, cam, aim, face, colour, everything, spheres):
     if sc["sky"] == "dusk":
         w[0].default_value, w[1].default_value = (.62, .44, .46, 1), .9
         light("SUN", "Sun", (0, 0, 60), 2.2, (1, .50, .25), aim=(60, 8, 52))
-        light("SPOT", "Beam", (-27.0, -6.0, 19.0), 42000, (1, .55, .24), .15, (-32.4, 16.3, 8.4), 26)
-        light("AREA", "Bounce", (-32.5, 18.6, W.MICAH_Z + 2.9), 34, (1, .70, .48), 3.5, (-32.5, 18.6, W.MICAH_Z))
-        light("AREA", "Bounce", (-32.5, 18.8, W.MICAH_Z + 1.2), 9, (.72, .74, 1), 2.0, (-32.5, 15.8, W.MICAH_Z + .8))
+        light("SPOT", "Beam", (-27.0, -6.0, 19.0), 24000, (1, .55, .24), .15, (-32.4, 16.3, 8.4), 26)
+        light("AREA", "Bounce", (-32.5, 18.6, W.MICAH_Z + 2.9), 60, (1, .70, .48), 3.5, (-32.5, 18.6, W.MICAH_Z))
+        light("AREA", "Bounce", (-32.5, 18.8, W.MICAH_Z + 1.2), 18, (.72, .74, 1), 2.0, (-32.5, 15.8, W.MICAH_Z + .8))
     elif sc["id"] == "S8":
         w[0].default_value, w[1].default_value = (.50, .52, .66, 1), .55
         light("SUN", "Sun", (0, 0, 60), 3.6, (1, .70, .44), aim=(-60, 8, 50))

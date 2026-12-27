@@ -255,14 +255,14 @@
    "SM_FlatFurniture",
    -37.0,
    15.3,
-   6.8,
+   10.2,
    0
   ],
   [
-   "SM_FlatFurniture",
+   "SM_MicahFlat",
    -37.0,
    15.3,
-   10.2,
+   6.8,
    0
   ],
   [
@@ -1719,6 +1719,7 @@
   "SM_TrafficLight": 528,
   "SM_Tree": 3692,
   "SM_FlatFurniture": 4692,
+  "SM_MicahFlat": 13918,
   "SM_CeilingLamp": 112,
   "SM_Billboard": 60
  },
@@ -2711,6 +2712,24 @@
    "metres": 1,
    "puddles": false
   },
+  "MI_Teeth": {
+   "color": [
+    0.58,
+    0.53,
+    0.44
+   ],
+   "roughness": 0.25,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "",
+   "metres": 1,
+   "puddles": false
+  },
   "MI_Pupil": {
    "color": [
     0.004,
@@ -2870,7 +2889,7 @@
    ],
    "emissive_strength": 0,
    "texture": "Knit",
-   "metres": 0.25,
+   "metres": 0.15,
    "puddles": false
   },
   "MI_KnitRust": {
@@ -2888,7 +2907,7 @@
    ],
    "emissive_strength": 0,
    "texture": "Knit",
-   "metres": 0.25,
+   "metres": 0.15,
    "puddles": false
   },
   "MI_KnitMustard": {
@@ -2906,7 +2925,7 @@
    ],
    "emissive_strength": 0,
    "texture": "Knit",
-   "metres": 0.25,
+   "metres": 0.15,
    "puddles": false
   },
   "MI_ShirtNavy": {
@@ -2997,6 +3016,96 @@
    "emissive_strength": 0,
    "texture": "Canvas",
    "metres": 0.25,
+   "puddles": false
+  },
+  "MI_Gear": {
+   "color": [
+    0.02,
+    0.034,
+    0.062
+   ],
+   "roughness": 0.46,
+   "metallic": 0.35,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "Gear",
+   "metres": 0.24,
+   "puddles": false
+  },
+  "MI_GearTrim": {
+   "color": [
+    0.3,
+    0.2,
+    0.09
+   ],
+   "roughness": 0.38,
+   "metallic": 0.6,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "Gear",
+   "metres": 0.24,
+   "puddles": false
+  },
+  "MI_Paper": {
+   "color": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "roughness": 0.88,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "Paper",
+   "metres": 1.0,
+   "puddles": false
+  },
+  "MI_Brass": {
+   "color": [
+    0.42,
+    0.27,
+    0.1
+   ],
+   "roughness": 0.34,
+   "metallic": 1.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "Concrete",
+   "metres": 3.0,
+   "puddles": false
+  },
+  "MI_LensGlow": {
+   "color": [
+    0.02,
+    0.05,
+    0.07
+   ],
+   "roughness": 0.08,
+   "metallic": 0.0,
+   "emissive": [
+    0.3,
+    0.72,
+    1.0
+   ],
+   "emissive_strength": 6,
+   "texture": "",
+   "metres": 1,
    "puddles": false
   },
   "MI_Leather": {

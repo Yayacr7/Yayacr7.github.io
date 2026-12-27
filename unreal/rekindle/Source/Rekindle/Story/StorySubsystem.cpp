@@ -133,7 +133,7 @@ void UStorySubsystem::MakeTools()
 	SunBeam->SetActorRotation((FVector(-3240.0, -1630.0, 840.0) - SunBeam->GetActorLocation()).Rotation());
 	USpotLightComponent* Beam = CastChecked<USpotLightComponent>(SunBeam->GetLightComponent());
 	Beam->SetIntensityUnits(ELightUnits::Candelas);
-	Beam->SetIntensity(90000.f);
+	Beam->SetIntensity(12000.f);
 	Beam->SetInnerConeAngle(11.f);
 	Beam->SetOuterConeAngle(13.f);
 	Beam->SetAttenuationRadius(4500.f);
