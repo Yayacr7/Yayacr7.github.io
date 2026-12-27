@@ -5,6 +5,7 @@ import { VIEW } from './people.js';
 import * as poses from './poses.js';
 import { smooth } from './memory.js';
 import { Film } from './film.js';
+import { IDLES } from './motion.js';
 const at = (p, o = new T.Vector3()) => o.set(p[0] / 100, p[2] / 100, p[1] / 100), RAD = Math.PI / 180, SENSOR = 13.365;
 const c0 = new T.Vector3(), v = new T.Vector3();
 export const hexColor = (h) => new T.Color(h);
@@ -29,16 +30,19 @@ export class Cutscene {
     const sh = sc.shots.find((s) => t >= s.start && t < s.end) ?? sc.shots[sc.shots.length - 1], cut = sh !== this.shot; if (cut) { this.shot = sh; st.cut = true; }
     const line = sc.lines.find((l) => t >= l.start && t < l.end); this.line = line; if (line && !this.fired.has(line.id)) { this.fired.add(line.id); this.voice = first ? null : g.audio.speak(sc.id, line.who, line.text, { radio: !this.cast[line.who], from: t - line.start, room: .25 }); }
     if (line && this.voice) { const s = this.voice.time; if (s !== null && s < this.voice.secs + .3) { const late = s - (t - line.start); if (late > .05) t = this.t += Math.min(late, .12); } this.voice.face(t - line.start); } // the picture follows the sound
-    for (const [who, p] of Object.entries(this.cast)) {
+    this.crew0 = this.film3.at(t).p; for (const [who, p] of Object.entries(this.cast)) {
       const { p: q, yaw, v } = this.place(who, t); at(q, p.position); p.yaw = yaw * -RAD; for (const c of sc.poses) if (c.who === who && t >= c.t) p.act0 = c.pose;
       const talking = line?.who === who; p.line = talking ? { text: line.text, share: (t - line.start) / (line.end - line.start), voice: this.voice } : null; if (talking) p.mood = line.mood; else if (line && p.mood !== 'calm' && t - line.start > 1) p.mood = 'calm';
       p.walk = (p.walk + dt * v / 1.35) % 1; p.vel.set(v, 0, 0); let w; const a = p.act0, seed = p.seed;
-      if (v > .1 && a !== 'sit' && a !== 'kneel') w = poses.locomotion(p.walk, v); else if (a === 'sit') w = poses.sit(p.clock, seed); else if (a === 'kneel') w = poses.kneel(p.clock, seed); else w = poses.stand(p.clock, seed, p.mood === 'hard' || p.mood === 'shout' ? .7 : 0);
-      if (poses.GESTURES.includes(a)) poses.hands(w, a); else if (talking && v < .1) { const beat = Math.floor((t - line.start) / 2.1), k = smooth(Math.sin(((t - line.start) / 2.1 % 1) * Math.PI) * 1.4), kind = p.mood === 'hard' || p.mood === 'shout' ? ['point', 'one', 'open'] : p.mood === 'hurt' ? ['chest', 'rest', 'one'] : ['one', 'open', 'rest']; poses.hands(w, kind[(beat + line.id.length + line.text.length) % 3], k * (a === 'sit' ? .5 : .85)); w.chest[1] += Math.sin(p.clock * 1.3) * .04; }
+      const M = p.motion, stage = this.crew0?.[who]; let turn = 0; p.rate = 7; p.quick = false;
+      if (v > .1 && a !== 'sit' && a !== 'kneel') { w = M.go(v, dt, .3).step(dt); p.rate = 24; } else if (a === 'sit') w = poses.sit(p.clock, seed); else if (a === 'kneel') w = poses.kneel(p.clock, seed);
+      else { // Which of Yahya's idles, and the snaps of the head, are on the Theatre.js timeline; people without a part stand as the recorded people stood.
+        const i = stage ? Math.round(stage.idle) : -1, open = talking && i === 2; if (i >= 0) M.play(open ? 'idle_loose' : IDLES[i], { fade: first ? 0 : i === 4 ? .35 : .8 }); else M.play(['wait_a', 'wait_b', 'wait_c'][(seed | 0) % 3], { fade: first ? 0 : .6 }); w = M.step(dt); if (i === 4) w.head[1] *= .12; else if (line) w.head[1] *= .3; p.rate = 22; turn = stage?.turn ?? 0; }
+      if (poses.GESTURES.includes(a)) poses.hands(w, a, 1); else if (talking && v < .1) { const beat = Math.floor((t - line.start) / 2.1), k = smooth(Math.sin(((t - line.start) / 2.1 % 1) * Math.PI) * 1.4), kind = p.mood === 'hard' || p.mood === 'shout' ? ['point', 'one', 'open'] : p.mood === 'hurt' ? ['chest', 'rest', 'one'] : ['one', 'open', 'rest']; poses.hands(w, kind[(beat + line.id.length + line.text.length) % 3], k * (a === 'sit' ? .5 : .85)); w.chest[1] += Math.sin(p.clock * 1.3) * .04; }
       p.want = w;
       // Eyes go to whoever is speaking; the speaker looks at the person they came to talk to, and sometimes away.
       const other = line && !talking && this.cast[line.who] ? this.cast[line.who] : Object.values(this.cast).filter((o) => o !== p).sort((x, y) => x.position.distanceTo(p.position) - y.position.distanceTo(p.position))[0];
-      if (other && other.position.distanceTo(p.position) < 14) p.look = (p.look ?? new T.Vector3()).copy(other.eyes(v0)); else p.look = null;
+      if (other && other.position.distanceTo(p.position) < 14) p.look = (p.look ?? new T.Vector3()).copy(other.eyes(v0)); else p.look = null; if (Math.abs(turn) > .04) { p.look = null; p.quick = true; w.head[1] = turn; } // a sound: he looks there before he thinks
       p.group.updateMatrixWorld(true); p.update(dt, first || cut && dt === 0); if (first) p.update(0, true);
     }
     // The timeline (Theatre.js) says where the camera is, how long the lens, how nervous the hand.

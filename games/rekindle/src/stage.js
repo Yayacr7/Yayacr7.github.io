@@ -1,4 +1,5 @@
 // The stage: renderer, sun and moon, sky, city and camera effects. Story and play happen on top of it.
+import { loadMoves } from './motion.js';
 import * as T from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { ModelFile } from './load.js';
@@ -23,7 +24,7 @@ export class Stage {
     s.renderer = new T.WebGPURenderer({ canvas, antialias: false, forceWebGL, powerPreference: 'high-performance' }); await s.renderer.init(); tick();
     s.webgpu = !!s.renderer.backend.isWebGPUBackend;
     s.renderer.shadowMap.enabled = true; s.renderer.shadowMap.type = T.PCFShadowMap; s.renderer.toneMapping = T.NoToneMapping;
-    const [near, far, solid] = await Promise.all([...['city', 'city_far', 'solid'].map((n) => get(`assets/${n}.bin`).then((b) => ModelFile.open(b)).then(tick)), Promise.all(CAST.map((w, i) => loadPerson(w, get, quality === 'low' || (quality === 'medium' && i > 2)))).then(tick)]);
+    const [near, far, solid] = await Promise.all([...['city', 'city_far', 'solid'].map((n) => get(`assets/${n}.bin`).then((b) => ModelFile.open(b)).then(tick)), Promise.all(CAST.map((w, i) => loadPerson(w, get, quality === 'low' || (quality === 'medium' && i > 2)))).then(tick), loadMoves(get)]);
     const w = near.info.world, small = q.tex < 1024 ? '_s' : ''; s.info = w; s.near = near;
     makeTable(w.materials, w.layers); await loadLayers([`assets/surfaces_C${small}.webp`, `assets/surfaces_N${small}.webp`], w.layers.length + 1, q.tex, s.renderer); tick();
     s.scene = new T.Scene(); s.camera = new T.PerspectiveCamera(60, 16 / 9, .05, 9500);

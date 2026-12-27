@@ -3,7 +3,7 @@ import * as T from 'three/webgpu';
 import { BehaviourTree, State } from 'mistreevous';
 import { Brain, CraneFight, FIGHT } from './rules.js';
 import * as poses from './poses.js';
-import { clamp01 } from './memory.js';
+import { clamp01, smooth } from './memory.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), a = V(), b = V(), UP = V(0, 1, 0), HALF = Math.cos(70 * Math.PI / 180), turnTo = (p, q, k) => p + Math.atan2(Math.sin(q - p), Math.cos(q - p)) * k;
 const { SUCCEEDED: YES, FAILED: NO, RUNNING: RUN } = State;
 /** Patrol, look into a surge, search, then in a chase: drop on you, cut you off, come round behind you, or just run. */
@@ -119,8 +119,11 @@ export class Hunter {
   walk(dt) { const n = this.game.nav; if (this.height > 0) { this.fall += 26 * dt; this.height = Math.max(0, this.height - this.fall * dt); if (!this.height) { this.game.audio?.play('land_heavy'); this.game.player.cam.shake = .7; this.game.fx?.ring(this.p, 2); } } else {
     const nx = this.p.x + this.v.x * dt, nz = this.p.z + this.v.z * dt, i = n.at(nx, this.p.y, nz, .35); if (i) { this.p.x = i.p[0]; this.p.z = i.p[2]; for (const c of this.game.stage.world.moving) { const dx = this.p.x - c.x, dz = this.p.z - c.z, hx = c.len / 2 + .3, hz = 1.22; if (this.p.y < 1 && Math.abs(dx) < hx && Math.abs(dz) < hz) { if (hx - Math.abs(dx) < hz - Math.abs(dz)) this.p.x = c.x + Math.sign(dx || 1) * hx; else this.p.z = c.z + Math.sign(dz || 1) * hz; } } const f = this.game.stage.world.floor(this.p, .6, 1.2), y = f ?? i.p[1]; this.p.y += (y - this.p.y) * (1 - Math.exp(-dt * 16)); } else this.v.multiplyScalar(.5); } }
   pose(dt) {
-    const b = this.body, F = this.fight, v = Math.hypot(this.v.x, this.v.z), B = this.brain; b.visible = this.active; if (!this.active) return; this.phase = (this.phase + dt * v / (1.35 + .16 * v)) % 1; let w, rate = 14;
-    if (F.down) { const left = FIGHT.down - F.t; w = left < 1.2 ? poses.rise(1 - left / 1.2) : poses.down(clamp01(F.t / .45)); rate = 18; } else if (this.height > 0) w = poses.air(-8, 0, b.clock); else if (F.state === 'windup') { w = poses.swing(F.t / FIGHT.windup, false); rate = 22; } else if (F.state === 'recover') { w = poses.swing(F.t / FIGHT.recover, true); rate = 40; } else if (this.hit > .2) { w = poses.hurt(this.hit); rate = 26; } else if (v > .4) w = poses.locomotion(this.phase, v); else w = B.state === 'chase' ? poses.guard(b.clock) : poses.stand(b.clock, 2, .5);
+    const b = this.body, F = this.fight, v = Math.hypot(this.v.x, this.v.z), B = this.brain; b.visible = this.active; if (!this.active) return; let w, rate = 14;
+    const M = b.motion, W = M.info.swing.contact; rate = 34;
+    if (F.down) { const left = FIGHT.down - F.t, up = M.len('get_up'); if (left < up) M.play('get_up', { at: up - left, fade: .25 }); else M.play('fall', { at: .12 + F.t * 1.5, fade: .08 }); } else if (this.height > 0) M.play('jump_loop', { fade: .1 });
+    else if (F.state === 'windup') { M.play('swing', { at: W * .88 * smooth(clamp01(F.t / FIGHT.windup)), fade: .16 }); rate = 26; } else if (F.state === 'recover') { const k = F.t / FIGHT.recover; M.play('swing', { at: k < .1 ? W * (.88 + .12 * k / .1) : W + (M.len('swing') - W) * smooth((k - .2) / .8), fade: .05 }); rate = 50; } else if (this.hit > .2) M.play(this.hitBy ?? 'hit_chest', { at: (1 - this.hit) * .4, fade: .05 });
+    else if (v > .4) M.go(v, dt); else if (B.state === 'chase') M.play('guard', { fade: .25 }); else M.idle('alert'); w = M.step(dt); if (this.seen) w.head[1] *= .3;
     if (v > .5 && F.state === 'ready' && !F.down) this.yaw = turnTo(this.yaw, Math.atan2(-this.v.z, this.v.x), 1 - Math.exp(-dt * 8)); b.want = w; b.rate = rate; b.position.copy(this.p); b.position.y += this.height; b.yaw = this.yaw; b.vel.set(v, 0, 0); b.mood = B.state === 'chase' ? 'shout' : 'hard'; b.look = this.seen && !F.down ? this.game.player.body.eyes(this.eyeTo ??= V()) : null; b.group.updateMatrixWorld(true); b.update(dt);
   }
 }

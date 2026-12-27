@@ -2,6 +2,8 @@
 import { clamp01, smooth } from './memory.js';
 const { min, max } = Math;
 export const MOVE = { gravity: 13.72, walk: 4.8, sprint: 10.5, crouch: 2.3, jump: 6.4, leap: 15, leapForward: 7.5, charge: .45, run: 11.5, runTime: 1.6, runMin: 4.5, climb: 12.5, climbTime: 1.5, outOff: 6.2, upOff: 8.6, mantleUp: 5.6, mantleOn: 4.2, dash: 23, dashTime: .18, boostTime: 3.5, boost: 1.3, heavy: 17 };
+/** Flight, in the browser game only: how fast, how hard he pushes, and what a second of it costs. */
+export const FLY = { cruise: 13, fast: 25, up: 9, push: 2.4, brake: 3.2, cost: 9, least: 12, clear: 1.7, top: 62, gather: .36, launch: 17, lift: 2.5 };
 export const leapUp = (held) => MOVE.jump + (MOVE.leap - MOVE.jump) * smooth(held / MOVE.charge);
 export const climbSpeed = (t) => MOVE.climb * (1 - clamp01(t / MOVE.climbTime) ** 2);
 export const fovAt = (base, speed, kick) => base + 22 * smooth((speed - 5) / 19) + kick;

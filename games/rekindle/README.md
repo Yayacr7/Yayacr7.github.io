@@ -31,3 +31,9 @@ The movement extras and the Hunter's hearing and learning exist only in this bro
 | inkjs | choices, exposure and what people remember |
 
 Left out on purpose: Jolt and Recast (they do the same jobs as Rapier and navcat), talking-avatar (there is no portrait on screen), three-volumetric-pass (no licence). Kinema was a reference for movement feel.
+
+## How people move
+
+Recorded and ready-made motion lives in `mocap/` (one GLB library for each of Micah, Nadia and Crane, sources in `mocap/SOURCES.md`, made by `tools/mocap.py` in Blender). `src/motion.js` plays it with three.js's AnimationMixer on a hidden skeleton and turns the result into the pose the body is asked for, so feet still find stairs, heads still turn to people and the fight keeps its own timing. What has no recording (climbing, the surge, charging a leap, sitting) is still drawn in `src/poses.js`. Which idle Micah and Nadia stand in during a scene, and the snaps of the head, are on the Theatre.js timeline (`ACTING` in `tools/direct.mjs`).
+
+Flight: press leap again high in the air, or surge while holding a leap. The camera steers, leap goes up, crouch goes down, let go to brake. It burns energy and it is seen. Numbers in `FLY` (`src/rules.js`); this is only in the browser game, not in the Unreal project. Test: `node tests/motion-test.mjs`.

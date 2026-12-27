@@ -57,8 +57,8 @@ export class Crowd {
       b.position.copy(c.p); b.yaw = c.yaw; b.vel.set(c.v, 0, 0); const far = cam.position.distanceTo(c.p); { // nobody stands between the lens and the player
         const ax = pl.x - cam.position.x, az = pl.z - cam.position.z, bx = c.p.x - cam.position.x, bz = c.p.z - cam.position.z, L = Math.hypot(ax, az) || 1, along = (bx * ax + bz * az) / L, off = Math.abs(bx * az - bz * ax) / L; b.visible = !(Math.abs(c.p.y - pl.y) < 3 && L < 9 && along > -.6 && along < L - .5 && off < .75); }
       b.skip = (b.skip ?? 0) + dt; if (far > 22 && this.tick % 3 !== c.k % 3 && !b.fresh) continue;
-      let w; if (c.v > .15) w = poses.locomotion(c.phase, Math.max(.9, c.v), panic ? .2 : 0); else if (panic) w = poses.crouch(b.clock, 0); else w = poses.stand(b.clock, c.seed); if (c.v < .15) poses.hands(w, panic ? 'chest' : c.awe > 3 ? 'point' : c.awe > 0 ? 'chest' : lit > .5 ? 'rest' : ['hold', 'fold', 'rest', 'hip'][Math.floor(c.seed) % 4]);
-      b.want = w; b.rate = panic ? 16 : 12; b.look = panic ? (c.v < .15 ? h.body?.eyes(b.lookAt ??= new T.Vector3()) : null) : near < 9 || c.awe > 0 ? g.player.body.eyes(b.lookAt ??= new T.Vector3()) : null; b.group.updateMatrixWorld(true); b.update(Math.min(b.skip, .1), b.fresh); b.skip = 0; b.fresh = false;
+      const M = b.motion, hold = Math.min(b.skip, .1); if (c.v > .15) M.go(Math.max(.7, c.v), hold); else if (panic) M.play('crouch', { fade: .25 }); else M.play(['wait_a', 'wait_b', 'wait_c', 'idle_hips', 'idle_crossed'][Math.floor(c.seed) % 5], { fade: .5 }); const w = M.step(hold); const sign = c.v < .15 ? panic ? 'chest' : c.awe > 3 ? 'point' : c.awe > 0 ? 'chest' : lit > .5 ? null : ['hold', null, null, null, null][Math.floor(c.seed) % 5] : null; if (sign) poses.hands(w, sign);
+      b.want = w; b.rate = panic ? 24 : 18; b.look = panic ? (c.v < .15 ? h.body?.eyes(b.lookAt ??= new T.Vector3()) : null) : near < 9 || c.awe > 0 ? g.player.body.eyes(b.lookAt ??= new T.Vector3()) : null; b.group.updateMatrixWorld(true); b.update(Math.min(b.skip, .1), b.fresh); b.skip = 0; b.fresh = false;
     }
   }
 }

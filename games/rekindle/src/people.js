@@ -6,11 +6,12 @@ import { loadSheet, makeFlesh } from './skin.js';
 import { SHADOW_LAYER } from './world.js';
 import { BROWS, blinkAt, glanceAt, mouthAt } from './speech.js';
 import { clamp01, smooth } from './memory.js';
+import { Motion } from './motion.js';
 import { LipsyncEn } from '@met4citizen/talkinghead/modules/lipsync-en.mjs';
 const reader = new LipsyncEn(), read = {};
 /** When a line has no recording, its spelling still says what the mouth does: TalkingHead's English reader (MIT) turns words into mouth shapes. */
 function spelled(text, share) { const r = read[text] ??= reader.wordsToVisemes(reader.preProcessText(text)), n = r.visemes.length, end = n ? r.times[n - 1] + r.durations[n - 1] : 0, t = share * end; const o = {}; for (let i = 0; i < n; i++) { const mid = r.times[i] + r.durations[i] / 2, k = 1 - Math.abs(t - mid) / (r.durations[i] * .5 + .55); if (k > 0) for (const [s, v] of Object.entries(VISEME[r.visemes[i]] ?? {})) o[s] = Math.max(o[s] ?? 0, v * smooth(k)); } return o; }
-const lr = (n, v) => ({ [n + 'Left']: v, [n + 'Right']: v }), VISEME = { aa: { jawOpen: .52, ...lr('mouthLowerDown', .2) }, E: { jawOpen: .28, ...lr('mouthStretch', .3), ...lr('mouthUpperUp', .15) }, I: { jawOpen: .18, ...lr('mouthStretch', .4), ...lr('mouthUpperUp', .2) }, O: { jawOpen: .38, mouthFunnel: .55 }, U: { jawOpen: .15, mouthPucker: .7, mouthFunnel: .2 }, PP: { mouthClose: .06, ...lr('mouthPress', .6), mouthRollLower: .3, mouthRollUpper: .2 }, FF: { jawOpen: .05, mouthRollLower: .5, ...lr('mouthUpperUp', .3) }, TH: { jawOpen: .15, tongueOut: .25 }, DD: { jawOpen: .14, ...lr('mouthLowerDown', .2) }, kk: { jawOpen: .2, ...lr('mouthStretch', .1) }, CH: { jawOpen: .1, mouthFunnel: .5 }, SS: { jawOpen: .05, ...lr('mouthStretch', .35), ...lr('mouthLowerDown', .25) }, nn: { jawOpen: .14, ...lr('mouthLowerDown', .15) }, RR: { jawOpen: .14, mouthPucker: .4 } };
+const TAU = Math.PI * 2, lr = (n, v) => ({ [n + 'Left']: v, [n + 'Right']: v }), VISEME = { aa: { jawOpen: .52, ...lr('mouthLowerDown', .2) }, E: { jawOpen: .28, ...lr('mouthStretch', .3), ...lr('mouthUpperUp', .15) }, I: { jawOpen: .18, ...lr('mouthStretch', .4), ...lr('mouthUpperUp', .2) }, O: { jawOpen: .38, mouthFunnel: .55 }, U: { jawOpen: .15, mouthPucker: .7, mouthFunnel: .2 }, PP: { mouthClose: .06, ...lr('mouthPress', .6), mouthRollLower: .3, mouthRollUpper: .2 }, FF: { jawOpen: .05, mouthRollLower: .5, ...lr('mouthUpperUp', .3) }, TH: { jawOpen: .15, tongueOut: .25 }, DD: { jawOpen: .14, ...lr('mouthLowerDown', .2) }, kk: { jawOpen: .2, ...lr('mouthStretch', .1) }, CH: { jawOpen: .1, mouthFunnel: .5 }, SS: { jawOpen: .05, ...lr('mouthStretch', .35), ...lr('mouthLowerDown', .25) }, nn: { jawOpen: .14, ...lr('mouthLowerDown', .15) }, RR: { jawOpen: .14, mouthPucker: .4 } };
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const CAST = ['MICAH', 'NADIA', 'CRANE', 'HAMID', 'POSY', 'THEO', 'CIVILIAN1', 'CIVILIAN2', 'CIVILIAN3', 'CIVILIAN4'];
@@ -110,6 +111,8 @@ export class Person {
     this.pose = POSE(); this.want = POSE(); this.vel = V(); this.look = null; this.gaze = [0, 0]; this.mood = 'calm'; this.line = null; this.expr = new Float64Array(8); this.yawNow = 0; this.headAt = V();
     this.clock = seed * 7.3; this.talk = 0; this.rate = 12;
   }
+  /** What this body has learned from real people: see motion.js. */
+  get motion() { return this.moves ??= new Motion(this.who, ['MICAH', 'NADIA', 'CRANE'].includes(this.who) ? this.model.rig : bodies.MICAH?.rig ?? build('MICAH').rig, this.seed); }
   get position() { return this.group.position; }
   set yaw(v) { this.group.rotation.y = v; }
   get yaw() { return this.group.rotation.y; }
@@ -120,7 +123,7 @@ export class Person {
 
   /** Moves toward this.want and places every bone. */
   update(dt, snap = false) {
-    this.clock += dt; const h = this.h, J = this.J, B = this.B, p = blend(this.pose, this.pose, this.want, snap ? 1 : 1 - Math.exp(-dt * this.rate));
+    this.clock += dt; const h = this.h, J = this.J, B = this.B; for (let i = 0; i < 3; i++) { const d = this.want.turn[i] - this.pose.turn[i]; if (Math.abs(d) > Math.PI) this.pose.turn[i] += Math.round(d / TAU) * TAU; } const p = blend(this.pose, this.pose, this.want, snap ? 1 : 1 - Math.exp(-dt * this.rate));
     const breath = Math.sin(this.clock * 1.55), hip = t3.clone().set(J.hip.x + p.hip[0] * h, J.hip.y + p.hip[1] * h + breath * .0012, J.hip.z + p.hip[2] * h);
     const Q = (r) => new T.Quaternion().setFromEuler(e.set(r[0], r[1], r[2], 'YXZ')); // [roll about forward, yaw, pitch back/forward about right]
     const qh = Q([p.turn[0], p.turn[1], -p.turn[2]]), qc = qh.clone().multiply(Q([p.chest[0], p.chest[1], -p.chest[2] + breath * .006])), qs = qh.clone().slerp(qc, .5);
@@ -133,7 +136,7 @@ export class Person {
       const l = this.group.worldToLocal(t1.copy(this.look)).sub(t2.copy(neck).setY(neck.y + .12 * h)), body = p.turn[1] + p.chest[1], yaw = Math.atan2(-l.z, l.x) - body, pitch = Math.atan2(l.y, Math.hypot(l.x, l.z)), w = Math.atan2(Math.sin(yaw), Math.cos(yaw));
       const hw = Math.max(-1.1, Math.min(1.1, w * .82)), hv = Math.max(-.55, Math.min(.5, pitch * .7)); hy += hw; hp += -hv; gx = Math.max(-1, Math.min(1, (w - hw) * 2.2)); gy = Math.max(-1, Math.min(1, (pitch - hv) * 2.6));
     }
-    const k = snap ? 1 : 1 - Math.exp(-dt * 5.5); this.lookNow ??= [0, 0]; this.lookNow[0] += (hy - this.lookNow[0]) * k; this.lookNow[1] += (hp - this.lookNow[1]) * k;
+    const k = snap ? 1 : 1 - Math.exp(-dt * (this.quick ? 17 : 5.5)); this.lookNow ??= [0, 0]; this.lookNow[0] += (hy - this.lookNow[0]) * k; this.lookNow[1] += (hp - this.lookNow[1]) * k;
     const S0 = this.line?.voice?.neck, N0 = this.neckNow ??= [0, 0, 0]; for (let i = 0; i < 3; i++) N0[i] += ((S0?.[i] ?? 0) - N0[i]) * (snap ? 1 : 1 - Math.exp(-dt * 16)); // the nods and tilts that belong to the words
     const nod = N0[0] * 1.15 + (S0 ? .25 : 1) * this.talk * (Math.sin(this.clock * 3.1) * .022 + Math.sin(this.clock * 7.3 + this.seed) * .012), sway = Math.sin(this.clock * .7 + this.seed) * .012;
     const qk = qc.clone().slerp(qh, -.0), qn = qk.clone().multiply(Q([p.head[0] * .4 + N0[2] * .4, (this.lookNow[0] + N0[1]) * .4, -(this.lookNow[1] + nod) * .4])), qhd = qk.clone().multiply(Q([p.head[0] + sway + N0[2], this.lookNow[0] + N0[1], -(this.lookNow[1] + nod)])).multiply(q.setFromEuler(e.set(0, 0, p.chest[2] * .6 + p.turn[2] * .55)));

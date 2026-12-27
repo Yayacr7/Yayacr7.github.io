@@ -1,0 +1,854 @@
+{
+ "MICAH": {
+  "walk": {
+   "seconds": 1.1,
+   "source": "CMU mocap 07_01",
+   "loop": 1,
+   "stride": 1.555,
+   "speed": 1.413,
+   "root": 1
+  },
+  "jog": {
+   "seconds": 0.8333,
+   "source": "CMU mocap 16_35",
+   "loop": 1,
+   "stride": 2.163,
+   "speed": 2.596,
+   "root": 1
+  },
+  "run": {
+   "seconds": 0.7667,
+   "source": "CMU mocap 09_01",
+   "loop": 1,
+   "stride": 2.596,
+   "speed": 3.386,
+   "root": 1
+  },
+  "sprint": {
+   "seconds": 0.6667,
+   "source": "Quaternius Universal Animation Library: Sprint_Loop",
+   "loop": 1,
+   "stride": 4.046,
+   "speed": 6.069,
+   "root": 1
+  },
+  "crouch_walk": {
+   "seconds": 2.0,
+   "source": "Quaternius Universal Animation Library: Crouch_Fwd_Loop",
+   "loop": 1,
+   "stride": 1.536,
+   "speed": 0.768,
+   "root": 1
+  },
+  "stop": {
+   "seconds": 0.9667,
+   "source": "CMU mocap 16_08",
+   "root": 1,
+   "still": 0.467
+  },
+  "run_jump": {
+   "seconds": 0.9,
+   "source": "CMU mocap 127_25",
+   "root": 1,
+   "off": 0.133,
+   "on": 0.767
+  },
+  "jump_start": {
+   "seconds": 1.3333,
+   "source": "Quaternius Universal Animation Library: Jump_Start"
+  },
+  "jump_land": {
+   "seconds": 1.2333,
+   "source": "Quaternius Universal Animation Library: Jump_Land"
+  },
+  "roll": {
+   "seconds": 1.4333,
+   "source": "Quaternius Universal Animation Library: Roll"
+  },
+  "hit_chest": {
+   "seconds": 0.3333,
+   "source": "Quaternius Universal Animation Library: Hit_Chest"
+  },
+  "hit_head": {
+   "seconds": 0.4,
+   "source": "Quaternius Universal Animation Library: Hit_Head"
+  },
+  "fall": {
+   "seconds": 2.3667,
+   "source": "Quaternius Universal Animation Library: Death01"
+  },
+  "jump_loop": {
+   "seconds": 2.5,
+   "source": "Quaternius Universal Animation Library: Jump_Loop",
+   "loop": 1
+  },
+  "crouch": {
+   "seconds": 2.9,
+   "source": "Quaternius Universal Animation Library: Crouch_Idle_Loop",
+   "loop": 1
+  },
+  "talk": {
+   "seconds": 2.9,
+   "source": "Quaternius Universal Animation Library: Idle_Talking_Loop",
+   "loop": 1
+  },
+  "sit_talk": {
+   "seconds": 2.9,
+   "source": "Quaternius Universal Animation Library: Sitting_Talking_Loop",
+   "loop": 1
+  },
+  "kneel_work": {
+   "seconds": 5.1667,
+   "source": "Quaternius Universal Animation Library: Fixing_Kneeling",
+   "loop": 1
+  },
+  "air_hang": {
+   "seconds": 2.0,
+   "source": "Quaternius Universal Animation Library 2: LiftAir_Idle_Loop",
+   "loop": 1
+  },
+  "air_fall": {
+   "seconds": 1.3,
+   "source": "Quaternius Universal Animation Library 2: LiftAir_Fall_Air_Loop",
+   "loop": 1
+  },
+  "wall_run_l": {
+   "seconds": 0.7333,
+   "source": "Quaternius Universal Animation Library 2: WallRun_L_Loop",
+   "loop": 1
+  },
+  "wall_run_r": {
+   "seconds": 0.7333,
+   "source": "Quaternius Universal Animation Library 2: WallRun_R_Loop",
+   "loop": 1
+  },
+  "air_impact": {
+   "seconds": 0.6667,
+   "source": "Quaternius Universal Animation Library 2: LiftAir_Fall_Impact"
+  },
+  "air_start": {
+   "seconds": 0.9667,
+   "source": "Quaternius Universal Animation Library 2: NinjaJump_Start"
+  },
+  "air_land": {
+   "seconds": 1.2667,
+   "source": "Quaternius Universal Animation Library 2: NinjaJump_Land"
+  },
+  "get_up": {
+   "seconds": 1.5333,
+   "source": "Quaternius Universal Animation Library 2: LayToIdle"
+  },
+  "vault": {
+   "seconds": 0.7333,
+   "source": "Quaternius Universal Animation Library 2: SafetyVault"
+  },
+  "prone_swim": {
+   "seconds": 1.3333,
+   "source": "Quaternius Universal Animation Library: Swim_Fwd_Loop",
+   "loop": 1
+  },
+  "jab": {
+   "seconds": 0.8333,
+   "source": "Quaternius Universal Animation Library: Punch_Jab",
+   "contact": 0.467,
+   "limb": "L"
+  },
+  "cross": {
+   "seconds": 1.0,
+   "source": "Quaternius Universal Animation Library: Punch_Cross",
+   "contact": 0.667,
+   "limb": "R"
+  },
+  "kick": {
+   "seconds": 1.2667,
+   "source": "CMU mocap 135_04",
+   "contact": 0.567,
+   "limb": "R"
+  },
+  "dodge_back": {
+   "seconds": 0.4,
+   "source": "KayKit Character Animations 1.1: Dodge_Backward",
+   "root": 1
+  },
+  "dodge_fwd": {
+   "seconds": 0.4,
+   "source": "KayKit Character Animations 1.1: Dodge_Forward",
+   "root": 1
+  },
+  "dodge_left": {
+   "seconds": 0.4,
+   "source": "KayKit Character Animations 1.1: Dodge_Left",
+   "root": 1
+  },
+  "dodge_right": {
+   "seconds": 0.4,
+   "source": "KayKit Character Animations 1.1: Dodge_Right",
+   "root": 1
+  },
+  "swing": {
+   "seconds": 1.1667,
+   "source": "KayKit Character Animations 1.1: Melee_Unarmed_Attack_Punch_A",
+   "contact": 0.633
+  },
+  "guard": {
+   "seconds": 1.8,
+   "source": "CMU mocap 13_17",
+   "loop": 1
+  },
+  "wait_a": {
+   "seconds": 7.0,
+   "source": "CMU mocap 140_07",
+   "loop": 1
+  },
+  "wait_b": {
+   "seconds": 7.0,
+   "source": "CMU mocap 137_28",
+   "loop": 1
+  },
+  "wait_c": {
+   "seconds": 6.3333,
+   "source": "CMU mocap 141_20",
+   "loop": 1
+  },
+  "idle_alert": {
+   "seconds": 6.4,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "idle_loose": {
+   "seconds": 7.4,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "idle_pocket": {
+   "seconds": 7.2,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "idle_crossed": {
+   "seconds": 6.8,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "idle_hips": {
+   "seconds": 6.8,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "fly": {
+   "seconds": 1.1,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "fly_hover": {
+   "seconds": 3.2,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_forward": {
+   "seconds": 1.6,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_bank_l": {
+   "seconds": 1.2,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_bank_r": {
+   "seconds": 1.2,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_dive": {
+   "seconds": 0.4,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_brake": {
+   "seconds": 1.0,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 0
+  },
+  "fly_takeoff": {
+   "seconds": 1.1,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 0
+  },
+  "fly_land": {
+   "seconds": 1.5,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 0,
+   "deep": 0.13,
+   "rise": 0.62
+  }
+ },
+ "NADIA": {
+  "walk": {
+   "seconds": 1.1,
+   "source": "CMU mocap 07_01",
+   "loop": 1,
+   "stride": 1.399,
+   "speed": 1.272,
+   "root": 1
+  },
+  "jog": {
+   "seconds": 0.8333,
+   "source": "CMU mocap 16_35",
+   "loop": 1,
+   "stride": 1.946,
+   "speed": 2.335,
+   "root": 1
+  },
+  "run": {
+   "seconds": 0.7667,
+   "source": "CMU mocap 09_01",
+   "loop": 1,
+   "stride": 2.336,
+   "speed": 3.046,
+   "root": 1
+  },
+  "sprint": {
+   "seconds": 0.6667,
+   "source": "Quaternius Universal Animation Library: Sprint_Loop",
+   "loop": 1,
+   "stride": 3.64,
+   "speed": 5.461,
+   "root": 1
+  },
+  "crouch_walk": {
+   "seconds": 2.0,
+   "source": "Quaternius Universal Animation Library: Crouch_Fwd_Loop",
+   "loop": 1,
+   "stride": 1.382,
+   "speed": 0.691,
+   "root": 1
+  },
+  "stop": {
+   "seconds": 0.9667,
+   "source": "CMU mocap 16_08",
+   "root": 1,
+   "still": 0.467
+  },
+  "run_jump": {
+   "seconds": 0.9,
+   "source": "CMU mocap 127_25",
+   "root": 1,
+   "off": 0.133,
+   "on": 0.767
+  },
+  "jump_start": {
+   "seconds": 1.3333,
+   "source": "Quaternius Universal Animation Library: Jump_Start"
+  },
+  "jump_land": {
+   "seconds": 1.2333,
+   "source": "Quaternius Universal Animation Library: Jump_Land"
+  },
+  "roll": {
+   "seconds": 1.4333,
+   "source": "Quaternius Universal Animation Library: Roll"
+  },
+  "hit_chest": {
+   "seconds": 0.3333,
+   "source": "Quaternius Universal Animation Library: Hit_Chest"
+  },
+  "hit_head": {
+   "seconds": 0.4,
+   "source": "Quaternius Universal Animation Library: Hit_Head"
+  },
+  "fall": {
+   "seconds": 2.3667,
+   "source": "Quaternius Universal Animation Library: Death01"
+  },
+  "jump_loop": {
+   "seconds": 2.5,
+   "source": "Quaternius Universal Animation Library: Jump_Loop",
+   "loop": 1
+  },
+  "crouch": {
+   "seconds": 2.9,
+   "source": "Quaternius Universal Animation Library: Crouch_Idle_Loop",
+   "loop": 1
+  },
+  "talk": {
+   "seconds": 2.9,
+   "source": "Quaternius Universal Animation Library: Idle_Talking_Loop",
+   "loop": 1
+  },
+  "sit_talk": {
+   "seconds": 2.9,
+   "source": "Quaternius Universal Animation Library: Sitting_Talking_Loop",
+   "loop": 1
+  },
+  "kneel_work": {
+   "seconds": 5.1667,
+   "source": "Quaternius Universal Animation Library: Fixing_Kneeling",
+   "loop": 1
+  },
+  "air_hang": {
+   "seconds": 2.0,
+   "source": "Quaternius Universal Animation Library 2: LiftAir_Idle_Loop",
+   "loop": 1
+  },
+  "air_fall": {
+   "seconds": 1.3,
+   "source": "Quaternius Universal Animation Library 2: LiftAir_Fall_Air_Loop",
+   "loop": 1
+  },
+  "wall_run_l": {
+   "seconds": 0.7333,
+   "source": "Quaternius Universal Animation Library 2: WallRun_L_Loop",
+   "loop": 1
+  },
+  "wall_run_r": {
+   "seconds": 0.7333,
+   "source": "Quaternius Universal Animation Library 2: WallRun_R_Loop",
+   "loop": 1
+  },
+  "air_impact": {
+   "seconds": 0.6667,
+   "source": "Quaternius Universal Animation Library 2: LiftAir_Fall_Impact"
+  },
+  "air_start": {
+   "seconds": 0.9667,
+   "source": "Quaternius Universal Animation Library 2: NinjaJump_Start"
+  },
+  "air_land": {
+   "seconds": 1.2667,
+   "source": "Quaternius Universal Animation Library 2: NinjaJump_Land"
+  },
+  "get_up": {
+   "seconds": 1.5333,
+   "source": "Quaternius Universal Animation Library 2: LayToIdle"
+  },
+  "vault": {
+   "seconds": 0.7333,
+   "source": "Quaternius Universal Animation Library 2: SafetyVault"
+  },
+  "prone_swim": {
+   "seconds": 1.3333,
+   "source": "Quaternius Universal Animation Library: Swim_Fwd_Loop",
+   "loop": 1
+  },
+  "jab": {
+   "seconds": 0.8333,
+   "source": "Quaternius Universal Animation Library: Punch_Jab",
+   "contact": 0.467,
+   "limb": "L"
+  },
+  "cross": {
+   "seconds": 1.0,
+   "source": "Quaternius Universal Animation Library: Punch_Cross",
+   "contact": 0.667,
+   "limb": "R"
+  },
+  "kick": {
+   "seconds": 1.2667,
+   "source": "CMU mocap 135_04",
+   "contact": 0.567,
+   "limb": "R"
+  },
+  "dodge_back": {
+   "seconds": 0.4,
+   "source": "KayKit Character Animations 1.1: Dodge_Backward",
+   "root": 1
+  },
+  "dodge_fwd": {
+   "seconds": 0.4,
+   "source": "KayKit Character Animations 1.1: Dodge_Forward",
+   "root": 1
+  },
+  "dodge_left": {
+   "seconds": 0.4,
+   "source": "KayKit Character Animations 1.1: Dodge_Left",
+   "root": 1
+  },
+  "dodge_right": {
+   "seconds": 0.4,
+   "source": "KayKit Character Animations 1.1: Dodge_Right",
+   "root": 1
+  },
+  "swing": {
+   "seconds": 1.1667,
+   "source": "KayKit Character Animations 1.1: Melee_Unarmed_Attack_Punch_A",
+   "contact": 0.633
+  },
+  "guard": {
+   "seconds": 1.8,
+   "source": "CMU mocap 13_17",
+   "loop": 1
+  },
+  "wait_a": {
+   "seconds": 7.0,
+   "source": "CMU mocap 140_07",
+   "loop": 1
+  },
+  "wait_b": {
+   "seconds": 7.0,
+   "source": "CMU mocap 137_28",
+   "loop": 1
+  },
+  "wait_c": {
+   "seconds": 6.3333,
+   "source": "CMU mocap 141_20",
+   "loop": 1
+  },
+  "idle_alert": {
+   "seconds": 6.4,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "idle_loose": {
+   "seconds": 7.4,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "idle_pocket": {
+   "seconds": 7.2,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "idle_crossed": {
+   "seconds": 6.8,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "idle_hips": {
+   "seconds": 6.8,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "fly": {
+   "seconds": 1.1,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "fly_hover": {
+   "seconds": 3.2,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_forward": {
+   "seconds": 1.6,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_bank_l": {
+   "seconds": 1.2,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_bank_r": {
+   "seconds": 1.2,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_dive": {
+   "seconds": 0.4,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_brake": {
+   "seconds": 1.0,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 0
+  },
+  "fly_takeoff": {
+   "seconds": 1.1,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 0
+  },
+  "fly_land": {
+   "seconds": 1.5,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 0,
+   "deep": 0.13,
+   "rise": 0.62
+  }
+ },
+ "CRANE": {
+  "walk": {
+   "seconds": 1.1,
+   "source": "CMU mocap 07_01",
+   "loop": 1,
+   "stride": 1.601,
+   "speed": 1.455,
+   "root": 1
+  },
+  "jog": {
+   "seconds": 0.8333,
+   "source": "CMU mocap 16_35",
+   "loop": 1,
+   "stride": 2.227,
+   "speed": 2.672,
+   "root": 1
+  },
+  "run": {
+   "seconds": 0.7667,
+   "source": "CMU mocap 09_01",
+   "loop": 1,
+   "stride": 2.672,
+   "speed": 3.485,
+   "root": 1
+  },
+  "sprint": {
+   "seconds": 0.6667,
+   "source": "Quaternius Universal Animation Library: Sprint_Loop",
+   "loop": 1,
+   "stride": 4.165,
+   "speed": 6.248,
+   "root": 1
+  },
+  "crouch_walk": {
+   "seconds": 2.0,
+   "source": "Quaternius Universal Animation Library: Crouch_Fwd_Loop",
+   "loop": 1,
+   "stride": 1.581,
+   "speed": 0.791,
+   "root": 1
+  },
+  "stop": {
+   "seconds": 0.9667,
+   "source": "CMU mocap 16_08",
+   "root": 1,
+   "still": 0.467
+  },
+  "run_jump": {
+   "seconds": 0.9,
+   "source": "CMU mocap 127_25",
+   "root": 1,
+   "off": 0.133,
+   "on": 0.767
+  },
+  "jump_start": {
+   "seconds": 1.3333,
+   "source": "Quaternius Universal Animation Library: Jump_Start"
+  },
+  "jump_land": {
+   "seconds": 1.2333,
+   "source": "Quaternius Universal Animation Library: Jump_Land"
+  },
+  "roll": {
+   "seconds": 1.4333,
+   "source": "Quaternius Universal Animation Library: Roll"
+  },
+  "hit_chest": {
+   "seconds": 0.3333,
+   "source": "Quaternius Universal Animation Library: Hit_Chest"
+  },
+  "hit_head": {
+   "seconds": 0.4,
+   "source": "Quaternius Universal Animation Library: Hit_Head"
+  },
+  "fall": {
+   "seconds": 2.3667,
+   "source": "Quaternius Universal Animation Library: Death01"
+  },
+  "jump_loop": {
+   "seconds": 2.5,
+   "source": "Quaternius Universal Animation Library: Jump_Loop",
+   "loop": 1
+  },
+  "crouch": {
+   "seconds": 2.9,
+   "source": "Quaternius Universal Animation Library: Crouch_Idle_Loop",
+   "loop": 1
+  },
+  "talk": {
+   "seconds": 2.9,
+   "source": "Quaternius Universal Animation Library: Idle_Talking_Loop",
+   "loop": 1
+  },
+  "sit_talk": {
+   "seconds": 2.9,
+   "source": "Quaternius Universal Animation Library: Sitting_Talking_Loop",
+   "loop": 1
+  },
+  "kneel_work": {
+   "seconds": 5.1667,
+   "source": "Quaternius Universal Animation Library: Fixing_Kneeling",
+   "loop": 1
+  },
+  "air_hang": {
+   "seconds": 2.0,
+   "source": "Quaternius Universal Animation Library 2: LiftAir_Idle_Loop",
+   "loop": 1
+  },
+  "air_fall": {
+   "seconds": 1.3,
+   "source": "Quaternius Universal Animation Library 2: LiftAir_Fall_Air_Loop",
+   "loop": 1
+  },
+  "wall_run_l": {
+   "seconds": 0.7333,
+   "source": "Quaternius Universal Animation Library 2: WallRun_L_Loop",
+   "loop": 1
+  },
+  "wall_run_r": {
+   "seconds": 0.7333,
+   "source": "Quaternius Universal Animation Library 2: WallRun_R_Loop",
+   "loop": 1
+  },
+  "air_impact": {
+   "seconds": 0.6667,
+   "source": "Quaternius Universal Animation Library 2: LiftAir_Fall_Impact"
+  },
+  "air_start": {
+   "seconds": 0.9667,
+   "source": "Quaternius Universal Animation Library 2: NinjaJump_Start"
+  },
+  "air_land": {
+   "seconds": 1.2667,
+   "source": "Quaternius Universal Animation Library 2: NinjaJump_Land"
+  },
+  "get_up": {
+   "seconds": 1.5333,
+   "source": "Quaternius Universal Animation Library 2: LayToIdle"
+  },
+  "vault": {
+   "seconds": 0.7333,
+   "source": "Quaternius Universal Animation Library 2: SafetyVault"
+  },
+  "prone_swim": {
+   "seconds": 1.3333,
+   "source": "Quaternius Universal Animation Library: Swim_Fwd_Loop",
+   "loop": 1
+  },
+  "jab": {
+   "seconds": 0.8333,
+   "source": "Quaternius Universal Animation Library: Punch_Jab",
+   "contact": 0.467,
+   "limb": "L"
+  },
+  "cross": {
+   "seconds": 1.0,
+   "source": "Quaternius Universal Animation Library: Punch_Cross",
+   "contact": 0.667,
+   "limb": "R"
+  },
+  "kick": {
+   "seconds": 1.2667,
+   "source": "CMU mocap 135_04",
+   "contact": 0.567,
+   "limb": "R"
+  },
+  "dodge_back": {
+   "seconds": 0.4,
+   "source": "KayKit Character Animations 1.1: Dodge_Backward",
+   "root": 1
+  },
+  "dodge_fwd": {
+   "seconds": 0.4,
+   "source": "KayKit Character Animations 1.1: Dodge_Forward",
+   "root": 1
+  },
+  "dodge_left": {
+   "seconds": 0.4,
+   "source": "KayKit Character Animations 1.1: Dodge_Left",
+   "root": 1
+  },
+  "dodge_right": {
+   "seconds": 0.4,
+   "source": "KayKit Character Animations 1.1: Dodge_Right",
+   "root": 1
+  },
+  "swing": {
+   "seconds": 1.1667,
+   "source": "KayKit Character Animations 1.1: Melee_Unarmed_Attack_Punch_A",
+   "contact": 0.633
+  },
+  "guard": {
+   "seconds": 1.8,
+   "source": "CMU mocap 13_17",
+   "loop": 1
+  },
+  "wait_a": {
+   "seconds": 7.0,
+   "source": "CMU mocap 140_07",
+   "loop": 1
+  },
+  "wait_b": {
+   "seconds": 7.0,
+   "source": "CMU mocap 137_28",
+   "loop": 1
+  },
+  "wait_c": {
+   "seconds": 6.3333,
+   "source": "CMU mocap 141_20",
+   "loop": 1
+  },
+  "idle_alert": {
+   "seconds": 6.4,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "idle_loose": {
+   "seconds": 7.4,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "idle_pocket": {
+   "seconds": 7.2,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "idle_crossed": {
+   "seconds": 6.8,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "idle_hips": {
+   "seconds": 6.8,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "fly": {
+   "seconds": 1.1,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 1
+  },
+  "fly_hover": {
+   "seconds": 3.2,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_forward": {
+   "seconds": 1.6,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_bank_l": {
+   "seconds": 1.2,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_bank_r": {
+   "seconds": 1.2,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_dive": {
+   "seconds": 0.4,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 1
+  },
+  "fly_brake": {
+   "seconds": 1.0,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 0
+  },
+  "fly_takeoff": {
+   "seconds": 1.1,
+   "source": "Procedural keyframes for flight, not motion capture",
+   "loop": 0
+  },
+  "fly_land": {
+   "seconds": 1.5,
+   "source": "Yahya's signature move, keyframed for Rekindle, not motion capture",
+   "loop": 0,
+   "deep": 0.13,
+   "rise": 0.62
+  }
+ }
+}

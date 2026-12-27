@@ -9,6 +9,16 @@ const CUES = {
 };
 /** Focus pulls by hand: from, to (seconds), and a spot in centimetres or a person. The flat's window behind Micah's shoulder; the photo in his hand; Posy's machine. */
 const PULLS = { S0: [[36.0, 36.6, 38.0, 38.6, [-3260, -1530, 860]], [75.0, 76.0, 77.17, 77.17, [-3260, -1530, 840]]], S1: [[31.3, 31.8, 32.5, 32.9, [-3060, -1790, 1070]]] };
+/** Acting by hand. idle: [second, which of the five stances] (0 loose, 1 hand at the pocket, 2 arms crossed, 3 hands on hips, 4 alert). turn: [second, radians], + is left. A snap takes a sixth of a second, a settle most of one. */
+const snap = (t, ...looks) => { const L = [[t, 0]]; let at = t; for (const [v, hold] of looks) { L.push([at + .16, v], [at + .16 + hold, v]); at += .16 + hold; } L.push([at + .7, 0]); return L; };
+const ACTING = {
+  S0: { MICAH: { idle: [[0, 0], [9.2, 1], [30.2, 0], [42.2, 2], [52.8, 0], [54, 4], [60.6, 3], [65.4, 4], [68.8, 1]], turn: [...snap(53.9, [.72, .55], [-.6, .8]), ...snap(65.5, [-.7, .45])] } },
+  S3: { MICAH: { idle: [[0, 4], [6.8, 0], [29.5, 1], [47.4, 0]], turn: snap(2.9, [.55, .3]) }, NADIA: { idle: [[0, 4], [20, 2], [47.4, 3], [62.8, 0], [72, 3], [83.2, 2]] } },
+  S6: { MICAH: { idle: [[0, 4], [15.8, 0], [78.9, 4]], turn: [...snap(3.35, [.75, .30], [-.65, .45]), ...snap(80.6, [.7, .4])] } },
+  S7: { MICAH: { idle: [[0, 4], [15.6, 0]] }, NADIA: { idle: [[0, 4], [22, 0], [63.8, 2]] } },
+  S8: { MICAH: { idle: [[0, 1], [25.2, 0], [28.4, 1], [38.6, 4]], turn: snap(38.7, [.6, .5]) }, NADIA: { idle: [[0, 3], [14.4, 2], [28.2, 3], [38.6, 0]], turn: snap(38.85, [.55, .7]) } },
+  S2: { MICAH: { idle: [[0, 0]] } }, S1: { MICAH: { idle: [[0, 0]] } }, S5: { MICAH: { idle: [[0, 0]] } },
+};
 const kf = (position, value, handles, on = true) => ({ id: 'k' + (id++).toString(36), position: q(position), connectedRight: on, handles: handles.map(q), type: 'bezier', value: q(value) });
 for (const sc of st.scenes) {
   const T = {}, put = (obj, path, list) => { ((T[obj] ??= {})[JSON.stringify(path)] ??= []).push(...list); count += list.length; }, hold = (obj, p, list) => { const L = []; for (const [t, v] of list) if (!L.length || L.at(-1)[1] !== v) L.push([t, v]); put(obj, [p], L.map(([t, v]) => kf(t, v, [.5, 1, .5, 0], false))); };
@@ -32,6 +42,7 @@ for (const sc of st.scenes) {
     C.key = [[0, 1]]; C.rim = [[0, 1]]; C.hand = [[0, .7]]; C.roll = [[0, 0]]; for (const sh of sc.shots) { const L = sc.lines.filter((l) => l.start < sh.end && l.end > sh.start), hard = L.some((l) => /hard|shout/.test(l.mood)), hurt = L.some((l) => l.mood === 'hurt'), tight = /EXTREME|CLOSE/.test(sh.size), z = sh.end - .002; const set = (k, v, w = v) => C[k].push([sh.start + .001, v], [z, w, 'h']);
       set('key', hard ? .86 : hurt ? .92 : 1, hurt && tight ? .70 : hard ? .8 : 1); set('rim', hard ? 1.6 : hurt ? 1.25 : 1, hurt && tight ? 1.7 : hard ? 1.8 : 1); set('hand', hard ? 1.7 : sh.size === 'EXTREME' ? .5 : .7); set('roll', hard && tight ? (sh.focus === 'CRANE' ? -1.6 : 1.1) : 0); } }
   for (const [k, list] of Object.entries(C)) { const L = []; for (const e of list) if (!L.length || e[0] > L.at(-1)[0] + 1e-4) L.push(e); put(k === 'hand' || k === 'roll' ? 'Camera' : 'Light', [k], L.map(([t, v, how]) => kf(t, v, [.667, 1, .333, 0], how !== 'h'))); }
+  for (const [who, A] of Object.entries(ACTING[sc.id] ?? {})) { hold(who, 'idle', A.idle); if (A.turn) put(who, ['turn'], A.turn.map(([t, v]) => kf(t, v, [.5, 1, .3, 0]))); }
   const tracks = {}; for (const [o, ps] of Object.entries(T)) { tracks[o] = { trackData: {}, trackIdByPropPath: {} }; for (const [p, keyframes] of Object.entries(ps)) { const t = 't' + (id++).toString(36); tracks[o].trackData[t] = { type: 'BasicKeyframedTrack', __debugName: `${o}:${p}`, keyframes: keyframes.sort((a, b) => a.position - b.position) }; tracks[o].trackIdByPropPath[p] = t; } }
   sheets[sc.id] = { staticOverrides: { byObject: {} }, sequence: { subUnitsPerUnit: 30, length: sc.duration, type: 'PositionalSequence', tracksByObject: tracks } };
 }
