@@ -738,13 +738,15 @@ def strands(p, pos, tri, place, name):
         else:  # curls, tied close at the sides
             grow(root, n, (.030 + .034 * up + .012 * rnd.random()) * (.55 + .45 * edge), lambda q, t: tuple(q), .0007, 13, curl=3.1, off=.003)
     if st == "bun":
-        for _ in range(700 if LIGHT else 2600):
-            a, b, o = rnd.uniform(0, 6.28), rnd.uniform(-1.56, 1.56), len(verts)
+        for _ in range(1500 if LIGHT else 3200):
+            a, b, o, up = rnd.uniform(0, 6.28), rnd.uniform(-1.56, 1.56), len(verts), rnd.random()
+            lock = .0035 * math.sin(b * 11 + a * .4) + .004 * up ** 6 + .0015 * up  # wound in thick turns, with loose ends
             for i in range(8):
-                t, r = a + i * .26, (.031 + .002 * rnd.random()) * max(.02, math.cos(b))
-                q = Vector((-.205 + math.sin(b) * .026, math.cos(t) * r, .062 + math.sin(t) * r))
-                w = .0014 if LIGHT else .0007
-                verts.extend((q - Vector((w, 0, 0)), q + Vector((w, 0, 0))))
+                t, r = a + i * .26, (.031 + lock) * max(.02, math.cos(b + .05 * math.sin(a + i * .3)))
+                q = Vector((-.205 + math.sin(b) * (.026 + lock), math.cos(t) * r, .062 + math.sin(t) * r))
+                w = .0010 if LIGHT else .0006
+                flat = Vector((math.cos(b), -math.sin(b) * math.cos(t), -math.sin(b) * math.sin(t))) * w  # lies on the bun, so its middle is not a hole
+                verts.extend((q - flat, q + flat))
                 if i:
                     faces.append((o + i * 2 - 2, o + i * 2 - 1, o + i * 2 + 1, o + i * 2))
     fine = p.get("female") or p.get("child")
