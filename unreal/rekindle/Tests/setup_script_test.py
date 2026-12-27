@@ -325,6 +325,16 @@ for a in [a for a in spawned if a.cls is u.StoryActor]:
     check(a.ep["face_yaw"] == -90.0, "face turned back")
 for SkeletalMesh.turn in (0, 90, 180, -90):
     check(mod.import_faces({}) == SkeletalMesh.turn, "face turn %d" % SkeletalMesh.turn)
+# If the heads fail to import, the rest still finishes.
+real, mod.import_faces = mod.import_faces, MagicMock(side_effect=RuntimeError("no heads"))
+imported.clear()
+u.log.reset_mock()
+fix_works = True
+u.EditorAssetLibrary.does_asset_exist.side_effect = None
+eas.get_all_level_actors.return_value = []
+mod.main()
+check("DONE" in str(u.log.call_args_list[-1]) and "no heads" in str(u.log_warning.call_args_list[-1]), "still finishes without heads")
+mod.import_faces = real
 # Every shape the C++ moves exists in the faces, and every glass material is see-through.
 cpp = open(os.path.join(ROOT, "Source/Rekindle/Story/StoryActor.cpp")).read()
 used = set(re.findall(r'Set\(TEXT\("(\w+)"\)', cpp)) | {k + s for k in re.findall(r'Both\(TEXT\("(\w+)"\)', cpp) for s in ("Left", "Right")}

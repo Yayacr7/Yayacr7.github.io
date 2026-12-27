@@ -835,7 +835,14 @@ def main():
         meshes = import_meshes(sorted(data["triangles"]), MESH_DIR, instances, options)
         task.enter_progress_frame(1, "Importing the people")
         people = import_meshes(crew, PEOPLE_DIR, instances, options)
-        turn = import_faces(instances)
+        try:
+            turn = import_faces(instances)
+        except Exception as e:  # the story still works: without heads the game shows the still figures
+            turn = 0
+            for who in [c["id"] for c in story["characters"]]:
+                if eal.does_asset_exist("%s/SK_%s_Face" % (PEOPLE_DIR, who)):
+                    eal.delete_asset("%s/SK_%s_Face" % (PEOPLE_DIR, who))
+            unreal.log_warning("[Rekindle] The acting faces did not come in, so people keep still faces. Please send this line: %s" % e)
         task.enter_progress_frame(1, "Building the level")
         les = open_level()
         build_level(data, story, meshes, people, posts)

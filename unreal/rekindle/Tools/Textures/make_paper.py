@@ -9,7 +9,7 @@ import math
 import os
 import random
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageEnhance, ImageDraw, ImageFilter, ImageFont
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Art", "Textures"))
 N = 2048
@@ -207,14 +207,9 @@ def main():
     d.text((x + w / 2, y + 120), "FLATS 3 - 4", font=font(32, "Sans-Bold"), fill=INK, anchor="mm")
     d.text((x + w / 2, y + 162), "ask Mike first", font=font(26, "Sans-Italic"), fill=(40, 45, 90), anchor="mm")
     x, y, w, h = CELLS["photo"]
-    p = Image.new("RGB", (w, h), (150, 120, 88))
-    q = ImageDraw.Draw(p)
-    q.rectangle((0, h * .7, w, h), fill=(96, 74, 56))
-    for px, c, k in ((.32, (60, 44, 40), 1.0), (.55, (150, 100, 76), .94), (.76, (168, 122, 96), 1.04)):  # three friends, out of focus
-        q.ellipse((w * px - 26, h * .30 / k, w * px + 26, h * .30 / k + 62), fill=c)
-        q.pieslice((w * px - 30, h * .27 / k, w * px + 30, h * .27 / k + 60), 180, 360, fill=(36, 28, 24))
-        q.rounded_rectangle((w * px - 50, h * .30 / k + 64, w * px + 50, h + 40), 26, fill=[(60, 70, 96), (150, 74, 46), (58, 60, 50)][int(px * 3) % 3])
-    img.paste(p.filter(ImageFilter.GaussianBlur(3)), (x, y))
+    p = Image.open(os.path.join(OUT, "..", "Source", "friends.jpg")).convert("RGB")  # taken by Tools/Blender/friends_photo.py
+    p = ImageEnhance.Contrast(ImageEnhance.Color(p.resize((w, h), Image.LANCZOS)).enhance(.72)).enhance(.88)
+    img.paste(Image.blend(p, Image.new("RGB", (w, h), (196, 150, 96)), .16), (x, y))
     # Age: stains, creases and a yellow drift over everything.
     stain = Image.effect_noise((256, 256), 60).resize((N, N), Image.BICUBIC).filter(ImageFilter.GaussianBlur(9))
     old = Image.composite(img, Image.eval(img, lambda v: int(v * .86)), Image.eval(stain, lambda v: max(0, min(255, (v - 96) * 4))))

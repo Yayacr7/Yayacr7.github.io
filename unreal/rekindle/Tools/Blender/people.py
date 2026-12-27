@@ -70,6 +70,9 @@ GESTURES = {
     "work":  ((.66, -.12, -.52, .6), (.68, -.10, -.50, .6)),
     "chest": ((.40, -.30, -.28, .5), (.04, .12, -.97, .5)),
 }
+for _p in PEOPLE.values():  # coats make anyone look broad, so heads are a touch larger than life
+    _p["head"] = _p.get("head", 1.0) * 1.055
+
 FACES = {  # how much of each expression in sculpt()
     "calm": {}, "talk": dict(open=.42), "hurt": dict(hurt=.9), "hurt_talk": dict(hurt=.9, open=.36), "warm": dict(smile=.8),
     "warm_talk": dict(smile=.6, open=.36), "hard": dict(hard=.9), "hard_talk": dict(hard=.9, open=.40), "shout": dict(hard=.5, hurt=.4, open=1.0),
@@ -281,7 +284,7 @@ def skeleton(p, pose, gesture):
             foot, pole = Vector((-.235 * h, -.065 * h, .040 * h)), Vector((.6, 0, -1))
         J["hip" + side] = h0
         J["knee" + side], J["foot" + side] = bend(h0, foot, thigh, shin, pole)
-        sh = neck + Vector((-.006 * h, s * .094 * h * w, -.038 * h))
+        sh = neck + Vector((-.006 * h, s * .087 * h * w, -.040 * h))
         g = GESTURES[gesture][0 if s < 0 else 1]  # the first set is the right arm
         arm = (up + fore)
         want = sh + Vector((g[0] * arm, s * g[1] * arm, g[2] * arm))
@@ -669,7 +672,9 @@ def strands(p, pos, tri, place, name):
     if p.get("female") or p.get("child"):
         line = line - .006 * ss(.4, .7, fw)
     ear = (ay > .066) & (z < .012) & (x < -.052) & (x > -.118) & (np.abs(nor[:, 1]) < 2)
-    scalp = (z > line) & ~ear & (z > -.09)
+    line = line + rs.normal(0, .0022, len(line))                    # nobody has a ruled hairline
+    scalp = (z > line - .005) & ~ear & (z > -.09)
+    thick = area * ss(-.005, .012, z - line)                        # thin at the edge, full further in
     skull = BVHTree.FromPolygons(pos.tolist(), tri.tolist())
     verts, faces = [], []
 
@@ -703,8 +708,8 @@ def strands(p, pos, tri, place, name):
                 faces.append((o + i * 2 - 2, o + i * 2 - 1, o + i * 2 + 1, o + i * 2))
 
     idx = np.where(scalp)[0]
-    count = dict(crop=11000, swept=9500, bun=8500, curls=7500, mop=9000)[st] // (4 if LIGHT else 1)
-    for t in rs.choice(idx, count, p=area[idx] / area[idx].sum()):
+    count = dict(crop=11000, swept=9500, bun=10500, curls=7500, mop=9000)[st] // (4 if LIGHT else 1)
+    for t in rs.choice(idx, count, p=thick[idx] / thick[idx].sum()):
         a, b = rs.random(2)
         a, b = (1 - a, 1 - b) if a + b > 1 else (a, b)
         root = pos[tri[t, 0]] * (1 - a - b) + pos[tri[t, 1]] * a + pos[tri[t, 2]] * b
@@ -723,7 +728,9 @@ def strands(p, pos, tri, place, name):
         elif st == "bun":
             j1 = j() * .25
             comb = lambda q, t: (-1.05 - q[0] * .3, -q[1] * .75 + j1, .60 - q[2] * .85)  # noqa: E731
-            grow(root, n * .1, .055 + .075 * max(0, r[0] + .4), comb, .0006, 8, off=.0022 + .002 * rnd.random())
+            wisp = rnd.random() < .035                                # a few hairs always come loose
+            grow(root, n * (.8 if wisp else .1), (.055 + .075 * max(0, r[0] + .4)) * (.7 if wisp else 1), comb, .00022 if wisp else .0005 * (.35 + .65 * edge), 8,
+                 curl=.5 * wisp, off=.006 * rnd.random() + .003 if wisp else .0008 + .0014 * edge + .003 * rnd.random() * edge)
         elif st == "mop":
             j1 = j()
             comb = lambda q, t: (.30 * np.sign(q[0]) * (1 - up) + .55 * up + c + j1, q[1] * 1.2 + c * .8, .55 * (1 - t) * up - 1.05 * t)  # noqa: E731
@@ -853,8 +860,8 @@ def person(who, pose="stand", gesture=None, look=(0, 0), mood="calm", light=Fals
         """Torso and arms in one garment. grow: how far it stands off the body, in metres."""
         g = grow
         W0, W1 = .098 * h * w, .078 * h * w
-        ps = [(chest + Vector((0, -W0 * .62, .035 * h)), chest + Vector((0, W0 * .62, .035 * h)), .066 * h + g, .066 * h + g, .90),
-              (chest + Vector((0, -W0 * .52, -.02 * h)), chest + Vector((0, W0 * .52, -.02 * h)), .064 * h + g, .064 * h + g, .90),
+        ps = [(chest + Vector((0, -W0 * .62, .035 * h)), chest + Vector((0, W0 * .62, .035 * h)), .060 * h + g, .060 * h + g, .90),
+              (chest + Vector((0, -W0 * .52, -.02 * h)), chest + Vector((0, W0 * .52, -.02 * h)), .060 * h + g, .060 * h + g, .90),
               (hip + Vector((0, -W1 * .50, .10 * h)), hip + Vector((0, W1 * .50, .10 * h)), .058 * h + g, .058 * h + g, .92),
               (hip + Vector((0, -W1 * .50, .01 * h)), hip + Vector((0, W1 * .50, .01 * h)), .070 * h + g, .070 * h + g, .90),
               (neck + Vector((-.006 * h, 0, -.045 * h)), neck + Vector((.004 * h, 0, .012 * h)), .050 * h + g, .036 * h + g, 1)]
@@ -880,7 +887,7 @@ def person(who, pose="stand", gesture=None, look=(0, 0), mood="calm", light=Fals
         for s in "LR":
             a, e, wr = J["shoulder" + s], J["elbow" + s], J["wrist" + s]
             d = (wr - e).normalized()
-            t = capsules("sleeve", [(a, e, .0345 * h + g, .029 * h + g, 1), (e, wr - d * .006 * h, .029 * h + g, .0225 * h + g, 1)], vox)
+            t = capsules("sleeve", [(a, e, .0320 * h + g, .0275 * h + g, 1), (e, wr - d * .006 * h, .029 * h + g, .0225 * h + g, 1)], vox)
             push(t, folds([(a, e, .55, .9), (e, wr, .9, .75)], seed + size * 900 + ord(s), size))
             cut(t, wr - d * sleeve * h, d, lambda c, wr=wr: (c - wr).length < .075 * h)
             sleeves.append(t)

@@ -229,6 +229,12 @@ Direction received Dec 27, 2026: yes to Epic, Megascans and Fab assets. Nothing 
 - No surface repeats visibly within one view: blend 2 or 3 scans, plus decals over the joins.
 - Bring in only what the current step needs. Step 2 needs about 15 surfaces, 20 decals and 30 props, not whole libraries.
 
+## Who makes what
+**Blender** makes everything you could touch: people, faces, clothes, buildings and their rooms, vehicles, street furniture,
+props. **Unreal 5.9 and code** make everything else: story and cutscenes, fighting, movement, surges, the Hunter, shaders,
+effects, screen graphics, light. No physical thing may look like a plain block. MetaHumans and scans still replace the
+Blender people and flat materials for the final look.
+
 ## Changes to the idea itself
 - **Hero:** ordinary clothes only. No suit under the jacket. He is a man in hiding, and that is the costume.
 - **Surge:** not a plain glowing ring. The wave front is a drawn burst (ink, halftone, bold colour) that pushes

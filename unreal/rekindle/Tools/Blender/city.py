@@ -22,6 +22,7 @@ import world as W  # noqa: E402
 from kit import ART, MATERIALS, Build, fbx, material  # noqa: E402,F401
 from vehicles import bus, car  # noqa: E402
 import details as D  # noqa: E402
+import interiors as I  # noqa: E402
 from details import cart, lamp, scaffold, subway  # noqa: E402
 
 # ---------------------------------------------------------------- city pieces
@@ -118,10 +119,11 @@ def enter_a():
                 b.box(-37.24, -36.96, y, y + .08, z, d[3], "MI_WoodDark")
             b.box(-37.24, -36.96, d[0] - .08, d[1] + .08, d[3], d[3] + .1, "MI_WoodDark")
         if f not in real:  # a closed door
-            b.box(-37.24, -37.18, 21.7, 22.7, z, z + 2.1, "MI_WoodDark")
+            I.put(b, I.flat_door, -37.21, 22.225, z, -90, 1.05, 2.1, "%dA" % (f + 1))
         b.wall("x", -37.0, x1 - .3, 23.8, .2, z, z + h - .28, "MI_Plaster")
         b.wall("y", 24.0, y1 - .3, -31.0, .2, z, z + h - .28, "MI_Plaster")
         stairs(b, -36.95, -31.05, 24.0, y1 - .3, 1.7, z, h, 10, .28)
+    I.put(b, I.mailboxes, -37.2, 18.6, 1.05, -90)
     # Roof: stair house, parapet at the back, the hatch lamp
     b.wall("x", -37.2, -30.8, 24.0, .2, top, top + 2.7, "MI_BrickTan", [(-35.3, -34.2, top, top + 2.15)])
     b.wall("x", -37.2, -30.8, y1 - .32, .2, top, top + 2.7, "MI_BrickTan")
@@ -272,41 +274,22 @@ def enter_b():
     # Lobby: columns and a desk
     for x in (1.0, 16.0):
         for y in (19.5, 25.5):
-            b.tube((x, y, 0), (x, y, lob - .4), .38, "MI_Trim", 28)
-            b.box(x - .5, x + .5, y - .5, y + .5, 0, .25, "MI_Trim")
-    b.box(13.2, 17.2, 26.4, 27.1, 0, 1.1, "MI_WoodDark")
-    b.box(13.1, 17.3, 26.3, 27.2, 1.1, 1.16, "MI_Trim")
-    b.box(6.6, 9.4, 18.2, 25.8, 0, .012, "MI_Upholstery")
+            I.put(b, I.column, x, y, 0, 0, lob - .4)
+    I.put(b, I.reception, 15.2, 26.75, 0, 0, 4.1)
+    for x, y in ((-3.0, 17.0), (19.0, 17.0), (4.9, 27.6)):
+        I.put(b, I.pot, x, y, 0, 0, .24, .46, int(y * 3), 44, 1.05)
+    I.put(b, I.rug, 8.0, 22.0, 0, 90, 7.6, 2.8)
     # Office: desks with screens, shelves, a few papers
-    for x, y in ((6.6, 18.2), (6.6, 25.6), (13.8, 18.2), (13.8, 27.6), (17.4, 24.0)):
-        b.box(x - .9, x + .9, y - .4, y + .4, oz + .70, oz + .74, "MI_WoodDark")
-        for sx in (-.85, .85):
-            b.box(x + sx - .03, x + sx + .03, y - .36, y + .36, oz, oz + .70, "MI_Metal")
-        b.box(x - .33, x + .33, y + .10, y + .13, oz + .86, oz + 1.24, "MI_Rubber")
-        b.box(x - .31, x + .31, y + .095, y + .10, oz + .88, oz + 1.22, "MI_Screen")
-        b.box(x - .04, x + .04, y + .10, y + .16, oz + .74, oz + .90, "MI_Metal")
-        b.box(x - .55, x - .33, y - .25, y + .05, oz + .74, oz + .75, "MI_White")
-        b.box(x - .28, x + .28, y - .98, y - .48, oz + .44, oz + .52, "MI_Upholstery")
-        b.box(x - .27, x + .27, y - 1.04, y - .97, oz + .55, oz + 1.05, "MI_Upholstery")
-        b.tube((x, y - .73, oz + .05), (x, y - .73, oz + .44), .035, "MI_Metal", 8)
-    for x in (-3.3, 19.0):
-        for k in range(5):
-            b.box(x, x + .3, 24.5, 29.0, oz + .1 + k * .5, oz + .13 + k * .5, "MI_WoodDark")
-        rnd = random.Random(int(x))
-        for k in range(4):
-            y = 24.6
-            while y < 28.8:
-                w = rnd.uniform(.03, .07)
-                if rnd.random() < .8:
-                    b.box(x + .04, x + .26, y, y + w * .92, oz + .13 + k * .5, oz + .13 + k * .5 + rnd.uniform(.24, .36), rnd.choice(("MI_White", "MI_AwningRed", "MI_WoodDark", "MI_CarBlue", "MI_Trim")))
-                y += w
+    for k, (x, y) in enumerate(((6.6, 18.2), (6.6, 25.6), (13.8, 18.2), (13.8, 27.6), (17.4, 24.0))):
+        I.put(b, I.office_desk, x, y, oz, 0, seed=k)
+    I.put(b, I.bookcase, -3.15, 26.75, oz, 90, 4.5, .30, 2.4, 21)
+    I.put(b, I.bookcase, 19.15, 26.75, oz, -90, 4.5, .30, 2.4, 22)
+    for c in n5[::2]:
+        I.put(b, I.radiator, c, y0 + .48, oz, 180, 1.2, .55)
+    I.skirting(b, x0 + .4, x1 - .4, y0 + .4, 30.0, oz, gaps=(("n", -2.7, -1.3),))
     # Terrace: planters and two benches
     for x in (-1.5, 2.5, 14.5, 18.0):
-        b.box(x - .9, x + .9, 15.7, 16.3, tz, tz + .55, "MI_Concrete")
-        rnd = random.Random(int(x * 3))
-        for k in range(26):
-            p = (x + rnd.uniform(-.8, .8), 16 + rnd.uniform(-.22, .22), tz + .5)
-            b.tube(p, (p[0] + rnd.uniform(-.15, .15), p[1] + rnd.uniform(-.15, .15), tz + rnd.uniform(.8, 1.3)), .05, "MI_Leaf", 5, r2=.01)
+        I.put(b, I.planter, x, 16.0, tz, 0, seed=int(x * 3))
     return b.finish(), g.finish()
 
 
@@ -326,7 +309,7 @@ def enter_c():
     b.box(x0, x1, y0, y1, -.3, 0, "MI_Trim")
     b.box(x0, x1, y0, y1, lob - .4, lob, "MI_Steel")
     b.box(11, 21, -35.5, -30, 0, lob - .4, "MI_WoodDark")
-    b.box(13, 19, -28.0, -27.0, 0, 1.1, "MI_Trim")
+    I.put(b, I.reception, 16, -27.5, 0, 180, 6.0)
     for x in (7, 25):
         for y in (-22, -32):
             b.tube((x, y, 0), (x, y, lob - .4), .5, "MI_Concrete", 28)
@@ -394,41 +377,27 @@ def small_props():
 
     def B(x0, x1, y0, y1, z0, z1, m):
         b.box(x0 - X, x1 - X, y0 - Y, y1 - Y, z0, z1, m)
-    B(-31.65, -30.75, 18.15, 19.05, .16, .42, "MI_Upholstery")  # armchair, facing the table
-    B(-30.95, -30.70, 18.1, 19.1, .16, 1.12, "MI_Upholstery")
-    for y in (18.05, 19.0):
-        B(-31.65, -30.7, y, y + .16, .16, .64, "MI_Upholstery")
-    B(-34.6, -33.9, 18.9, 20.3, .70, .74, "MI_WoodDark")  # table
-    for x in (-34.55, -33.98):
-        for y in (18.95, 20.2):
-            B(x, x + .05, y, y + .05, 0, .70, "MI_WoodDark")
-    B(-34.5, -34.15, 19.3, 19.8, .74, 1.0, "MI_WoodDark")  # the old radio
-    B(-34.15, -34.14, 19.35, 19.6, .79, .95, "MI_Linen")
-    b.tube((-34.13 - X, 19.7 - Y, .87), (-34.16 - X, 19.7 - Y, .87), .035, "MI_Steel", 14)
-    B(-30.2, -29.85, 17.35, 17.8, 0, .68, "MI_White")  # oxygen machine
-    B(-30.21, -30.2, 17.45, 17.7, .48, .60, "MI_Screen")
-    b.tube((-29.4 - X, 19.8 - Y, 0), (-29.4 - X, 19.8 - Y, 1.45), .02, "MI_Metal", 10)  # floor lamp
-    b.tube((-29.4 - X, 19.8 - Y, 1.45), (-29.4 - X, 19.8 - Y, 1.75), .22, "MI_Bulb", 24, r2=.14)
-    B(-28.75, -28.35, 20.6, 23.3, 0, 2.0, "MI_WoodDark")  # shelves
-    r = random.Random(77)
-    for k in range(5):
-        y = 20.7
-        while y < 23.1:
-            w = r.uniform(.025, .06)
-            if r.random() < .85:
-                B(-28.79, -28.6, y, y + w * .9, .12 + k * .38, .12 + k * .38 + r.uniform(.17, .28), r.choice(("MI_AwningRed", "MI_Linen", "MI_CarBlue", "MI_AwningGreen", "MI_KnitMustard", "MI_WoodDark")))
-            y += w
-    B(-35.9, -33.7, 23.05, 23.75, 0, .9, "MI_White")  # kitchen counter
-    B(-35.95, -33.65, 23.0, 23.78, .9, .94, "MI_Trim")
-    B(-35.9, -33.7, 23.4, 23.78, 1.45, 2.15, "MI_White")
-    B(-33.4, -32.7, 23.05, 23.75, 0, 1.75, "MI_White")
-    B(-33.9, -30.3, 17.2, 20.8, 0, .012, "MI_AwningRed")  # rug
-    B(-33.7, -30.5, 17.4, 20.6, .012, .016, "MI_Linen")
-    for k in range(6):
-        r2 = random.Random(k)
-        y, z = 17.0 + k * .85, 1.5 + r2.uniform(-.1, .15)
-        B(-36.98, -36.95, y, y + .45, z, z + .55, "MI_WoodDark")
-        B(-36.95, -36.945, y + .05, y + .40, z + .05, z + .50, r2.choice(("MI_Linen", "MI_CarSand", "MI_White")))
+    P = lambda piece, x, y, z=0, yaw=0, *a, **k: I.put(b, piece, x - X, y - Y, z, yaw, *a, **k)  # noqa: E731
+    P(I.armchair, -31.20, 18.60, 0, -90)
+    P(I.table, -34.25, 19.60, 0, 90, 1.4, .70)
+    P(I.radio, -34.32, 19.55, .748, 90, lit=True)
+    P(I.mug, -34.05, 19.98, .74, 40, "MI_PlasticRed", True)
+    P(I.chair, -34.98, 19.55, 0, 82)
+    P(I.oxygen, -30.02, 17.58, 0, -90)
+    P(I.floor_lamp, -29.4, 19.8)
+    P(I.bookcase, -28.55, 21.95, 0, -90, 2.7, .38, 2.0)
+    P(I.kitchen, -35.90, 23.79, 0, 0, 2.2, "MI_Enamel", "MI_WoodFloor", stove_at=1.55, sink_at=.62)
+    P(I.fridge, -33.05, 23.43)
+    P(I.rug, -32.1, 19.0, 0, 0, 3.6, 3.3)
+    for c in (-35.2, -32.6):
+        P(I.radiator, c, 15.56, 0, 180)
+    P(I.pot, -30.3, 15.60, .855, 0, .075, .13, 4, 24, .30)
+    P(I.stack_of_books, -30.35, 19.75, 0, 20, 7, 9)
+    r = random.Random(12)
+    for k, (w, h, y, z) in enumerate(((.34, .44, 17.0, 1.42), (.24, .30, 17.52, 1.62), (.46, .36, 18.12, 1.48), (.26, .34, 18.68, 1.40), (.22, .28, 19.08, 1.62), (.38, .50, 19.72, 1.38), (.30, .24, 20.32, 1.56))):
+        P(I.frame, -36.985, y, z, 90, w, h, r.choice(("MI_CarSand", "MI_KnitMustard", "MI_CarBlue", "MI_ClothGreen", "MI_TrouserBrown")), r.choice(("MI_WoodDark", "MI_WoodPolished", "MI_Brass")))
+    P(I.flat_door, -36.94, 21.17, 0, 90)
+    I.skirting(b, 0, 8.7, 0, 8.5, gaps=(("w", 6.32, 7.55), ("n", .9, 4.7)))
     for c in (-35.2, -32.6, -30.0):  # curtains
         for s in (-1, 1):
             rings = []
@@ -436,17 +405,28 @@ def small_props():
                 rings.append([(c + s * (.55 + q * .035) - X, 15.42 + .035 * math.sin(q * 1.9 + z) - Y + (.03 if e else 0), z) for e, qs in ((0, range(13)), (1, range(12, -1, -1))) for q in qs])
             b.loft(rings, "MI_Linen")
         b.tube((c - 1.05 - X, 15.44 - Y, 2.74), (c + 1.05 - X, 15.44 - Y, 2.74), .014, "MI_Metal", 8)
-    out["SM_FlatFurniture"] = b
-    out["SM_MicahFlat"] = micah_flat()
+    for name, piece in (("SM_FlatFurniture", b), ("SM_MicahFlat", micah_flat())):
+        out[name + "_Glass"] = piece.split(("MI_GlassTint", "MI_GlassClear"))
+        out[name] = piece
     b = Build("SM_CeilingLamp")
-    b.tube((0, 0, 0), (0, 0, .25), .01, "MI_Metal", 6)
-    b.tube((0, 0, -.12), (0, 0, 0), .19, "MI_Bulb", 24, r2=.10)
+    I.pendant(b)
     out["SM_CeilingLamp"] = b
     b = Build("SM_Billboard")
-    b.box(-4, 4, -.12, 0, 0, 4.4, "MI_Metal")
-    b.box(-3.85, 3.85, -.14, -.12, .15, 4.25, "MI_SignTeal")
-    for k, (x, w, z, h) in enumerate(((-3.2, 6.4, 2.6, .9), (-3.2, 4.2, 1.5, .55), (-3.2, 5.2, .7, .35))):
-        b.box(x, x + w, -.16, -.14, z, z + h, ("MI_SignGold", "MI_SignRose", "MI_SignGold")[k])
+    b.rbox(-4, 4, -.12, -.06, 0, 4.4, "MI_PaintBlack", .02)
+    b.box(-3.85, 3.85, -.13, -.11, .15, 4.25, "MI_PaintGreen")
+    for a in ((-4.06, 4.06, -.06, .05), (-4.06, 4.06, 4.35, 4.46)):
+        b.rbox(a[0], a[1], -.20, -.04, a[2], a[3], "MI_Metal", .015)
+    for x in (-4.0, 4.0):
+        b.rbox(x - .06, x + .06, -.20, -.04, 0, 4.4, "MI_Metal", .015)
+    for x in (-3.2, -1.6, 0, 1.6, 3.2):                                         # the steel that holds it up, and its lights
+        b.box(x - .05, x + .05, -.05, 0, 0, 4.4, "MI_Metal")
+        b.tube((x, -.02, 4.2), (x, 1.5, .02), .04, "MI_Metal", 10)
+        b.pipe([(x, -.12, 4.42), (x, -.45, 4.72), (x, -.85, 4.74), (x, -.98, 4.64)], .022, "MI_Metal", 10)
+        b.lathe((x, -.98, 4.66), [(.03, 0), (.05, .03), (.13, .16), (.135, .17), (.12, .16), (.0, .10)], "MI_PaintBlack", 24, (0, .35, -.9))
+        b.tube((x, .5, 2.8 * .97), (x + (1.6 if x < 3 else -1.6), .5, 2.8 * .97), .025, "MI_Metal", 8)
+    b.text("RADIO NIGHTS", (0, -.13, 2.85), 1.15, .05, "MI_SignGold", width=7.1)
+    b.text("STAY UP WITH US", (-.6, -.13, 1.55), .62, .04, "MI_SignRose", width=5.6)
+    b.text("EVERY NIGHT TILL SIX", (-.9, -.13, .72), .36, .03, "MI_SignGold", width=5.0)
     out["SM_Billboard"] = b
     return out
 
@@ -483,66 +463,39 @@ def micah_flat():
         T((-28.337, y, z + hh * .92), (-28.352, y, z + hh * .92), .006, "MI_AwningRed", 10)
 
     # ---- the desk, under the windows
-    b.box(-35.7 - X, -30.7 - X, 15.52 - Y, 16.22 - Y, .72, .76, "MI_WoodDark")
-    B(-35.7, -30.7, 16.16, 16.20, .64, .72, "MI_WoodDark")
+    P = lambda piece, x, y, z=0, yaw=0, *a, **k: I.put(b, piece, x - X, y - Y, z, yaw, *a, **k)  # noqa: E731
+    b.rbox(-35.7 - X, -30.7 - X, 15.52 - Y, 16.22 - Y, .72, .76, "MI_WoodDark", .008, 3)
+    B(-35.6, -30.8, 16.13, 16.16, .62, .72, "MI_WoodDark")
     for x in (-35.62, -33.2, -30.86):
-        for y in (15.56, 16.10):
-            B(x, x + .08, y, y + .08, 0, .72, "MI_WoodDark")
-    B(-32.0, -31.0, 15.6, 16.15, .10, .70, "MI_WoodDark")
-    for z in (.14, .33, .52):
-        B(-31.96, -31.04, 16.15, 16.17, z, z + .16, "MI_WoodDark")
-        T((-31.5, 16.17, z + .08), (-31.5, 16.195, z + .08), .014, "MI_Brass", 12)
-    # Left end: radios he fixes for everybody else
-    B(-35.55, -35.10, 15.62, 15.88, .76, 1.06, "MI_WoodDark")
-    B(-35.52, -35.30, 15.88, 15.885, .80, 1.02, "MI_Linen")
-    for k in range(9):
-        B(-35.515, -35.305, 15.885, 15.889, .81 + k * .024, .817 + k * .024, "MI_WoodDark")
-    for z in (.86, .96):
-        T((-35.2, 15.88, z), (-35.2, 15.905, z), .022, "MI_Brass")
-    B(-35.0, -34.72, 15.66, 15.92, .76, .775, "MI_PlasterGreen")  # an open circuit board
-    for k in range(26):
-        x, y = -34.98 + r.random() * .23, 15.68 + r.random() * .21
-        if k % 3:
-            T((x, y, .775), (x, y, .775 + r.uniform(.012, .035)), r.uniform(.004, .009), r.choice(("MI_Rubber", "MI_Brass", "MI_Steel", "MI_AwningRed")), 10)
-        else:
-            B(x, x + .025, y, y + .012, .775, .785, "MI_Rubber")
-    # Tools
-    for k, (x, a, h, m) in enumerate(((-34.62, 12, .10, "MI_AwningRed"), (-34.55, 8, .09, "MI_SignGold"), (-34.48, 15, .11, "MI_CarBlue"))):
-        d = Vector((math.sin(math.radians(a)), -math.cos(math.radians(a)), 0))
-        p = Vector((x, 16.02, .774))
-        T(p, p + d * h, .013, m if m != "MI_SignGold" else "MI_JacketYellow", 8)
-        T(p + d * h, p + d * (h + .11), .0035, "MI_Steel", 8)
-    for s in (-1, 1):  # pliers
-        T((-34.36 + s * .022, 16.05, .770), (-34.36, 15.93, .770), .008, "MI_AwningRed", 8)
-        T((-34.36, 15.93, .770), (-34.36 - s * .012, 15.86, .770), .007, "MI_Steel", 8, .003)
-    T((-34.22, 15.72, .76), (-34.22, 15.72, .85), .035, "MI_Steel", 20, .028)  # soldering iron stand
-    T((-34.22, 15.72, .82), (-34.10, 15.86, .95), .009, "MI_Rubber", 10)
+        for y in (15.58, 16.13):
+            b.lathe((x + .04 - X, y - Y, 0), [(.018, 0), (.026, .03), (.020, .06), (.028, .30), (.036, .52), (.026, .55), (.038, .58), (.038, .72)], "MI_WoodDark", 20)
+    B(-32.0, -31.0, 15.6, 16.14, .10, .70, "MI_WoodDark")
+
+    def drawers(b):
+        for z in (.11, .31, .51):
+            I.panel_door(b, -.49, .49, 0, z, z + .185, "MI_WoodDark", (0, z + .09))
+    P(drawers, -31.5, 16.14, 0, 180)
+    P(I.radio, -35.32, 15.75, .768, 180, .45, .25, .30)                          # radios he fixes for everybody else
+    P(I.circuit, -35.02, 15.66, .76)
+    for x, a, h, m in ((-34.62, 12, .10, "MI_PlasticRed"), (-34.55, 8, .09, "MI_JacketYellow"), (-34.48, 15, .11, "MI_CarBlue")):
+        P(I.driver, x, 16.04, .76, a, m, h)
+    P(I.pliers, -34.36, 16.08, .76, 4)
+    P(I.soldering, -34.24, 15.71, .76, 180)
     flat_page("coat", -34.62, 15.74, .21, 7)
     flat_page("city", -34.00, 15.80, .23, -6)
     # The jar of fuses, and one two-dollar fuse left out for Posy
-    T((-33.55, 15.80, .76), (-33.55, 15.80, .90), .047, "MI_GlassClear", 28)
-    T((-33.55, 15.80, .90), (-33.55, 15.80, .925), .049, "MI_Steel", 28)
+    b.lathe((-33.55 - X, 15.80 - Y, .76), [(0, 0), (.044, 0), (.048, .005), (.048, .118), (.040, .132), (.040, .146)], "MI_GlassClear", 44)
+    b.lathe((-33.55 - X, 15.80 - Y, .903), [(.043, 0), (.043, .018), (.040, .021), (.034, .021), (.032, .019), (0, .019)], "MI_Chrome", 60, wobble=lambda k, h: 1 + .012 * (k % 2) * (.001 < h < .019))
     for k in range(46):
         a, q = r.random() * 6.3, r.random() ** .5 * .030
         p, d = Vector((-33.55 + math.cos(a) * q, 15.80 + math.sin(a) * q, .768 + r.random() * .09)), Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, .5))).normalized() * .009
         T(p - d, p + d, .0032, "MI_Brass" if k % 3 else "MI_Steel", 7)
     T((-33.42, 15.93, .7645), (-33.395, 15.945, .7645), .0035, "MI_Brass", 10)
-    T((-33.28, 15.68, .76), (-33.28, 15.68, .855), .040, "MI_White", 28, .042)  # cold coffee
-    T((-33.28, 15.68, .8505), (-33.28, 15.68, .8557), .036, "MI_WoodDark", 28)
-    for q in range(9):
-        a0, a1 = (-1.2 + q * 2.4 / 9), (-1.2 + (q + 1) * 2.4 / 9)
-        T((-33.24 + math.cos(a0) * .026, 15.68, .808 + math.sin(a0) * .028), (-33.24 + math.cos(a1) * .026, 15.68, .808 + math.sin(a1) * .028), .005, "MI_White", 8)
+    P(I.mug, -33.28, 15.68, .76, 0, "MI_Enamel", True)                          # cold coffee
     flat_page("alive", -33.02, 15.98, .26, 10)
     flat_page("thanks", -33.02, 15.72, .15, -9, z=.764)
     # The tape recorder. It is the voice of the whole shot.
-    B(-32.76, -32.48, 15.76, 16.00, .76, .815, "MI_Rubber")
-    B(-32.75, -32.49, 15.84, 15.985, .815, .819, "MI_Steel")
-    for x in (-32.675, -32.565):
-        T((x, 15.92, .819), (x, 15.92, .8225), .030, "MI_WoodDark", 24)
-        T((x, 15.92, .8225), (x, 15.92, .825), .011, "MI_White", 12)
-    for k in range(5):
-        B(-32.745 + k * .052, -32.70 + k * .052, 15.772, 15.80, .815, .826 if k != 1 else .819, "MI_Trim" if k else "MI_AwningRed")
-    T((-32.50, 15.82, .815), (-32.50, 15.82, .819), .004, "MI_SignRose", 10)
+    P(I.tape_recorder, -32.62, 15.88, .76, 180)
     B(-32.43, -32.32, 15.80, 15.87, .76, .775, "MI_White")
     pts = [(-32.322 - X, 15.872 - Y, .7755), (-32.428 - X, 15.872 - Y, .7755), (-32.428 - X, 15.808 - Y, .7755), (-32.322 - X, 15.808 - Y, .7755)]
     b.sheet([pts[k] for k in (1, 0, 3, 2)][::-1], uv("tape"), curl=0, n=1)
@@ -556,12 +509,8 @@ def micah_flat():
         T(p0, p1, .007, "MI_WoodDark", 8)
     flat_page("lens", -31.92, 15.98, .20, -8)
     # The coat, folded, and the lens lying on it
-    for k in range(4):
-        h, g = .76 + k * .026, .012 * math.sin(k * 2.2)
-        ring = lambda z, e: [(-31.40 + sx * (.20 - e) + g - X + .006 * math.sin(t * 9 + k), 15.86 + sy * (.15 - e) + g - Y + .005 * math.sin(t * 7 + k * 2), z)
-                             for t, (sx, sy) in enumerate([(math.copysign(abs(math.cos(a)) ** .35, math.cos(a)), math.copysign(abs(math.sin(a)) ** .35, math.sin(a))) for a in (i * math.pi / 20 for i in range(40))])]
-        b.loft([ring(h, .014), ring(h + .006, .002), ring(h + .013, 0), ring(h + .021, .003), ring(h + .027, .016)], "MI_Gear")
-    lens = Vector((-31.38, 15.90, .872))
+    P(I.folded_coat, -31.40, 15.86, .76)
+    lens = Vector((-31.36, 15.90, .866))
     ax = Vector((.10, .45, .9)).normalized()
     T(lens, lens + ax * .020, .036, "MI_Brass", 40)
     T(lens + ax * .020, lens + ax * .030, .030, "MI_Rubber", 40, .026)
@@ -577,10 +526,7 @@ def micah_flat():
         T(last, p, .0045, "MI_Leather", 7)
         last = p
     # Lamp, unlit, at the right end
-    T((-30.90, 15.70, .76), (-30.90, 15.70, .775), .07, "MI_Metal", 28)
-    T((-30.90, 15.70, .775), (-30.98, 15.70, 1.05), .008, "MI_Metal", 10)
-    T((-30.98, 15.70, 1.05), (-31.10, 15.78, 1.22), .008, "MI_Metal", 10)
-    T((-31.10, 15.78, 1.23), (-31.14, 15.81, 1.12), .025, "MI_CoatOlive", 24, .065)
+    P(I.desk_lamp, -30.90, 15.70, .76)
     # ---- the wall he never takes down
     B(-28.352, -28.30, 17.45, 21.45, 1.02, 2.08, "MI_WoodDark")
     B(-28.354, -28.352, 17.50, 21.40, 1.07, 2.03, "MI_Linen")
@@ -621,32 +567,17 @@ def micah_flat():
     for y in (19.42, 19.78):
         T((-36.93, y, 1.95), (-36.93, y, 3.08), .014, "MI_Steel", 10)
     # ---- the rest of a small life
-    B(-36.6, -34.6, 21.2, 22.3, .22, .46, "MI_Linen")  # bed
-    b.loft([[(x - X, y - Y, z + .012 * math.sin(x * 11 + y * 7)) for x, y in [(-36.62 + 1.5 * t, 21.16) for t in (i / 12 for i in range(12))] + [(-35.12, 21.16 + 1.18 * t) for t in (i / 8 for i in range(8))] + [(-35.12 - 1.5 * t, 22.34) for t in (i / 12 for i in range(12))] + [(-36.62, 22.34 - 1.18 * t) for t in (i / 8 for i in range(8))]] for z in (.30, .46, .50)], "MI_CoatOlive")
-    B(-35.05, -34.65, 21.35, 22.15, .46, .58, "MI_White")
-    for x, y in ((-36.55, 21.22), (-34.7, 21.22), (-36.55, 22.22), (-34.7, 22.22)):
-        B(x, x + .06, y, y + .06, 0, .22, "MI_WoodDark")
-    B(-32.9, -29.2, 23.05, 23.75, 0, .9, "MI_PlasterGreen")  # kitchen
-    B(-32.95, -29.15, 23.0, 23.78, .9, .94, "MI_WoodFloor")
-    B(-31.3, -30.7, 23.15, 23.6, .905, .945, "MI_Steel")
-    T((-31.0, 23.68, .94), (-31.0, 23.68, 1.22), .012, "MI_Steel", 12)
-    T((-31.0, 23.68, 1.22), (-31.0, 23.50, 1.18), .010, "MI_Steel", 12)
-    B(-32.9, -29.2, 23.42, 23.78, 1.55, 2.2, "MI_PlasterGreen")
-    for k in range(5):
-        T((-32.6 + k * .13, 23.4, .94), (-32.6 + k * .13, 23.4, 1.03 + .03 * (k % 3)), .035, ("MI_White", "MI_AwningRed", "MI_Linen")[k % 3], 20)
-    T((-32.4, 16.75, .45), (-32.4, 16.75, .48), .19, "MI_WoodDark", 28)  # stool
-    for k in range(3):
-        a = k * 2.094
-        T((-32.4 + math.cos(a) * .12, 16.75 + math.sin(a) * .12, .45), (-32.4 + math.cos(a) * .19, 16.75 + math.sin(a) * .19, 0), .014, "MI_WoodDark", 10)
-    B(-33.8, -30.6, 17.6, 20.4, 0, .012, "MI_CarBlue")
-    B(-33.7, -30.7, 17.7, 20.3, .010, .015, "MI_Linen")
+    P(I.bed, -35.62, 21.75)
+    P(I.kitchen, -32.9, 23.79, 0, 0, 3.7, "MI_EnamelGreen", "MI_WoodFloor", stove_at=.92, sink_at=1.90, seed=4)
+    P(I.stool, -32.4, 16.75)
+    P(I.rug, -32.2, 19.0, 0, 0, 3.2, 2.8, "MI_ShirtNavy", "MI_Linen", "MI_KnitRust")
     for k in range(4):  # neighbours' things waiting to be mended
-        x, y, w = -29.5 + (k % 2) * .45, 21.9 + (k // 2) * .1, r.uniform(.32, .42)
-        B(x, x + w, y, y + w, (k // 2) * .32, (k // 2) * .32 + .30, "MI_Linen" if k % 2 else "MI_TrouserBrown")
-    for k in range(38):  # books and manuals in low stacks along the west wall
-        z = .03 * (k % 13)
-        j = r.uniform(-.02, .02)
-        B(-36.9 + j, -36.62 + j, 17.0 + (k // 13) * .4 + j, 17.2 + (k // 13) * .4 + j, z, z + .027, r.choice(("MI_AwningRed", "MI_Linen", "MI_CarBlue", "MI_AwningGreen", "MI_KnitMustard", "MI_WoodDark")))
+        P(I.crate, -29.36 + (k % 2) * .50, 22.12 + (k // 2) * .06, (k // 2) * .31, r.uniform(-7, 7), r.uniform(.36, .42), .36, .30, k)
+    for k, n in enumerate((13, 9, 12)):
+        P(I.stack_of_books, -36.78, 17.05 + k * .36, 0, r.uniform(-12, 12), n, k)
+    P(I.radiator, -36.88, 18.52, 0, 90, .75)
+    P(I.flat_door, -36.94, 21.17, 0, 90)
+    I.skirting(b, 0, 8.7, 0, 8.5, gaps=(("w", 6.32, 7.55), ("n", 4.0, 7.9)))
     for c in (-35.2, -32.6, -30.0):  # thin curtains, pushed wide
         for s in (-1, 1):
             rings = [[(c + s * (.60 + q * .016) - X, 15.42 + .03 * math.sin(q * 1.9 + z) - Y + (.02 if e else 0), z) for e, qs in ((0, range(13)), (1, range(12, -1, -1))) for q in qs] for z in (.98, 1.4, 2.3, 2.72)]
@@ -841,8 +772,9 @@ def layout():
             for t in (-1, 1):
                 out.append([towers[(k * 3 + k // 4) % 4], s * x, t * (H + 19), 0, 0 if t > 0 else 180])
                 k += 1
-    out.append(["SM_FlatFurniture", -37.0, 15.3, W.POSY_Z, 0])
-    out.append(["SM_MicahFlat", -37.0, 15.3, W.MICAH_Z, 0])
+    for name, z in (("SM_FlatFurniture", W.POSY_Z), ("SM_MicahFlat", W.MICAH_Z)):
+        out.append([name, -37.0, 15.3, z, 0])
+        out.append([name + "_Glass", -37.0, 15.3, z, 0])
     for name, r in W.ROOMS.items():
         if name not in ("posy",):
             x, y, z = r["lamp"]

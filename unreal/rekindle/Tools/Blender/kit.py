@@ -8,6 +8,7 @@ import os
 
 import bpy  # first: as a pip module it is what makes bmesh and mathutils importable
 import bmesh
+import numpy as np
 from mathutils import Vector
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -42,10 +43,10 @@ MATERIALS = {
     "MI_PlasterGreen": ((0.20, 0.27, 0.22), 0.85, 0.0, None, 0, "Plaster", 2.0),
     "MI_WoodFloor":  ((0.20, 0.105, 0.05), 0.45, 0.0, None, 0, "Wood", 1.35),
     "MI_WoodDark":   ((0.10, 0.05, 0.028), 0.42, 0.0, None, 0, "Wood", 1.35),
-    "MI_Linen":      ((0.46, 0.42, 0.34), 0.95, 0.0, None, 0, "Canvas", 0.5),
-    "MI_Upholstery": ((0.16, 0.06, 0.05), 0.95, 0.0, None, 0, "Wool", 0.4),
-    "MI_AwningRed":  ((0.30, 0.03, 0.03), 0.85, 0.0, None, 0, "Canvas", 0.5),
-    "MI_AwningGreen": ((0.03, 0.15, 0.085), 0.85, 0.0, None, 0, "Canvas", 0.5),
+    "MI_Linen":      ((0.46, 0.42, 0.34), 0.95, 0.0, None, 0, "Canvas", 0.12),
+    "MI_Upholstery": ((0.16, 0.06, 0.05), 0.95, 0.0, None, 0, "Wool", 0.12),
+    "MI_AwningRed":  ((0.30, 0.03, 0.03), 0.85, 0.0, None, 0, "Canvas", 0.18),
+    "MI_AwningGreen": ((0.03, 0.15, 0.085), 0.85, 0.0, None, 0, "Canvas", 0.18),
     "MI_Leaf":       ((0.03, 0.075, 0.022), 0.7, 0.0, None, 0, None, 1),
     "MI_CarBlue":    ((0.02, 0.07, 0.19), 0.18, 0.55, None, 0, None, 1),
     "MI_CarSand":    ((0.42, 0.36, 0.27), 0.2, 0.5, None, 0, None, 1),
@@ -84,7 +85,7 @@ MATERIALS = {
     "MI_HairBlack":  ((0.013, 0.010, 0.009), 0.52, 0.0, None, 0, None, 1),
     "MI_HairBrown":  ((0.055, 0.028, 0.016), 0.52, 0.0, None, 0, None, 1),
     "MI_HairGrey":   ((0.25, 0.24, 0.235), 0.55, 0.0, None, 0, None, 1),
-    "MI_HairWhite":  ((0.55, 0.54, 0.52), 0.6, 0.0, None, 0, None, 1),
+    "MI_HairWhite":  ((0.36, 0.35, 0.335), 0.62, 0.0, None, 0, None, 1),
     "MI_Denim":      ((0.055, 0.085, 0.16), 0.88, 0.0, None, 0, "Denim", 0.13),
     "MI_CoatOlive":  ((0.075, 0.075, 0.045), 0.86, 0.0, None, 0, "Canvas", 0.10),
     "MI_CoatBlack":  ((0.022, 0.022, 0.026), 0.92, 0.0, None, 0, "Wool", 0.12),
@@ -96,11 +97,28 @@ MATERIALS = {
     "MI_TrouserGrey": ((0.075, 0.075, 0.08), 0.9, 0.0, None, 0, "Wool", 0.12),
     "MI_TrouserBrown": ((0.11, 0.075, 0.05), 0.9, 0.0, None, 0, "Canvas", 0.10),
     "MI_JacketYellow": ((0.55, 0.30, 0.02), 0.6, 0.0, None, 0, "Canvas", 0.10),
-    "MI_Gear":       ((0.020, 0.034, 0.062), 0.46, 0.35, None, 0, "Gear", 0.24),
+    "MI_Gear":       ((0.020, 0.034, 0.062), 0.62, 0.12, None, 0, "Gear", 0.075),
     "MI_GearTrim":   ((0.30, 0.20, 0.09), 0.38, 0.6, None, 0, "Gear", 0.24),
     "MI_Paper":      ((0.5, 0.5, 0.5), 0.88, 0.0, None, 0, "Paper", 1.0),
     "MI_Brass":      ((0.42, 0.27, 0.10), 0.34, 1.0, None, 0, "Concrete", 3.0),
     "MI_LensGlow":   ((0.02, 0.05, 0.07), 0.08, 0.0, (0.30, 0.72, 1.0), 6, None, 1),
+    "MI_WoodPolished": ((0.17, 0.075, 0.034), 0.26, 0.0, None, 0, "Wood", 1.35),
+    "MI_Enamel":     ((0.58, 0.57, 0.52), 0.18, 0.0, None, 0, None, 1),
+    "MI_EnamelGreen": ((0.17, 0.27, 0.22), 0.30, 0.0, None, 0, None, 1),
+    "MI_CoatOliveEnamel": ((0.055, 0.075, 0.040), 0.25, 0.0, None, 0, None, 1),
+    "MI_Tile":       ((0.55, 0.56, 0.52), 0.12, 0.0, None, 0, None, 1),
+    "MI_Marble":     ((0.48, 0.45, 0.40), 0.24, 0.0, None, 0, "Concrete", 1.6),
+    "MI_PlasticRed": ((0.36, 0.022, 0.014), 0.32, 0.0, None, 0, None, 1),
+    "MI_PlasticGreen": ((0.03, 0.15, 0.075), 0.32, 0.0, None, 0, None, 1),
+    "MI_ClothRed":   ((0.22, 0.026, 0.024), 0.80, 0.0, None, 0, None, 1),
+    "MI_ClothGreen": ((0.035, 0.11, 0.065), 0.80, 0.0, None, 0, None, 1),
+    "MI_RugRed":     ((0.20, 0.030, 0.026), 0.98, 0.0, None, 0, "Wool", 0.10),
+    "MI_Cardboard":  ((0.33, 0.21, 0.115), 0.88, 0.0, None, 0, "Plaster", 0.7),
+    "MI_Board":      ((0.018, 0.10, 0.045), 0.30, 0.0, None, 0, None, 1),
+    "MI_Terracotta": ((0.32, 0.12, 0.060), 0.80, 0.0, None, 0, "Plaster", 0.7),
+    "MI_GlassBrown": ((0.085, 0.030, 0.008), 0.08, 0.0, None, 0, None, 1),
+    "MI_Coffee":     ((0.018, 0.008, 0.004), 0.08, 0.0, None, 0, None, 1),
+    "MI_Soil":       ((0.030, 0.020, 0.013), 0.98, 0.0, None, 0, "Asphalt", 0.6),
     "MI_Leather":    ((0.045, 0.026, 0.016), 0.5, 0.0, None, 0, "Plaster", 0.6),
 }
 
@@ -108,7 +126,7 @@ MATERIALS = {
 # ---------------------------------------------------------------- mesh building
 class Build:
     def __init__(self, name):
-        self.name, self.bm, self.slots, self.own_uv = name, bmesh.new(), [], {}
+        self.name, self.bm, self.slots, self.own_uv, self.soft = name, bmesh.new(), [], {}, False
 
     def slot(self, mat):
         if mat not in self.slots:
@@ -120,10 +138,13 @@ class Build:
         i = self.slot(mat)
         v = [self.bm.verts.new(c) for c in ((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
                                             (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))]
+        made = []
         for n, f in dict(bottom=(0, 3, 2, 1), top=(4, 5, 6, 7), front=(0, 1, 5, 4), right=(1, 2, 6, 5),
                          back=(2, 3, 7, 6), left=(3, 0, 4, 7)).items():
             if n not in skip:
-                self.bm.faces.new([v[k] for k in f]).material_index = i
+                made.append(self.bm.faces.new([v[k] for k in f]))
+                made[-1].material_index = i
+        return made
 
     def tube(self, a, b, r, mat, sides=12, r2=None):
         i, a, b = self.slot(mat), Vector(a), Vector(b)
@@ -191,10 +212,7 @@ class Build:
 
     def rbox(self, x0, x1, y0, y1, z0, z1, mat, r=.02, seg=2, at=None, turn=0.0):
         """A box with really rounded edges. at/turn: spin it by turn degrees round the upright through at."""
-        n = len(self.bm.faces)
-        self.box(x0, x1, y0, y1, z0, z1, mat)
-        self.bm.faces.ensure_lookup_table()
-        new = [self.bm.faces[k] for k in range(n, n + 6)]
+        new = self.box(x0, x1, y0, y1, z0, z1, mat)  # by hand, not by index: bmesh reuses the numbers of deleted faces
         es = list({e for f in new for e in f.edges})
         vs = {v for f in new for v in f.verts}
         r = min(r, .49 * min(abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)))
@@ -202,9 +220,8 @@ class Build:
         for f in out["faces"]:
             f.material_index, f.smooth = self.slot(mat), True
         if turn:
-            self.bm.faces.ensure_lookup_table()
             c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-            for v in {v for k in range(n, len(self.bm.faces)) for v in self.bm.faces[k].verts}:
+            for v in {v for f in out["faces"] + [f for f in new if f.is_valid] for v in f.verts}:
                 dx, dy = v.co.x - at[0], v.co.y - at[1]
                 v.co.x, v.co.y = at[0] + dx * c - dy * s, at[1] + dx * s + dy * c
 
@@ -224,6 +241,10 @@ class Build:
     def pipe(self, pts, r, mat, sides=10, r2=None):
         """One bent tube through many points."""
         i, pts, up = self.slot(mat), [Vector(p) for p in pts], None
+        if self.soft and 2 < len(pts) < 16:  # round the bends
+            e = [pts[0] * 2 - pts[1]] + pts + [pts[-1] * 2 - pts[-2]]
+            pts = [((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) / 2
+                   for a, b, c, d in zip(e, e[1:], e[2:], e[3:]) for t in (0, .2, .4, .6, .8)] + [pts[-1]]
         rings = []
         for k, p in enumerate(pts):
             t = (pts[min(k + 1, len(pts) - 1)] - pts[max(k - 1, 0)]).normalized()
@@ -270,6 +291,16 @@ class Build:
                         self.box(*((a, b, t0, t1) if along == "x" else (t0, t1, a, b)), z, lo, m)
                 z = max(z, hi)
 
+    def split(self, mats):
+        """Moves the faces with these materials into a mesh of their own, called <name>_Glass."""
+        out, want = Build(self.name + "_Glass"), {self.slots.index(m) for m in mats if m in self.slots}
+        out.bm.free()
+        out.bm, out.slots = self.bm.copy(), list(self.slots)
+        bmesh.ops.delete(out.bm, geom=[f for f in out.bm.faces if f.material_index not in want], context="FACES")
+        gone = [f for f in self.bm.faces if f.material_index in want]
+        bmesh.ops.delete(self.bm, geom=gone, context="FACES")
+        return out
+
     def finish(self, bevel=0.0):
         me = bpy.data.meshes.new(self.name)
         bmesh.ops.recalc_face_normals(self.bm, faces=[f for f in self.bm.faces if f not in self.own_uv])
@@ -286,8 +317,11 @@ class Build:
                 l[uv].uv = (c.y, c.z) if ax == 0 else (c.x, c.z) if ax == 1 else (c.x, c.y)
         self.bm.to_mesh(me)
         self.bm.free()
-        for s in self.slots:
-            me.materials.append(material(s))
+        used = np.unique([p.material_index for p in me.polygons]) if len(me.polygons) else []
+        for p in me.polygons:
+            p.material_index = int(np.searchsorted(used, p.material_index))
+        for k in used:
+            me.materials.append(material(self.slots[k]))
         ob = bpy.data.objects.new(self.name, me)
         bpy.context.scene.collection.objects.link(ob)
         if bevel:

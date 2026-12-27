@@ -315,7 +315,21 @@
    0
   ],
   [
+   "SM_FlatFurniture_Glass",
+   -37.0,
+   15.3,
+   10.2,
+   0
+  ],
+  [
    "SM_MicahFlat",
+   -37.0,
+   15.3,
+   6.8,
+   0
+  ],
+  [
+   "SM_MicahFlat_Glass",
    -37.0,
    15.3,
    6.8,
@@ -1877,58 +1891,60 @@
   ]
  ],
  "triangles": {
-  "SM_TowerStone": 251888,
-  "SM_TowerBrick": 175460,
-  "SM_TowerSteel": 307404,
-  "SM_TowerPale": 235448,
+  "SM_TowerStone": 251168,
+  "SM_TowerBrick": 174980,
+  "SM_TowerSteel": 306924,
+  "SM_TowerPale": 234728,
   "SM_Street": 2460,
   "SM_StreetLamp": 2420,
-  "SM_Cab": 40938,
-  "SM_Bus": 24988,
-  "SM_CarBlue": 38794,
-  "SM_CarSand": 38794,
-  "SM_CarGraphite": 38794,
-  "SM_CoffeeCart": 20584,
-  "SM_SubwayEntrance": 11408,
+  "SM_Cab": 40770,
+  "SM_Bus": 23220,
+  "SM_CarBlue": 38626,
+  "SM_CarSand": 38626,
+  "SM_CarGraphite": 38626,
+  "SM_CoffeeCart": 20468,
+  "SM_SubwayEntrance": 11384,
   "SM_Scaffold": 10556,
   "SM_Skyline0": 28740,
   "SM_Skyline1": 68270,
   "SM_Skyline2": 33640,
   "SM_AxisCheck": 12,
-  "SM_WalkupA": 33750,
+  "SM_WalkupA": 48550,
   "SM_WalkupA_Glass": 384,
-  "SM_StoneB": 103240,
+  "SM_StoneB": 445548,
   "SM_StoneB_Glass": 168,
-  "SM_GlassC": 31916,
+  "SM_GlassC": 48526,
   "SM_GlassC_Glass": 144,
-  "SM_FillNarrow": 48644,
+  "SM_FillNarrow": 47588,
   "SM_FillNarrow_Glass": 996,
-  "SM_FillBrick": 77648,
+  "SM_FillBrick": 76520,
   "SM_FillBrick_Glass": 1536,
-  "SM_FillTan": 68186,
+  "SM_FillTan": 68042,
   "SM_FillTan_Glass": 1536,
-  "SM_FillWide": 236464,
+  "SM_FillWide": 233364,
   "SM_FillWide_Glass": 6120,
-  "SM_FillSouthA": 184876,
+  "SM_FillSouthA": 182284,
   "SM_FillSouthA_Glass": 4236,
-  "SM_FillSouthB": 256780,
+  "SM_FillSouthB": 252704,
   "SM_FillSouthB_Glass": 6924,
-  "SM_FillSouthC": 109996,
+  "SM_FillSouthC": 108364,
   "SM_FillSouthC_Glass": 2256,
-  "SM_FillSouthD": 172830,
+  "SM_FillSouthD": 169686,
   "SM_FillSouthD_Glass": 4584,
   "SM_Hydrant": 7614,
   "SM_TrashBags": 8848,
   "SM_Bench": 3576,
   "SM_TrafficLight": 4952,
   "SM_Tree": 15344,
-  "SM_TrashCan": 3804,
+  "SM_TrashCan": 3708,
   "SM_NewsBox": 1984,
-  "SM_ParkingMeter": 920,
-  "SM_FlatFurniture": 4692,
-  "SM_MicahFlat": 13918,
-  "SM_CeilingLamp": 112,
-  "SM_Billboard": 60
+  "SM_ParkingMeter": 896,
+  "SM_FlatFurniture_Glass": 1252,
+  "SM_FlatFurniture": 145956,
+  "SM_MicahFlat_Glass": 2452,
+  "SM_MicahFlat": 171490,
+  "SM_CeilingLamp": 1044,
+  "SM_Billboard": 4612
  },
  "rooms": [
   {
@@ -2574,7 +2590,7 @@
    ],
    "emissive_strength": 0,
    "texture": "Canvas",
-   "metres": 0.5,
+   "metres": 0.12,
    "puddles": false
   },
   "MI_Upholstery": {
@@ -2592,7 +2608,7 @@
    ],
    "emissive_strength": 0,
    "texture": "Wool",
-   "metres": 0.4,
+   "metres": 0.12,
    "puddles": false
   },
   "MI_AwningRed": {
@@ -2610,7 +2626,7 @@
    ],
    "emissive_strength": 0,
    "texture": "Canvas",
-   "metres": 0.5,
+   "metres": 0.18,
    "puddles": false
   },
   "MI_AwningGreen": {
@@ -2628,7 +2644,7 @@
    ],
    "emissive_strength": 0,
    "texture": "Canvas",
-   "metres": 0.5,
+   "metres": 0.18,
    "puddles": false
   },
   "MI_Leaf": {
@@ -3281,11 +3297,11 @@
   },
   "MI_HairWhite": {
    "color": [
-    0.55,
-    0.54,
-    0.52
+    0.36,
+    0.35,
+    0.335
    ],
-   "roughness": 0.6,
+   "roughness": 0.62,
    "metallic": 0.0,
    "emissive": [
     0,
@@ -3501,8 +3517,8 @@
     0.034,
     0.062
    ],
-   "roughness": 0.46,
-   "metallic": 0.35,
+   "roughness": 0.62,
+   "metallic": 0.12,
    "emissive": [
     0,
     0,
@@ -3510,7 +3526,7 @@
    ],
    "emissive_strength": 0,
    "texture": "Gear",
-   "metres": 0.24,
+   "metres": 0.075,
    "puddles": false
   },
   "MI_GearTrim": {
@@ -3583,6 +3599,312 @@
    "emissive_strength": 6,
    "texture": "",
    "metres": 1,
+   "puddles": false
+  },
+  "MI_WoodPolished": {
+   "color": [
+    0.17,
+    0.075,
+    0.034
+   ],
+   "roughness": 0.26,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "Wood",
+   "metres": 1.35,
+   "puddles": false
+  },
+  "MI_Enamel": {
+   "color": [
+    0.58,
+    0.57,
+    0.52
+   ],
+   "roughness": 0.18,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "",
+   "metres": 1,
+   "puddles": false
+  },
+  "MI_EnamelGreen": {
+   "color": [
+    0.17,
+    0.27,
+    0.22
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "",
+   "metres": 1,
+   "puddles": false
+  },
+  "MI_CoatOliveEnamel": {
+   "color": [
+    0.055,
+    0.075,
+    0.04
+   ],
+   "roughness": 0.25,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "",
+   "metres": 1,
+   "puddles": false
+  },
+  "MI_Tile": {
+   "color": [
+    0.55,
+    0.56,
+    0.52
+   ],
+   "roughness": 0.12,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "",
+   "metres": 1,
+   "puddles": false
+  },
+  "MI_Marble": {
+   "color": [
+    0.48,
+    0.45,
+    0.4
+   ],
+   "roughness": 0.24,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "Concrete",
+   "metres": 1.6,
+   "puddles": false
+  },
+  "MI_PlasticRed": {
+   "color": [
+    0.36,
+    0.022,
+    0.014
+   ],
+   "roughness": 0.32,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "",
+   "metres": 1,
+   "puddles": false
+  },
+  "MI_PlasticGreen": {
+   "color": [
+    0.03,
+    0.15,
+    0.075
+   ],
+   "roughness": 0.32,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "",
+   "metres": 1,
+   "puddles": false
+  },
+  "MI_ClothRed": {
+   "color": [
+    0.22,
+    0.026,
+    0.024
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "",
+   "metres": 1,
+   "puddles": false
+  },
+  "MI_ClothGreen": {
+   "color": [
+    0.035,
+    0.11,
+    0.065
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "",
+   "metres": 1,
+   "puddles": false
+  },
+  "MI_RugRed": {
+   "color": [
+    0.2,
+    0.03,
+    0.026
+   ],
+   "roughness": 0.98,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "Wool",
+   "metres": 0.1,
+   "puddles": false
+  },
+  "MI_Cardboard": {
+   "color": [
+    0.33,
+    0.21,
+    0.115
+   ],
+   "roughness": 0.88,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "Plaster",
+   "metres": 0.7,
+   "puddles": false
+  },
+  "MI_Board": {
+   "color": [
+    0.018,
+    0.1,
+    0.045
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "",
+   "metres": 1,
+   "puddles": false
+  },
+  "MI_Terracotta": {
+   "color": [
+    0.32,
+    0.12,
+    0.06
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "Plaster",
+   "metres": 0.7,
+   "puddles": false
+  },
+  "MI_GlassBrown": {
+   "color": [
+    0.085,
+    0.03,
+    0.008
+   ],
+   "roughness": 0.08,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "",
+   "metres": 1,
+   "puddles": false
+  },
+  "MI_Coffee": {
+   "color": [
+    0.018,
+    0.008,
+    0.004
+   ],
+   "roughness": 0.08,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "",
+   "metres": 1,
+   "puddles": false
+  },
+  "MI_Soil": {
+   "color": [
+    0.03,
+    0.02,
+    0.013
+   ],
+   "roughness": 0.98,
+   "metallic": 0.0,
+   "emissive": [
+    0,
+    0,
+    0
+   ],
+   "emissive_strength": 0,
+   "texture": "Asphalt",
+   "metres": 0.6,
    "puddles": false
   },
   "MI_Leather": {

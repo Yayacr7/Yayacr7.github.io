@@ -33,12 +33,18 @@ Running step 5 again rebuilds the materials, meshes and level. It **keeps** Leve
 | Move, look | WASD, mouse | Sticks |
 | Jump. Hold, then let go, for a boosted leap | Space | A |
 | Sprint | Shift | RT |
-| Air dash | E | X |
+| Hit. Three in a row, the third is heavy | Left mouse | X |
+| Dodge on the ground, dash in the air | E | LB |
 | Crouch, hide | C | B |
 | **Surge** | F | RB |
 | Skip a scene (hold) | Tab | Y |
 
 Push into a wall to climb it. Run along one at speed to wall run.
+
+**Fighting the Hunter.** Two red marks close in above his head before every swing. Dodge as they meet: a well-timed dodge
+slows time for a moment and gives you surge energy. Three clean hits from him break your guard, and then he has you.
+A surge close to him is a very heavy blow, but it raises the alert. You can put him down for six seconds and run. You
+cannot beat him for good, and each time he gets up he is harder to put down.
 
 Type these in the console (the ` key):
 `rk.Step 9` jumps to a story step (0 to 21) · `rk.Style 0|1|2` drawn style off, subtle, full ·
@@ -62,6 +68,9 @@ cards and events still follow `story.json`, so keep the length the same.
 **Motion art** (title cards, split panels, freeze-frame name strips, words, ink wipes, surge bursts, the lens
 display) is drawn live by `Core/MotionArt.h`.
 
+**Speech.** The stand-ins move their mouths to the words of each line, blink, glance and frown, using 34 shape keys made in
+Blender. It reads spelling, not sound, so it is a placeholder for a real performance.
+
 ## 5. From stand-ins to the final look
 Nothing below needs code. Give the asset this exact name and the game picks it up.
 
@@ -71,7 +80,7 @@ Nothing below needs code. Give the asset this exact name and the game picks it u
 | Body acting | `/Game/Animation/Lines/S3_01_NADIA`, one per line. Idle: `/Game/Animation/Poses/MICAH_stand` |
 | Face acting | `/Game/Animation/Faces/S3_01_NADIA`. MetaHuman Animator can make these from a recording |
 | Voices | `/Game/Audio/VO/S3_01_NADIA`. Line names are in `story.json`. Until then you get subtitles only |
-| Sounds | `/Game/Audio/SFX/surge`, `leap`, `dash`, `land_heavy`, `hunter_drop`, `city_dark`, `steam`, `subway_rumble`, `wind_high`, `oxygen_machine` and more: each scene's `sfx` events in `story.json` |
+| Sounds | `/Game/Audio/SFX/surge`, `leap`, `dash`, `dodge`, `land_heavy`, `fight_swing`, `fight_hit`, `fight_heavy`, `fight_hurt`, `fight_miss`, `fight_perfect`, `fight_down`, `hunter_drop`, `city_dark`, `steam`, `subway_rumble`, `wind_high`, `oxygen_machine` and more: each scene's `sfx` events in `story.json` |
 | Scanned walls and streets | Put a Megascans texture in `BaseColorTexture` and `NormalTexture` of the `MI_...` in `/Game/Materials`. `Tiling` 1 = repeats every metre |
 | Scanned props | Drop them in the level. They join the memory effect without a special material |
 
@@ -88,14 +97,14 @@ The surge already has its light wave and drawn burst. For dust and sparks, make 
 ## 6. How it is built
 | Part | Where |
 |---|---|
-| Memory, alert and movement rules, with no Unreal in them | `Source/Rekindle/Core/*.h` |
+| Memory, alert, movement, fight and speech rules, with no Unreal in them | `Source/Rekindle/Core/*.h` |
 | Story: scenes, cameras, subtitles, missions | `Story/StorySubsystem` |
 | Hero: sprint, leap, dash, climb, wall run, surge | `Player/RekindleCharacter` |
 | Hunter: patrol, search, chase, ambush | `Hunter/` |
 | Traffic, crowd, sounds | `City/CityLife` |
 | Rooms, lamps, surges | `World/` |
 | Shader code | `Shaders/*.hlsl` |
-| City, people and storyboards in Blender | `Tools/Blender/` |
+| City, people and storyboards in Blender | `Tools/Blender/`: `details.py` building parts and street furniture, `vehicles.py`, `people.py`, `city.py` puts them together |
 
 One asset links code and picture: `MPC_WorldMemory`. Set its **PreviewAll** to 1 in the editor to see the whole city awake.
 
@@ -106,6 +115,7 @@ Rebuild the art: `python Tools/Blender/city.py -- export` and `python Tools/Blen
     python3 Tests/setup_script_test.py
     g++ -std=c++20 -Wall -Wextra -ISource/Rekindle -o a.out Tests/story_rules_test.cpp && ./a.out
     g++ -std=c++20 -Wall -Wextra -o a.out Tests/world_memory_test.cpp && ./a.out
+    g++ -std=c++20 -Wall -Wextra -ISource/Rekindle -o a.out Tests/fight_and_speech_test.cpp && ./a.out
 
 The setup test uses a made-up `unreal` module. Class, property and enum names were looked up in Epic's 5.9 Python pages.
 
@@ -121,7 +131,12 @@ The setup test uses a made-up `unreal` module. Class, property and enum names we
 
 ## 9. Not done, or not known yet
 - **Not seen by anyone:** the build, the look, cutscene quality in Unreal, how movement feels, frame rate.
-- No voices, music or sound files. No body or face animation: stand-ins hold a pose until MetaHumans replace them.
+- No voices, music or sound files. No body animation: stand-ins hold a pose and lean, in fights too, until MetaHumans
+  and real animation replace them. Faces move by rule, not by performance.
+- The fight was balanced with a simulated player. Nobody has played it.
+- Bringing in the heads was written from Epic's documentation. If it fails, the still figures are used.
+- The detailed buildings are heavy (about 6 million triangles on the block) and use exact collision. Nanite should
+  draw them well, but the frame rate has not been measured.
 - No save game. The story restarts from the beginning (`rk.Step` jumps ahead).
 - The city is one level, without World Partition. Far Field lighting for the skyline needs that step.
 - No interior cubemaps yet. Distant windows are a lit pattern without rooms behind them.
