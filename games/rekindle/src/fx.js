@@ -1,0 +1,23 @@
+// Dust in the light, rings on the ground, sparks at a fist, the ghost left by a dash.
+import * as T from 'three/webgpu';
+import { attribute, float, instancedBufferAttribute, smoothstep, uniform, uv, vec3, vec4 } from 'three/tsl';
+const V = () => new T.Vector3();
+export class Fx {
+  constructor(scene, quality) {
+    this.n = quality.name === 'low' ? 60 : 190; this.sparks = 90;
+    const make = (n, soft) => { const g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(1, 1); g.index = q.index; g.attributes.position = q.attributes.position; g.attributes.uv = q.attributes.uv; const at = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4), rgb = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); at.setUsage(T.DynamicDrawUsage); rgb.setUsage(T.DynamicDrawUsage); g.instanceCount = n;
+      const m = new T.SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }), A = instancedBufferAttribute(at), C = instancedBufferAttribute(rgb); m.positionNode = A.xyz; m.scaleNode = A.w; m.colorNode = vec4(C.xyz, C.w.mul(smoothstep(float(.5), float(soft), uv().sub(.5).length()))); const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 5; scene.add(o); return { o, at, rgb }; };
+    this.dust = make(this.n, .05); this.hot = make(this.sparks, .18); this.motes = Array.from({ length: this.n }, (_, i) => ({ p: new T.Vector3((i * .618 % 1 - .5) * 12, (i * .417 % 1) * 4 - 1.4, (i * .271 % 1 - .5) * 12), s: i * 1.7 })); this.bits = Array.from({ length: this.sparks }, () => ({ p: V(), v: V(), t: 9, L: 1, s: .02, c: [1, 1, 1] })); this.next = 0;
+    this.rings = Array.from({ length: 4 }, () => { const k = uniform(1), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }), r = uv().sub(.5).length().mul(2); m.colorNode = vec4(vec3(.8, .85, 1), smoothstep(k.mul(.7), k, r).mul(smoothstep(k.add(.04), k, r)).mul(k.oneMinus()).mul(.5)); const o = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m); o.visible = false; scene.add(o); return { o, k, t: 9 }; });
+  }
+  ring(p, size = 1) { const r = this.rings.reduce((a, b) => a.t > b.t ? a : b); r.t = 0; r.o.visible = true; r.o.position.copy(p).setY(p.y + .05); r.o.scale.setScalar(5 * size); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28; this.bit(p, [Math.cos(a) * 3 * size, .8, Math.sin(a) * 3 * size], .5, .16, [.05, .05, .055]); } }
+  bit(p, v, L, s, c) { const b = this.bits[this.next = (this.next + 1) % this.sparks]; b.p.copy(p); b.v.set(...v); b.t = 0; b.L = L; b.s = s; b.c = c; }
+  hit(p, big) { for (let i = 0; i < (big ? 30 : 12); i++) this.bit(p, [(Math.random() - .5) * 9, Math.random() * 5, (Math.random() - .5) * 9], .18 + Math.random() * .3, big ? .05 : .03, i % 3 ? [2.4, 1.5, .5] : [.5, 1.3, 2.6]); }
+  trail(p, d) { for (let i = 0; i < 26; i++) this.bit({ x: p.x + (Math.random() - .5) * .5 + d.x * Math.random(), y: p.y + Math.random() * 1.7, z: p.z + (Math.random() - .5) * .5 + d.z * Math.random() }, [-d.x * 3, 0, -d.z * 3], .35, .035, [.3, .8, 1.9]); }
+  surge(p) { for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, v = 4 + Math.random() * 13; this.bit(p, [Math.cos(a) * v, Math.random() * 7, Math.sin(a) * v], .5 + Math.random() * .7, .045, i % 2 ? [2.6, 1.7, .7] : [.4, 1.2, 2.4]); } }
+  update(dt, cam, light, inside) {
+    const A = this.dust.at.array, C = this.dust.rgb.array, w = inside ? 6 : 14, h = inside ? 2.6 : 6; this.motes.forEach((m, i) => { const p = m.p; m.s += dt; p.x += Math.sin(m.s * .4) * .05 * dt; p.y += Math.sin(m.s * .3 + 1) * .04 * dt; p.z += .03 * dt; for (const [a, r] of [['x', w], ['y', h], ['z', w]]) { const d = p[a] - cam[a]; if (d > r / 2) p[a] -= r; else if (d < -r / 2) p[a] += r; if (Math.abs(p[a] - cam[a]) > r) p[a] = cam[a] + (Math.random() - .5) * r; } const d = p.distanceTo(cam); A.set([p.x, p.y, p.z, .006 + .006 * (i % 3)], i * 4); C.set([light[0], light[1], light[2], Math.min(1, Math.max(0, (d - 1.1) * .8)) * (.35 + .3 * Math.sin(m.s * 1.1))], i * 4); }); this.dust.at.needsUpdate = this.dust.rgb.needsUpdate = true;
+    const B = this.hot.at.array, D = this.hot.rgb.array; this.bits.forEach((b, i) => { b.t += dt; const k = 1 - b.t / b.L; if (k > 0) { b.v.multiplyScalar(Math.exp(-dt * 2.6)); b.v.y -= 5 * dt; b.p.addScaledVector(b.v, dt); } B.set([b.p.x, b.p.y, b.p.z, k > 0 ? b.s : 0], i * 4); D.set([...b.c, Math.max(0, k)], i * 4); }); this.hot.at.needsUpdate = this.hot.rgb.needsUpdate = true;
+    for (const r of this.rings) { r.t += dt; r.k.value = Math.min(1, r.t / .55); r.o.visible = r.t < .55; }
+  }
+}

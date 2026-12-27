@@ -1,0 +1,21 @@
+{
+  "name": "rekindle",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node tests/rules-test.mjs && node tests/nav-test.mjs"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/anton": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "esbuild": "^0.28.2",
+    "inkjs": "^2.4.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
+    "three": "^0.187.0",
+    "three-mesh-bvh": "^0.10.1"
+  },
+  "type": "module",
+  "private": true
+}

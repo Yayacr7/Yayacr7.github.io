@@ -10,3 +10,4 @@ mix-monsters/dist/
 
 # Python leftovers
 __pycache__/
+node_modules/

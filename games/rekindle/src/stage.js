@@ -1,0 +1,68 @@
+// The stage: renderer, sun and moon, sky, city and camera effects. Story and play happen on top of it.
+import * as T from 'three/webgpu';
+import { uniform } from 'three/tsl';
+import { ModelFile } from './load.js';
+import { U, loadLayers, makeTable, shareMemory } from './surface.js';
+import { Memory } from './memory.js';
+import { World, SHADOW_LAYER } from './world.js';
+import { setPeople } from './people.js';
+import { MOON, SUN, makeEnv, makeSky } from './sky.js';
+import { GLOW, LOOK, Post, RAYS } from './post.js';
+
+export const QUALITY = {
+  low: { name: 'low', tex: 512, lamps: 3, shadows: 1, sun: 1024, ao: 0, ssr: false, traa: false, dof: true, glow: 4, airScale: .4, rays: 0, speed: false, detail: .5, most: 1280 * 720 },
+  medium: { name: 'medium', tex: 512, lamps: 5, shadows: 2, sun: 2048, ao: 8, ssr: true, traa: false, dof: true, glow: 6, airScale: .5, rays: 24, speed: true, detail: 1, most: 1600 * 900 },
+  high: { name: 'high', tex: 1024, lamps: 8, shadows: 2, sun: 4096, ao: 12, ssr: true, traa: true, dof: true, glow: 6, airScale: .5, rays: 40, speed: true, detail: 1.6, most: 2560 * 1440 },
+};
+const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); };
+
+export class Stage {
+  static async open(canvas, { quality = 'medium', forceWebGL = false, onLoad = () => {} } = {}) {
+    const s = new Stage(), q = s.quality = { ...QUALITY[quality] }; let done = 0; const tick = (x) => { onLoad(++done / 8); return x; };
+    s.renderer = new T.WebGPURenderer({ canvas, antialias: false, forceWebGL, powerPreference: 'high-performance' }); await s.renderer.init(); tick();
+    s.webgpu = !!s.renderer.backend.isWebGPUBackend;
+    s.renderer.shadowMap.enabled = true; s.renderer.shadowMap.type = T.PCFShadowMap; s.renderer.toneMapping = T.NoToneMapping;
+    const [near, far, solid, people] = await Promise.all(['city', 'city_far', 'solid', 'people'].map((n) => get(`assets/${n}.bin`).then((b) => ModelFile.open(b)).then(tick)));
+    const w = near.info.world, small = q.tex < 1024 ? '_s' : ''; s.info = w; s.near = near;
+    makeTable(w.materials, w.layers); await loadLayers([`assets/surfaces_C${small}.webp`, `assets/surfaces_N${small}.webp`], w.layers.length + 1, q.tex, s.renderer); tick();
+    s.scene = new T.Scene(); s.camera = new T.PerspectiveCamera(60, 16 / 9, .05, 9500);
+    s.memory = new Memory(w.rooms); s.world = new World(s.scene, near, far, solid, q); setPeople(people); tick();
+    s.scene.add(s.sky = makeSky()); s.light(); s.post = new Post(s.renderer, s.scene, s.camera, s.key, q); s.time = 0; s.setDusk(0); tick();
+    return s;
+  }
+  light() {
+    const l = this.key = new T.DirectionalLight(0xffffff, 1), q = this.quality; l.castShadow = true; l.shadow.mapSize.set(q.sun, q.sun); l.shadow.camera.layers.set(SHADOW_LAYER);
+    Object.assign(l.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 260 }); l.shadow.bias = -.0006; l.shadow.normalBias = .05; l.shadow.radius = 2.5; this.scene.add(l, l.target);
+    this.fill = new T.HemisphereLight(0x6f8fc8, 0x1a1512, .2); this.scene.add(this.fill); this.dir = new T.Vector3(); this.envs = {};
+  }
+  /** 0 = night, 1 = the sun is on the horizon at the end of the avenue. */
+  setDusk(d) {
+    this.dusk = d; U.dusk.value = d; const k = Math.min(1, d * 1.6);
+    this.dir.copy(d > .08 ? SUN : MOON).normalize(); const night = 1 - Math.min(1, d / .08);
+    this.key.color.setRGB(...(d > .08 ? [1, .40 + .23 * d, .17 + .22 * d] : [.52, .68, 1])); this.key.intensity = d > .08 ? .9 + 7.7 * k : 4.4 * night + .2;
+    this.bright = this.key.intensity; this.fill.intensity = .85 - .05 * d; RAYS.rgb.value.copy(this.key.color);
+  }
+  setEnv() { // reflections follow the light; rebuilt only when it changed a lot
+    const k = `${Math.round(this.dusk * 3)}-${Math.round(U.share.value * 3)}`; if (k === this.envNow) return; this.envNow = k;
+    this.scene.environment = this.envs[k] ??= makeEnv(this.renderer, U.share.value, this.dusk); this.scene.environmentIntensity = 1;
+  }
+  resize(w, h, ratio = 1) {
+    const r = Math.min(ratio, Math.sqrt(this.quality.most / (w * h))) * (this.scale ?? 1); this.renderer.setPixelRatio(r); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+  }
+  /** focus: the point the shadows and lamps gather round. */
+  frame(dt, focus) {
+    this.time += dt; shareMemory(this.memory, this.time); this.setEnv(); const c = this.camera, w = this.world; c.updateMatrixWorld();
+    w.update(c); w.updateLights(c.position, focus, this.memory, dt, this.time);
+    this.key.intensity = this.bright * (this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0 && this.dusk < .08 ? .3 : 1);
+    // shadow box moves in whole texels, so edges stay still
+    const inside = this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0, size = inside ? 11 : 42, sc = this.key.shadow.camera; if (sc.right !== size) { Object.assign(sc, { left: -size, right: size, top: size, bottom: -size }); sc.near = inside ? 119 : 1; sc.updateProjectionMatrix(); }
+    const step = size * 2 / this.quality.sun, t = this.key.target.position; snap.copy(focus); this.dirNow ??= this.dir.clone(); this.dirNow.copy(this.dir); if (inside && this.dusk > .08) this.dirNow.set(-.50, .34, .79).normalize(); if (!inside) { c.getWorldDirection(fwd); snap.addScaledVector(fwd.setY(0).normalize(), 20); }
+    basis.lookAt(this.dirNow, zero, up); inv.copy(basis).invert(); snap.applyMatrix4(inv); snap.x = Math.round(snap.x / step) * step; snap.y = Math.round(snap.y / step) * step; snap.applyMatrix4(basis); t.copy(snap); this.key.position.copy(snap).addScaledVector(this.dirNow, 130);
+    const g = w.pool; GLOW.at.array.forEach((v, i) => { const l = g[i]; if (!l) { GLOW.rgb.array[i].set(0, 0, 0, 0); return; } v.set(l.position.x, l.position.y, l.position.z, l.distance); const q = l.userData.rgb.value; GLOW.rgb.array[i].set(q.x, q.y, q.z, 0); });
+    if (this.post.rays) { this.post.rays.density.value = inside ? 13 : 1.1; RAYS.power.value = this.dusk > .08 ? (inside ? .16 : .32) * Math.min(1, this.dusk * 1.6) : inside ? .02 : .05; }
+    U.indoor.value = .13 + .22 * this.dusk; const m = this.memory.at([c.position.x, c.position.y, c.position.z]), want = (2.1 - 1.15 * m) * (1 - (inside ? .1 : .3) * this.dusk) * (inside ? 1.45 - .3 * m : 1); LOOK.exposure.value += (want - LOOK.exposure.value) * Math.min(1, dt * 2 + (this.cut ? 1 : 0)); this.cut = false;
+    this.sky.position.copy(c.position); this.post.render();
+  }
+}
+const snap = new T.Vector3(), fwd = new T.Vector3(), zero = new T.Vector3(), up = new T.Vector3(0, 1, 0), basis = new T.Matrix4(), inv = new T.Matrix4();
+export { LOOK, U };

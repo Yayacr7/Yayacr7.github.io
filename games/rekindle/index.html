@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Rekindle</title><meta name="description" content="A 3D story game. A hero who faked his death wakes up in a city-wide blackout. Every light he brings back tells the man hunting him where he is.">
+<meta name="theme-color" content="#07080c"><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2307080c'/><circle cx='16' cy='16' r='9' fill='none' stroke='%23ffb45e' stroke-width='3'/><circle cx='16' cy='16' r='3' fill='%23ffb45e'/></svg>">
+<style>
+@font-face{font-family:Anton;src:url(fonts/anton-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Condensed";font-weight:500;src:url(fonts/barlow-condensed-latin-500-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Condensed";font-weight:600;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2");font-display:swap}
+:root{--warm:#ffb45e;--cool:#7fd3ff;--ink:#07080c;--paper:#f2ead8;--hot:#ff4d5e;--u:clamp(13px,1.25vw + .35vh,21px)}
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--paper);font:500 var(--u)/1.35 "Barlow Condensed","Arial Narrow",Arial,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}#art{pointer-events:none;z-index:1}#hud,#say,#pad{z-index:2}#pick,#skip{z-index:3}.page{z-index:4}[hidden]{display:none!important}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}:focus-visible{outline:3px solid var(--cool);outline-offset:3px}
+#hud,#say,#bars,#pad{position:fixed;inset:0;pointer-events:none}
+#hud{padding:max(2.2vh,env(safe-area-inset-top)) max(2.4vw,env(safe-area-inset-right)) max(2.4vh,env(safe-area-inset-bottom)) max(2.4vw,env(safe-area-inset-left));perspective:900px;text-shadow:0 1px 6px #000c}
+.lens{position:absolute;transform-style:preserve-3d;will-change:transform}.tl{left:max(2.4vw,env(safe-area-inset-left));transform-origin:left top}.tr{right:max(2.4vw,env(safe-area-inset-right));text-align:right;transform-origin:right top}
+.k{font-size:.74em;letter-spacing:.14em;text-transform:uppercase;color:var(--cool);opacity:.92}#goal{font-size:1.32em;font-weight:600;max-width:21em;line-height:1.15}#prog{width:13em;height:4px;background:#fff3;margin-top:.45em}#prog i,.bar i{display:block;height:100%;background:var(--cool);width:0}
+#eye{font-weight:600;font-size:1.12em}.bar{width:11em;height:7px;background:#fff2;margin:.3em 0 .1em auto;transform:skewX(-24deg);position:relative}.bar i{margin-left:auto;transition:background .3s}.bar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff8}
+#me{left:50%;bottom:max(3vh,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:.9em;align-items:center}#cells{display:flex;gap:4px}#cells s{display:block;width:3.4em;height:9px;transform:skewX(-24deg);background:#fff2;overflow:hidden}#cells s i{display:block;height:100%;background:linear-gradient(90deg,var(--cool),#fff)}#cells s.full i{background:linear-gradient(90deg,var(--warm),#fff1cf)}
+#guard{width:7em;height:5px;background:#fff2;transform:skewX(-24deg)}#guard i{display:block;height:100%;background:var(--paper)}#foe{position:absolute;width:6em;transform:translate(-50%,-100%);text-align:center;font-size:.86em}#foe .b{height:5px;background:#0009;transform:skewX(-24deg)}#foe .b i{display:block;height:100%;background:var(--hot)}
+#mark{position:absolute;transform:translate(-50%,-50%);text-align:center;font-weight:600;font-size:.95em}#mark::before{content:"";display:block;width:.8em;height:.8em;margin:0 auto .25em;border:2px solid var(--warm);transform:rotate(45deg)}#mark.off::before{background:var(--warm)}
+#hint{left:50%;top:14vh;transform:translateX(-50%);background:#07080cb8;border-left:3px solid var(--warm);padding:.45em .9em;font-weight:600;white-space:nowrap}#hint kbd{font:600 .9em "Barlow Condensed",sans-serif;border:1px solid #fff7;border-radius:4px;padding:.02em .45em;margin:0 .15em}
+#bars::before,#bars::after{content:"";position:absolute;left:0;right:0;height:9.5vh;background:#000;transition:transform .5s cubic-bezier(.2,.8,.2,1)}#bars::before{top:0;transform:translateY(-101%)}#bars::after{bottom:0;transform:translateY(101%)}#bars.on::before,#bars.on::after{transform:none}
+#say{display:flex;align-items:flex-end;justify-content:center;padding:0 6vw max(11.5vh,calc(env(safe-area-inset-bottom) + 9vh))}#say p{max-width:33em;font-size:1.42em;line-height:1.22;text-align:center;text-wrap:balance;text-shadow:0 0 5px #000,0 2px 14px #000,0 0 2px #000}#say b{display:block;font:400 .62em Anton,sans-serif;letter-spacing:.12em;margin-bottom:.15em}
+#pick{position:fixed;left:50%;bottom:23vh;transform:translateX(-50%);display:flex;gap:.7em;flex-wrap:wrap;justify-content:center;width:min(92vw,44em)}#pick button{pointer-events:auto;background:#07080cd0;border:1px solid #fff5;border-bottom:3px solid var(--warm);padding:.5em 1em;font-weight:600;font-size:1.05em;min-height:44px}#pick u{position:absolute;left:0;bottom:-.7em;height:3px;background:var(--warm);width:100%;transform-origin:left}
+#skip{position:fixed;right:max(2.4vw,env(safe-area-inset-right));bottom:max(2.4vh,env(safe-area-inset-bottom));background:#07080c99;border:1px solid #fff4;padding:.35em .9em;min-height:40px}#skip i{display:block;height:3px;background:var(--warm);width:0}
+.page{position:fixed;inset:0;display:flex;align-items:center;padding:max(4vh,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-right)) max(4vh,env(safe-area-inset-bottom)) max(6vw,env(safe-area-inset-left));background:linear-gradient(90deg,#07080cf0,#07080c99 46%,#07080c00 78%);overflow:auto}.page>div{width:min(100%,27em);margin:auto 0}
+h1{font:400 clamp(54px,9.5vw,136px)/.92 Anton,Impact,sans-serif;letter-spacing:.005em;text-transform:uppercase;transform:rotate(-2deg);transform-origin:left;margin-bottom:.12em}h1 span{color:var(--warm)}h2{font:400 2.4em/1 Anton,Impact,sans-serif;text-transform:uppercase;margin-bottom:.5em}
+.page p{margin-bottom:1.1em;font-size:1.12em;max-width:25em}.go{display:block;width:100%;text-align:left;background:none;border:0;border-left:4px solid #fff3;padding:.42em .8em;margin:.18em 0;font:400 1.35em Anton,sans-serif;letter-spacing:.02em;min-height:44px;transition:padding .12s,border-color .12s}.go:hover,.go:focus-visible{border-color:var(--warm);padding-left:1.2em}.go.main{border-color:var(--warm);color:var(--warm)}.go small{font:500 .62em "Barlow Condensed",sans-serif;color:#fffb;display:block;letter-spacing:0}
+label{display:flex;justify-content:space-between;align-items:center;gap:1em;padding:.42em 0;border-bottom:1px solid #fff2;min-height:44px}label input[type=range]{width:9em;accent-color:var(--warm)}label input[type=checkbox]{width:1.5em;height:1.5em;accent-color:var(--warm)}select{background:#15171e;border:1px solid #fff4;padding:.35em .6em}
+table{border-collapse:collapse;width:100%;margin-bottom:1em}td{padding:.2em .5em .2em 0;border-bottom:1px solid #fff1}td:last-child{color:#fffc}
+#load{background:var(--ink);z-index:9}#load .t{height:3px;background:#fff2;margin-top:1.2em}#load .t i{display:block;height:100%;width:0;background:var(--warm);transition:width .3s}
+#pad{touch-action:none}#pad.on{pointer-events:auto}#pad .stick{position:absolute;width:104px;height:104px;margin:-52px;border:2px solid #fff4;border-radius:50%;opacity:0}#pad .stick.on{opacity:1}.knob{position:absolute;inset:28px;border-radius:50%;background:#fff5}
+#pad button{position:absolute;width:62px;height:62px;border-radius:50%;background:#07080c80;border:2px solid #fff6;font-weight:600;font-size:14px;padding:0;touch-action:none}#pad button.on{background:#ffb45e99}#pad .big{width:78px;height:78px;border-color:var(--warm)}
+@media(max-width:700px){#mark{font-size:.85em}#say p{font-size:1.25em}#goal{font-size:1.15em;max-width:12em}.bar{width:7em}.page{background:#07080ccc}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="-1" aria-label="Rekindle, the game picture"></canvas><canvas id="art" aria-hidden="true"></canvas>
+<div id="bars" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <div class="lens tl" id="left"><div class="k">Objective</div><div id="goal" role="status"></div><div id="prog"><i></i></div></div>
+  <div class="lens tr" id="right"><div class="k">Hunter</div><div id="eye">Unaware</div><div class="bar"><i id="alert"></i><b style="right:15%"></b><b style="right:45%"></b><b style="right:75%"></b></div><div class="k" id="awake"></div></div>
+  <div class="lens" id="me"><div id="cells" aria-hidden="true"><s><i></i></s><s><i></i></s><s><i></i></s></div><div id="guard"><i></i></div></div>
+  <div id="mark"></div><div id="foe"><div>CRANE</div><div class="b"><i></i></div></div><div class="lens" id="hint" hidden></div>
+</div>
+<div id="pad"><div class="stick"><div class="knob"></div></div>
+  <button data-act="jump" class="big" style="right:26px;bottom:30px">Leap</button><button data-act="dash" style="right:118px;bottom:26px">Dash</button><button data-act="attack" style="right:34px;bottom:122px">Hit</button><button data-act="surge" style="right:112px;bottom:102px;border-color:#7fd3ff">Surge</button><button data-act="crouch" style="right:190px;bottom:36px">Hide</button><button data-act="sprint" style="left:26px;bottom:190px">Run</button><button data-act="pause" style="right:20px;top:86px;width:48px;height:48px" aria-label="Pause">II</button></div>
+<div id="say" aria-live="polite"></div><div id="pick" hidden></div><button id="skip" hidden>Hold to skip<i></i></button>
+<main class="page" id="load"><div><h1>Rek<span>in</span>dle</h1><p id="loadText">Building the city…</p><div class="t"><i></i></div></div></main>
+<main class="page" id="title" hidden><div><h1>Rek<span>in</span>dle</h1><p>Six years ago Micah Dunn let the city bury him. Tonight every light goes out, and his power comes back. Whatever he lights up, the Hunter can see.</p><nav id="menu"></nav></div></main>
+<main class="page" id="pause" hidden><div id="sheet"></div></main>
+<script type="module" src="game.js"></script>
+</body></html>

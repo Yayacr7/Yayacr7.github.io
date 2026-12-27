@@ -1,0 +1,29 @@
+// Words on the glass: objective, energy, how close the Hunter is, subtitles, choices, menus.
+import * as T from 'three/webgpu';
+import { STAGES } from './memory.js';
+import { project } from './cutscene.js';
+const $ = (id) => document.getElementById(id), show = (e, on) => { if (e.hidden === on) e.hidden = !on; }, put = (e, t) => { if (e.textContent !== t) e.textContent = t; }, v = new T.Vector3();
+export class UI {
+  constructor(game) { this.game = game; this.tilt = [0, 0]; this.lines = []; this.said = null; this.held = 0; }
+  say(who, text, secs, color) { this.now = { who, text, until: this.game.time + secs, color }; }
+  subtitle(who, text, color) { const e = $('say'), key = who + text; if (this.said === key) return; this.said = key; e.replaceChildren(); if (!text) return; const p = document.createElement('p'), b = document.createElement('b'); b.textContent = who; b.style.color = color ?? '#fff'; p.append(b, text); e.append(p); }
+  hint(html, secs = 7) { const h = $('hint'); h.innerHTML = html; h.hidden = false; this.hintEnds = this.game.time + secs; }
+  choose(list, secs, done) { const e = $('pick'); e.replaceChildren(); list.forEach((t, i) => { const b = document.createElement('button'); b.textContent = `${i + 1}  ${t}`; b.onclick = () => this.pick(i); e.append(b); }); const u = document.createElement('u'); e.append(u); e.hidden = false; this.choice = { done, ends: this.game.time + secs, secs, u, n: list.length }; if (this.game.input.mode !== 'touch' && this.game.input.locked === false) { /* keys 1 and 2 work without the mouse */ } }
+  pick(i) { const c = this.choice; if (!c) return; this.choice = null; $('pick').hidden = true; this.game.audio.play('ui'); c.done(i); }
+  update(dt) {
+    const g = this.game, sc = g.scene, play = g.mode === 'play' && !sc; show($('hud'), play); $('bars').classList.toggle('on', !!sc); show($('skip'), !!sc && g.mode === 'play'); $('pad').classList.toggle('on', play && g.input.mode === 'touch'); $('pad').style.display = g.input.mode === 'touch' && play ? '' : 'none';
+    const N = this.now; if (sc?.line) this.subtitle(g.nameOf(sc.line.who), sc.line.text, g.colorOf(sc.line.who)); else if (N && g.time < N.until && !sc) this.subtitle(g.nameOf(N.who), N.text, N.color ?? g.colorOf(N.who)); else this.subtitle('', '');
+    if (this.choice) { const c = this.choice, k = (c.ends - g.time) / c.secs; c.u.style.transform = `scaleX(${Math.max(0, k)})`; if (g.input.has('one')) this.pick(0); else if (g.input.has('two') && c.n > 1) this.pick(1); else if (k <= 0) this.pick(-1); }
+    if (sc) { this.held = g.input.down.has('skip') || this.holding ? this.held + dt : 0; $('skip').lastChild.style.width = Math.min(100, this.held / .7 * 100) + '%'; if (this.held > .7) { this.held = 0; g.skip(); } }
+    if (!play) return; const pl = g.player, m = g.stage.memory, cam = g.stage.camera, st = g.step, L = g.input.look;
+    // The lens floats on the eye: it lags the head a little when you turn.
+    this.tilt[0] += (Math.max(-1, Math.min(1, L[0] * 12)) - this.tilt[0]) * Math.min(1, dt * 7); this.tilt[1] += (Math.max(-1, Math.min(1, L[1] * 12)) - this.tilt[1]) * Math.min(1, dt * 7); const [tx, ty] = this.tilt, s = g.calm ? 0 : 1; $('left').style.transform = `rotateY(${(14 - tx * 5) * s}deg) rotateX(${ty * 4 * s}deg) translate(${-tx * 10 * s}px,${-ty * 7 * s}px)`; $('right').style.transform = `rotateY(${(-14 - tx * 5) * s}deg) rotateX(${ty * 4 * s}deg) translate(${-tx * 10 * s}px,${-ty * 7 * s}px)`;
+    put($('goal'), st?.d.text ?? ''); const pr = st && st.d.type !== 'goto' && st.d.type !== 'cutscene'; $('prog').style.visibility = pr ? '' : 'hidden'; if (pr) $('prog').firstChild.style.width = st.share * 100 + '%';
+    const A = m.alert, B = g.hunter.brain.state; put($('eye'), pl.hidden ? 'Hidden' : g.hunter.active ? { investigate: 'Coming to look', search: 'Searching', chase: 'Chasing you', ambush: 'Above you', caught: 'He has you' }[B] ?? STAGES[A.stage] : STAGES[A.stage]); $('alert').style.width = A.level + '%'; $('alert').style.background = ['#7fd3ff', '#ffd27a', '#ff9d6b', '#ff4d5e'][A.stage]; $('eye').style.color = pl.hidden ? '#7fd3ff' : B === 'chase' ? '#ff6b78' : ''; put($('awake'), `Block awake ${Math.round(m.share * 100)}%`);
+    [...$('cells').children].forEach((c, i) => { const k = Math.max(0, Math.min(1, (pl.energy - i * 34) / 34 || 0)) || (pl.energy > i * 34 ? 1 : 0); c.firstChild.style.width = Math.min(1, k) * 100 + '%'; c.classList.toggle('full', k >= .97); }); const G = $('guard'); show(G, pl.fight.guard < 99 || g.hunter.near(9)); G.firstChild.style.width = pl.fight.guard + '%'; G.firstChild.style.background = pl.fight.guard < 35 ? '#ff4d5e' : '';
+    const M = $('mark'), pt = g.target(); if (pt) { v.copy(pt); const d = v.distanceTo(pl.p); v.y += 1.7; const q = project(v, cam); let x = q.sx, y = q.sy; const out = !q.front || Math.abs(x) > .88 || Math.abs(y) > .74; if (out) { if (!q.front) { x = -x; y = -1; } const k = Math.max(Math.abs(x) / .88, Math.abs(y) / .70, .001); x /= k; y /= k; } M.style.left = (x + 1) * 50 + '%'; M.style.top = (1 - y) * 50 + '%'; M.classList.toggle('off', out); const up = pt.y - pl.p.y; put(M, `${Math.round(d)} m${Math.abs(up) > 2.5 ? (up > 0 ? ' ▲' : ' ▼') : ''}`); show(M, d > 2.5); } else show(M, false);
+    const H = g.hunter, F = $('foe'), seeHim = H.active && (H.near(16) || g.ink?.trust >= 2); if (seeHim) { const q = project(v.copy(H.p).setY(H.p.y + 2.15), cam); const vis = q.front && Math.abs(q.sx) < 1 && Math.abs(q.sy) < 1; show(F, vis); F.style.left = (q.sx + 1) * 50 + '%'; F.style.top = (1 - q.sy) * 50 + '%'; put(F.firstChild, H.near(16) ? 'CRANE' : `CRANE ${Math.round(H.p.distanceTo(pl.p))} m`); F.lastChild.firstChild.style.width = H.fight.down ? '0%' : H.fight.poise / H.fight.most * 100 + '%'; } else show(F, false);
+    if (this.hintEnds && g.time > this.hintEnds) { $('hint').hidden = true; this.hintEnds = 0; }
+  }
+}
+export { $, show };
