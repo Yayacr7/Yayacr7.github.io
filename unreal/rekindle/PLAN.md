@@ -180,6 +180,40 @@ Low moon down the street, haze between the rings so depth reads, one warm and on
 wet ground picking up lamps, headlights cutting through steam. The halftone layer fades out with distance,
 so far towers never fill with dots.
 
+## Epic and Megascans assets
+Direction received Dec 27, 2026: yes to Epic, Megascans and Fab assets. Nothing has been downloaded or bought.
+
+| Need | First choice | We still make |
+|---|---|---|
+| Brick, stone, concrete, asphalt, rust, roof tar | Megascans surfaces | Wetness, grime placement, world-memory response |
+| Cracks, stains, leaks, patches, litter | Megascans decals and small props | Where they go and why |
+| Tower walls, windows, trims | City Sample Buildings | New York setbacks, cornices, our own building shapes |
+| Parked and stalled traffic | City Sample Vehicles | Our own yellow cab colours and signs |
+| People on the avenue | City Sample Crowds | Phone lights, blackout behaviour |
+| Running, climbing, landing | Game Animation Sample | Boosted leap, air dash, surge poses |
+| Hero face, skin, hair | MetaHuman | His own face, clothes and scars |
+| Fire escapes, water towers, food carts, subway entrances, steam stacks | Search Fab, one pack per need | Anything not found, in Blender |
+| Room furniture for buildings A, B and C | Search Fab and Megascans | His flat's personal objects, photos, notes |
+| Billboards, shop signs, posters | None | All of it, made up |
+
+**Rules for every asset**
+1. Listed in `ASSETS.md` before use: name, maker, link, licence, tier, price and date checked on Fab.
+2. Anything that costs money is asked about first, one by one.
+3. **Never committed to this repo.** It is public, and the Fab Standard License allows sharing the files only with
+   people working on the project. Assets live on Yahya's PC, and in a private repo or backup.
+   The asset folders are already in `.gitignore`. The finished, packaged game may include them.
+4. City Sample packs are marked for Unreal Engine products only, so they cannot move to a browser version.
+5. Fab tiers: Personal is for up to $100,000 gross revenue from commercial activity in the last 12 months, Professional above that.
+6. Remove or replace any real brand, plate, badge or readable sign that comes with a pack.
+7. City Sample and the animation sample were last seen updated for 5.8. Each is opened in 5.9 in a test project first.
+
+**One look, not a pile of packs**
+- One master material family, so every asset gets the same wetness, dirt, colour range and world-memory response.
+  Anything that cannot use it still joins through the full-screen effect.
+- Same texture sharpness everywhere (first guess: 10 pixels per cm at the playable street and rooms).
+- No surface repeats visibly within one view: blend 2 or 3 scans, plus decals over the joins.
+- Bring in only what the current step needs. Step 2 needs about 15 surfaces, 20 decals and 30 props, not whole libraries.
+
 ## Changes to the idea itself
 - **Hero:** ordinary clothes only. No suit under the jacket. He is a man in hiding, and that is the costume.
 - **Surge:** not a plain glowing ring. The wave front is a drawn burst (ink, halftone, bold colour) that pushes
@@ -210,6 +244,6 @@ flat blue blackout grade.
 
 ## Needed from Yahya
 - The PC: graphics card, memory, free disk space.
-- Yes or no to Epic and Megascans assets (each price and licence confirmed on Fab first).
+- An Epic account signed in on that PC. Yahya accepts each licence on Fab, Claude cannot do that part.
 - 3 or 4 screenshots of the reference clip, which Claude has not seen.
 - Approval to start step 1 only.

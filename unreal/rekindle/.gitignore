@@ -6,3 +6,11 @@ Saved/
 .vs/
 *.sln
 *.slnx
+
+# Epic, Megascans and Fab assets. This repo is public and their licence does not allow
+# sharing the files on their own, so they must never be committed here.
+Content/Licensed/
+Content/Megascans/
+Content/Fab/
+Content/CitySample*/
+Content/MetaHumans/
