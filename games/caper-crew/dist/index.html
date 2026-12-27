@@ -21,6 +21,7 @@
   <canvas id="minimap" width="208" height="160" aria-label="Map"></canvas>
   <div id="alarm-box" hidden><b>GUARDS ON ALERT!</b> They see further for <span id="alarm-time">12</span>s</div>
   <div id="status-box" hidden></div>
+  <div id="radio" aria-live="polite"></div>
   <button id="btn-follow" type="button"><span id="follow-text">Crew: wait here</span><span class="key">F</span></button>
   <div id="gear-bar" aria-label="Gadgets"></div>
   <div id="loot-box" hidden></div>
@@ -64,8 +65,10 @@
     <div class="diff-row" role="group" aria-label="Difficulty">
       <button class="diff" data-diff="easy" type="button">Easy</button>
       <button class="diff" data-diff="normal" type="button">Tricky</button>
+      <button class="diff" data-diff="expert" type="button">Expert</button>
     </div>
     <p id="diff-note" class="muted small"></p>
+    <p id="story-line" class="story-line small"></p>
     <div id="loadout-row" class="loadout-row"><span id="loadout-text"></span><button id="btn-shop" type="button">Crew Shop</button></div>
     <div id="ranked-box" class="daily-box ranked-box"></div>
     <div id="heist-list" class="heist-list"></div>
@@ -92,7 +95,7 @@
 
   <section id="ending" class="panel wide" hidden>
     <h2>You beat Caper Crew!</h2>
-    <p>All five heists done. Pip, Byte and Mini handed every real gem back to the museums, and the gem swappers were found out. The museums are throwing a party in the Lobby.</p>
+    <p>All five heists done. S was Professor Sprinkle, the candy maker nobody visited. Now the Professor runs the museum's candy shop, and it is always full.</p>
     <div class="credits">
       <p><b>Caper Crew: The Real Gem</b></p>
       <p>Made by Yaya's game studio with Claude</p>
@@ -117,7 +120,7 @@
     <ol class="steps">
       <li><b>Follow the glowing arrows</b> on the floor. They always lead to your next step, shown at the top left.</li>
       <li><b>Press E</b> (or the big button) when it shows up. Your crew follows you, and the right kid steps in by themselves: <b>Pip</b> picks locks, <b>Byte</b> hacks, little <b>Mini</b> crawls through vents.</li>
-      <li><b>Stay out of the guards' light.</b> See <b>?!</b> over a guard? Hide or <b>Shift</b> (Dash) out of its light before it chases. Caught? That kid is stuck in a net: go back with another kid and stand next to them to set them free. Nobody gets hurt.</li>
+      <li><b>Stay out of the guards' light.</b> See <b>?!</b> over a guard? Its light turns red as it makes up its mind, faster if you are close. Hide or <b>Shift</b> (Dash) out of its light before it chases. Caught? That kid is stuck in a net: go back with another kid and stand next to them to set them free. Nobody gets hurt.</li>
       <li><b>Read the 3 blue ? clues</b>, grab the one gem that fits them all, and run to the van. That's it!</li>
     </ol>
     <details class="more-help"><summary>More (keys, loot and gadgets, bonus case, daily heist)</summary>
@@ -161,6 +164,7 @@
     <h2 id="over-title">Crew wins!</h2>
     <p id="over-text"></p>
     <p id="over-case" class="small"></p>
+    <p id="over-diff" class="over-diff small" hidden></p>
     <p id="over-coins" class="small coins-line"></p>
     <div id="over-ch" class="over-ch small"></div>
     <ul id="over-xp" class="xp-lines"></ul>

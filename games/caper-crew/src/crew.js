@@ -3,7 +3,7 @@
 // real?" clue puzzle. No drawing here, so tests can play whole heists in Node.
 import {
   DOORS, GEM_SPOTS, VAULT_GEM_SPOTS, GEM_COLORS, STANDS, CLUE_SPOTS, GALLERY_CLUE, TERMINAL, VENTS, VAN, SPAWNS, GUARD_ROUTES, POSTS,
-  GALLERY_CAM, VAULT_CAM, CAM_RANGE, KEYPAD, resetWorld, setDoor, setLasers, moveBody, sees, findPath, free, rng, R, roomIndexAt, ROOMS,
+  GALLERY_CAM, VAULT_CAM, CAM_RANGE, KEYPAD, resetWorld, setDoor, setLasers, moveBody, sees, findPath, free, rng, R, roomIndexAt, ROOMS, S,
 } from './world.js';
 import { LEVELS, SUSPECTS, SUSPECT_SPOTS, makeCase, makeLoot, GADGETS, MAX_SLOTS, DUCK, SMOKE, socksCut } from './levels.js';
 
@@ -65,7 +65,18 @@ const BRAKE = 140; // letting go or turning round brakes hard: you stop in 2 fra
 export const DASH = { time: 0.28, cool: 2.2, mult: 2.2 };
 // A guard that sees you first stops and stares ("?!") for a moment: break its line
 // of sight in time (hide, Dash, smoke) and it shrugs and walks on.
-export const NOTICE = { normal: 0.6, easy: 0.85 };
+export const NOTICE = { normal: 0.6, easy: 0.85, expert: 0.5 };
+// How long the stare lasts depends on how close you are: right in front of a
+// guard it is much shorter, at the edge of its light much longer (so a glimpse
+// from far away is a scare, not a catch). `near` metres and closer counts as close.
+export const STARE = { near: 1.5, close: 0.65, far: 1.5 };
+// Tricky and Expert: a guard that loses you goes to the last place it saw you
+// and looks around for `look` seconds before it walks back to its route.
+export const SEARCH = { look: 2.6, max: 8 };
+// Easy only: from the 2nd catch in a heist on, guards stare a bit longer each time.
+export const MERCY = { step: 0.2, max: 3 };
+// Expert: one more guard, and guards that see further, walk faster and look behind them.
+export const EXPERT = { boost: 2, twists: ['lookback', 'double'], coins: 20 };
 // A kid caught by a guard is "nabbed": stuck in a net where they were caught for
 // NAB.time seconds. Any free crewmate who reaches them sets them free; if nobody
 // does, they are sent back to the van. Only the kid you play can do it (go back on
@@ -153,11 +164,12 @@ export class Heist {
     this.seed = opts.seed ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
     this.r = rng(this.seed);
     this.easy = opts.difficulty === 'easy';
+    this.expert = opts.difficulty === 'expert';
     this.level = LEVELS.find((l) => l.n === opts.level) || LEVELS[0];
     this.daily = !!opts.daily;
     this.ranked = !!opts.ranked;
-    this.boost = Math.max(0, Math.min(3, opts.boost || 0)); // ranked: guards see further and walk faster
-    this.twists = new Set(Array.isArray(opts.twists) ? opts.twists : []); // ranked tricks: lookback, double, artpost, jumpy
+    this.boost = Math.max(0, Math.min(3, opts.boost || (this.expert ? EXPERT.boost : 0))); // ranked: guards see further and walk faster
+    this.twists = new Set([...(Array.isArray(opts.twists) ? opts.twists : []), ...(this.expert ? EXPERT.twists : [])]); // ranked tricks: lookback, double, artpost, jumpy
     this.t = 0;
     this.phase = 'play'; // play | over
     this.events = [];
@@ -206,7 +218,7 @@ export class Heist {
     this.found = [false, false, false];
     // the case: who swapped the gems?
     this.case = makeCase(this.r, L);
-    this.suspects = SUSPECTS.map((sp, i) => ({ ...sp, i, x: SUSPECT_SPOTS[i].x, z: SUSPECT_SPOTS[i].z, heading: Math.atan2(26 - SUSPECT_SPOTS[i].x, 27 - SUSPECT_SPOTS[i].z) }));
+    this.suspects = SUSPECTS.map((sp, i) => ({ ...sp, i, x: SUSPECT_SPOTS[i].x, z: SUSPECT_SPOTS[i].z, heading: Math.atan2(26 * S - SUSPECT_SPOTS[i].x, 27 * S - SUSPECT_SPOTS[i].z) }));
     this.talked = [false, false, false, false];
     this.pagesFound = this.case.pages.map(() => false);
     this.accused = -1;
@@ -230,7 +242,8 @@ export class Heist {
     this.smokes = []; // { x, z, r, t }
     // every heist (and every daily) the guards start at a different point of their
     // route and some walk it the other way round, so a replay is not a copy
-    this.guards = L.guards.map((gi) => {
+    const extra = this.expert ? GUARD_ROUTES.findIndex((_, i) => !L.guards.includes(i)) : -1; // Expert: one more patrol
+    this.guards = (extra >= 0 ? [...L.guards, extra] : L.guards).map((gi) => {
       let r = GUARD_ROUTES[gi].slice();
       if (opts.fixedRoutes !== true) {
         if (this.r() < 0.5) r.reverse();
@@ -483,6 +496,17 @@ export class Heist {
   sight() { return (this.easy ? 5.2 : 7.5) + (this.alertT > 0 ? 1.6 : 0) + (this.gemAlarm ? GEM_ALARM.sight : 0) - (this.darkT > 0 ? SURPRISE.darkCut : 0) - socksCut(this.gear.socks || 0) + this.boost * 0.35; }
   patrolSpeed() { return (this.easy ? 2.2 : 2.6) * (this.alertT > 0 ? 1.15 : 1) * (this.gemAlarm ? GEM_ALARM.speed : 1) * (this.level.fastGuards ? 1.12 : 1) * (1 + this.boost * 0.03); }
 
+  // How much longer (or shorter) a stare lasts at this distance: 0.65x close up, 1.5x at the edge.
+  stareAt(d) {
+    const k = Math.max(0, Math.min(1, (d - STARE.near) / Math.max(0.5, this.sight() - STARE.near)));
+    return STARE.close + (STARE.far - STARE.close) * k;
+  }
+  // The stare before a chase, for this kid, before distance counts.
+  stareBase(c) {
+    const mercy = this.easy ? 1 + MERCY.step * Math.max(0, Math.min(MERCY.max, this.stats.caught - 1)) : 1;
+    return (this.easy ? NOTICE.easy : this.expert ? NOTICE.expert : NOTICE.normal) * (c.gadget === 'hack' ? SKILL.byteStare : 1) * mercy;
+  }
+
   // Can this guard see this kid right now?
   spots(g, c) {
     if (this.phase !== 'play' || this.testCalm) return false; // testCalm: only the browser test's whole-heist walk sets it
@@ -559,19 +583,21 @@ export class Heist {
       g.cool = Math.max(0, g.cool - dt);
       g.alert = Math.max(0, g.alert - dt);
       if (g.state !== 'patrol' && g.lookT !== undefined) { g.lookT = undefined; g.lookIn = Math.max(g.lookIn, 3); }
-      if ((g.state === 'patrol' || g.state === 'investigate') && g.cool <= 0) {
+      if ((g.state === 'patrol' || g.state === 'investigate' || g.state === 'search') && g.cool <= 0) {
         let best = -1, bd = 99;
         for (const c of this.chars) {
           if (!this.spots(g, c)) continue;
           const d = Math.hypot(c.x - g.x, c.z - g.z);
           if (d < bd) { bd = d; best = c.id; }
         }
-        if (best >= 0) { g.duck = null; g.state = 'notice'; g.target = best; g.noticeT = (this.easy ? NOTICE.easy : NOTICE.normal) * (this.chars[best].gadget === 'hack' ? SKILL.byteStare : 1); g.path = null; this.emit('notice', { who: best }); }
+        if (best >= 0) { g.duck = null; g.state = 'notice'; g.target = best; g.noticeBase = this.stareBase(this.chars[best]); g.stare = 0; g.noticeT = g.noticeBase * this.stareAt(bd); g.path = null; this.emit('notice', { who: best }); }
       }
       if (g.state === 'notice') {
         const c = this.chars[g.target];
         g.heading = Math.atan2(c.x - g.x, c.z - g.z); // it turns to stare
-        g.noticeT -= dt;
+        // `stare` fills from 0 to 1, faster the closer you are (the light turns red as it fills)
+        const base = g.noticeBase || g.noticeT || 0.6, len = base * (this.spots(g, c) ? this.stareAt(Math.hypot(c.x - g.x, c.z - g.z)) : 1);
+        if (g.noticeBase) { g.stare += dt / len; g.noticeT = (1 - g.stare) * len; } else g.noticeT -= dt;
         if (c.nabbed > 0) { g.state = 'return'; g.path = null; }
         else if (g.noticeT <= 0) {
           if (this.spots(g, c)) { g.state = 'chase'; g.chaseT = 0; g.lostT = 0; g.alert = 1.2; g.seenX = undefined; g.wasHid = false; this.emit('spotted', { who: c.id }); }
@@ -588,8 +614,11 @@ export class Heist {
         g.lostT = this.spots(g, c) || (d < 6 && sees(g.x, g.z, c.x, c.z) && !hid) ? 0 : g.lostT + dt; // smoke hides you even mid-chase
         // in smoke the guard no longer knows where you are: it heads for the last place it saw you
         if (!hid || g.seenX === undefined) { g.seenX = c.x; g.seenZ = c.z; }
+        if (g.lostT === 0) { g.lastX = c.x; g.lastZ = c.z; }
         if (g.lostT > 1.2 || g.chaseT > 5.5) {
-          g.state = 'return'; g.path = null; g.cool = 2; // it gives up for a moment, so getting away really counts
+          // Easy guards just give up; the others go and look where they last saw you
+          g.state = !this.easy && !g.post && g.lastX !== undefined ? 'search' : 'return'; g.searchT = 0; g.searchAt = undefined;
+          g.path = null; g.cool = 2; // it gives up for a moment, so getting away really counts
           // A chase you get away from is a moment worth paying for (capped, so it can't be farmed).
           const pay = this.shook < SHOOK_MAX ? SHOOK_COINS : 0;
           this.shook++;
@@ -622,6 +651,20 @@ export class Heist {
             g.heading += da * Math.min(1, dt * 6);
           }
         }
+      }
+      if (g.state === 'search') {
+        g.searchT += dt;
+        if (g.searchAt === undefined) {
+          if (!g.path) { g.path = findPath(g.x, g.z, g.lastX, g.lastZ); g.pi = 0; }
+          if (!g.path || this.followPath(g, dt, this.patrolSpeed() * 1.2)) { g.searchAt = g.searchT; g.searchH = g.heading; g.path = null; }
+        } else {
+          // look left, then right
+          const u = (g.searchT - g.searchAt) / SEARCH.look;
+          g.heading = g.searchH + Math.sin(Math.min(1, u) * Math.PI * 2) * 1.1;
+          if (u >= 1) g.state = 'return';
+        }
+        if (g.searchT > SEARCH.max) g.state = 'return';
+        if (g.state === 'return') { g.path = null; this.emit('gaveup', { g: this.guards.indexOf(g) }); }
       }
       if (g.state === 'return') {
         if (!g.path) {
@@ -865,9 +908,9 @@ export class Heist {
     this.result = {
       crewWins: true, kind: 'escaped', time: this.t, stars, caught: this.stats.caught, wrongGrabs: this.stats.wrongGrabs,
       loot: this.chars.reduce((s, c) => s + this.bag(c), 0), lootFound: this.loot.filter((l) => l.gone).length,
-      coins: this.chars.reduce((s, c) => s + this.bag(c), 0) + stars * 10 + this.shookCoins(), // loot + 10 a star + chases shaken off
+      coins: this.chars.reduce((s, c) => s + this.bag(c), 0) + stars * 10 + this.shookCoins() + (this.expert ? EXPERT.coins : 0), // loot + 10 a star + chases shaken off
       shook: this.shook,
-      gadgets: this.gadgetsUsed.size, level: this.level.n, daily: this.daily, ranked: this.ranked, tricky: !this.easy, vents: this.vents, solved: false,
+      gadgets: this.gadgetsUsed.size, level: this.level.n, daily: this.daily, ranked: this.ranked, tricky: !this.easy, expert: this.expert, vents: this.vents, solved: false,
     };
     this.emit('over', this.result);
   }

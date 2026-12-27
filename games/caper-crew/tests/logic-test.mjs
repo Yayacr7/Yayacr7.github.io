@@ -950,5 +950,57 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 }
 function LOOKBACK_LEN_S() { return LOOKBACK.pause + LOOKBACK.turn * 2 + LOOKBACK.hold + 0.2; }
 
+// ---------- stealth by distance, searching guards, Expert, and the story (Dec 26) ----------
+{
+  const { SEARCH, EXPERT } = await import('../src/crew.js');
+  const { BRIEFING, NOTES, CONFESS, FINALE, CHATTER, SPEAKERS } = await import('../src/story.js');
+  const { SUSPECTS } = await import('../src/levels.js');
+  // one guard in the hallway looking east at the kid you play, d metres away
+  const face = (d, difficulty = 'normal') => {
+    const h = new Heist({ seed: 41, difficulty });
+    for (const k of h.guards) { k.x = 70; k.z = 55; k.cool = 99; }
+    const g = h.guards[0], me = h.player; g.cool = 0; h.followOn = false;
+    g.x = 12; g.z = 16.5; g.heading = Math.PI / 2; g.route = [{ x: 12, z: 16.5 }, { x: 12.01, z: 16.5 }]; g.wi = 0;
+    me.x = 12 + d; me.z = 16.5;
+    return { h, g, me, hold() { me.x = 12 + d; me.z = 16.5; g.x = Math.min(g.x, 12.01); } };
+  };
+  const stareTime = (d, difficulty) => { const f = face(d, difficulty); for (let i = 0; i < 300; i++) { f.h.update(1 / 30); f.h.takeEvents(); if (f.g.state === 'chase') return i / 30; f.hold(); } return 99; };
+  const near = stareTime(1.8), far = stareTime(6.8);
+  check('a guard makes up its mind much faster close up than at the edge of its light', near < 99 && far < 99 && far > near * 1.7, `${near.toFixed(2)} s at 1.8 m, ${far.toFixed(2)} s at 6.8 m`);
+  // Easy mercy: more catches in a heist, longer stares; not on Tricky
+  const base = (difficulty, caught) => { const f = face(3, difficulty); f.h.stats.caught = caught; return f.h.stareBase(f.me); };
+  check('Easy: from the 2nd catch on guards react slower, up to a limit', base('easy', 1) === base('easy', 0) && base('easy', 2) > base('easy', 1) && base('easy', 9) === base('easy', 4));
+  check('Tricky: catches do not change the guards', base('normal', 9) === base('normal', 0));
+  // losing a chase: Tricky guards search the place they last saw you, Easy guards give up
+  const lose = (difficulty) => {
+    const f = face(3, difficulty), states = new Set(); f.g.state = 'chase'; f.g.target = f.me.id; f.g.chaseT = 0; f.g.lostT = 0;
+    f.h.update(1 / 30); f.me.x = 40; f.me.z = 60; let gave = false, longest = 0;
+    for (let i = 0; i < 30 * 14; i++) { f.h.update(1 / 30); f.me.x = 40; f.me.z = 60; states.add(f.g.state); if (f.g.state === 'search') longest += 1 / 30; for (const e of f.h.takeEvents()) if (e.type === 'gaveup') gave = true; }
+    return { states, gave, longest };
+  };
+  const lt = lose('normal'), le = lose('easy');
+  check('Tricky: a guard that loses you searches, then gives up', lt.states.has('search') && lt.gave && lt.longest >= SEARCH.look - 0.1 && lt.longest <= SEARCH.max + 0.1, `${lt.longest.toFixed(1)} s`);
+  check('Easy: a guard that loses you just walks back', !le.states.has('search'));
+  { const f = face(3); f.g.state = 'search'; f.g.searchT = 0; f.g.searchAt = undefined; f.g.lastX = 13; f.g.lastZ = 16.5; f.g.path = null; f.h.update(1 / 30); check('a searching guard can spot you again', f.g.state === 'notice', f.g.state); }
+  // Expert: harder numbers, one more guard where there is one to add, still always finishable
+  for (const n of [1, 2, 3, 4, 5]) {
+    const a = new Heist({ seed: 7, difficulty: 'normal', level: n }), b = new Heist({ seed: 7, difficulty: 'expert', level: n });
+    check(`Expert heist ${n}: guards see further and walk faster, ${n < 5 ? 'one more guard' : 'all five guards'}`, b.sight() > a.sight() && b.patrolSpeed() > a.patrolSpeed() && b.guards.length === a.guards.length + (n < 5 ? 1 : 0) && b.twists.has('lookback'));
+  }
+  { let done = 0; for (let n = 1; n <= 5; n++) { const h = new Heist({ seed: 900 + n, difficulty: 'expert', level: n }), t = bot(h, true); for (let i = 0; i < 30 * 700 && h.phase === 'play'; i++) h.update(1 / 30, t()); if (h.phase !== 'play') { done++; if (n === 1) check('Expert pays its bonus coins and counts as Tricky for challenges', h.result.expert && h.result.tricky && h.result.coins === h.result.loot + h.result.stars * 10 + h.shookCoins() + EXPERT.coins); } } check('Expert: the test player finishes all five heists', done === 5, `${done}/5`); }
+  // the staff stand facing the middle of the Lobby (they faced the old, smaller map's middle)
+  { const h = new Heist({ seed: 1 }); check('the staff face the middle of the Lobby', h.suspects.every((s) => { const cx = h.suspects.reduce((a, q) => a + q.x, 0) / 4, cz = h.suspects.reduce((a, q) => a + q.z, 0) / 4; const d = Math.atan2(cx - s.x, cz - s.z) - s.heading; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.2; })); }
+  // the story: complete, short, and everyone who talks has a voice
+  const lines = [...Object.values(BRIEFING).flat(), ...FINALE, ...Object.values(CHATTER).flat().map(([who, text]) => ({ who, text })), ...Object.values(NOTES).map((n) => ({ who: n.say[0], text: n.say[1] }))];
+  check('every heist has a briefing and a note from S', [1, 2, 3, 4, 5].every((n) => BRIEFING[n].length >= 3 && NOTES[n].text.length > 10));
+  check('everyone who talks has a name and a voice', lines.every((l) => !l.who || SPEAKERS[l.who]) && CONFESS.length === SUSPECTS.length);
+  check('story lines are short enough to read (90 characters or less)', lines.concat(CONFESS.map((text) => ({ text }))).every((l) => l.text.length <= 90), lines.filter((l) => l.text.length > 90).map((l) => l.text).join(' / '));
+  // saves: old saves get the new story fields, damaged ones are repaired
+  const st = (raw) => ({ getItem: () => JSON.stringify(raw), setItem() {} });
+  const { load } = await import('../src/progress.js');
+  const o = load(st({ v: 1, xp: 5 })), b = load(st({ v: 1, xp: 5, notes: 'x', briefed: 3 }));
+  check('old and damaged saves get empty story progress', [o, b].every((s) => typeof s.notes === 'object' && typeof s.briefed === 'object' && Object.keys(s.notes).length === 0));
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -27,7 +27,7 @@ function landing(p, heading) {
 }
 function threatTo(h, c, secs) {
   for (const g of h.guards) {
-    if (g.state === 'investigate' && wary(h, g, c)) return g;
+    if ((g.state === 'investigate' || g.state === 'search') && wary(h, g, c)) return g;
     if (g.state !== 'patrol') continue;
     const w = g.route[g.wi];
     const wx = w.x - g.x, wz = w.z - g.z, wd = Math.hypot(wx, wz) || 1;
@@ -131,7 +131,7 @@ export function bot(h, careful = true, opts = {}) {
       }
       const ahead = { ...p, x: p.x + (dx / d) * 1.2, z: p.z + (dz / d) * 1.2, moving: true };
       // a person waits for the light to pass, but not for ever: after 6 s they make a run for it
-      if (h.guards.some((g) => (g.state === 'patrol' || g.state === 'investigate') && wary(h, g, ahead))) {
+      if (h.guards.some((g) => (g.state === 'patrol' || g.state === 'investigate' || g.state === 'search') && wary(h, g, ahead))) {
         waited += 1 / 30;
         if (waited < 6) return { mx: 0, mz: 0 };
         h.dash();

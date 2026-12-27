@@ -232,6 +232,7 @@ async function solveMinigame(page) {
   await page.click('#btn-play');
   await sleep(600);
   check('quick start: first Play goes straight into heist 1', ['cut', 'play'].includes(await cc(page, 'mode')) && !(await page.isVisible('#heist-list')) && (await cc(page, 'state')).level === 1);
+  { let who = null; for (let i = 0; i < 14 && !who; i++) { const l = await cc(page, 'cutLine'); if (l && l.who === 'pip') who = await page.textContent('#caption b'); else { await page.keyboard.press('KeyE'); await sleep(500); } } check('story: Pip talks with a name tag', who === 'Pip', String(who)); }
   for (let i = 0; i < 12 && (await cc(page, 'mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(200); }
   await sleep(300);
   check('coach: the first tip says how to walk', (await page.isVisible('#coach')) && (await page.textContent('#coach')).includes('WASD'));
@@ -256,6 +257,7 @@ async function solveMinigame(page) {
   await sleep(1200);
   check('intro cutscene plays', (await cc(page, 'mode')) === 'cut' && (await page.isVisible('#caption')));
   await page.screenshot({ path: SHOTS + 'intro.png' });
+  { const l0 = await cc(page, 'cutLine'); await page.keyboard.press('KeyE'); await sleep(700); const l1 = await cc(page, 'cutLine'); check('story: E goes on to the next line', !!l0 && !!l1 && l1.i > l0.i, JSON.stringify([l0, l1])); }
   for (let i = 0; i < 12 && (await cc(page, 'mode')) === 'cut'; i++) { await page.keyboard.press('Escape'); await sleep(200); }
   check('skipping the intro starts play', (await cc(page, 'mode')) === 'play');
   const programsAtStart = await cc(page, 'programs');
@@ -434,6 +436,9 @@ async function solveMinigame(page) {
   await sleep(200);
   check('naming the one who lied closes the case', (await page.textContent('#accuse-result')).includes('Case closed') && (await cc(page, 'result')).solved === true);
   await page.click('#btn-accuse-next');
+  { let note = '', conf = null, last = -1; for (let i = 0; i < 80 && (await cc(page, 'mode')) === 'cut'; i++) { const l = await cc(page, 'cutLine'); if (l && l.i !== last) { last = l.i; if (l.i === 0) conf = l.who; if (l.text.includes('- S')) note = l.text; } await page.keyboard.press('KeyE'); await sleep(350); }
+    check('story: the swapper owns up, then the crew finds the first note', !!conf && note.includes('candy'), conf + ' | ' + note);
+    check('story: the note is saved', (await cc(page, 'save')).notes['1'] === 1); }
   await page.waitForFunction(() => window.__capercrew.mode === 'over', null, { timeout: 10000 }).catch(() => {});
   check('heist ends', (await cc(page, 'mode')) === 'over');
   check('the end screen offers the next heist', (await page.textContent('#btn-again')).includes('Next heist (2)'));

@@ -8,6 +8,7 @@ import { GW, GH, walk, findPath, DOORS, CLUE_SPOTS, TERMINAL, VENTS, VAN, GEM_SP
 const W3 = (a) => [a[0] * S, a[1] > 20 ? a[1] * S : a[1], a[2] * S]; // high overview shots also rise
 import { SUSPECT_VOICES } from './levels.js';
 import { LEVELS, SUSPECTS, SUSPECT_SPOTS, logLine, dayKey, dailySeed, dailyLevel, challengesFor, rivalAbove, rankOf, rankedSetup, rankPar, addRp, rollSeason, seasonKey, seasonNumber, seasonDaysLeft, seasonPoints, RP_DIV, LEGEND, HEIST_CHALLENGES, CH_TOTAL, CH_REWARD, heistScore, medalFor, nextMedal, GADGETS, MAX_SLOTS, LOOT_NAMES, TWISTS } from './levels.js';
+import { SPEAKERS, BRIEFING, NOTES, CONFESS, FINALE, CHATTER, notesFound } from './story.js';
 import { View } from './view.js';
 import { Sound } from './audio.js';
 import { openMinigame } from './minigames.js';
@@ -169,12 +170,17 @@ function renderRanked() {
 
 // Heist N opens once heist N-1 has been finished (any stars).
 const unlocked = (n) => n === 1 || !!save.campaign[n - 1];
+const DIFF_NOTE = {
+  easy: 'Easy: slower guards that see less and give up fast. Caught a lot? They get a little slower to react.',
+  normal: 'Tricky: guards see further, react faster, and search for you after they lose you.',
+  expert: 'Expert: one more guard. They see even further, look behind them and search for you. +20 coins.',
+};
 function renderPlay() {
   const diff = save.settings.difficulty || 'easy';
   for (const b of document.querySelectorAll('.diff')) b.setAttribute('aria-pressed', b.dataset.diff === diff);
-  $('diff-note').textContent = diff === 'easy'
-    ? 'Easy: slower guards that see less, and a longer "?!" before they chase.'
-    : 'Tricky: faster guards that see further, and a shorter "?!" before they chase.';
+  $('diff-note').textContent = DIFF_NOTE[diff] || DIFF_NOTE.easy;
+  const nf = notesFound(save), last = [5, 4, 3, 2, 1].find((n) => save.notes[n]);
+  $('story-line').textContent = nf ? `The Candy Mystery: ${nf} of 5 notes found. Latest: "${NOTES[last].text}"` : 'The Candy Mystery: who is swapping the gems for candy? Finish a heist to find the first note.';
   renderLoadout();
   const list = $('heist-list'); list.innerHTML = '';
   for (const L of LEVELS) {
@@ -347,7 +353,9 @@ function startHeist(diff, level = 1, daily = false, ranked = null) {
   aimAlongPath();
   setFollowButton();
   track('heist_start', { difficulty: diff, level });
-  playIntro(!save.seenIntro2);
+  view.setGuests([]);
+  app.chat = {}; radioEnd();
+  playIntro();
 }
 
 function buildCrewBar() {
@@ -468,6 +476,8 @@ function renderGoal() {
 function runCut(shots, done) {
   app.mode = 'cut';
   app.cut = { shots, i: -1, t: 0, done };
+  // nothing from the heist stays on top of the story
+  coachEnd(); radioEnd(); toastT = 0; toastBig = 0; $('toast').classList.remove('show');
   document.body.classList.add('cinema');
   $('hud').classList.add('hidden');
   $('skip').hidden = false;
@@ -482,10 +492,41 @@ function nextShot() {
   view.cut = { pos: s.pos.clone ? s.pos : vec(s.pos), look: vec(s.look), fov: s.fov || 50, rate: s.rate || 2.4 };
   if (s.snap) view.camSnap = true;
   if (s.on) s.on();
-  const cap = $('caption');
+  const cap = $('caption'), sp = SPEAKERS[s.who];
   cap.textContent = s.text || '';
+  cap.classList.toggle('talk', !!sp || !!s.name);
+  if (sp || s.name) { const n = document.createElement('b'); n.textContent = s.name || sp.name; n.style.background = s.tag || sp.color; cap.prepend(n); }
+  cap.classList.toggle('note', !!s.note);
   cap.classList.toggle('show', !!s.text);
+  if (sp) { sound.voice(sp.f, sp.w, s.text.split(' ').length); const v = speakerView(s.who); view.talk(v, Math.min(s.dur - 0.4, 0.5 + s.text.length * 0.045)); }
 }
+// How long a line stays up: time to read it (a slow reader's pace), never a blink.
+const readTime = (text) => Math.max(2.2, Math.min(4.6, 1.1 + text.length * 0.05));
+const KID = { pip: 0, byte: 1, mini: 2 };
+function speakerView(who) { return who in KID ? view.chars[KID[who]] : who === 'opal' ? (view.guests || [])[0] : who === 's' ? (view.guests || [])[1] : null; }
+// A close-up of someone at (x, z): from their front if the camera can stand
+// there and see them, else the nearest angle where it can.
+function faceShot(x, z, heading, small = false, dist = 3.2) {
+  // someone else standing in the way of the camera does not count as a clear view
+  const inWay = (cx, cz) => app.h.chars.some((c) => {
+    if (Math.hypot(c.x - x, c.z - z) < 0.3) return false;
+    const vx = x - cx, vz = z - cz, t = Math.max(0, Math.min(1, ((c.x - cx) * vx + (c.z - cz) * vz) / (vx * vx + vz * vz)));
+    return Math.hypot(cx + vx * t - c.x, cz + vz * t - c.z) < 0.75;
+  });
+  const pass = (strict) => {
+    for (let k = 0; k < 16; k++) {
+      const a = heading + 0.3 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.39;
+      const cx = x + Math.sin(a) * dist, cz = z + Math.cos(a) * dist;
+      if (freeAt(cx, cz, 0.35) && sees(cx, cz, x, z) && !(strict && inWay(cx, cz))) return { pos: [cx, small ? 1.35 : 1.75, cz], look: [x, small ? 0.72 : 1.05, z], fov: 42 };
+    }
+    return null;
+  };
+  const best = pass(true) || pass(false);
+  if (best) return best;
+  return { pos: [x + Math.sin(heading) * dist, 3.4, z + Math.cos(heading) * dist], look: [x, 1.1, z], fov: 42 };
+}
+// Tap, click, E or Space: on to the next line (a double tap cannot skip two).
+function nextLine() { if (app.cut && app.cut.t > 0.25) nextShot(); }
 function endCut() {
   const c = app.cut;
   if (!c) return;
@@ -499,11 +540,13 @@ function endCut() {
 function vec(a) { return { x: a[0], y: a[1], z: a[2], clone() { return this; } }; }
 function shotPos(s) { const v = new (view.camPos.constructor)(); v.set(s.x, s.y, s.z); return v; }
 
-function playIntro(long) {
+function playIntro() {
   const h = app.h;
   const p = h.player;
-  const behind = [p.x + Math.sin(view.yaw) * 7, 4.6, p.z + Math.cos(view.yaw) * 7];
   const L = h.level;
+  // the talk plays the first time you do each story heist (after that, the short intro)
+  const long = !h.daily && !h.ranked && !save.briefed[L.n];
+  const behind = [p.x + Math.sin(view.yaw) * 7, 4.6, p.z + Math.cos(view.yaw) * 7];
   // a low shot of the crew from the front-ish side: the first angle whose camera
   // spot is open floor with a clear view of the kids (fixed spots ended up
   // inside walls and roofs once the map grew)
@@ -519,21 +562,27 @@ function playIntro(long) {
   const guardPos = g0 ? [g0.x + Math.sin(g0.heading) * 3.6, 7.5, g0.z + Math.cos(g0.heading) * 3.6] : W3([24, 5, 12.5]);
   const guardLook = g0 ? [g0.x - Math.sin(g0.heading) * 0.8, 0.6, g0.z - Math.cos(g0.heading) * 0.8] : W3([30, 1, 16.5]);
   const gemShot = L.gemRoom === 'vault' ? { pos: W3([25, 3.2, 12.2]), look: W3([25.5, 1.3, 6.5]) } : { pos: W3([8.5, 3.2, 10.5]), look: W3([8.5, 1.3, 4.5]) };
-  const shots = long && L.n === 1 ? [
-    { pos: W3([26, 34, 66]), look: W3([26, 0, 20]), text: 'Tonight: the Sunny Hills Museum. Closed for the night...', dur: 3.4, snap: true, rate: 1 },
-    { pos: W3([8.5, 3.2, 10.5]), look: W3([8.5, 1.3, 4.5]), text: '...with FOUR shiny gems. Only one is real. The others are candy!', dur: 3.4, snap: true, rate: 1.2 },
-    { pos: crewPos, look: [p.x, 1.0, p.z], text: 'Pip picks locks. Byte hacks computers. Little Mini fits through vents.', dur: 3.4, snap: true, rate: 1.4 },
-    { pos: W3([27.5, 2.2, 16.5]), look: W3([35, 1, 16.5]), text: 'Lasers block the hall and a camera watches the gems. Byte can switch them off.', dur: 3.4, snap: true },
-    { pos: guardPos, look: guardLook, text: 'Robot guards only see what is in their light. Stay out of it!', dur: 3.0, snap: true },
-    { pos: W3([26, 3.6, 33]), look: W3([26, 1.3, 27]), text: 'And someone on the museum staff swapped the gems. Ask them where they were!', dur: 3.2, snap: true },
-    { pos: behind, look: [p.x, 1.3, p.z], text: 'Find the clues, take the real gem, and get everyone to the van. Go, crew!', dur: 2.8, snap: true, rate: 2.5 },
+  // everyone turns to the camera while they talk, then back to the job
+  const faces = h.chars.map((c) => c.heading);
+  const toCam = Math.atan2(crewPos[0] - p.x, crewPos[2] - p.z);
+  const camOf = (l) => {
+    if (l.shot === 'city') return { pos: W3([26, 34, 66]), look: W3([26, 0, 20]), rate: 1 };
+    if (l.shot === 'gems') return { ...gemShot, rate: 1.2 };
+    if (l.shot === 'guard') return { pos: guardPos, look: guardLook };
+    if (l.shot === 'crew' || !(l.who in KID)) return { pos: crewPos, look: [p.x, 1.0, p.z], rate: 1.4 };
+    const c = h.chars[KID[l.who]];
+    return faceShot(c.x, c.z, toCam, c.small);
+  };
+  const shots = long && BRIEFING[L.n] ? [
+    ...BRIEFING[L.n].map((l) => ({ ...camOf(l), who: l.who, text: l.text, dur: readTime(l.text), snap: true, on: () => { for (const c of h.chars) c.heading = toCam; } })),
+    { pos: behind, look: [p.x, 1.3, p.z], text: L.n === 1 ? 'Find the clues, take the real gem, and get everyone to the van. Go, crew!' : L.trick, dur: 2.8, snap: true, rate: 2.5, on: () => h.chars.forEach((c, i) => { c.heading = faces[i]; }) },
   ] : [
     { pos: W3([26, 30, 62]), look: W3([26, 0, 20]), text: `${h.daily ? 'Daily heist' : 'Heist ' + L.n}: ${L.name}.`, dur: 2.2, snap: true, rate: 1.2 },
     { ...gemShot, text: L.trick, dur: 3.0, snap: true, rate: 1.4 },
     { pos: behind, look: [p.x, 1.3, p.z], text: '', dur: 0.9, rate: 3 },
   ];
   shots.forEach((s) => { s.pos = shotPos({ x: s.pos[0], y: s.pos[1], z: s.pos[2] }); });
-  runCut(shots, () => { save.seenIntro2 = true; P.save(save); beginPlay(); });
+  runCut(shots, () => { h.chars.forEach((c, i) => { c.heading = faces[i]; }); save.seenIntro2 = true; if (long) save.briefed[L.n] = 1; P.save(save); beginPlay(); });
 }
 
 function beginPlay() {
@@ -655,8 +704,34 @@ function accuse(i) {
   $('btn-accuse-next').hidden = false;
   $('btn-accuse-next').focus({ preventScroll: true });
 }
-$('btn-accuse-skip').onclick = () => { sound.play('click'); showOver(app.h.result); };
-$('btn-accuse-next').onclick = () => { sound.play('click'); showOver(app.h.result); };
+$('btn-accuse-skip').onclick = () => { sound.play('click'); playNote(app.h.result); };
+$('btn-accuse-next').onclick = () => { sound.play('click'); playNote(app.h.result); };
+
+// In the Lobby after the case: the swapper owns up (if you named the right one),
+// and in a story heist the crew finds the next note from S (once per heist).
+const LOBBY_Z = 30.5 * S; // in front of the Lobby table, so it hides nobody
+function lobbyCrew() {
+  app.h.chars.forEach((c, i) => { c.x = (24.9 + i * 1.1) * S; c.z = LOBBY_Z; c.heading = 0; c.moving = false; c.carrying = false; c.nabbed = 0; const v = view.chars[i]; if (v) { v.dance = v.hop = v.wave = v.work = 0; v.heading = 0; } });
+}
+function playNote(res) {
+  const h = app.h, n = h.level.n, note = NOTES[n];
+  const story = !res.daily && !res.ranked && !save.notes[n];
+  const shots = [];
+  if (res.solved) {
+    const c = h.case.culprit, sp = h.suspects[c], vo = SUSPECT_VOICES[c];
+    // in front of them they turn to face the kid you play, so the camera stands on that side
+    const at = Math.atan2(26 * S - sp.x, 27.1 * S - sp.z);
+    shots.push({ ...faceShot(sp.x, sp.z, at), name: sp.name, tag: '#' + sp.color.toString(16).padStart(6, '0'), text: CONFESS[c], dur: readTime(CONFESS[c]), snap: true, on: () => { h.player.x = sp.x + Math.sin(at) * 2.2; h.player.z = sp.z + Math.cos(at) * 2.2; app.hideCrew = true; sound.voice(vo.f, vo.w, 8); view.talk(view.suspects[c], 2.2); } });
+  }
+  if (story && note) {
+    const [who, line] = note.say, i = KID[who], x = (24.9 + i * 1.1) * S, z = LOBBY_Z;
+    shots.push({ pos: [26 * S, 2.6, LOBBY_Z + 5.2], look: [26 * S, 1.1, LOBBY_Z], note: true, text: `\u201c${note.text}\u201d`, dur: readTime(note.text) + 0.8, snap: true, on: () => { app.hideCrew = false; lobbyCrew(); sound.play('sparkle'); } });
+    shots.push({ ...faceShot(x, z, 0, h.chars[i].small), who, text: line, dur: readTime(line), snap: true, on: () => { app.hideCrew = false; lobbyCrew(); } });
+  }
+  const done = () => { app.hideCrew = false; if (story) { save.notes[n] = 1; P.save(save); } showOver(res); };
+  if (!shots.length) { done(); return; }
+  runCut(shots.map((s) => ({ ...s, pos: shotPos({ x: s.pos[0], y: s.pos[1], z: s.pos[2] }) })), done);
+}
 
 function showOver(res) {
   const h = app.h;
@@ -745,6 +820,16 @@ function showOver(res) {
   if (app.rank) { const k = app.rank, rk = save.ranked; $('over-ch').innerHTML = `<div class="rank-res"><b>Ranked: +${k.gain} RP</b> (score ${k.score}, par ${k.par}${k.score > k.par ? ', beat it!' : ''}) ${rankBadge(rk.div, rk.rp)} <span class="muted">${rk.div >= LEGEND ? `${rk.rp % RP_DIV} / ${RP_DIV} RP to the next Legend star` : `${rk.rp} / ${RP_DIV} RP to ${rankOf(rk.div + 1).full}`}</span><div class="xpbar rp"><i style="width:${rk.div >= LEGEND ? rk.rp % RP_DIV : rk.rp}%"></i></div>${k.up ? `<p class="lvup">RANK UP! ${k.before.full} → ${k.after.full}</p>` : ''}</div>`; if (k.up) setTimeout(() => sound.play('levelup'), 900); }
   $('over-coins').textContent = `Coins: +${(res.coins || 0) + chCoins} (loot ${res.loot || 0} from ${res.lootFound || 0} of ${h.loot.length} pieces, plus ${res.stars * 10} for your stars${res.shook ? `, plus ${Math.min(res.shook, 3) * 10} for shaking off ${res.shook === 1 ? 'a chase' : res.shook + ' chases'}` : ''}${chCoins ? `, plus ${chCoins} for challenges` : ''}). You have ${save.coins}. Spend them in the Crew Shop.`;
   $('over-case').textContent = h.accused < 0 ? 'Case: you did not name the swapper.' : res.solved ? 'Case: closed! You named the gem swapper.' : 'Case: wrong person named this time.';
+  // too easy or too hard? offer the other level for the next heist (never forced)
+  const lv = app.last.diff, to = res.ranked || res.daily ? null : res.caught === 0 && lv === 'easy' ? 'normal' : res.caught === 0 && lv === 'normal' ? 'expert' : res.caught >= 4 && lv === 'expert' ? 'normal' : res.caught >= 4 && lv === 'normal' ? 'easy' : null;
+  $('over-diff').hidden = !to;
+  if (to) {
+    const up = res.caught === 0, name = { easy: 'Easy', normal: 'Tricky', expert: 'Expert' }[to];
+    $('over-diff').innerHTML = '<span></span> <button type="button"></button>';
+    $('over-diff').firstChild.textContent = up ? 'Nobody got caught! Want smarter guards?' : 'Tough guards! Want a calmer heist?';
+    const b = $('over-diff').lastChild; b.textContent = `Play on ${name}`;
+    b.onclick = () => { sound.play('click'); app.next.diff = to; b.textContent = `${name} is on`; b.disabled = true; $('btn-again').focus({ preventScroll: true }); };
+  }
   const nextOpen = res.level < 5 && !res.daily && !res.ranked;
   $('btn-again').textContent = res.ranked ? 'Next ranked heist' : nextOpen ? `Next heist (${res.level + 1})` : 'Play again';
   app.next = nextOpen ? { ...app.last, level: res.level + 1, daily: false } : { ...app.last };
@@ -765,7 +850,7 @@ function showOver(res) {
     setTimeout(() => sound.play('levelup'), 600);
     if (after.level >= 5) achieve('level_five');
   }
-  if (firstBeat) { app.afterEnding = true; playEnding(); } else show('over');
+  if (firstBeat) { app.afterEnding = true; playEnding(); } else { show('over'); $('btn-again').focus({ preventScroll: true }); }
   achieve('first_heist');
   if (res.solved) achieve('case_closed');
   if (firstBeat) achieve('beat_game');
@@ -806,16 +891,50 @@ const res0Ranked = () => !!(app.h && app.h.ranked);
 // The ending (first time heist 5 is done): a party in the Lobby, then the credits.
 function playEnding() {
   app.mode = 'ending';
-  const h = app.h;
-  h.chars.forEach((c, i) => { c.x = 24.6 + i * 1.4; c.z = 27.2; c.heading = 0; c.moving = false; });
-  const shots = [
-    { pos: W3([26, 3.4, 33.5]), look: W3([26, 1.3, 27]), text: 'The museums threw a party for the crew in the Lobby...', dur: 3.0, snap: true, on: () => { for (const v of view.chars) v.wave = 3; sound.play('levelup'); } },
-    { pos: W3([25.5, 2.2, 30.2]), look: W3([25.5, 1.5, 27.2]), text: 'Five heists. Five real gems found. Every gem swapper caught out.', dur: 3.2, snap: true, on: () => { view.spark(26 * S, 2, 27 * S, 0xffd23f, 60, 4, 1.6); } },
-    { pos: W3([26, 40, 70]), look: W3([26, 0, 20]), text: 'Pip, Byte and Mini: the best caper crew in the city!', dur: 3.2, snap: true },
-  ];
+  lobbyCrew();
+  const h = app.h, cx = 26 * S, cz = LOBBY_Z;
+  // Opal and the Professor stand facing the crew's camera, one on each side
+  view.setGuests([
+    { name: 'Opal', color: 0x8a5cff, skin: 0x8d5524, hat: 'headphones', noMask: true, x: cx - 3.4, z: cz - 0.3, heading: 0.45 },
+    { name: 'Sprinkle', color: 0xff5fb0, skin: 0xffd9b8, hat: 'tophat', noMask: true, x: cx + 3.4, z: cz - 0.3, heading: -0.45 },
+  ]);
+  const wide = { pos: [cx, 2.9, cz + 5.5], look: [cx, 1.1, cz], fov: 58 };
+  const camOf = (l) => {
+    if (l.shot || !l.who) return wide;
+    if (l.who in KID) { const c = h.chars[KID[l.who]]; return faceShot(c.x, c.z, 0, c.small); }
+    return l.who === 'opal' ? faceShot(cx - 3.4, cz - 0.3, 0.15) : faceShot(cx + 3.4, cz - 0.3, -0.75);
+  };
+  const shots = FINALE.map((l) => ({ ...camOf(l), who: l.who, text: l.text, dur: readTime(l.text) + (l.shot === 'party' ? 1 : 0), snap: true, on: () => {
+    if (!l.party) return;
+    view.dance(5); sound.play(l.shot === 'party' ? 'cheer' : 'levelup');
+    for (const col of [0xff8ad8, 0xffd23f, 0x7fe7ff]) view.spark(cx, 2.4, cz + 0.6, col, 24, 4, 1.6);
+  } }));
   runCut(shots.map((s) => ({ ...s, pos: shotPos({ x: s.pos[0], y: s.pos[1], z: s.pos[2] }) })), () => { app.mode = 'over'; show('ending'); });
 }
 $('btn-ending-ok').onclick = () => { sound.play('click'); show('over'); };
+
+// ---------------- Crew chatter ----------------
+// A short line from one of the kids at the big moments, bottom left, each at
+// most once a heist. It never covers the messages that tell you what to do.
+function chatter(beat, wait = 0) {
+  const list = CHATTER[beat];
+  if (!list || !app.chat || app.chat[beat] || window.innerHeight < 520) return; // no room for it on a sideways phone
+  app.chat[beat] = 1;
+  const [who, text] = list[app.h.level.n % list.length];
+  app.radio = { who, text, wait, t: readTime(text) };
+}
+function radioEnd() { app.radio = null; $('radio').classList.remove('show'); }
+function radioTick(dt) {
+  const r = app.radio; if (!r) return;
+  if (r.wait > 0) { r.wait -= dt; return; }
+  if (!r.on) {
+    r.on = true;
+    const sp = SPEAKERS[r.who], el = $('radio');
+    el.innerHTML = '<b></b><span></span>'; el.firstChild.textContent = sp.name; el.firstChild.style.background = sp.color; el.lastChild.textContent = r.text;
+    el.classList.add('show'); sound.voice(sp.f, sp.w, r.text.split(' ').length);
+  }
+  r.t -= dt; if (r.t <= 0) radioEnd();
+}
 
 // ---------------- Events from the heist ----------------
 function handleEvents() {
@@ -835,7 +954,7 @@ function handleEvents() {
       case 'stepin': break;
       case 'follow': setFollowButton(); toast(e.on ? 'Crew: follow me!' : 'Crew: wait here.', '', 1.6); sound.play('click'); break;
       case 'unlocked': sound.play('fixed'); view.addShake(0.15); toast(`Click! ${DOORS.find((d) => d.id === e.id).name.replace(' door', '')} is open!`, 'green'); { const d = DOORS.find((x) => x.id === e.id); view.spark(d.x + d.w / 2, 1.4, d.z + 0.5, 0xffd23f, 26, 3, 1); } break;
-      case 'hacked': sound.play('fixed'); flash(0.25); toast('Hacked! Lasers and camera OFF. Log: ' + e.page.map(logLine).join(' ').replace('Camera log, 9 pm: ', ''), 'green', 4.5); view.spark(TERMINAL.x, 1.5, TERMINAL.z - 1, 0x3fe0ff, 30, 3, 1); break;
+      case 'hacked': chatter('hacked', 2.5); sound.play('fixed'); flash(0.25); toast('Hacked! Lasers and camera OFF. Log: ' + e.page.map(logLine).join(' ').replace('Camera log, 9 pm: ', ''), 'green', 4.5); view.spark(TERMINAL.x, 1.5, TERMINAL.z - 1, 0x3fe0ff, 30, 3, 1); break;
       case 'picked': sound.play('fixed'); toast('Pip picked the first lock. Double lock! Byte (2) must hack the keypad next to the door.', 'gold', 3.6); break;
       case 'talk': {
         const sp = h.suspects[e.who];
@@ -848,7 +967,7 @@ function handleEvents() {
       }
       case 'accused': break;
       case 'vent': sound.play('pop'); toast('Mini made it through!', 'green', 1.4); view.camSnap = true; break;
-      case 'clue': coachShow('clue', '<b>Clue found!</b> Each clue crosses out gems. Find all 3: the gem left over is the real one.', 5); sound.play('task'); view.spark(h.player.x, 1.6, h.player.z, 0x7fe7ff, 24, 2.6, 1); toast('Clue: ' + e.text + (e.page ? ' Also a log page: ' + e.page.map(logLine).join(' ').replace('Camera log, 9 pm: ', '') : ''), 'gold', e.page ? 5 : 4); break;
+      case 'clue': if (h.found.every(Boolean)) chatter('clues', 2.5); coachShow('clue', '<b>Clue found!</b> Each clue crosses out gems. Find all 3: the gem left over is the real one.', 5); sound.play('task'); view.spark(h.player.x, 1.6, h.player.z, 0x7fe7ff, 24, 2.6, 1); toast('Clue: ' + e.text + (e.page ? ' Also a log page: ' + e.page.map(logLine).join(' ').replace('Camera log, 9 pm: ', '') : ''), 'gold', e.page ? 5 : 4); break;
       case 'fake': {
         const g = h.gemSpots[e.i];
         sound.play('boing'); flash(0.25); view.addShake(0.3);
@@ -857,6 +976,7 @@ function handleEvents() {
         break;
       }
       case 'real': {
+        chatter('real', 1.2);
         const g = h.gemSpots[e.i];
         sound.play('escape'); sound.play('sparkle'); flash(0.5); view.addShake(0.45);
         view.gemShow(e.i, g.sx, g.sz);
@@ -898,15 +1018,16 @@ function handleEvents() {
         toast(`${nameOf(e.by)} set ${nameOf(e.who)} free!`, 'green', 2.2); markCrew(); break;
       }
       case 'sent': toast(`Nobody came in time: ${nameOf(e.who)} was sent back to the van.`, 'red', 2.6); markCrew(); break;
-      case 'netted': coachShow('net', `<b>${nameOf(e.who)} got netted!</b> Walk back and stand next to the net to set them free.`, 5); toast(`${nameOf(e.who)} is stuck in a net. Walk over and stand next to them to set them free.`, 'red', 2.4); break;
+      case 'netted': chatter('caught', 2); coachShow('net', `<b>${nameOf(e.who)} got netted!</b> Walk back and stand next to the net to set them free.`, 5); toast(`${nameOf(e.who)} is stuck in a net. Walk over and stand next to them to set them free.`, 'red', 2.4); break;
       case 'spotted': sound.play('spotted'); view.addShake(0.3); flash(0.2); toast(`A guard spotted ${nameOf(e.who)}! Run! Break their line of sight to shake them off.`, 'red', 2.2); break;
       case 'dash': { sound.play('click'); const c = h.chars[e.who]; view.spark(c.x, 0.3, c.z, 0xffffff, 10, 2, 0.5); view.addShake(0.05); break; }
+      case 'gaveup': break;
       case 'shook': {
         sound.play('shook');
         const c = h.chars[e.who];
         view.spark(c.x, 1.2, c.z, 0x6ee7ff, 24, 3, 1);
         view.guardFx(nearGuard(h, c), 'huh'); setTimeout(() => sound.play('huh'), 250);
-        toast(e.coins ? `Shook them off! ${nameOf(e.who)} got away. +${e.coins} coins` : `Shook them off! ${nameOf(e.who)} got away.`, 'green', 2.2);
+        toast(e.coins ? `Shook them off! ${nameOf(e.who)} got away. +${e.coins} coins${h.easy ? '' : '. It is still looking: hide!'}` : `Shook them off! ${nameOf(e.who)} got away.`, 'green', 2.2);
         break;
       }
       case 'caught': {
@@ -1204,7 +1325,8 @@ window.addEventListener('keydown', (e) => {
     if (!e.repeat && (k === 'ShiftLeft' || k === 'ShiftRight')) { doDash(); return; }
     if (k === 'Escape' || k === 'KeyP') { openPause(); return; }
   } else if (app.mode === 'paused' && (k === 'Escape' || k === 'KeyP')) { resume(); return; }
-  else if (app.mode === 'cut' && (k === 'Escape' || k === 'Enter' || k === 'Space')) { e.preventDefault(); endCut(); return; }
+  else if (app.mode === 'cut' && k === 'Escape') { e.preventDefault(); endCut(); return; }
+  else if (app.mode === 'cut' && (k === 'Enter' || k === 'Space' || k === 'KeyE')) { if (document.activeElement === $('skip') && k !== 'KeyE') return; e.preventDefault(); if (!e.repeat) nextLine(); return; }
   keys.add(k);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -1215,6 +1337,7 @@ const canvas = $('game');
 function onDown(e) {
   sound.unlock();
   if (e.pointerType === 'touch' && !usingTouch) { usingTouch = true; document.body.classList.add('touch'); }
+  if (app.mode === 'cut') { nextLine(); return; }
   if (app.mode !== 'play') return;
   if (e.pointerType === 'touch' && e.clientX < window.innerWidth * 0.5 && stick.id === null) {
     stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; stick.x = stick.y = 0;
@@ -1366,7 +1489,7 @@ function tick(dt, raw) {
     if (gr) while (gr.next <= h.t && gr.p.length < 7200) { gr.p.push(Math.round(h.player.x * 10), Math.round(h.player.z * 10)); gr.next += P.GHOST_DT; }
     if (app.ghost) view.ghostPose(P.ghostAt(app.ghost, h.t), dt);
     handleEvents();
-    if (app.mode === 'play') { updateHud(dt); updateDash(); coachTick(dt); }
+    if (app.mode === 'play') { updateHud(dt); updateDash(); coachTick(dt); radioTick(dt); }
   }
   // heist music: tiptoe while sneaking, a chase beat the moment any guard is running after you
   const inHeist = h && h.phase === 'play' && (app.mode === 'play' || app.mode === 'minigame') && !app.hostPaused;
@@ -1391,7 +1514,8 @@ function tick(dt, raw) {
     marks: h && app.mode === 'play' && app.goal ? app.goal.marks : [],
     trail: app.trail,
     showYou: app.mode === 'cut' || app.mode === 'ending',
-    hideCrew: app.vanDrive !== undefined && app.vanDrive > 0.3,
+    hideCrew: app.hideCrew || (app.vanDrive !== undefined && app.vanDrive > 0.3),
+    noTags: app.mode === 'cut' && !!app.cut && !!(app.cut.shots[app.cut.i] || {}).who,
   });
   const t2 = performance.now();
   cpu.update += t1 - t0; cpu.draw += t2 - t1; cpu.n++;
@@ -1404,6 +1528,9 @@ function tick(dt, raw) {
 // Read-only hook for automated checks (never changes the game).
 window.__capercrew = {
   filmTick(dt = 1 / 30) { tick(dt, dt); },
+  get cutLine() { const c = app.cut, s = c && c.shots[c.i]; return s ? { i: c.i, n: c.shots.length, who: s.who || s.name || null, text: s.text || '' } : null; },
+  get radio() { return app.radio && app.radio.on ? app.radio.text : ''; },
+  testStory(kind) { if (kind === 'ending') playEnding(); },
   get lastSay() { return app.lastSay || ''; },
   filmDrive(fn) { app.filmInp = fn; },
   get app() { return FILM ? app : undefined; },

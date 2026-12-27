@@ -15,6 +15,7 @@ const SKY_LOOKS = {
   dawn: { tint: 0xd8e8ff, fog: 0xf3d2c8, hemi: 0xffffff, ground: 0x8a8aa8, hemiI: 1.3, sun: 0xfff0d0, sunI: 1.7, disc: 0xffffe0 },
   storm: { tint: 0x8890a8, fog: 0x7a7f98, hemi: 0xd8dcf0, ground: 0x5a5a72, hemiI: 1.15, sun: 0xd0d8ff, sunI: 1.35, disc: 0xc0c8e0 },
 };
+const STARE_RED = new THREE.Color(0xff3a3a);
 const SUSPECT_SKIN = [0xf1c27d, 0x8d5524, 0xffd9b8, 0xc68642];
 const SKY_FOG = 0xffb592;
 const WALL_H = 3;
@@ -1334,6 +1335,22 @@ export class View {
     });
   }
 
+  // Two people only the ending needs: Director Opal and Professor Sprinkle.
+  setGuests(list) {
+    for (const v of this.guests || []) { this.scene.remove(v.group); v.mesh.geometry.dispose(); v.outline.geometry.dispose(); }
+    this.guests = list.map((c) => { const v = this.makeChar(c); v.group.position.set(c.x, 0, c.z); v.group.rotation.y = c.heading; v.tag.visible = false; return v; });
+  }
+  // someone talks in a cutscene: the head nods and a hand waves about
+  talk(v, secs) { if (v) v.talkT = secs; }
+  talkPose(v, dt) {
+    if (!(v.talkT > 0)) return;
+    v.talkT -= dt;
+    if (this.reducedMotion) return;
+    const t = this.time, b = v.bones;
+    b.head.rotation.x = Math.sin(t * 20) * 0.07;
+    b.armR.rotation.set(-1.2 + Math.sin(t * 8) * 0.4, 0, -0.3);
+  }
+
   // h: the Heist (or null on the title), opts: {marks}
   draw(h, dt, opts = {}) {
     this.time += dt;
@@ -1390,6 +1407,13 @@ export class View {
         v.bubble.scale.set(2.6 * pop, 1.52 * pop, 1);
       }
       if (v.talkT > 0) { v.talkT -= dt; if (!this.reducedMotion) { b.head.rotation.x = Math.sin(t * 22) * 0.08; b.armR.rotation.set(-1.2 + Math.sin(t * 9) * 0.4, 0, -0.3); } }
+    });
+    if (this.guests) this.guests.forEach((v, i) => {
+      const b = v.bones;
+      b.head.rotation.set(0, 0, this.reducedMotion ? 0 : Math.sin(t * 0.9 + i * 2) * 0.05);
+      b.armL.rotation.x = Math.sin(t * 1.2 + i) * 0.08; b.armR.rotation.set(-b.armL.rotation.x, 0, 0);
+      v.blink -= dt; b.eyes.scale.y = v.blink < 0.12 ? 0.15 : 1; if (v.blink < 0) v.blink = 2.4 + i;
+      this.talkPose(v, dt);
     });
     // the real-gem moment
     if (this.gemFx) {
@@ -1501,6 +1525,7 @@ export class View {
         b.root.rotation.set(0.1 * w, 0, v.lean);
         b.head.rotation.x = 0; b.head.rotation.z = sn * 0.05 * w - v.lean * 0.5;
       }
+      this.talkPose(v, dt);
       // jump for joy, dance at the van
       if (v.hop > 0) {
         v.hop -= dt;
@@ -1537,7 +1562,7 @@ export class View {
       const closed = v.blink < 0.12 && v.blink > 0;
       if (v.blink <= 0) v.blink = 2 + Math.random() * 3.5;
       b.eyes.scale.y = closed ? 0.1 : 1;
-      v.tag.visible = !this.keyArt && (i !== h.active || !!opts.showYou);
+      v.tag.visible = !this.keyArt && !opts.noTags && (i !== h.active || !!opts.showYou);
       if (c.carrying) {
         const s = c.small ? 0.74 : 1;
         this.carried.position.set(c.x, 2.35 * s + 0.35 + Math.sin(this.time * 4) * 0.06, c.z);
@@ -1571,15 +1596,17 @@ export class View {
       v.eye.material.color.setHex(chasing ? 0xff3048 : 0x3fe0ff);
       v.siren.material.color.setHex(chasing || alert ? (Math.sin(this.time * 14) > 0 ? 0xff3048 : 0x3d8bff) : 0x3fe0ff);
       v.cone.material.color.setHex(chasing ? 0xff6a6a : alert ? 0xffb070 : 0xfff2a0);
+      // the stare: the light turns from yellow to red as the guard makes up its mind
+      if (gd.state === 'notice' && gd.stare > 0) v.cone.material.color.lerp(STARE_RED, Math.min(1, gd.stare));
       const k = h.sight();
       v.cone.scale.set(k / 6.5, k / 6.5, k / 6.5);
       v.cone.position.z = 3.35 * (k / 6.5);
       v.alert.visible = (gd.alert > 0 || chasing) && gd.state !== 'investigate';
       // "?" over a guard checking a duck, or slowing down to look behind it (the warning)
-      v.ask.visible = gd.state === 'investigate' || (gd.lookT !== undefined && gd.lookT < 0.75);
+      v.ask.visible = gd.state === 'investigate' || (gd.state === 'search' && !(v.fx === 'huh' && v.fxT > 0)) || (gd.lookT !== undefined && gd.lookT < 0.75);
       // "?!": it has just seen you and is staring; get out of its light now
       v.huh.visible = gd.state === 'notice';
-      if (v.huh.visible) { const k = 1.3 + (this.reducedMotion ? 0 : Math.sin(this.time * 18) * 0.15); v.huh.scale.set(k, k, 1); }
+      if (v.huh.visible) { const k = 1.1 + Math.min(1, gd.stare || 0) * 0.8 + (this.reducedMotion ? 0 : Math.sin(this.time * 18) * 0.15); v.huh.scale.set(k, k, 1); }
       if (gd.state === 'notice') v.alert.visible = false;
       if (v.ask.visible) v.ask.position.y = 2.6 + Math.sin(this.time * 6) * 0.12;
       if (v.alert.visible) v.alert.position.y = 2.6 + Math.sin(this.time * 10) * 0.1;
