@@ -4,40 +4,40 @@
    "seconds": 1.1,
    "source": "CMU mocap 07_01",
    "loop": 1,
-   "stride": 1.555,
-   "speed": 1.413,
+   "stride": 1.567,
+   "speed": 1.424,
    "root": 1
   },
   "jog": {
    "seconds": 0.8333,
    "source": "CMU mocap 16_35",
    "loop": 1,
-   "stride": 2.163,
-   "speed": 2.596,
+   "stride": 2.18,
+   "speed": 2.616,
    "root": 1
   },
   "run": {
    "seconds": 0.7667,
    "source": "CMU mocap 09_01",
    "loop": 1,
-   "stride": 2.596,
-   "speed": 3.386,
+   "stride": 2.616,
+   "speed": 3.412,
    "root": 1
   },
   "sprint": {
    "seconds": 0.6667,
    "source": "Quaternius Universal Animation Library: Sprint_Loop",
    "loop": 1,
-   "stride": 4.046,
-   "speed": 6.069,
+   "stride": 4.077,
+   "speed": 6.116,
    "root": 1
   },
   "crouch_walk": {
    "seconds": 2.0,
    "source": "Quaternius Universal Animation Library: Crouch_Fwd_Loop",
    "loop": 1,
-   "stride": 1.536,
-   "speed": 0.768,
+   "stride": 1.548,
+   "speed": 0.774,
    "root": 1
   },
   "stop": {

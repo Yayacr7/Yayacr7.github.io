@@ -5,6 +5,7 @@ import { uniform } from 'three/tsl';
 import { ModelFile } from './load.js';
 import { U, loadLayers, makeTable, shareMemory } from './surface.js';
 import { Memory } from './memory.js';
+import { HORIZON, Island } from './island.js';
 import { World, SHADOW_LAYER } from './world.js';
 import { CAST, VIEW, loadPerson } from './people.js';
 import { MOON, SUN, makeEnv, makeSky } from './sky.js';
@@ -28,7 +29,7 @@ export class Stage {
     const w = near.info.world, small = q.tex < 1024 ? '_s' : ''; s.info = w; s.near = near;
     makeTable(w.materials, w.layers); await loadLayers([`assets/surfaces_C${small}.webp`, `assets/surfaces_N${small}.webp`], w.layers.length + 1, q.tex, s.renderer); tick();
     s.scene = new T.Scene(); s.camera = new T.PerspectiveCamera(60, 16 / 9, .05, 9500);
-    s.memory = new Memory(w.rooms); s.world = new World(s.scene, near, far, solid, q); await s.world.open(); tick();
+    s.memory = new Memory(w.rooms); s.world = new World(s.scene, near, far, solid, q); await s.world.open(); s.island = await Island.open(get, s.scene, q); tick();
     s.clouds = await Clouds.open(get); s.scene.add(s.sky = makeSky()); s.light(); s.post = await Post.open(s.renderer, s.scene, s.camera, s.key, q); s.time = 0; s.setDusk(0); tick();
     return s;
   }
@@ -43,7 +44,7 @@ export class Stage {
     this.dusk = d; U.dusk.value = d; const k = Math.min(1, d * 1.6);
     this.dir.copy(d > .08 ? SUN : MOON).normalize(); const night = 1 - Math.min(1, d / .08);
     this.key.color.setRGB(...(d > .08 ? [1, .40 + .23 * d, .17 + .22 * d] : [.52, .68, 1])); this.key.intensity = d > .08 ? .9 + 7.7 * k : 4.4 * night + .2;
-    this.bright = this.key.intensity; this.fill.intensity = this.soft = 1.75 - .8 * d; RAYS.rgb.value.copy(this.key.color);
+    this.bright = this.key.intensity; this.fill.intensity = this.soft = 1.75 - .8 * d; RAYS.rgb.value.copy(this.key.color); HORIZON.sun.value.set(this.key.color.r, this.key.color.g, this.key.color.b); HORIZON.power.value = this.bright;
   }
   setEnv() { // reflections follow the light; rebuilt only when it changed a lot
     const k = `${Math.round(this.dusk * 3)}-${Math.round(U.share.value * 3)}`; if (k === this.envNow) return; this.envNow = k;
@@ -54,8 +55,8 @@ export class Stage {
   }
   /** focus: the point the shadows and lamps gather round. */
   frame(dt, focus) {
-    this.time += dt; shareMemory(this.memory, this.time); this.clouds.draw(this.renderer, dt, this.dir); this.setEnv(); const c = this.camera, w = this.world; c.updateMatrixWorld(); VIEW.p.copy(c.position); VIEW.k = .577 / Math.tan(c.fov * Math.PI / 360);
-    w.update(c); w.updateLights(c.position, focus, this.memory, dt, this.time);
+    this.time += dt; shareMemory(this.memory, this.time); this.clouds.draw(this.renderer, dt, this.dir); this.setEnv(); const c = this.camera, w = this.world, close = Math.min(.5, Math.max(.05, (c.position.y - 40) / 160)); if (Math.abs(c.near - close) > .02) { c.near = close; c.updateProjectionMatrix(); } c.updateMatrixWorld(); VIEW.p.copy(c.position); VIEW.k = .577 / Math.tan(c.fov * Math.PI / 360);
+    w.update(c); this.island.update(c, this.time); w.updateLights(c.position, focus, this.memory, dt, this.time);
     this.key.intensity = this.bright * (this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0 && this.dusk < .08 ? .3 : 1);
     this.fill.intensity = this.soft * (this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0 ? 1.35 : 1);
     // The surge lights the street from where he stands. In a wide shot the same lamp is the soft light a film crew hangs overhead.
@@ -65,8 +66,8 @@ export class Stage {
     const step = size * 2 / this.quality.sun, t = this.key.target.position; snap.copy(focus); this.dirNow ??= this.dir.clone(); this.dirNow.copy(this.dir); if (inside && this.dusk > .08) this.dirNow.set(-.50, .34, .79).normalize(); if (!inside) { c.getWorldDirection(fwd); snap.addScaledVector(fwd.setY(0).normalize(), 20); }
     basis.lookAt(this.dirNow, zero, up); inv.copy(basis).invert(); snap.applyMatrix4(inv); snap.x = Math.round(snap.x / step) * step; snap.y = Math.round(snap.y / step) * step; snap.applyMatrix4(basis); t.copy(snap); this.key.position.copy(snap).addScaledVector(this.dirNow, 130);
     const g = w.pool; GLOW.at.array.forEach((v, i) => { const l = g[i]; if (!l) { GLOW.rgb.array[i].set(0, 0, 0, 0); return; } v.set(l.position.x, l.position.y, l.position.z, l.distance); const q = l.userData.rgb.value; GLOW.rgb.array[i].set(q.x, q.y, q.z, 0); });
-    if (this.post.rays) { this.post.rays.density.value = inside ? 13 : 1.1; RAYS.power.value = this.dusk > .08 ? (inside ? .16 : .32) * Math.min(1, this.dusk * 1.6) : inside ? .02 : .05; }
-    U.indoor.value = .19 + .22 * this.dusk; const m = this.memory.at([c.position.x, c.position.y, c.position.z]), want = ((inside ? 2.55 : 3.25) - (inside ? 1.45 : 2.15) * m) * (1 - (inside ? .1 : .18) * this.dusk) * (inside ? 1.45 - .3 * m : 1); LOOK.exposure.value += (want - LOOK.exposure.value) * Math.min(1, dt * 2 + (this.cut ? 1 : 0)); this.cut = false;
+    if (this.post.rays) { this.post.rays.density.value = inside ? 13 : 1.1; RAYS.power.value = 1 / (1 + (Math.max(0, c.position.y - 20) / 70) ** 2) * (this.dusk > .08 ? (inside ? .16 : .32) * Math.min(1, this.dusk * 1.6) : inside ? .02 : .05); }
+    U.indoor.value = .19 + .22 * this.dusk; const wide = this.dusk * Math.max(0, Math.min(1, Math.max((c.position.y - 28) / 40, (Math.abs(c.position.x) - 68) / 40, (Math.abs(c.position.z) - 56) / 30))), m = Math.max(wide, this.memory.at([c.position.x, c.position.y, c.position.z])), want = ((inside ? 2.55 : 3.25) - (inside ? 1.45 : 2.15) * m) * (1 - (inside ? .1 : .18) * this.dusk) * (inside ? 1.45 - .3 * m : 1); LOOK.exposure.value += (want - LOOK.exposure.value) * Math.min(1, dt * 2 + (this.cut ? 1 : 0)); this.cut = false;
     this.sky.position.copy(c.position); this.post.render();
   }
 }

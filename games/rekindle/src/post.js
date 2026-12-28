@@ -34,7 +34,7 @@ export class Post {
   constructor(renderer, scene, camera, key, q, clean) {
     this.renderer = renderer; this.camera = camera; this.q = q; this.parts = [];
     const proj = this.invP = uniform(new T.Matrix4()), view = this.invV = uniform(new T.Matrix4()); this.eye = uniform(new T.Vector3());
-    const main = this.main = pass(scene, camera, { samples: 0 }); const layers = { output, normal: packNormalToRGB(normalView) };
+    const main = this.main = pass(scene, camera, { samples: 0 }); const layers = { output, normal: vec4(packNormalToRGB(normalView), output.a) };
     if (q.ssr) layers.metalrough = vec2(metalness, roughness); if (q.traa) layers.velocity = velocity;
     main.setMRT(mrt(layers)); main.getTexture('normal').type = T.UnsignedByteType; if (q.ssr) main.getTexture('metalrough').type = T.UnsignedByteType;
     const colour = main.getTextureNode('output'), depth = main.getTextureNode('depth'), z = main.getViewZNode(), normalTex = main.getTextureNode('normal'), normals = sample((st) => unpackRGBToNormal(normalTex.sample(st).rgb));
@@ -51,11 +51,11 @@ export class Post {
     }
     // True reflections of the street in the water on it.
     if (q.ssr) {
-      const mr = main.getTextureNode('metalrough');
-      const r = ssr(colour, depth, normals, { metalnessNode: smoothstep(.42, .06, mr.g), roughnessNode: mr.g, reflectNonMetals: true, camera });
+      const mr = main.getTextureNode('metalrough'), smooth = smoothstep(.92, .6, mr.g).mul(step(.02, mr.g)); // the far city writes nothing here (0): it draws its own reflections
+      const r = ssr(colour, depth, normals, { metalnessNode: smoothstep(.42, .06, mr.g).mul(step(.02, mr.g)), roughnessNode: mr.g, reflectNonMetals: true, camera });
       r.maxDistance.value = 26; r.thickness.value = .6; r.quality.value = .45; r.resolutionScale = .5; r.intensity.value = 1; this.parts.push(r);
-      if (clean) { const c = clean(r.getTextureNode(), { camera, depth, normal: normalTex, normalSpace: 'view', normalEncoding: 'packed', velocity: main.getTextureNode('velocity'), roughness: mr.g }); this.parts.push(c); this.clean = c; lit = lit.add(c.rgb.mul(mix(.26, .62, wake))); }
-      else { const soft = bilateralBlur(r.getTextureNode()); this.parts.push(soft); const s = soft.getTextureNode().sample(screenUV); lit = lit.add(s.rgb.mul(s.a).mul(mix(.26, .62, wake))); }
+      if (clean) { const c = clean(r.getTextureNode(), { camera, depth, normal: normalTex, normalSpace: 'view', normalEncoding: 'packed', velocity: main.getTextureNode('velocity'), roughness: mr.g }); this.parts.push(c); this.clean = c; lit = lit.add(c.rgb.mul(mix(.26, .62, wake)).mul(smooth)); }
+      else { const soft = bilateralBlur(r.getTextureNode()); this.parts.push(soft); const s = soft.getTextureNode().sample(screenUV); lit = lit.add(s.rgb.mul(s.a).mul(mix(.26, .62, wake)).mul(smooth)); }
     }
 
     // Air: haze that settles in the canyon, and light you can see on its way from every lamp.
@@ -64,7 +64,7 @@ export class Post {
       const inRoom = memoryAt(eye).y.greaterThan(.5).select(1, 0).toVar(), len = min(L, 900), k = float(.034);
       // exponential height fog, solved along the ray
       const dy = dir.y.mul(k), thick = exp(eye.y.mul(k).negate()).mul(select(dy.abs().lessThan(1e-4), len, exp(dy.mul(len).negate()).oneMinus().div(dy)));
-      const near = q.wake ? Array.from({ length: q.wake }, (_, i) => memoryAt(eye.add(dir.mul(min(L, 46).mul((i + .6) / q.wake)))).x).reduce((a, b) => a.add(b)).div(q.wake) : U.share, wake = max(U.share.mul(.6), near).toVar(), moon = pow(saturate(dir.dot(moonDir)), 8), dens = mix(float(.0042), .0032, wake).mul(mix(1, .25, inRoom));
+      const near = q.wake ? Array.from({ length: q.wake }, (_, i) => memoryAt(eye.add(dir.mul(min(L, 46).mul((i + .6) / q.wake)))).x).reduce((a, b) => a.add(b)).div(q.wake) : U.share, wake = max(U.share.mul(.6), near).toVar(), moon = pow(saturate(dir.dot(moonDir)), 8), dens = mix(float(.0042), .0032, wake).mul(mix(1, .5, U.dusk)).mul(mix(1, .25, inRoom));
       const fog = saturate(exp(thick.mul(dens).negate()).oneMinus()).mul(mix(1, .55, far)).mul(mix(.92, .8, U.dusk));
       const night = mix(vec3(.020, .029, .050), vec3(.075, .050, .037), wake.mul(.75)).add(vec3(.05, .065, .095).mul(moon)), hue = mix(night, duskAt(normalize(vec3(dir.x, max(dir.y, .03), dir.z))).mul(1.5).add(vec3(.10, .065, .07)).add(vec3(.6, .27, .09).mul(pow(saturate(dir.dot(sunDir)), 6))), U.dusk);
       const glow = vec3(0).toVar();
@@ -80,7 +80,9 @@ export class Post {
       glow.addAssign(U.accent.mul(shell).mul(.55));
       // Remembered air is gold: the dust the wave lifted, lit by lamps that were not there a second ago.
       const gold = vec3(1, .60, .26).mul(near).mul(min(L, 46).div(46)).mul(exp(max(wp.y, 0).mul(-.045))).mul(mix(1, .3, inRoom)).mul(U.dusk.oneMinus()).mul(.016);
-      return vec4(hue.mul(fog).add(gold).add(glow.mul(.0060)), fog.oneMinus());
+      // The whole depth of the city: thin air over miles, bluer by night, gold toward the evening sun.
+      const miles = exp(min(L, 9000).mul(-1.5e-4).mul(exp(eye.y.mul(-.0011)).mul(.6).add(.4))).oneMinus().mul(smoothstep(200, 4200, L)).mul(far.oneMinus()).mul(mix(.30, 1, U.dusk)), veil = fog.oneMinus().mul(miles.oneMinus()).oneMinus();
+      const gild = mix(hue, vec3(.50, .34, .235).mul(saturate(dir.dot(sunDir)).mul(.7).add(.5)), U.dusk.mul(miles).mul(.8)); return vec4(gild.mul(veil).add(gold).add(glow.mul(.0060)), veil.oneMinus());
     })();
     const airTex = rtt(air); this.airTex = airTex; airTex.setResolutionScale?.(q.airScale);
     const a = airTex.sample(screenUV); lit = lit.mul(a.a).add(a.rgb);

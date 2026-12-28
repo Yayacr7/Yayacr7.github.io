@@ -113,12 +113,15 @@ def split(F, uv):
 
 def fitted(p):
     """The body in metres, standing on z = 0, with its joints."""
-    q = B.MH + B.macro(p["sex"], p["age"], p["race"], p["muscle"], p["weight"], .5)
+    q = B.MH + B.macro(p["sex"], p["age"], p["race"], p["muscle"], p["weight"], p.get("tall", .5))
     for t, k in p.get("shape", {}).items():
         B.target(t, k, q)
     vis = q[:13380]
-    k = p["h"] / (vis[:, 2].max() - vis[:, 2].min())
+    k = p.get("body_h", p["h"]) / (vis[:, 2].max() - vis[:, 2].min())
     q = q * k
+    if p.get("hero"):
+        import hero
+        q = hero.shape(q)
     hip = (B.joint("upperleg01.L____head", q) + B.joint("upperleg01.R____head", q)) / 2
     return q - [hip[0], 0, q[:13380, 2].min()], k
 
@@ -237,7 +240,7 @@ def dress(p, who, head, moves=None):
     q, k = fitted(p)
     eyes = (B.joint("eye.L____head", q) + B.joint("eye.R____head", q)) / 2
     n = B.PART["head"][1]
-    hs = size * 1.035  # a touch larger than life reads right on screen
+    hs = size * (1.0 if p.get('hero') else 1.035)  # a touch larger than life reads right on screen
     at = eyes + [.0, 0, 0]
     placed = co * hs + at
     # Neck: from under the jaw down, the scanned head's skin comes to lie on the body's own neck and shoulders.
@@ -271,6 +274,10 @@ def dress(p, who, head, moves=None):
     neckmove = np.zeros_like(placed)
     neckmove[:n] = skin - placed[:n]
     # Which skin shows: not what clothes cover, not what the head's own neck covers
+    if p.get("hero"):
+        import hero
+        made = hero.Suit(q, k)
+        return hero_parts(p, made, hp, placed, skin, w, neckmove, n, hs, at, centres, q)
     suit = p["suit"]
     cp, cF, cuv, gone = tailored(suit, p, q, k)
     sp, sF, suv, _ = garment(p["shoes"], q, k)
@@ -368,7 +375,12 @@ def dress(p, who, head, moves=None):
         arm = np.abs(g["pos"][:, 1]) > .26
         low[arm] = 0
         g["weight"] = g["weight"] * (1 - low[:, None]) + m * low[:, None]
-    floor = parts["shoes"]["pos"][:, 2].min()
+    return joints(parts, hp, q, at, hs, centres, neckmove, near, parts["shoes"]["pos"][:, 2].min())
+
+
+def joints(parts, hp, q, at, hs, centres, neckmove, near, floor, more=None):
+    """Stands everybody on the floor and lists where the bones sit."""
+    chin = Sk.L[8][2]
     J = {}
     jj = lambda n: B.joint(n, q) - [0, 0, floor]
     J["hip"] = (jj("upperleg01.L____head") + jj("upperleg01.R____head")) / 2 + [0, 0, .015]
@@ -384,6 +396,8 @@ def dress(p, who, head, moves=None):
         J["knuckle" + s] = c("finger2-1.*____head") - c("finger5-1.*____head")
         J["palm" + s] = c("finger3-1.*____head") - c("wrist.*____head")
         J["eye" + s] = centres[s] * hs + at - [0, 0, floor]
+    for k_, v in (more or {}).items():
+        J[k_] = v - [0, 0, floor]
     for g in parts.values():
         g["pos"] = g["pos"] - [0, 0, floor]
     # weights of the head's own parts
@@ -403,6 +417,64 @@ def dress(p, who, head, moves=None):
         g["pos"] = g["pos"] - [0, 0, floor]
         g["weight"] = m
     return parts, J, dict(scale=hs, floor=floor)
+
+
+def hero_parts(p, made, hp, placed, skin, w, neckmove, n, hs, at, centres, q):
+    """Micah's suit, boots, collar, piping and cape (hero.py), weighted to his bones."""
+    import hero
+    from build import Part
+    bw, tree = body_weights(), cKDTree(q[:13380])
+
+    def near(P, soft=.012, k=6):
+        d, i = tree.query(P, k=k)
+        g = np.exp(-(d - d[:, :1]) / soft)
+        return (bw[i] * (g / g.sum(1, keepdims=True))[..., None]).sum(1)
+    parts = {}
+
+    def add(name, P, F, uv, tile, w_, kind="cloth"):
+        v, u, f = split(F, uv)
+        parts[name] = Part(pos=P[v], nor=None, uv=hero.slot(u, tile), faces=f, kind=kind, weight=w_[v], weld=v)
+    D, G, uv = made.surface(near)
+    add("suit", D, G, uv, "suit", near(D, .018, 10))
+    P, F = made.trim(D)
+    parts["trim"] = Part(pos=P, nor=None, uv=hero.slot(np.full((len(P), 2), .5), "trim"), faces=F, kind="trim", weight=near(P, .018, 10), weld=np.arange(len(P)))
+    P, G, uv, S, SF, su = hero.boots(made)
+    foot = np.zeros(len(BONES))
+    for s, sg in (("L", 1), ("R", -1)):
+        m = P * [1, sg, 1]
+        add("boot" + s, m, [(v, u) if sg > 0 else (v[::-1], u[::-1]) for v, u in G], uv, "boot", near(m, .02, 12))
+        m = S * [1, sg, 1]
+        f = foot.copy()
+        f[BONES.index("foot" + s)] = 1
+        parts["sole" + s] = Part(pos=m, nor=None, uv=hero.slot(su, "sole"), faces=[v if sg > 0 else v[::-1] for v in SF], kind="cloth", weight=np.tile(f, (len(m), 1)), weld=np.arange(len(m)))
+    P, F, uv = hero.collar(made, skin[w > .5])
+    f = np.zeros(len(BONES))
+    f[BONES.index("chest")], f[BONES.index("neck")] = .72, .28
+    low = np.clip((P[:, 2] - P[:, 2].min()) / .05, 0, 1)[:, None]
+    chest = np.zeros(len(BONES))
+    chest[BONES.index("chest")] = 1
+    add("collar", P, F, uv, "collar", chest * (1 - low) + f * low)
+    neckskin = np.flatnonzero(w > .45)  # the neck slims a little inside the collar, so cloth never meets skin
+    c = B.joint("neck01____head", q)
+    d = skin[neckskin] - c
+    d[:, 2] = 0
+    r = np.linalg.norm(d, axis=1, keepdims=True)
+    skin[neckskin] -= d / np.maximum(r, 1e-6) * np.minimum(.004 + .010 * np.clip((r - .06) / .05, 0, 4), r * .6) * np.clip((w[neckskin][:, None] - .45) / .35, 0, 1)
+    neckmove[:n] = skin - placed[:n]
+    parts["skirtless"] = None
+    del parts["skirtless"]
+    P, F, uv, W_, names, J = hero.cape(made, near, None)
+    m = np.zeros((len(P), len(BONES) + len(names)))
+    m[:, len(BONES):] = W_[:, :-1]
+    m[:, BONES.index("chest")] = W_[:, -1]
+    parts["cape"] = Part(pos=P, nor=None, uv=hero.slot(uv, "cape"), faces=F, kind="cape", weight=m, weld=np.arange(len(P)))
+    p["_suit"], p["_bones"] = made, names
+    floor = min(parts["soleL"]["pos"][:, 2].min(), 0)
+    got = joints(parts, hp, q, at, hs, centres, neckmove, near, floor, J)
+    for g in [*parts.values(), *hp.values()]:
+        if "weight" in g and g["weight"].shape[1] == len(BONES):
+            g["weight"] = np.concatenate((g["weight"], np.zeros((len(g["weight"]), len(names)))), 1)
+    return got
 
 
 # ------------------------------------------------------------------ colour of the clothes
@@ -459,6 +531,9 @@ def look(p, a):
 
 
 def sheet(p, scale=1.0):
+    if p.get("hero"):
+        import hero
+        return hero.sheet(p["_suit"])
     from PIL import Image
     w, h = int(W * scale), int(H * scale)
     C, N = np.zeros((h, w, 4), np.float32), np.zeros((h, w, 3), np.float32)

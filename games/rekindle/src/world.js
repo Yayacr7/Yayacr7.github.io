@@ -4,7 +4,7 @@ import { float, mix, positionWorld, step, uniform } from 'three/tsl';
 import { MeshBVH } from 'three-mesh-bvh';
 import { solidWorld } from './load.js';
 import { LOOSE, Physics } from './physics.js';
-import { U, makeSkyline, makeSurface } from './surface.js';
+import { U, makeSurface } from './surface.js';
 import { smooth } from './memory.js';
 
 export const SHADOW_LAYER = 2;
@@ -63,9 +63,8 @@ export class World {
     for (const e of this.info.layout) (spots[e[0]] ??= []).push(e);
     this.moving = this.info.traffic.map(([m, x, y, d], i) => { const e = [m, x, y, -.16, d > 0 ? 0 : 180]; (spots[m] ??= []).push(e); return { m, i: spots[m].length - 1, x, z: -y, d, v: 0, want: 7 + (i * 37 % 10) * .35, len: m === 'SM_Bus' ? 12 : 4.8, wake: 0 }; });
     this.kinds = {};
-    const sky = makeSkyline();
     for (const [name, list] of Object.entries(spots)) {
-      if (name.startsWith('SM_Skyline')) { const g = geometryOf(near, name), o = new T.Mesh(g, sky); o.applyMatrix4(g.userData.unpack); o.frustumCulled = false; scene.add(o); continue; }
+      if (name.startsWith('SM_Skyline')) continue; // the island stands there now (island.js)
       const building = /Fill|WalkupA|StoneB|GlassC/.test(name), tower = /Tower/.test(name), flat = /Flat/.test(name);
       this.kinds[name] = new Kind(name, geometryOf(near, name), far.meshes[name] ? geometryOf(far, name) : null, mats, list, { reach: tower ? 60 : building ? (quality.shadows > 1 ? quality.tex < 2048 ? 14 : 22 : 9) : /Car|Cab|Bus|Cart/.test(name) ? 20 : flat ? 12 : 16, scene });
     }

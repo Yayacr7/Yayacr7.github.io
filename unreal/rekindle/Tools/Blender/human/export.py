@@ -16,8 +16,8 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 import body as Bd  # noqa: E402
 import build as U  # noqa: E402
 
-KIND = dict(skin=0, skin2=0, cloth=1, shoe=1, hair=2, eye=3, mouth=4, lash=5, wet=6)
-MESH = dict(skin="face", skin2="body", cloth="body", shoe="body", hair="hair", eye="face", mouth="face", lash="lash", wet="wet")
+KIND = dict(skin=0, skin2=0, cloth=1, shoe=1, hair=2, eye=3, mouth=4, lash=5, wet=6, trim=7, cape=8)
+MESH = dict(skin="face", skin2="body", cloth="body", shoe="body", hair="hair", eye="face", mouth="face", lash="lash", wet="wet", trim="body", cape="cape")
 
 
 def turn(v):
@@ -64,10 +64,10 @@ def shade(pos, nor, blockers, rays=40, far=.16):
     return out[inv.ravel()]
 
 
-def Bd_place(g, info, J):
+def Bd_place(g, info, J, wide):
     """Puts a head part made in the head's own space onto the finished body."""
     g["pos"] = g["pos"] * info["scale"] + np.asarray(J["eyes"])
-    m = np.zeros((len(g["pos"]), len(Bd.BONES)))
+    m = np.zeros((len(g["pos"]), wide))
     m[:, Bd.BONES.index("head")] = 1
     g["weight"] = m
 
@@ -85,7 +85,7 @@ def thickness(pos, nor, blockers, far=.014):
 
 def person(who, out):
     crowd = who.startswith("CIV")
-    got = U.person_head(who, .30 if crowd else .72)
+    got = U.person_head(who, .30 if crowd else .62 if U.CAST[who].get("hero") else .72)
     p, hp, moves, co, centres, size = got
     parts, J, info = Bd.dress(p, who, got)
     parts = {k: v for k, v in {**hp, **parts}.items() if v["kind"] in KIND and len(v["pos"])}
@@ -113,14 +113,14 @@ def person(who, out):
             gone = (m[:, 2] > rim[turnto(m)] + .035) & (np.linalg.norm(m[:, :2] - c[:2], axis=1) < .16)
             g["tri"] = g["tri"][~gone]
             print("CUT", who, k, int(gone.sum()), "of", len(gone), flush=True)
-    solid = [(g["pos"], g["tri"]) for k, g in parts.items() if g["kind"] in ("skin", "skin2", "cloth", "shoe", "mouth", "eye")]
+    solid = [(g["pos"], g["tri"]) for k, g in parts.items() if g["kind"] in ("skin", "skin2", "cloth", "shoe", "mouth", "eye")]  # not the cape: it moves away from him
     book = {}
     if not crowd:  # fewer, wider locks for when the camera is far away
-        thin = U.person_head(who, .26)[1]
+        thin = U.person_head(who, .20 if p.get("hero") else .26)[1]
         far = {"hair": thin["hair"]}
-        Bd_place(far["hair"], info, J)
+        Bd_place(far["hair"], info, J, len(Bd.BONES) + len(p.get("_bones", [])))
         far["hair"]["tri"], far["hair"]["n"] = triangles(far["hair"]["faces"]), unit(np.asarray(far["hair"]["nor"], float))
-    for mesh in ("body", "face", "hair", "lash", "wet", "hairfar"):
+    for mesh in ("body", "face", "hair", "lash", "wet", "hairfar", "cape"):
         gs = [g for k, g in parts.items() if (("lash" if k in ("brows", "beard") and not crowd else MESH[g["kind"]]) if not (crowd and g["kind"] == "lash") else "hair") == mesh]
         if mesh == "hairfar" and not crowd:
             gs = [far["hair"]]
@@ -182,7 +182,7 @@ def person(who, out):
         for t, a in (("C", C), ("N", N)):
             Image.fromarray(np.round(np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(out, f"{who}_{tag}_{t}.png"))
     with open(os.path.join(out, who + ".json"), "w") as f:
-        json.dump({"meshes": book, "rig": rig, "bones": Bd.BONES}, f)
+        json.dump({"meshes": book, "rig": rig, "bones": Bd.BONES + p.get("_bones", [])}, f)
 
 
 for who_ in sys.argv[2:]:

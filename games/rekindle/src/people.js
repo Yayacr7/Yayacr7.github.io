@@ -7,6 +7,7 @@ import { SHADOW_LAYER } from './world.js';
 import { BROWS, blinkAt, glanceAt, mouthAt } from './speech.js';
 import { clamp01, smooth } from './memory.js';
 import { Motion } from './motion.js';
+import { Cape } from './cape.js';
 import { LipsyncEn } from '@met4citizen/talkinghead/modules/lipsync-en.mjs';
 const reader = new LipsyncEn(), read = {};
 /** When a line has no recording, its spelling still says what the mouth does: TalkingHead's English reader (MIT) turns words into mouth shapes. */
@@ -89,6 +90,7 @@ export class Person {
     this.spine = J.chest.clone().lerp(J.hip, .55);
     const heads = { hips: J.hip, spine: this.spine, chest: J.chest, neck: J.neck, head: J.skull }; this.skull = J.skull;
     for (const s of 'LR') Object.assign(heads, { ['upper' + s]: J['shoulder' + s], ['fore' + s]: J['elbow' + s], ['hand' + s]: J['wrist' + s], ['thigh' + s]: J['hip' + s], ['shin' + s]: J['knee' + s], ['foot' + s]: J['foot' + s], ['eye' + s]: J['eye' + s], ['fingA' + s]: J['fingA' + s], ['fingB' + s]: J['fingB' + s], ['thumb' + s]: J['thumb' + s] });
+    for (const n of b.bones) if (n.startsWith('cape')) heads[n] = J[n];
     // A hand closes round the line of its knuckles, toward the palm.
     this.curl = {}; for (const s of 'LR') { const palm = J['palm' + s].clone().normalize(), n = V().crossVectors(palm, J['knuckle' + s]).normalize().multiplyScalar(s === 'L' ? 1 : -1); this.curl[s] = [V().crossVectors(palm, n).normalize(), V().crossVectors(J['thumb' + s].clone().sub(J['wrist' + s]).normalize(), n).normalize()]; }
     this.bones = b.bones.map((n) => { const o = new T.Bone(); o.name = n; o.position.copy(heads[n]); this.group.add(o); return o; }); this.B = Object.fromEntries(this.bones.map((o) => [o.name, o]));
@@ -108,6 +110,7 @@ export class Person {
       set('upper' + s, sh, el, F); set('fore' + s, el, wr, F); set('thigh' + s, hp, kn, F); set('shin' + s, kn, ft, F);
       this.len[s] = [sh.distanceTo(el), el.distanceTo(wr), hp.distanceTo(kn), kn.distanceTo(ft)];
     }
+    if (J.capeL1) this.cape = new Cape(this);
     this.pose = POSE(); this.want = POSE(); this.vel = V(); this.look = null; this.gaze = [0, 0]; this.mood = 'calm'; this.line = null; this.expr = new Float64Array(8); this.yawNow = 0; this.headAt = V();
     this.clock = seed * 7.3; this.talk = 0; this.rate = 12;
   }
@@ -166,6 +169,7 @@ export class Person {
       th.position.copy(at(J['thumb' + s], base, hq, hp)); th.quaternion.copy(hq).multiply(q.setFromAxisAngle(ta, g * .75));
     }
     if (this.spin) { const c = V(J.hip.x, .30 * h + p.hip[1] * h * .5, 0), r = new T.Quaternion().setFromAxisAngle(V(0, 0, 1), -this.spin); for (const o of this.bones) { o.position.sub(c).applyQuaternion(r).add(c); o.quaternion.premultiply(r); } } // head over heels
+    this.cape?.update(dt, snap);
     if (this.detail() || snap || this.filmed) this.act(dt, gx, gy, snap);
   }
 

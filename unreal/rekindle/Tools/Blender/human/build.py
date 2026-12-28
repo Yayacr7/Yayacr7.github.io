@@ -77,6 +77,10 @@ def person_head(who, lod=1.0):
     co, size = B.head(p["seed"], p["face"], p["sex"], p["age"], p["race"], p["weight"], p["mh"])
     r = Sk.relief(p, co)
     co[:9409, 0] += r[:9409]
+    if p.get("corner"):  # the corners of the mouth at rest
+        for i in (48, 54):
+            d = np.linalg.norm(B.CO[:9409] - Sk.L[i], axis=1)
+            co[:9409] += np.array([-.0002, 0, p["corner"]]) * np.exp(-(d / .009) ** 2)[:, None]
     rng = np.random.default_rng(p["seed"])
     k = p.get("size", size)
     parts = {}
@@ -228,7 +232,7 @@ def scene_head(who, x=0, turn=0.0, mood=None, maps=None, got=None, gaze=(0, 0), 
     M = materials(maps)
     if extra is not None:
         M2 = materials(extra)
-        M |= dict(skin2=M2["skin"], cloth=M2["cloth"], shoe=M2["cloth"])
+        M |= dict(skin2=M2["skin"], cloth=M2["cloth"], shoe=M2["cloth"], trim=M2["trim"], cape=M2["cape"])
     a, b = parts["face"], parts["back"]
     parts = {k: v for k, v in parts.items() if k not in ("face", "back")}
     parts["skin"] = Part(pos=np.concatenate((a["pos"], b["pos"])), nor=None, uv=np.concatenate((a["uv"], b["uv"])), src=np.concatenate((a["src"], b["src"])), kind="skin",
@@ -253,7 +257,7 @@ def scene_head(who, x=0, turn=0.0, mood=None, maps=None, got=None, gaze=(0, 0), 
         me.materials.append(M[q["kind"]])
         o = bpy.data.objects.new(name, me)
         o.parent = root
-        if q["kind"] in ("skin", "eye", "mouth", "skin2", "cloth", "shoe"):  # the same surface points, joined, so shading has no seams
+        if q["kind"] in ("skin", "eye", "mouth", "skin2", "cloth", "shoe", "cape", "trim"):  # the same surface points, joined, so shading has no seams
             w = o.modifiers.new("w", "WELD")
             w.merge_threshold = 2e-6
         o.visible_shadow = q["kind"] not in ("wet", "shade")
@@ -279,7 +283,7 @@ def materials(maps):
         im.pack()
         ims.append(im)
     out = {}
-    for kind in ("skin", "cloth", "mouth", "eye", "hair", "lash", "wet", "shade"):
+    for kind in ("skin", "cloth", "mouth", "eye", "hair", "lash", "wet", "shade", "trim", "cape"):
         m = out[kind] = bpy.data.materials.new(kind)
         m.use_nodes = True
         t = m.node_tree
@@ -316,7 +320,24 @@ def materials(maps):
         l.new(sp.outputs[0], cb.inputs[0])
         l.new(sp.outputs[1], cb.inputs[1])
         cb.inputs[2].default_value = 1
-        if kind in ("skin", "cloth"):
+        if kind == "cape":  # plum outside, grey inside
+            import hero
+            geo, mx, mul = n.new("ShaderNodeNewGeometry"), n.new("ShaderNodeMix"), n.new("ShaderNodeMix")
+            mx.data_type = mul.data_type = "RGBA"
+            mul.blend_type = "MULTIPLY"
+            mul.inputs[0].default_value = 1
+            mx.inputs[6].default_value, mx.inputs[7].default_value = (*(hero.CAPE * 2), 1), (*(hero.LINING * 2.6), 1)
+            l.new(geo.outputs["Backfacing"], mx.inputs[0])
+            l.new(tx.outputs[0], mul.inputs[6])
+            l.new(mx.outputs[2], mul.inputs[7])
+            l.new(mul.outputs[2], b.inputs["Base Color"])
+            b.inputs["Sheen Weight"].default_value = .3
+        if kind == "trim":
+            b.inputs["Specular IOR Level"].default_value = .7
+            b.inputs["Metallic"].default_value = .15
+            b.inputs["Emission Color"].default_value = (.24, .55, .60, 1)
+            b.inputs["Emission Strength"].default_value = .06
+        if kind in ("skin", "cloth", "cape"):
             l.new(cb.outputs[0], nm.inputs["Color"])
             l.new(nm.outputs[0], b.inputs["Normal"])
         if kind == "cloth":

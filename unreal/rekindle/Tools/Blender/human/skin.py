@@ -14,7 +14,7 @@ from scipy.spatial import cKDTree
 import base as B
 
 SK = {  # deep colour, and how it leans: sRGB
-    "warm": ((194, 151, 129), (172, 94, 82)), "tan": ((181, 134, 108), (148, 82, 66)), "pale": ((208, 167, 148), (190, 104, 92)), "fair": ((222, 180, 160), (208, 118, 104)),
+    "warm": ((194, 151, 129), (172, 94, 82)), "olive": ((186, 145, 120), (158, 94, 78)), "tan": ((181, 134, 108), (148, 82, 66)), "pale": ((208, 167, 148), (190, 104, 92)), "fair": ((222, 180, 160), (208, 118, 104)),
     "brown": ((138, 97, 78), (112, 60, 52)), "deep": ((97, 68, 57), (80, 44, 40)),
 }
 LIN = lambda c: np.where(np.asarray(c) <= .04045, np.asarray(c) / 12.92, ((np.asarray(c) + .055) / 1.055) ** 2.4)
@@ -359,10 +359,14 @@ def paint(p, co, name="face", n=1536, hair=None):
         if male and p.get("beard"):
             zone = beard_zone(A, z)
             C = mixin(C, C.mean((0, 1)) * [.60, .64, .70], zone * .34 * min(1.0, p["beard"]))
-            grow(zone * (.35 + .65 * ss(.3, .6, fbm(P, .007))), int(30000 * p["beard"]), lambda P, s: side(s, (-.05, .25, -1)), .0016 + .0016 * p["beard"], .85, .5)
+            if p.get("fine_beard"):  # an even three-day stubble: a grey-brown cast under very many short, soft hairs
+                C = mixin(C, base * [.42, .43, .45], zone * .34 * (.6 + .8 * fbm(P, .006, 1)))
+                grow(zone * (.6 + .4 * ss(.3, .6, fbm(P, .007))), 52000, lambda P, s: side(s, (-.05, .25, -1)), .0021, .46, .45)
+            else:
+                grow(zone * (.35 + .65 * ss(.3, .6, fbm(P, .007))), int(30000 * p["beard"]), lambda P, s: side(s, (-.05, .25, -1)), .0016 + .0016 * p["beard"], .85, .5)
         # Under the brow cards: fine hairs that already read as a brow
         th = p.get("brow", 1)
-        w = np.interp(z["brow_t"], [0, .15, .55, .85, 1], [.0036, .0046, .0040, .0028, .0010]) * (.8 + .25 * th)
+        w = np.interp(z["brow_t"], [0, .15, .55, .85, 1], [.0036, .0046, .0040, .0028, .0010]) * (.8 + .25 * th + .8 * max(0, th - 1.25))
         zone = ss(w, w * .55, z["brow"] + (fine - .5) * .002) * ss(-.02, .04, z["brow_t"]) * np.where(P[..., 0] > .0, 1, 0)
         C = mixin(C, tone * .8 + C * .2, zone * .16 * th)
         bt = z["brow_t"]

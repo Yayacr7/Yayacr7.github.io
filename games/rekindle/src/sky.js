@@ -21,6 +21,7 @@ export const skyColor = Fn(([dir]) => {
   // Evening: takram's atmosphere for the air, then the sun itself, then the clouds in front of it.
   const sm = saturate(dot(d, vec3(SUN.x, SUN.y, SUN.z))), dusk = duskAt(d).mul(vec3(1.6, 1.75, 2.1)).add(vec3(.030, .044, .085).mul(smoothstep(0, .5, h).mul(.6).add(.4))).toVar();
   dusk.addAssign(vec3(1, .55, .22).mul(pow(sm, 9).mul(.55).add(pow(sm, 260).mul(7)))); dusk.assign(dusk.mul(V.w).add(vec3(1, .50, .24).mul(V.x).mul(5.5)).add(vec3(.20, .16, .22).mul(V.z)).add(vec3(.42, .17, .11).mul(V.y).mul(.55)));
+  dusk.addAssign(vec3(.44, .30, .21).mul(pow(h.oneMinus(), 9)).mul(sm.mul(.6).add(.55))); // miles of gold dust along the horizon
   return mix(night, dusk, U.dusk);
 });
 

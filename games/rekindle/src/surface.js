@@ -133,18 +133,4 @@ export function makeSurface({ glass = false, side = T.FrontSide } = {}) {
   return m;
 }
 
-/** Towers out to eight kilometres. Each has its own moment to wake: the skyline is the progress bar. */
-export function makeSkyline() {
-  const m = new T.MeshBasicNodeMaterial(), P = positionWorld, N = normalWorldGeometry, centre = uv().mul(1000);
-  const id = fract(sin(centre.x.mul(.131).add(centre.y.mul(.217))).mul(4375.5453)), awake = max(saturate(U.share.mul(1.08).sub(id).mul(14)), U.all);
-  const u = select(N.x.abs().greaterThan(N.z.abs()), P.z, P.x), k = vec2(floor(u.div(3.4)), floor(P.y.div(3.9))), f = vec2(fract(u.div(3.4)), fract(P.y.div(3.9)));
-  const r = hash(vec3(k, id.mul(37.7))), row = hash(vec3(k.y, id.mul(91.7), 1.3)), far = smoothstep(500, 1600, P.distance(cameraPosition));
-  const glass = step(.22, f.x).mul(step(f.x, .78)).mul(step(.30, f.y)).mul(step(f.y, .82)), on = step(r, row.mul(.30).add(.30)), wall = step(N.y.abs(), .5);
-  // Too far away to see one window: the same light, spread.
-  const lit = mix(glass.mul(on).mul(r.mul(.9).add(.5)), float(.10), far).mul(wall).mul(awake);
-  const moon = saturate(N.dot(vec3(-.45, .62, .64))), body = vec3(.020, .026, .040).mul(moon.mul(1.7).add(.55)).mul(id.mul(.7).add(.65)).mul(mix(1, glass.mul(.5).oneMinus(), far.oneMinus()));
-  const evening = vec3(.34, .17, .10).mul(saturate(N.dot(vec3(-.93, .22, -.2))).mul(1.1).add(.12));
-  m.colorNode = vec4(mix(body, evening, U.dusk).add(mix(vec3(1, .66, .34), vec3(.72, .85, 1), step(.72, fract(r.mul(7)))).mul(lit).mul(1.5)), 1);
-  return m;
-}
 export { mix, saturate, smoothstep };

@@ -2,7 +2,7 @@
 // Every person brings two sheets from Blender (skin and clothes): colour + alpha, and bumps + roughness.
 import * as T from 'three/webgpu';
 import {
-  attribute, diffuseColor, dot, float, interleavedGradientNoise, max, mix, normalMap, normalView, normalViewGeometry, normalize, positionView, positionViewDirection, positionWorld, pow, roughness, saturate, screenCoordinate, select, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4,
+  attribute, color, diffuseColor, dot, float, frontFacing, interleavedGradientNoise, max, mix, normalMap, normalView, normalViewGeometry, normalize, positionView, positionViewDirection, positionWorld, pow, roughness, saturate, screenCoordinate, select, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { Surface, U, fabric, memoryAt } from './surface.js';
 
@@ -70,10 +70,16 @@ export function makeFlesh(s) {
     m.userData.model = () => new Flesh({ skin, thin, open: smoothstep(.0, .42, ao).mul(mix(1, .5, mouth)) });
   }
   { // hands and clothes
-    const m = out.body = new Person({ side: T.DoubleSide }), { kind, ao } = common(m), cloth = is(kind, 1), skin = is(kind, 0), pic = texture(s.wearC, st).rgb, f = fabric(st.mul(vec2(46, 23)));
+    const m = out.body = new Person({ side: T.DoubleSide }), { kind, ao } = common(m), cloth = is(kind, 1), skin = is(kind, 0), pic = texture(s.wearC, st).rgb, f = fabric(st.mul(vec2(46, 46 * s.wearC.image.height / s.wearC.image.width)));
     m.colorNode = vec4(pic.mul(pow(ao, .45)).mul(mix(1, f.tone, cloth)), 1); const t = texture(s.wearN, st).xy.mul(2).sub(1).mul(1.25), w = t.add(f.bump.mul(cloth).mul(.55)).toVar();
     m.normalNode = normalMap(vec3(w.mul(.5).add(.5), max(float(1).sub(dot(w, w)), .05).sqrt().mul(.5).add(.5)), vec2(1)); m.roughnessNode = texture(s.wearN, st).b;
     m.userData.model = () => new Flesh({ skin, cloth, open: smoothstep(.0, .40, ao) });
+  }
+  { // a cloak: plum outside, grey lining inside, heavy weave
+    const m = out.cape = new Person({ side: T.DoubleSide }), { ao } = common(m), f = fabric(st.mul(150)), tone = texture(s.wearC, st).g, t = texture(s.wearN, st).xy.mul(2).sub(1).mul(1.1).add(f.bump.mul(.7)).toVar();
+    m.colorNode = vec4(mix(color('#6b6f75'), color('#442e4a'), frontFacing.select(1, 0)).mul(tone.mul(3.1)).mul(f.tone).mul(ao.mul(.3).add(.7)), 1);
+    m.normalNode = normalMap(vec3(t.mul(.5).add(.5), max(float(1).sub(dot(t, t)), .05).sqrt().mul(.5).add(.5)), vec2(1)); m.roughnessNode = float(.76);
+    m.userData.model = () => new Flesh({ skin: null, cloth: float(1), open: float(1) });
   }
   for (const name of ['hair', 'lash']) { // cards cut out by their alpha, each strand with its own direction
     const fine = name === 'lash', m = out[name] = new Person({ side: T.DoubleSide, transparent: fine, depthWrite: !fine }), { ao, kind } = common(m), pic = texture(s.skinC, st), dp1 = positionView.dFdx(), dp2 = positionView.dFdy(), d1 = st.dFdx(), d2 = st.dFdy();

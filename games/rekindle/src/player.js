@@ -4,7 +4,7 @@ import { FIGHT, FLY, HeroFight, MOVE, armAt, climbSpeed, fovAt, leapUp } from '.
 import { clamp01, smooth } from './memory.js';
 import { LOOK } from './post.js';
 import * as poses from './poses.js';
-const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), R = .30, TALL = 1.78, STEP = .42, UP = V(0, 1, 0), t0 = V(), t1 = V(), t2 = V(), t3 = V();
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), R = .30, TALL = 1.80, STEP = .42, UP = V(0, 1, 0), t0 = V(), t1 = V(), t2 = V(), t3 = V();
 const turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 export class Player {
@@ -37,7 +37,7 @@ export class Player {
   leapFly() { const h = Math.max(1, Math.hypot(this.v.x, this.v.z)), k = Math.max(MOVE.sprint, h) * 1.35 / h; this.startFly(FLY.runLaunch); this.fly.leap = .16; this.fly.lift = FLY.lift; this.fly.still = false; this.v.x *= k; this.v.z *= k; this.flow = Math.min(1, this.flow + .2); }
   stopFly() { this.fly = null; this.canDash = true; }
   onFly(dt, sx, sy, input) {
-    const f = this.fly, c = this.cam, cp = Math.cos(c.pitch), fast = input.fast ? FLY.fast : FLY.cruise, dive = input.down.has('crouch'), up = input.down.has('jump') && f.t > .25; f.t += dt; f.lift = Math.max(0, f.lift - dt); if (!f.lift) this.energy = Math.max(0, this.energy - (FLY.cost + 12) * dt); this.game.warm(dt * .5);
+    const f = this.fly, c = this.cam, cp = Math.cos(c.pitch), open = this.game.freeRun, high = open ? Math.max(0, Math.min(1, (this.p.y - 30) / 130)) : 0, fast = (input.fast ? FLY.fast : FLY.cruise) * (1 + high * (input.fast ? 2.6 : 1)), dive = input.down.has('crouch'), up = input.down.has('jump') && f.t > .25; f.t += dt; f.lift = Math.max(0, f.lift - dt); if (open) this.energy = Math.min(100, this.energy + dt * 6); else if (!f.lift) this.energy = Math.max(0, this.energy - (FLY.cost + 12) * dt); this.game.warm(dt * .5);
     if (this.energy <= 0 || this.feetRoom >= 0) { this.spent = this.energy <= 0; this.stopFly(); return; }
     // Where the camera looks is where he goes. Let go of the stick and he brakes to a hover.
     t1.set(Math.cos(c.yaw) * cp * sy + Math.sin(c.yaw) * sx, -Math.sin(c.pitch) * sy, -Math.sin(c.yaw) * cp * sy + Math.cos(c.yaw) * sx); if (t1.lengthSq() > 1) t1.normalize(); const pushing = t1.lengthSq() > .02; t1.multiplyScalar(fast); if (up) t1.y += FLY.up; if (dive) t1.y -= FLY.fast * .9;
@@ -48,9 +48,16 @@ export class Player {
     if (f.leap < 1.2 && !dive) t1.y = Math.max(t1.y, 10); // and it climbs out over the street before it goes flat
     if (f.t > .3 || this.takeoff < 0) this.v.lerp(t1, 1 - Math.exp(-dt * (f.still ? FLY.brake : FLY.push)));
     // The edge of the block and the top of the sky push back gently.
-    const wall = (x, m) => Math.abs(x) > m ? -Math.sign(x) * (Math.abs(x) - m) * 6 * dt : 0; this.v.x += wall(this.p.x, 62); this.v.z += wall(this.p.z, 48); if (this.p.y > FLY.top) this.v.y -= (this.p.y - FLY.top) * 5 * dt; if (going > 15) this.gain(dt * .12);
+    const wall = (x, m) => Math.abs(x) > m ? -Math.sign(x) * (Math.abs(x) - m) * 6 * dt : 0; if (open) this.overCity(dt); else { this.v.x += wall(this.p.x, 62); this.v.z += wall(this.p.z, 48); if (this.p.y > FLY.top) this.v.y -= (this.p.y - FLY.top) * 5 * dt; } if (going > 15) this.gain(dt * .12);
     // Coming down with speed: the chest comes up, the feet swing under him, and he meets the street at a run.
     const along = Math.hypot(this.v.x, this.v.z), near = this.v.y < -.5 && along > 4 ? this.ray(DOWN, FLY.settle + 1, .5) : null; f.low = near ? near.distance - .5 : 99; const set = f.low < FLY.settle && f.t > .6; f.settle = Math.max(0, Math.min(.5, f.settle + (set ? dt * 1.5 : -dt * 2))); if (set) this.v.y = Math.max(this.v.y, -4 - f.low * 2.2);
+  }
+  /** Free run: the whole island is his. Out there the roofs are known only as heights, so he slides round towers and skims over streets and water, and lands on his own block. */
+  overCity(dt) {
+    const I = this.game.stage.island, p = this.p, v = this.v, soft = (x, lo, hi) => x < lo ? (lo - x) * 2 * dt : x > hi ? (hi - x) * 2 * dt : 0; v.x += soft(p.x, -1900, 1900); v.z += soft(p.z, -2900, 1450); v.y += soft(p.y, -99, 560); if (Math.abs(p.x) < 66 && Math.abs(p.z) < 52) return;
+    const t = .22, r = 2.4, over = (x, z) => I.roof(x, z) + (Math.abs(x) < 262 && Math.abs(z) < 11 ? 0 : 1.6), hit = (x, z) => p.y + Math.min(0, v.y * t) < over(x, z); // one tower at a time: turn along the wall that is open
+    if (hit(p.x + v.x * t + Math.sign(v.x) * r, p.z)) { v.x = p.y < over(p.x + Math.sign(v.x) * r, p.z) ? -Math.sign(v.x) * 3 : 0; v.y += 9 * dt; } if (hit(p.x, p.z + v.z * t + Math.sign(v.z) * r)) { v.z = p.y < over(p.x, p.z + Math.sign(v.z) * r) ? -Math.sign(v.z) * 3 : 0; v.y += 9 * dt; }
+    const low = over(p.x, p.z) + .5; if (p.y + v.y * t < low) v.y = Math.max(v.y, (low - p.y) * 4);
   }
   leave() { if (this.wall) { this.wall = null; this.rest = .25; } }
 
@@ -128,14 +135,14 @@ export class Player {
     if (hit.ground && this.v.y <= .01) { if (!this.ground) this.onLand(); this.v.y = 0; touched = true; if (was) this.rise = Math.max(-.5, Math.min(.5, (this.rise ?? 0) + y0 - this.p.y)); } // the feet are on the stair at once, the body rolls up after them
     this.rise = (this.rise ?? 0) * Math.exp(-dt * 13);
     if (!touched) { this.airTime += dt; } else { this.airTime = 0; if (!this.ground) this.ground = true; this.climbLeft = MOVE.climbTime; this.canDash = true; if (this.wall) this.leave(); this.safeT = (this.safeT ?? 0) + dt; if (this.safeT > 1) { this.safeT = 0; this.safe.copy(this.p); } }
-    if (!touched && this.airTime > .05) this.ground = false; if (this.p.y < -6 || Math.abs(this.p.x) > 75 || Math.abs(this.p.z) > 60) { this.p.copy(this.safe); this.v.set(0, 0, 0); }
+    if (!touched && this.airTime > .05) this.ground = false; if (this.p.y < -6 || !(this.game.freeRun && this.fly) && (Math.abs(this.p.x) > 75 || Math.abs(this.p.z) > 60)) { this.p.copy(this.safe); this.v.set(0, 0, 0); }
   }
   onLand() {
     const flew = !!this.fly, drop = -this.v.y, along = Math.hypot(this.v.x, this.v.z); if (flew) this.stopFly(); const spent = this.spent; this.spent = false; this.flip = 9;
     if (flew && along > 4) { const v = Math.min(17, along); this.v.x *= v / along; this.v.z *= v / along; this.carry = .9; this.settled = .34; this.ground = true; this.big = this.diving = false; this.gain(.3); this.cam.dip = .22; this.cam.kick = Math.max(this.cam.kick, 4); this.noise(12); this.game.audio?.play('land'); this.game.fx?.ring(this.p, .7); return; } // straight on into the run
     const tumble = this.diving; if (!(tumble && drop > 6) && (flew && drop > 3 || this.big && drop > 8 || drop > MOVE.heavy && !spent)) this.deep = 0; if (spent && drop > 8) this.sprawl = 0; this.big = false; if (tumble && drop > 6) { // the fall becomes speed: down, over the shoulder, and off again
       const h = Math.hypot(this.v.x, this.v.z), d = h > .5 ? t1.set(this.v.x / h, 0, this.v.z / h) : t1.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), v = Math.min(18, Math.max(h, 6) + drop * .28); this.v.x = d.x * v; this.v.z = d.z * v; this.roll = .42; this.gain(.3); this.diving = false; this.ground = true; this.cam.dip = .3; this.cam.kick = Math.max(this.cam.kick, 6); this.noise(12); this.game.audio?.play('dodge'); this.game.fx?.ring(this.p, .8); return; }
-    this.diving = false; if (drop > 9) this.noise(20); if (drop > MOVE.heavy) this.flow = 0; const fall = -this.v.y, k = clamp01(fall / MOVE.heavy); this.cam.dip = .42 * k; this.land = k > .45 ? k : this.land; this.ground = true; if (fall > MOVE.heavy) { this.game.audio?.play('land_heavy'); this.cam.shake = Math.max(this.cam.shake, .55); this.game.fx?.ring(this.p, 1.5); this.game.stage.world.solid.blast(this.p, 3.5, 3); } else if (fall > 3) this.game.audio?.play('land'); }
+    this.diving = false; if (drop > 9) this.noise(20); if (drop > MOVE.heavy) this.flow = 0; const fall = -this.v.y, k = clamp01(fall / MOVE.heavy); this.cam.dip = .42 * k; this.land = k > .45 ? k : this.land; this.ground = true; if (fall > MOVE.heavy) { this.game.audio?.play('land_heavy'); this.cam.shake = Math.max(this.cam.shake, .55); this.game.fx?.ring(this.p, 1.5); if (this.deep === 0) this.game.power?.slam(this.p, clamp01((fall - 9) / 14)); this.game.stage.world.solid.blast(this.p, 3.5, 3); } else if (fall > 3) this.game.audio?.play('land'); }
   pose(dt, moving, most) {
     const b = this.body, F = this.fight, hv = Math.hypot(this.v.x, this.v.z); let w, rate = 16;
     if (!this.wall && F.step < 0 && hv > .4 && !(F.dodging && !this.push)) this.yaw = turnTo(this.yaw, Math.atan2(-this.v.z, this.v.x), 1 - Math.exp(-dt * (this.ground ? 12 : 7)));
@@ -188,6 +195,7 @@ export class Player {
     const mem = this.game.stage.memory.at([this.p.x, this.p.y + 1, this.p.z]), ex = 1 / Math.max(.5, LOOK.exposure.value); w.rim.position.copy(this.p).addScaledVector(back, -1.15).addScaledVector(right, -.55); w.rim.position.y = this.p.y + 2.35; w.rimRgb.value.set(.62 + .38 * mem, .78, 1 - .45 * mem).multiplyScalar((this.fly ? 3.6 : 2.1) * ex);
     // In a fight a soft light hangs over the two of them, so every blow reads.
     const h = this.game.hunter; if (h?.near(8)) { const q = this.game.stage.soften = this.fightLamp ??= { p: V(), rgb: V() }; q.p.copy(this.p).add(h.p).multiplyScalar(.5).addScaledVector(back, .8); q.p.y = this.p.y + (indoors ? 2.3 : 3.4); q.rgb.set(.66 + .34 * mem, .76, 1 - .4 * mem).multiplyScalar((5 - 3.2 * mem) * ex); } else if (this.fly || this.takeoff >= 0) { const q = this.game.stage.soften = this.flyLamp ??= { p: V(), rgb: V() }; q.p.copy(this.p).addScaledVector(back, 1.3).addScaledVector(right, .7); q.p.y = this.p.y + 2.4; q.rgb.set(1, .82, .60).multiplyScalar((3.2 - 1.6 * mem) * ex); } else this.game.stage.soften = this.game.rescue?.lamp ?? null;
+    if (this.game.freeRun && this.fly && (Math.abs(this.p.x) > 60 || Math.abs(this.p.z) > 46)) { const I = this.game.stage.island; for (let k = .5; k <= far + .4; k += .4) if (I.roof(head.x + back.x * k, head.z + back.z * k) > head.y + back.y * k + .3) { far = Math.max(.6, k - .5); break; } }
     c.now = far < (c.now ?? far) ? far : (c.now ?? far) + (far - (c.now ?? far)) * (1 - Math.exp(-dt * 5)); cam.position.copy(head).addScaledVector(back, c.now); const f = w.floor(cam.position, .3, 2); if (f !== null && cam.position.y < f + .22) cam.position.y = f + .22;
     // The last word is the wall's: if the lens is closer to anything than its own near plane, it comes in until it is clear.
     for (let i = 0; i < 7 && w.gap(cam.position, .3) < .17; i++) cam.position.lerp(head, .16);

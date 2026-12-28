@@ -1,10 +1,10 @@
 """Who they are. Face numbers are standard deviations from the average scanned face (see base.measures)."""
 CAST = {
-    "MICAH": dict(suit="male_casualsuit05", shoes="shoes02", shoe_tone=.35, wear_id="MICAH",
-                  style="swept", iris=((.045, .022, .010), (.21, .11, .05), (.33, .19, .07)),
-                  skin="warm", hair=(58, 40, 30), beard=.75, brow=1.15, tired=1.2, flush=.9,
-                  sex="male", age=41, race={"caucasian": .8, "asian": .2}, h=1.83, weight=.5, muscle=.72, seed=8, mh=.7,
-                  face=dict(jaw_w=1.0, chin_w=.7, face_h=.7, brow_out=.9, bridge=.5, nose_out=.2, nose_w=.0, lip_h=-.1, eye_open=-.6, brow_h=-.9, chin_out=.7, eye_gap=-.2, mouth_w=.4)),
+    "MICAH": dict(hero=True, wear_id="MICAH", tall=.72, body_h=1.835,
+                  style="tousled", iris=((.030, .014, .007), (.13, .062, .026), (.20, .10, .036)),
+                  skin="olive", hair=(30, 26, 27), beard=.5, fine_beard=True, corner=.0016, brow=1.42, tired=.55, flush=.45, spots=.5, pores=1.0,
+                  sex="male", age=32, race={"caucasian": 1}, h=1.85, weight=.50, muscle=.93, seed=8, mh=.55,
+                  face=dict(face_w=-.2, cheek_w=.1, jaw_w=.9, chin_w=.7, face_h=.5, low_h=.5, nose_l=.5, nose_out=.7, nose_w=-.6, bridge=1.1, brow_out=1.2, brow_h=-2.6, lip_h=.0, mouth_w=.5, eye_open=-.1, eye_w=.6, eye_tilt=.3, chin_out=.9, eye_gap=-.3)),
     "NADIA": dict(suit="male_casualsuit01", shoes="shoes04", shoe_tone=.7, wear_id="NADIA",
                   style="curls", iris=((.020, .009, .005), (.085, .040, .018), (.13, .065, .025)),
                   skin="brown", hair=(24, 17, 15), brow=.8, flush=.7, spots=.5, pores=.7,

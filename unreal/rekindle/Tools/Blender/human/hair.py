@@ -89,18 +89,23 @@ def grow(sk, tri, w, comb, length, lift, steps=7, gravity=.0, curl=None, clump=N
         n = unit(n * .4 + m * .6)
         out.append(q)
     G = np.stack(out, 1)
+    lock = None
     if clump is not None:  # neighbours lean together toward the tips
         many, amount = clump
         _, i = cKDTree(rest[:many]).query(rest)
         s = np.linspace(0, 1, steps + 1)[None, :, None] ** 1.3
+        lock = i
         G = G * (1 - s * amount) + (G[i] - G[i][:, :1] + G[:, :1] * .35 + G[i][:, :1] * .65) * s * amount
     if curl is not None:
-        r, turns = curl
+        r, turns, *together = curl  # together: a whole lock waves as one
         s = np.linspace(0, 1, steps + 1)[None, :]
         T = unit(np.gradient(G, axis=1))
         a = unit(np.cross(T, UP + .01))
         b = np.cross(T, a)
-        ph = rng.random((len(G), 1)) * 6.283 + s * turns * 6.283 * np.where(rng.random((len(G), 1)) > .5, 1, -1)
+        start, turn = rng.random((len(G), 1)), np.where(rng.random((len(G), 1)) > .5, 1, -1)
+        if together and lock is not None:
+            start, turn = start[lock] + (start - .5) * .16, turn[lock]
+        ph = start * 6.283 + s * turns * 6.283 * turn
         rr = r * np.minimum(1, s * 4) * (.7 + .6 * rng.random((len(G), 1)))
         G = G + (a * np.cos(ph)[..., None] + b * np.sin(ph)[..., None]) * rr[..., None]
     return G, unit((sk.n[tri] * w[..., None]).sum(1))
@@ -200,7 +205,7 @@ def style(name, sk, rng, lod=1.0):
         ln = length(P) * rng.uniform(.72, 1.18, len(P))
         roll, taper = kw.pop("roll", .45), kw.pop("taper", .6)
         G, N = grow(sk, tri, w, comb, ln, lift(P) if callable(lift) else lift, rng=rng, **kw)
-        if name != "mop":  # nothing may stray onto the forehead
+        if name not in ("mop", "tousled"):  # nothing may stray onto the forehead
             _, i = sk.tree.query(G)
             Q = REST[i]
             low = Q[..., 2] - np.interp(azimuth(Q), *LINES[line])
@@ -222,6 +227,23 @@ def style(name, sk, rng, lod=1.0):
         layer("full", 1500, comb, ln, lambda P: .30 + .52 * top(P), .0066, (1, 6), clump=(190, .28), blur=.004, gravity=.25)
         layer("full", 420, comb, lambda P: ln(P) * 1.08, lambda P: .40 + .65 * top(P), .0050, (6, 8), roll=.9, gravity=.2)
         layer("full", 380, comb, lambda P: ln(P) * .75, .5, .0045, (5, 8), only=lambda P: ss(.020, .002, P[..., 2] - np.interp(azimuth(P), *LINES["full"])))
+    elif name == "tousled":  # thick, dark, a hand's width long: lifted off the forehead, thrown to one side, breaking into loose waves
+        def comb(P, s):
+            t = top(P)[:, None]
+            f = ss(-.02, .06, P[:, 0])[:, None]
+            r = np.tanh((P[:, 1] - .026) / .014)  # falls to both sides of a loose parting, left of the middle
+            back = np.stack((-.62 - .25 * s + .25 * f[:, 0] * (1 - s), r * (.75 + .25 * s), .70 - 2.0 * s + 0 * P[:, 0]), 1)
+            down = np.stack((np.full(len(P), -.75), .06 * side(P), -.85 + 0 * P[:, 0]), 1)
+            wild = np.stack([fbm(P, .040, i) - .5 for i in range(3)], 1) * 1.5
+            return back * t + down * (1 - t) + wild
+        ln = lambda P: .030 + .078 * top(P) + .012 * ss(88, 125, a(P)) * (1 - top(P)) + .014 * ss(60, 84, a(P)) * (1 - top(P))
+        layer("full", 1500, comb, lambda P: ln(P) * .50, lambda P: .30 + .30 * top(P), .0115, (0, 3), steps=4)
+        layer("full", 1700, comb, ln, lambda P: .30 + .85 * top(P), .0100, (0, 4), steps=9, clump=(95, .86), curl=(.0060, 1.15, 1), gravity=1.1, taper=.75, blur=.004, roll=.35)
+        layer("full", 800, comb, lambda P: ln(P) * 1.10, lambda P: .36 + 1.05 * top(P), .0085, (0, 5), steps=9, clump=(75, .90), curl=(.0082, 1.35, 1), roll=.4, gravity=1.1, taper=.7)
+        layer("full", 110, comb, lambda P: ln(P) * 1.1, lambda P: .45 + 1.15 * top(P), .0048, (6, 8), steps=9, curl=(.0085, 1.5), roll=.9, gravity=1.0)
+        fore = lambda P: ss(46, 20, a(P)) * ss(.022, .004, P[..., 2] - np.interp(azimuth(P), *LINES["full"]))
+        layer("full", 95, lambda P, s: np.stack((.9 - 1.0 * s + 0 * P[:, 0], np.where(P[:, 1] > .01, .9, -.75), .55 - 2.1 * s + 0 * P[:, 0]), 1), lambda P: .050 + 0 * P[:, 0], 1.0, .0060, (3, 7), only=fore, steps=9, clump=(11, .88), curl=(.0070, 1.2, 1), gravity=.5, taper=.6)
+        layer("full", 380, comb, lambda P: ln(P) * .6, .75, .0045, (5, 8), steps=4, only=lambda P: ss(.020, .002, P[..., 2] - np.interp(azimuth(P), *LINES["full"])))
     elif name == "parted":  # neat, combed over from one side
         def comb(P, s):
             t = top(P)[:, None]
@@ -273,18 +295,18 @@ def style(name, sk, rng, lod=1.0):
     return merge(R)
 
 
-STYLE_LINE = dict(swept="full", parted="receding", crop="receding", curls="soft", coils="soft", mop="full")
+STYLE_LINE = dict(tousled="full", swept="full", parted="receding", crop="receding", curls="soft", coils="soft", mop="full")
 
 
 def brows(sk, p, rng):
     """Two rows of small cards: they start upright by the nose and lie down toward the temple."""
     th = p.get("brow", 1)
-    n = 120
+    n = 230 if th > 1.25 else 120
     f = lambda i: L[i] * [1, np.sign(L[i][1]) or 1, 1]
     line = curve([f(i) for i in (22, 23, 24, 25, 26)], 200)
     t = np.sort(rng.random(n) ** .9)
     c = line[(t * 199).astype(int)]
-    w = np.interp(t, [0, .15, .55, .85, 1], [.0022, .0032, .0028, .0016, .0005]) * (.75 + .3 * th)
+    w = np.interp(t, [0, .15, .55, .85, 1], [.0022, .0032, .0028, .0016, .0005]) * (.75 + .3 * th + .9 * max(0, th - 1.25))
     place = c + np.stack((np.zeros(n), np.zeros(n), rng.uniform(-1, .7, n) * w), 1)
     out = []
     tree = cKDTree(REST[:9409])

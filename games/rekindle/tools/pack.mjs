@@ -92,6 +92,12 @@ class Pack {
   }
 }
 
+if (only === 'island') { // the rest of Manhattan (Tools/Blender/manhattan.py)
+  const { meshes, ...rest } = JSON.parse(fs.readFileSync(path.join(raw, 'island.json'))), pack = new Pack(), blobs = {};
+  for (const [name, info] of Object.entries(meshes)) pack.mesh(name, load(name, info));
+  for (const n of ['b_at.i16', 'b_is.u8', 't_at.i16', 't_is.u8']) blobs[n.split('.')[0]] = pack.put(fs.readFileSync(path.join(raw, n)));
+  pack.save('island.bin', { ...rest, blobs }); await sharp(path.join(raw, 'island.png')).webp({ lossless: true, effort: 6 }).toFile(`${out}/island.webp`); console.log('island.webp', fs.statSync(`${out}/island.webp`).size); process.exit(0);
+}
 const world = only === 'people' ? null : JSON.parse(fs.readFileSync(path.join(raw, 'world.json')));
 if (!only || only === 'city') {
   const book = JSON.parse(fs.readFileSync(path.join(raw, 'city.json'))), pack = new Pack(), small = new Pack(), solid = new Pack();
@@ -124,6 +130,7 @@ if (!only || only === 'people') {
       d.mat = Uint16Array.from(d.mat, (m, i) => m | d.ao[i] << 8);
       const put = (n, r) => { const b = pack.mesh(n, r); if (r.morph) keys[n] = info.keys; log.push(n + ' ' + b.tris); }, plain = () => { const o = { ...d }; delete o.morph; return o; };
       if (/^(hair|hairfar|lash|wet)$/.test(kind)) { put(kind, d); continue; }
+      if (kind === 'cape') { put(kind, d); put('capefar', simplify(plain(), .006, .02, { permissive: true, weight: .2 })); continue; }
       put(kind, simplify(d, civ ? (kind === 'face' ? .0009 : .0018) : kind === 'face' ? .00016 : .0007, .02, { weight: civ ? .4 : .6 }));
       if (!civ) put(kind + 'far', simplify(plain(), kind === 'face' ? .0014 : .0035, .02, { permissive: true, weight: .2 }));
     }

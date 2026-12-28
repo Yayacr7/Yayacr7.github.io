@@ -11,7 +11,7 @@ const NO = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); NO.needsUpda
 const mapA = texture(NO), mapB = texture(NO);
 const toMap = (d) => d.xz.div(d.y.max(0).add(1)).mul(.5).add(.5);
 /** x: lit by the sun or moon, y: lit by the city, z: lit by the sky, w: how much sky shows through. */
-export const cloudsAt = (d) => { const st = toMap(d); return mix(mapA.sample(st).level(0), mapB.sample(st).level(0), blend); };
+export const cloudsAt = (d) => { const st = toMap(d); return [[.6, 1.7], [-1.7, .6], [-.6, -1.7], [1.7, -.6]].map(([x, y]) => { const p = st.add(vec2(x / SIZE, y / SIZE)); return mix(mapA.sample(p).level(0), mapB.sample(p).level(0), blend); }).reduce((a, b) => a.add(b)).mul(.25); }; // four looks, or the grain of the march shows
 const duskTex = texture(NO);
 /** The evening sky, from takram's atmosphere. 1 = the brightest part, round the sun. */
 export const duskAt = (d) => { const e = asin(d.y.clamp(0, 1)).div(1.5707963); return duskTex.sample(vec2(atan(d.z, d.x).div(6.2831853).add(.5), sqrt(e).clamp(.008, .992))).level(0).rgb; };
