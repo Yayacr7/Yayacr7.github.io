@@ -27,7 +27,7 @@ elif NAME == 'white':
     def fn(P):
         d = ellipsoid(P, (0, 0, 0), (1, .93, .97)); r = fbm(P, 2.1, 2, 5); b1 = cells(P, 2.3, 11)[0]; b2 = cells(P + .3, 4.6, 5)[0]   # soft blebs, big and small
         return (d - .24 * ss(.75, .0, b1) - .07 * ss(.6, 0, b2) - .05 * r) * .75
-    high = sdf_mesh(fn, (-1.35,) * 3, (1.35,) * 3, .017); relax(high, 4); low = retopo(high, 3000, 'white'); P = co(high); N = np.linalg.norm(P, axis=1); d1, d2, _ = cells(P, 11, 3)
+    high = sdf_mesh(fn, (-1.35,) * 3, (1.35,) * 3, .017); relax(high, 4); low = retopo(high, 4600, 'white'); P = co(high); N = np.linalg.norm(P, axis=1); d1, d2, _ = cells(P, 11, 3)
     displace(high, ss(.45, .1, d1) * .014 + fbm(P, 9, 3, 1) * .012); c = np.tile(hexc('#d9d3ea'), (len(P), 1)); c = lerp(c, hexc('#fff6ec'), ss(1.08, 1.28, N)[:, None]); c = lerp(c, hexc('#a99ad0'), (ss(1.14, .98, N) * .8)[:, None]); c = lerp(c, hexc('#f0b9cf'), (ss(.35, .1, d1) * .35)[:, None]); paint(high, c)
     L = [((-.38, .1, .22), .33), ((.05, 0, .36), .30), ((.40, .05, .04), .32), ((.12, -.05, -.34), .30)]
     def nf(P):

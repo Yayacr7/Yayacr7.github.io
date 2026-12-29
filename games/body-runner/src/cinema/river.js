@@ -19,10 +19,10 @@ export function* keepUp(c, R, st, film, sound) {
   yield* c.say('ferra', ferra, 'Got you. First lap?', { sec: 1.6 });
   c.go(r.track([[0, [-3.4, -1.5, .35], [0, .35, .1], 46, 0], [6, [-3.1, -1.2, .3], [0, .45, .12], 44, 0]])); bit.look(ferra).emote('shock').pose('flail', 60); c.go(c.tween(.6, k => b.turn = .5 * k)); yield* c.say('bit', bit, 'Was that the WHOLE BODY?!', { sec: 1.9 });
   ferra.pose('hips'); yield* c.say('ferra', ferra, 'Heart to toes and back again. You screamed for all of it.', { sec: 2.9 }); bit.emote('worry').pose('idle');
-  c.go(r.track([[0, [-3.0, 2.5, .5], [0, 1.25, .1], 42, 0], [8.5, [-2.5, 2.3, .4], [0, 1.45, .15], 38, 0]])); ferra.emote('calm'); yield* c.say('ferra', ferra, 'Ferra. Red cell. I carry oxygen. Day one hundred and seventeen.', { sec: 3.4 }); bit.emote('wonder'); yield* c.say('bit', bit, 'Day a hundred and seventeen of what?', { sec: 2 }); ferra.emote('wry').look(null); yield .35; yield* c.say('ferra', ferra, '…Keep up, kid.', { sec: 1.4 });
+  c.go(r.track([[0, [-3.3, .5, .5], [0, 1.0, .1], 42, 0], [8.5, [-2.9, .7, .4], [0, 1.1, .15], 39, 0]])); ferra.emote('calm'); yield* c.say('ferra', ferra, 'Ferra. Red cell. I carry oxygen. Day one hundred and seventeen.', { sec: 3.4 }); bit.emote('wonder'); yield* c.say('bit', bit, 'Day a hundred and seventeen of what?', { sec: 2 }); ferra.emote('wry').look(null); yield .35; yield* c.say('ferra', ferra, '…Keep up, kid.', { sec: 1.4 });
   // she lets go and swims ahead; the camera swings round behind Bit and becomes the game's camera
   ferra.pose('dash'); const f0 = { ...f }; c.go(c.tween(2, k => { f.d = f0.d + (R.fs.ds - f0.d) * k; f.x = f0.x + (R.fs.x - f0.x) * k; f.y = f0.y + (R.fs.y - f0.y) * k; f.turn = f0.turn + (Math.PI + .3 - f0.turn) * k; })); bit.emote('happy').look(null); c.go(c.say('bit', bit, 'Keep up with— hey! Wait!', { sec: 1.8, gap: 0 })); const t0 = b.turn; c.go(c.tween(1.7, k => { b.turn = t0 + (Math.PI - t0) * k; b.y = -.4 * k; b.d = 0; }));
-  yield* r.track([[0, [-2.6, 2.1, .5], [.4, .5, .1], 42, 0], [1.1, [-5.0, 1.4, 1.3], [5, .1, .2], 56, .05], [2.1, [-5.6, 0, .9], [9, 0, 0], 64, 0]]);
+  yield* r.track([[0, [-2.9, .7, .4], [0, 1.1, .15], 39, 0], [1.1, [-5.0, 1.4, 1.3], [5, .1, .2], 56, .05], [2.1, [-5.6, 0, .9], [9, 0, 0], 64, 0]]);
   st.x = b.x; st.y = b.y; R.auto = true;
 }
 // 1.2 "Slippery": one continuous shot, mid-run. The oxygen leaves whatever Bit does.

@@ -58,7 +58,7 @@ if NAME == 'ferra':
     finish(NAME, low, imgs, f, B, W, '#c98a2e', .36, .80, (1, .25, .15), None, open_deg=(28, -45), key=('side', .8), cam=((0, 0, 0), 3.6, .06, 16))
 
 elif NAME == 'gran':
-    AR = [(.72, -.1, .0), (.98, -.34, -.28), (.82, -.66, -.42)]; HD = (.66, -.76, -.40); TIPS = [(.42, -.82, -.27), (.36, -.84, -.41), (.42, -.83, -.555), (.62, -.92, -.20)]
+    AR = [(.72, -.1, .0), (1.0, -.38, -.24), (.84, -.76, -.34)]; HD = (.68, -.88, -.32); TIPS = [(.42, -.96, -.18), (.36, -.98, -.33), (.42, -.97, -.48), (.64, -1.06, -.10)]
     rng = np.random.default_rng(7); roots = []
     for i in range(16):
         a0 = i / 16 * 6.283 + rng.uniform(-.15, .15); r = rng.uniform(1.25, 1.75); p0 = V(math.cos(a0) * .62, math.sin(a0) * .55, -.62); p2 = V(math.cos(a0) * r, math.sin(a0) * r * .8 + .15, -1.12 + rng.uniform(-.1, .12)); p1 = (p0 + p2) / 2 + V(0, 0, rng.uniform(-.12, .16)); roots.append((p0, p1, p2, rng.uniform(.08, .15)))
@@ -69,7 +69,7 @@ elif NAME == 'gran':
         for q, r in BUD: b = smin(b, sphere(P, q, r), .05)
         return b, limb(Q, AR, [.17, .125, .10, .10], HD, TIPS, (.16, .12, .145), .068, .04)
     fn = lambda P: (lambda b, a: smin(b, a, .09))(*parts(P))
-    high = sdf_mesh(fn, (-1.95, -1.6, -1.45), (1.95, 1.75, 1.3), .0175); relax(high, 5); form = copy(high, 'form'); low = retopo(high, 9500, 'body')
+    high = sdf_mesh(fn, (-1.95, -1.6, -1.45), (1.95, 1.75, 1.3), .0175); relax(high, 5); form = copy(high, 'form'); low = decimate(high, 19000 / tris(high), 'body'); low.data.polygons.foreach_set('use_smooth', np.ones(len(low.data.polygons), bool))   # fingers too close for a quad remesh: it tears
     P = co(high); b, a = parts(P); ax = np.abs(P[:, 0]); front = P[:, 1] < -.2; d1, d2, _ = cells(P, 9, 3); peb = ss(0, .5, d2 - d1)
     fold = np.sin(P[:, 2] * 34 + fbm(P, 2.2, 3, 5) * 6); body = ss(.05, .2, a); fm = np.exp(-((P[:, 0] / .5) ** 2 + ((P[:, 2] - .12) / .3) ** 2)) * front
     det = (peb - .5) * .010 * (1 - .8 * fm) * (.25 + .75 * body) + fbm(P, 2.4, 4, 1) * .035 * (1 - fm) * (.15 + .85 * body) + fold * .011 * ss(.0, -.5, P[:, 2]) * body
@@ -82,7 +82,7 @@ elif NAME == 'gran':
     f = Face(form); f.eyes(.25, .17, .165, hexc('#b586d2'), inset=.38).brows(.265, .43, .13, .036, hexc('#f4dcc0'), arch=.3).mouth(-.13, .20, hexc('#7d4597'), h=.15)
     B = {'root': ((0, 0, -1.1), (0, 0, -.8), None), 'spine': ((0, 0, -.8), (0, 0, -.2), 'root'), 'head': ((0, 0, -.2), (0, 0, .7), 'spine')}; arm_bones(B, AR, HD, 'spine')
     P = co(low); b, a = parts(P); wa = ss(.06, -.05, a - b); rt = ss(-.45, -.85, P[:, 2]); hd = ss(-.4, .1, P[:, 2]); W = {'root': (1 - wa) * rt, 'spine': (1 - wa) * (1 - rt) * (1 - hd), 'head': (1 - wa) * (1 - rt) * hd}
-    X, Y = np.abs(P[:, 0]), P[:, 1]; t1 = ss(-.26, -.42, Y); t2 = ss(-.60, -.70, Y)
+    X, Y = np.abs(P[:, 0]), P[:, 1]; t1 = ss(-.26, -.42, Y); t2 = ss(-.70, -.82, Y)
     for s, g in (('L', 1), ('R', -1)): q = P[:, 0] * g > 0; W['arm' + s] = wa * q * (1 - t1); W['fore' + s] = wa * q * t1 * (1 - t2); W['hand' + s] = wa * q * t2
     finish(NAME, low, imgs, f, B, W, '#8a5a2c', .34, .84, (1, .4, .8), None, open_deg=(24, -34), key=('smile', .7), cam=((0, 0, -.1), 5.6, .08, 14))
 
@@ -94,7 +94,7 @@ elif NAME == 'platelet':
         b = ellipsoid(P, (0, 0, 0), (.47, .25, .45))
         for p, q in SP: b = smin(b, capsule(P, p, q, .085, .03), .09)
         return b
-    high = sdf_mesh(fn, (-1, -.45, -1), (1, .45, 1), .010); relax(high, 4); form = copy(high, 'form'); low = retopo(high, 1500, 'body')
+    high = sdf_mesh(fn, (-1.4, -.5, -1.4), (1.4, .5, 1.4), .012); relax(high, 4); form = copy(high, 'form'); low = retopo(high, 2600, 'body')
     P = co(high); rho = np.hypot(P[:, 0], P[:, 2]); d1, d2, idn = cells(P, 11, 3); front = (P[:, 1] < 0) * ss(.4, .2, rho)
     gr = ss(.4, .2, d1); displace(high, gr * .014 * (1 - front) + fbm(P, 6, 4, 1) * .010 * (1 - front) + fbm(P, 30, 2, 2) * .0014)
     c = np.tile(hexc('#f2a63a'), (len(P), 1)); c = lerp(c, hexc('#ffd98a'), (ss(.4, .8, rho))[:, None]); c = lerp(c, hexc('#d8662a'), (gr * .75 * (1 - front))[:, None]); paint(high, c)

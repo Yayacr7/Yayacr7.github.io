@@ -12,7 +12,7 @@ export const FEEL = {
 };
 // rotations in degrees about the character's own axes: x = tip forward, y = turn, z = lean. Left limb given; R mirrors unless set.
 export const POSE = {
-  idle: { armL: [0, 0, -14], foreL: [0, -10, -8] }, limp: { armL: [0, 0, 4], foreL: [0, 0, 8], head: [8, 0, 0] }, fly: { armL: [10, 38, 4], foreL: [0, 20, 0], spine: [16, 0, 0], legL: [38, 0, 0], head: [-14, 0, 0] },
+  idle: { armL: [0, -8, -30], foreL: [0, -14, -10] }, limp: { armL: [0, -14, -42], foreL: [0, -10, -8], head: [8, 0, 0] }, fly: { armL: [10, 38, 4], foreL: [0, 20, 0], spine: [16, 0, 0], legL: [38, 0, 0], head: [-14, 0, 0] },
   swim: { armL: [0, -52, 22], foreL: [0, -24, 0], spine: [12, 0, 0], legL: [30, 0, 0], head: [-10, 0, 0] }, dash: { armL: [0, 62, -22], foreL: [0, 20, -10], spine: [26, 0, 0], legL: [52, 0, 0], head: [-22, 0, 0] },
   hands: { armL: [0, -62, 0], foreL: [0, -26, 6], handL: [-20, 0, 0], head: [16, 0, 0] }, hold: { armL: [0, -66, 8], foreL: [0, -40, 6], head: [6, 0, 0] }, reach: { armL: [0, -84, 48], foreL: [0, -8, 6], spine: [12, 0, 0] },
   up: { armL: [0, -20, 88], foreL: [0, 0, 20], head: [-8, 0, 0] }, shrug: { armL: [0, -30, 34], foreL: [0, -20, 48], handL: [0, 0, 20], head: [0, 0, 9] }, push: { armL: [0, -88, 22], foreL: [0, -4, 0], spine: [18, 0, 0], legL: [16, 0, 0], legR: [-22, 0, 0] },
@@ -32,10 +32,10 @@ export class Actor {
       }
     });
     this.mouths = [...(this.meshes.mouthIn || []), ...(this.meshes.facekit || [])].filter(o => o.morphTargetDictionary && Object.keys(o.morphTargetDictionary).length); this.nuc = cache.get('nucleus'); this.bodyMat = this.mats.find(m => m.userData.kind === 'body');
-    this.feel = { ...FEEL.calm, m: { smile: .25, frown: 0, open: 0, wide: 0, oh: 0, side: 0 } }; this.want = FEEL.calm; this.poseW = POSE.idle; this.stiff = 90; this.t = Math.random() * 9; this.blink = 1 + Math.random() * 3; this.bl = 0; this.talk = 0; this.lookAt = null; this.lx = this.ly = 0; this.sq = 1; this.sqv = 0; this.wob = look.wob ?? 1; this.sleepy = look.sleepy || 0; this.breathe = 1; this.prev = new THREE.Vector3(); this.pv = new THREE.Vector3(); this.acc = new THREE.Vector3(); this.glow = 1; this.lidBias = look.lid || 0; this.wave = 0;
+    this.own = look.poses || {}; this.feel = { ...FEEL.calm, m: { smile: .25, frown: 0, open: 0, wide: 0, oh: 0, side: 0 } }; this.want = FEEL.calm; this.poseW = this.own.idle || POSE.idle; this.stiff = 90; this.t = Math.random() * 9; this.blink = 1 + Math.random() * 3; this.bl = 0; this.talk = 0; this.lookAt = null; this.lx = this.ly = 0; this.sq = 1; this.sqv = 0; this.wob = look.wob ?? 1; this.sleepy = look.sleepy || 0; this.breathe = 1; this.prev = new THREE.Vector3(); this.pv = new THREE.Vector3(); this.acc = new THREE.Vector3(); this.glow = 1; this.lidBias = look.lid || 0; this.wave = 0;
   }
   emote(n) { this.want = FEEL[n] || FEEL.calm; return this; }
-  pose(n, stiff = 90) { this.poseW = typeof n === 'string' ? POSE[n] || POSE.idle : n; this.stiff = stiff; return this; }
+  pose(n, stiff = 90) { this.poseW = typeof n === 'string' ? this.own[n] || POSE[n] || POSE.idle : n; this.stiff = stiff; return this; }
   say(sec) { this.talk = Math.max(this.talk, sec); return this; }
   squash(v) { this.sqv += v; return this; }
   look(t) { this.lookAt = t; return this; }   // Vector3, Actor, or null
@@ -69,8 +69,8 @@ export class Actor {
 }
 export const LOOKS = {
   bit: { body: { alpha: [.74, 1], sss: '#3fe8cc', sssK: .7, rim: '#b8fff0', rimK: .7, coat: 1, coatR: .08, env: 1, emissive: '#1f8f80', glow: .16 }, face: { sss: '#8ffff0', sssK: .5, rim: '#d8fff4', rimK: .35, coat: .7, emissive: '#1f8f80', glow: .14 } },
-  ferra: { body: { sss: '#ff3a1e', sssK: 1, rim: '#ff9a6a', rimK: .7, coat: .8, coatR: .16 }, face: { sss: '#ff4a2a', sssK: .6, rim: '#ff9a6a', rimK: .3 }, sleepy: .16, lid: -.12, wob: .7 },
-  gran: { body: { sss: '#ff8ad0', sssK: .7, rim: '#ffc890', rimK: .7, coat: .7, coatR: .2 }, face: { sss: '#ff9ad0', sssK: .4, rim: '#ffc890', rimK: .3 }, lid: -.18, wob: .5 },
+  ferra: { body: { emissive: '#a01408', glow: .22, sss: '#ff3a1e', sssK: 1, rim: '#ff9a6a', rimK: .7, coat: .8, coatR: .16 }, face: { sss: '#ff4a2a', sssK: .6, rim: '#ff9a6a', rimK: .3 }, sleepy: .16, lid: -.12, wob: .7 },
+  gran: { body: { sss: '#ff8ad0', sssK: .7, rim: '#ffc890', rimK: .7, coat: .7, coatR: .2 }, face: { sss: '#ff9ad0', sssK: .4, rim: '#ffc890', rimK: .3 }, lid: -.18, wob: .5, poses: { idle: { armL: [0, 0, -4] }, open: { armL: [0, 26, 4], foreL: [0, 34, 8], handL: [0, 10, 14] }, reach: { armL: [0, -8, 14], foreL: [0, 20, 16], spine: [8, 0, 0] }, push: { armL: [0, -6, 10], foreL: [0, 26, 10], spine: [14, 0, 0] }, point: { armL: [0, 0, 10], foreL: [0, 30, 10], armR: [0, 0, 4] } } },
   platelet: { body: { sss: '#ffb020', sssK: 1, rim: '#ffe6a0', rimK: .7 }, face: { sss: '#ffb020', sssK: .5, rimK: .2 }, wob: 1 },
   tissue: { body: { sss: '#ff9a6a', sssK: .5, rim: '#ffd8b0', rimK: .4 }, face: { sssK: .3, rimK: .2 }, wob: 0 },
   bacteria: { body: { sss: '#c8ff30', sssK: .8, rim: '#e8ff90', rimK: .6 }, face: { sss: '#c8ff30', sssK: .4, rimK: .2 }, wob: 0, lid: -.1 },

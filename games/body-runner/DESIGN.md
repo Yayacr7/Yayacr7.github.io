@@ -152,9 +152,9 @@ on lanes.
 - **Slipstream**: tuck in behind a red cell to go faster and slow the leak.
 - **Trouble**: sticky plaque that narrows the vessel, one-way valve leaflets that open on the
   beat, a rolling white cell, bacteria that steal oxygen. A hit costs oxygen and speed.
-  There is no death: in the river you get swept back to the last bend. (All ages.)
+  There is no death: a hit costs some oxygen and speed, and the river carries you on. (All ages.)
 
-Five stretches, about 3 minutes: *The Current* (learn to steer) → *First Breath* (oxygen, riding
+Five stretches, about 2 minutes plus the scenes: *The Current* (learn to steer) → *First Breath* (oxygen, riding
 the beat) → *Rush Hour* (plaque, crowd, cutscene 1.2) → *The Gates* (valves, bacteria) →
 *Single File* (the capillary: red cells really do go through one at a time; the final deliveries).
 Artistic licence: valves are mostly in veins, and Bit's route joins them up for the sake of the run.
@@ -227,6 +227,29 @@ installable web app, then a native wrapper if wanted.
 | Red cells live about 120 days | [American Society of Hematology](https://www.hematology.org/education/patients/blood-basics) |
 | Haemoglobin holds oxygen with iron | [StatPearls](https://www.ncbi.nlm.nih.gov/books/NBK538336/) |
 | Red cells go through capillaries in single file | [PMC12499939](https://pmc.ncbi.nlm.nih.gov/articles/PMC12499939/) |
-| One lap of the body takes about a minute | arithmetic from typical textbook values (about 5 L of blood, about 5 L pumped a minute); **not checked against a source** |
+| One lap of the body takes about a minute (at rest) | [Life, 11e (Macmillan biology textbook)](https://digfir-published.macmillanusa.com/life11e/life11e_ch48_25.html), [Wikipedia](https://wikipedia.com/wiki/Erythroid) |
 
 Read through web search summaries of these pages, not page by page.
+
+---
+
+## 7. Slice status
+
+**Built and playable:** title, settings, the opening ("Almost Every One" and Gran Stem), Chapter 1
+"The Red River" (5 stretches, 22 hungry cells) with its three scenes (Keep Up, Slippery, Three
+More Days), results, and a "Chapter 2 isn't built yet" note. 14 Blender models.
+
+**Not built:** Chapters 2 to 9, the final cutscene, recorded voices (characters murmur; words are
+subtitles), the phone app.
+
+| Command | What it does |
+|---|---|
+| `npm ci && node build.mjs` | makes `dist/`, which is the whole game (any static host) |
+| `BLENDER=... art/build.sh && node models.mjs` | rebuilds the 14 models from the Python sculpts, then compresses them |
+| `node tests/logic-test.mjs` | rules and level: simulated good, poor and idle players |
+| `node tests/browser-test.mjs` | the live build in Chromium: real keys, mouse, touch, the whole chapter |
+| `node tests/tools/compare.cjs` | Blender Cycles next to the live game, for each character |
+| `node tests/tools/sheet.cjs opening 5 10 20` | contact sheet of a cutscene |
+
+**Not measured:** frame rate on a real graphics card or phone (tests run on software graphics),
+Safari, and whether real players enjoy it.
