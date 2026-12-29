@@ -1,0 +1,12 @@
+{
+  "name": "body-runner",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node tests/logic-test.mjs && node tests/browser-test.mjs"
+  },
+  "dependencies": { "three": "0.187.0" },
+  "devDependencies": { "esbuild": "^0.25.0", "@gltf-transform/cli": "^4.0.0" }
+}
