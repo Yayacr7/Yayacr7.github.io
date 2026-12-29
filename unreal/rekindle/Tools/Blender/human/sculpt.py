@@ -63,7 +63,7 @@ def micah(co):
     co = dab(co, (24, 0, -101), (8, 2.2, 7), -.9)
     co = dab(co, (27, 0, -87), (8, 14, 4), -1.3)                    # under the lower lip
     co = groove(co, [(24, 8, 17), (20, 22, 21), (12, 38, 21), (0, 53, 13)], 5.0, 1.9)   # brow bone
-    co = groove(co, [(20, 14, 7), (17, 26, 11), (9, 40, 11), (0, 50, 6)], 3.6, -1.5)    # deep above the lid
+    co = groove(co, [(20, 14, 7), (17, 26, 11), (9, 40, 11), (0, 50, 6)], 3.6, -2.0)    # deep above the lid
     co = dab(co, (15, 13, 3), (6, 5, 7), -1.7)                      # inner corner of the socket
     co = dab(co, (24, 9, -14), (8, 5, 10), -1.0)                    # the sides of the bridge
     co = dab(co, (30, 0, -8), (8, 4, 14), .9)
@@ -71,7 +71,7 @@ def micah(co):
     co = dab(co, (24, 15, -44), (7, 5, 6), 0, (0, -2.3, 0))
     co = dab(co, (40, 7, -34), (8, 4, 7), 0, (0, -.9, 0))          # narrower nostrils
     co = groove(co, [(28, 3, -51), (30, 3.4, -58)], 1.8, .5)
-    co = groove(co, [(26, 4.5, 6), (26, 4.8, 15), (24, 4.0, 27)], 1.9, -1.1)      # the frown he always half wears
+    co = groove(co, [(26, 4.5, 6), (26, 4.8, 15), (24, 4.0, 27)], 1.9, -1.5)      # the frown he always half wears
     co = groove(co, [(24, 9.5, 8), (24, 9.5, 16), (22, 8.0, 26)], 2.6, .8)
     # lips: thinner, a clear bow, the corners a touch down
     R = rest() * 1000

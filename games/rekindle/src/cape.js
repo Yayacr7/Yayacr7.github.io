@@ -17,7 +17,9 @@ export class Cape {
     this.bones = COLS.map((s) => Array.from({ length: N - 1 }, (_, i) => B[`cape${s}${i + 1}`]));
     this.turn = this.rest.map((r, k) => r.slice(1).map((v, i) => frame(a.subVectors(v, r[i]), b.subVectors(this.rest[2][i], this.rest[0][i]), new T.Quaternion()).invert()));
     // what the cloak rests on: [bone, bone or offset, radius]
-    const h = body.h; this.solid = [['hips', 'chest', .138], ['chest', 'neck', .128], ['upperL', 'foreL', .056], ['upperR', 'foreR', .056], ['thighL', 'shinL', .092], ['thighR', 'shinR', .092], ['shinL', 'footL', .066], ['shinR', 'footR', .066]].map(([f, t, r]) => ({ f: B[f], t: B[t], r: r * h / 1.85, A: V(), B: V(), D: V(), l: 1 }));
+    const h = body.h; this.solid = [['hips', 'chest', .138], ['chest', 'neck', .128], ['upperL', 'foreL', .056], ['upperR', 'foreR', .056], ['thighL', 'shinL', .092], ['thighR', 'shinR', .092], ['shinL', 'footL', .066], ['shinR', 'footR', .066], ['foreL', 'handL', .044], ['foreR', 'handR', .044]].map(([f, t, r]) => ({ f: B[f], t: B[t], r: r * h / 1.85, A: V(), B: V(), D: V(), l: 1 }));
+    // how far behind him each point must stay when he leans over; upright, his right side may hang in front of the arm the way it was cut
+    this.hang = this.rest.map((r) => r.map((v, i) => Math.min(.07, (i > 3 ? J.hip.x : chest.x) - chest.x - v.x - .02)));
     this.time = body.seed * 5; this.left = 0; this.last = V(); this.fresh = true; this.calm = 1;
   }
   /** Where the hung shape would be if the cloak were stiff. */
@@ -28,6 +30,7 @@ export class Cape {
     this.floor = g.position.y + .025;
     // which way his back faces, at the hips and at the chest: a cloak may lie on it but never slide round to the front
     for (const [n, w] of [['hips', this.back[0]], ['chest', this.back[1]]]) { const B = this.body.B[n]; w.at.copy(B.position).applyMatrix4(g.matrixWorld); w.n.set(-1, 0, 0).applyQuaternion(B.quaternion).transformDirection(g.matrixWorld); }
+    const lean = Math.max(0, Math.max(Math.abs(this.back[0].n.y), Math.abs(this.back[1].n.y)) - .16); this.upright += (Math.max(0, 1 - lean * 5) - this.upright) * .12;
     this.across.subVectors(this.goal[2][1], this.goal[0][1]).normalize(); this.open += ((this.body.hovers ? 1 : 0) - this.open) * .05;
   }
   reset() { for (let k = 0; k < 3; k++) for (let i = 0; i < N; i++) { this.p[k][i].copy(this.goal[k][i]); this.o[k][i].copy(this.goal[k][i]); } }
@@ -47,14 +50,14 @@ export class Cape {
       for (let k = 0; k < 3; k++) for (let i = 1; i < N; i++) {
         const P = p[k][i];
         for (const s of this.solid) { const u = Math.max(0, Math.min(1, a.subVectors(P, s.A).dot(s.D) / s.l)); a.copy(P).sub(b.copy(s.A).addScaledVector(s.D, u)); const d = a.length(), r = s.r + .035; if (d < r) { if (d < 1e-4) a.copy(goal[k][i]).sub(b); P.addScaledVector(a.normalize(), (r - d) * .9); } }
-        if (i > 1) { const w = this.back[i > 3 ? 0 : 1], d = a.subVectors(P, w.at).dot(w.n) - .07; if (d < 0) P.addScaledVector(w.n, -d * .6); }
+        if (i > 1) { const w = this.back[i > 3 ? 0 : 1], d = a.subVectors(P, w.at).dot(w.n) - (.07 + (this.hang[k][i] - .07) * this.upright); if (d < 0) P.addScaledVector(w.n, -d * .6); }
         if (P.y < this.floor) { P.y = this.floor; o[k][i].lerp(P, .3); }
       }
     }
     // one last pass from the top, so nothing ever looks stretched
     for (let k = 0; k < 3; k++) { p[k][0].copy(goal[k][0]); for (let i = 1; i < N; i++) { a.subVectors(p[k][i], p[k][i - 1]); const l = a.length() || 1e-6, r = this.down[k][i - 1]; if (l > r * 1.02) p[k][i].addScaledVector(a, r * 1.02 / l - 1); } }
   }
-  air = V(); across = V(); open = 0; back = [{ at: V(), n: V() }, { at: V(), n: V() }];
+  air = V(); across = V(); open = 0; upright = 1; back = [{ at: V(), n: V() }, { at: V(), n: V() }];
   update(dt, snap) {
     if (!this.body.group.visible) { this.fresh = true; return; }
     this.aim(); const G = this.goal[1][0], far = G.distanceTo(this.last); this.last.copy(G);

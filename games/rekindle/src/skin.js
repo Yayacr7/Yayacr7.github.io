@@ -73,12 +73,12 @@ class Wet extends T.PhysicalLightingModel { direct(given, builder) { super.direc
 export function makeFlesh(s) {
   const st = uv(), out = {};
   { // face, ears, neck, eyeballs, mouth
-    const under = out.under = uniform(new T.Color(.02, .015, .012)), m = out.face = new Person({ side: T.FrontSide }), { kind, ao, thin, hairy } = common(m), eye = is(kind, 3), mouth = is(kind, 4), skin = is(kind, 0), bare = texture(s.skinC, st).rgb, pic = s.groomed ? mix(mix(bare, bare.mul(vec3(.96, .85, .74)), skin), vec3(.012, .010, .010), smoothstep(.80, .97, hairy).mul(skin)).mul(mix(vec3(1), vec3(1.35, 1.05, .80), mouth)) : mix(bare, under.mul(bare.g.mul(.8).add(.75)), smoothstep(.05, .8, hairy.add(bare.r.sub(bare.g).mul(.2))).mul(skin).mul(.92));
+    const under = out.under = uniform(new T.Color(.02, .015, .012)), m = out.face = new Person({ side: T.FrontSide }), { kind, ao, thin, hairy } = common(m), eye = is(kind, 3), mouth = is(kind, 4), skin = is(kind, 0), bare = texture(s.skinC, st).rgb, roots = s.groomed ? float(1).sub(smoothstep(.022, .055, bare.r)).mul(skin) : hairy.mul(skin) /* scalp under hair: never shiny */, pic = s.groomed ? mix(mix(bare, bare.mul(vec3(.96, .85, .74)), skin), vec3(.010, .008, .008), roots).mul(mix(vec3(1), vec3(1.22, 1.02, .93), mouth)) : mix(bare, under.mul(bare.g.mul(.8).add(.75)), smoothstep(.05, .8, hairy.add(bare.r.sub(bare.g).mul(.2))).mul(skin).mul(.92));
     // creases: a second look at the shade baked in Blender, redder in skin than in air
-    m.colorNode = vec4(pic.mul(pow(max(ao, mouth.mul(.75)), mix(vec3(.36, .44, .47), vec3(1.6), mouth))).mul(mix(1, .82, eye)), 1);
-    m.emissiveNode = bounce(m.colorNode.rgb, ao).mul(mouth.oneMinus());
-    m.normalNode = select(kind.lessThan(.5), bumps(s.skinN, st, .9), normalViewGeometry); m.roughnessNode = mix(mix(texture(s.skinN, st).b, 1, hairy.mul(skin)), .5, mouth).clamp(.2, 1);
-    m.userData.model = () => new Flesh({ skin, thin, open: smoothstep(.0, .42, max(ao, mouth.mul(.36))).mul(mix(1, .8, mouth)) });
+    m.colorNode = vec4(pic.mul(pow(max(ao, mouth.mul(.95)), mix(vec3(.36, .44, .47), vec3(1.6), mouth))).mul(mix(1, .82, eye)), 1);
+    m.emissiveNode = bounce(m.colorNode.rgb, ao).mul(mouth.oneMinus()).add(m.colorNode.rgb.mul(mouth).mul(smoothstep(.0, .5, ao).mul(.7).add(.3)).mul(.10)); // light that bounces between wet teeth: without it they go grey at dusk
+    m.normalNode = select(kind.lessThan(.5), bumps(s.skinN, st, .9), normalViewGeometry); m.roughnessNode = mix(mix(texture(s.skinN, st).b, 1, roots), .5, mouth).clamp(.2, 1);
+    m.userData.model = () => new Flesh({ skin, thin, open: smoothstep(.0, .42, max(ao, mouth.mul(.60))).mul(mix(1, .34, mouth)).mul(s.groomed ? mix(1, .12, roots) : 1) });
   }
   { // hands and clothes
     const m = out.body = new Person({ side: T.DoubleSide }), { kind, ao: raw } = common(m), cloth = is(kind, 1), ao = mix(raw, raw.mul(.62).add(.38), cloth), /* cloth lets light through a collar */ skin = is(kind, 0), pic = texture(s.wearC, st).rgb, f = s.suit ? hexes(st.mul(560)) : fabric(st.mul(vec2(46, 46 * s.wearC.image.height / s.wearC.image.width)));
@@ -100,7 +100,7 @@ export function makeFlesh(s) {
     m.colorNode = vec4((s.groomed ? pic.rgb.min(vec3(.05)) : pic.rgb).mul(mix(.45, 1, ao)), fine ? (s.groomed ? smoothstep(.04, .62, pic.a).mul(.94) : smoothstep(.04, .62, pic.a)) : 1); m.normalNode = normalViewGeometry; m.roughnessNode = float(.62);
     // Far away the strands of a card melt together, so the cut moves with distance and hair never thins out.
     const far = saturate(positionView.z.negate().sub(1.5).div(9)); m.maskNode = fine ? pic.a.greaterThan(.05) : pic.a.greaterThan(mix(.46, .20, far).add(interleavedGradientNoise(screenCoordinate).sub(.5).mul(mix(.08, .30, far))));
-    const lash = is(kind, 5); m.userData.model = () => new Strands({ along, jitter: pic.g.sub(.2).mul(.35), shine: fine ? float(0) : lash.oneMinus() });
+    const lash = is(kind, 5), near = smoothstep(1.2, 4.5, positionView.z.negate()).oneMinus(); /* close up, black hair needs each strand to catch the light by itself */ m.userData.model = () => new Strands({ along, jitter: s.groomed ? st.x.mul(5200).sin().add(st.x.mul(3130).add(st.y.mul(14)).sin()).mul(.085).mul(near) : pic.g.sub(.2).mul(.35), shine: fine ? float(0) : s.groomed ? lash.oneMinus().mul(mix(1, pic.g.div(.011).clamp(.15, 2.2), near)) : lash.oneMinus() });
   }
   { // cornea and tears: nothing but reflection
     const m = out.wet = new Person({ side: T.FrontSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending }); common(m, { isDrawn: false }); m.aoNode = float(.10);

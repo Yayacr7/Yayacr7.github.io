@@ -108,6 +108,8 @@ The surge already has its light wave and drawn burst. For dust and sparks, make 
 
 One asset links code and picture: `MPC_WorldMemory`. Set its **PreviewAll** to 1 in the editor to see the whole city awake.
 
+People: see `Tools/Blender/human/README.md`.
+
 Rebuild the art: `python Tools/Blender/city.py -- export` and `python Tools/Blender/people.py -- export` (Python with `pip install bpy`).
 
 ## 7. Checks you can run without Unreal

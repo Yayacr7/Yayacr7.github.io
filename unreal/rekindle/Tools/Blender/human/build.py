@@ -26,6 +26,7 @@ ARKIT = ("browDownLeft browDownRight browInnerUp browOuterUpLeft browOuterUpRigh
          "mouthFrownRight mouthFunnel mouthLeft mouthLowerDownLeft mouthLowerDownRight mouthPressLeft mouthPressRight mouthPucker mouthRight mouthRollLower mouthRollUpper mouthShrugLower mouthShrugUpper mouthSmileLeft "
          "mouthSmileRight mouthStretchLeft mouthStretchRight mouthUpperUpLeft mouthUpperUpRight noseSneerLeft noseSneerRight tongueOut").split()
 assert len(ARKIT) == 52
+RELAX = 12
 
 
 def slot(uv, name):
@@ -74,6 +75,27 @@ class Part(dict):
     """pos, nor (or None), uv, faces (lists), moves {shape: movement}, kind."""
 
 
+def relaxed(co, d, rounds=RELAX, reach=.026):
+    """Several lid shapes at once fold the rim of a lid over itself. Letting each point follow its neighbours a little lays it flat again."""
+    from scipy.sparse import coo_matrix, diags
+    F = B.faces("M_Face")
+    e = np.array([(f[k, 0], f[k - 1, 0]) for f in F for k in range(len(f))])
+    n = len(co)
+    A = coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr()
+    A.data[:] = 1
+    mean = diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
+    near = np.zeros(n)
+    for s in "LR":
+        a, b = B.PART["eye" + s]
+        c = E.CENTRE[s] + (co[a:b] - B.CO[a:b]).mean(0)
+        near = np.maximum(near, np.clip((reach - np.linalg.norm(co - c, axis=1)) / .006, 0, 1))
+    near[9409:] = 0
+    out = d.copy()
+    for _ in range(rounds):
+        out += (mean @ out - out) * near[:, None] * .7
+    return out
+
+
 def person_head(who, lod=1.0):
     p = CAST[who]
     co, size = B.head(p["seed"], p["face"], p["sex"], p["age"], p["race"], p["weight"], p["mh"], sculpt=sculpts.get(p.get("sculpt")), fit=p.get("fit"))
@@ -84,8 +106,13 @@ def person_head(who, lod=1.0):
             d = np.linalg.norm(B.CO[:9409] - Sk.L[i], axis=1)
             co[:9409] += np.array([-.0002, 0, p["corner"]]) * np.exp(-(d / .009) ** 2)[:, None]
     rest = p.get("rest", {})  # the look he wears when he feels nothing in particular, from the same shapes that move his face later
-    for key, v in rest.items():
-        co += shape(key) * size * v
+    if rest:
+        co += relaxed(co, sum(shape(key) * size * v for key, v in rest.items())) if p.get("fit") else sum(shape(key) * size * v for key, v in rest.items())
+    if p.get("bite"):  # a narrower set of teeth: thin lips press on a wide one, and it comes through at the corners
+        for part in ("gums", "teeth"):
+            a, b = B.PART[part]
+            co[a:b] = co[a:b] * [1, p["bite"], 1] - [.0010, 0, 0]
+    balls = []
     if p.get("fit"):  # skin always lies on the eyeball, never behind it
         for s in "LR":
             a, b = B.PART["eye" + s]
@@ -96,6 +123,13 @@ def person_head(who, lod=1.0):
             r = np.linalg.norm(d, axis=1)
             put = (r < R) & (d[:, 0] > 0)
             co[lids[put]] = c + d[put] / r[put][:, None] * R
+            a, b = B.PART["socket"]  # the lining of the socket: its front half goes inside the ball, or it pokes out under the eye
+            d = co[a:b] - c
+            r = np.linalg.norm(d, axis=1)
+            lining = a + np.flatnonzero((r < .035) & (d[:, 0] > -.004))
+            d, r = co[lining] - c, np.linalg.norm(co[lining] - c, axis=1)
+            co[lining] = c + d / r[:, None] * np.minimum(r, R - .0022)[:, None]
+            balls.append((c, R, lids, lining))
     rng = np.random.default_rng(p["seed"])
     k = p.get("size", size)
     parts = {}
@@ -143,6 +177,14 @@ def person_head(who, lod=1.0):
     for name, r in (("brows", Hr.brows(sk, p, rng)), *([("beard", Hr.beard(sk, p, rng, lambda P: Sk.beard_zone(P * [1, 1, 1], dict(lip=np.linalg.norm(P - Sk.L[62], axis=-1) - .02)) , p["beard_len"], p.get("beard_n", 2600), lod))] if p.get("beard_len") else [])):
         parts[name] = Part(pos=r["pos"], nor=r["nor"], uv=slot(r["uv"], "fine"), faces=r["quads"].tolist(), kind="hair", src=r["tie"])
     moves = {key: shape(key) * k * (1 - rest.get(key, 0)) for key in ARKIT}
+    for c, R, lids, lining in balls:  # a shape moves in a straight line and the eye is round: a closed lid must end up on the ball too
+        for key in ("eyeBlinkLeft", "eyeBlinkRight", "eyeSquintLeft", "eyeSquintRight"):
+            to = co[lids] + moves[key][lids] - c
+            r = np.linalg.norm(to, axis=1)
+            put = (r < R) & (to[:, 0] > 0) & (np.linalg.norm(moves[key][lids], axis=1) > 1e-5)
+            moves[key][lids[put]] = c + to[put] / r[put][:, None] * R - co[lids[put]]
+        for m in moves.values():
+            m[lining] = 0
     return p, parts, moves, co, centres, k
 
 
@@ -321,7 +363,7 @@ def materials(maps):
         if kind == "wet":
             g, tr, mx, fr = n.new("ShaderNodeBsdfGlossy"), n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeMixShader"), n.new("ShaderNodeFresnel")
             g.inputs["Roughness"].default_value = .02
-            fr.inputs["IOR"].default_value = 1.30
+            fr.inputs["IOR"].default_value = 1.16  # the open sky is a softer mirror than the one in this empty studio
             l.new(fr.outputs[0], mx.inputs[0])
             l.new(tr.outputs[0], mx.inputs[1])
             l.new(g.outputs[0], mx.inputs[2])

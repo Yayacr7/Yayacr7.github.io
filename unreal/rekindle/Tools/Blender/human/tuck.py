@@ -10,6 +10,8 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 ROOM = .0025  # how far behind the skin the mouth stays, metres
+FALSE = .012  # nothing in a mouth sticks out this far: beyond it the ray has slipped past the corner of the lips and met the cheek
+MOST = .010   # and no point is ever moved further than this
 
 
 def outer(pos, tri):
@@ -22,12 +24,15 @@ def outer(pos, tri):
 
 def poke(pos, front, who):
     """How far each mouth point stands in front of (or too close behind) the skin."""
+    n = np.cross(pos[front[:, 1]] - pos[front[:, 0]], pos[front[:, 2]] - pos[front[:, 0]])
+    front = front[n[:, 0] > .35 * np.linalg.norm(n, axis=1)]  # the side of a cheek is not in front of the teeth
     tree, out = BVHTree.FromPolygons(pos.tolist(), front.tolist()), np.zeros(len(who))
     for i, v in enumerate(who):
         p = pos[v]
         hit = tree.ray_cast(Vector(p + [.03, 0, 0]), Vector((-1, 0, 0)), .06)[0]
         if hit is not None:
-            out[i] = max(0, p[0] - (hit[0] - ROOM))
+            d = max(0, p[0] - (hit[0] - ROOM))
+            out[i] = d if d < FALSE else 0
     return out
 
 
@@ -48,13 +53,13 @@ def tuck(d, keys, say=""):
     who = np.concatenate((who, np.array(inside, int)))
     near = np.exp(-((pos[who][:, None] - pos[who][None]) ** 2).sum(-1) / (2 * .006 ** 2))
     rest = poke(pos, front, who)
-    worst = []
+    worst, first = [], mv[j, who, 0].copy()
     for _ in range(6):
         for k in (.35, .62, 1.0):
             over = np.maximum(poke(pos + mv[j] * k, front, who) - rest, 0)
             worst.append(over.max())
             push = np.max(near * (over / k)[None], axis=1)  # neighbours follow, so nothing tears
-            mv[j, who, 0] -= push
+            mv[j, who, 0] = np.maximum(mv[j, who, 0] - push, first - MOST)
     print("TUCK", say, len(inside), "worst mm before %.1f, after %.1f" % (max(worst[:3]) * 1000, max(worst[-3:]) * 1000), flush=True)
     d["morph"] = mv.astype(np.float32).reshape(d["morph"].shape)
 

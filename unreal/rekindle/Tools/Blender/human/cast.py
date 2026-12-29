@@ -2,10 +2,10 @@
 CAST = {
     "MICAH": dict(hero=True, wear_id="MICAH", tall=.72, body_h=1.835,
                   style="groomed", iris=((.012, .006, .003), (.070, .034, .015), (.12, .060, .022)), white=.62,
-                  skin="hero", hair=(34, 28, 27), beard=.62, fine_beard=True, brow=1.36, brow_n=190, lash=.72, detail=2, beard_len=.0017, beard_n=2400, brow_low=-.0022, brow_deep=1.15, frown=3.6, lip=(178, 118, 106),
-                  fit="micah_face", sculpt="micah", rest=dict(eyeSquintLeft=.75, eyeSquintRight=.75, eyeBlinkLeft=.44, eyeBlinkRight=.44), tired=.55, flush=.45, spots=.5, pores=1.0,
+                  skin="hero", hair=(34, 28, 27), beard=.62, fine_beard=True, brow=1.36, brow_n=250, lash=.72, detail=2, beard_len=.0017, beard_n=2400, brow_low=-.0026, brow_flat=1.0, brow_deep=1.15, frown=3.6, lip=(178, 118, 106),
+                  fit="micah_face", sculpt="micah", bite=.94, rest=dict(eyeSquintLeft=.60, eyeSquintRight=.60, eyeBlinkLeft=.37, eyeBlinkRight=.37, browDownLeft=.42, browDownRight=.42), tired=.55, flush=.45, spots=.5, pores=1.0,
                   sex="male", age=32, race={"caucasian": 1}, h=1.85, weight=.50, muscle=.93, seed=8, mh=.55,
-                  face=dict(face_w=-.2, cheek_w=.1, jaw_w=.9, chin_w=.7, face_h=.5, low_h=.5, nose_l=.5, nose_out=.7, nose_w=-.6, bridge=1.1, brow_out=1.2, brow_h=-3.9, lip_h=.0, mouth_w=.5, eye_open=-.1, eye_w=.6, eye_tilt=.3, chin_out=.9, eye_gap=-.3)),
+                  face=dict(face_w=-.2, cheek_w=.1, jaw_w=.9, chin_w=.7, face_h=.5, low_h=.5, nose_l=.5, nose_out=.7, nose_w=-.6, bridge=1.1, brow_out=1.2, brow_h=-3.9, lip_h=.0, mouth_w=.5, eye_open=-.5, eye_w=.6, eye_tilt=.3, chin_out=.9, eye_gap=-.3)),
     "NADIA": dict(suit="male_casualsuit01", shoes="shoes04", shoe_tone=.7, wear_id="NADIA",
                   style="curls", iris=((.020, .009, .005), (.085, .040, .018), (.13, .065, .025)),
                   skin="brown", hair=(24, 17, 15), brow=.8, flush=.7, spots=.5, pores=.7,

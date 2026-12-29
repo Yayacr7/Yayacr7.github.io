@@ -85,7 +85,7 @@ def thickness(pos, nor, blockers, far=.014):
 
 def person(who, out):
     crowd = who.startswith("CIV")
-    got = U.person_head(who, .30 if crowd else .46 if who.startswith("MICAH") else .72)
+    got = U.person_head(who, .30 if crowd else .388 if who.startswith("MICAH") else .72)
     p, hp, moves, co, centres, size = got
     parts, J, info = Bd.dress(p, who, got)
     parts = {k: v for k, v in {**hp, **parts}.items() if v["kind"] in KIND and len(v["pos"])}
@@ -103,6 +103,13 @@ def person(who, out):
             if (np.cross(q[j] - q[i], q[k] - q[i]) * (q[i] - c)).sum() < 0:
                 g["tri"] = g["tri"][:, ::-1]
         g["n"] = unit(np.asarray(g["nor"], float)) if g["nor"] is not None else smooth(g["pos"], g["tri"])
+    if p.get("fit"):  # the rim of a lid turns in on itself, and its points would face anywhere: skin lying on the eye faces the way the eye does
+        g = parts["skin"]
+        for e in "LR":
+            d = g["pos"] - np.asarray(J["eye" + e])
+            r = np.linalg.norm(d, axis=1)
+            k = (np.clip((.0185 - r) / .0025, 0, 1) * (d[:, 0] > .001))[:, None]
+            g["n"] = unit(g["n"] * (1 - .85 * k) + d / np.maximum(r, 1e-6)[:, None] * .85 * k)
     # The body came with a face of its own. Above the join it is hidden inside the new head, until the mouth opens: cut it away.
     h, c = parts["skin"]["pos"], np.asarray(J["skull"])
     low, turnto = h[h[:, 2] < h[:, 2].min() + .10], lambda q: ((np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0]) + np.pi) / (2 * np.pi) * 16).astype(int) % 16
@@ -116,7 +123,7 @@ def person(who, out):
     solid = [(g["pos"], g["tri"]) for k, g in parts.items() if g["kind"] in ("skin", "skin2", "cloth", "shoe", "mouth", "eye")]  # not the cape: it moves away from him
     book = {}
     if not crowd:  # fewer, wider locks for when the camera is far away
-        thin = U.person_head(who, .17 if who.startswith("MICAH") else .26)[1]
+        thin = U.person_head(who, .165 if who.startswith("MICAH") else .26)[1]
         far = {"hair": thin["hair"]}
         Bd_place(far["hair"], info, J, len(Bd.BONES) + len(p.get("_bones", [])))
         if who == "MICAH":  # the close-up set for scenes: every strand he was groomed with
@@ -146,6 +153,11 @@ def person(who, out):
             ao = np.full(len(pos), .8)
         else:
             ao = shade(pos, nor, solid, 24 if crowd else 40)
+            if mesh == "face" and p.get("fit"):  # skin that rests on the eyeball is not in a dark hole; its lashes and creases already shade it
+                kinds = np.concatenate([np.full(len(g["pos"]), KIND[g["kind"]]) for g in gs])
+                for e in "LR":
+                    q = np.linalg.norm(pos - np.asarray(J["eye" + e]), axis=1)
+                    ao = np.where(kinds == 0, np.maximum(ao, .72 * np.clip((.030 - q) / .006, 0, 1)), ao)
         thin = np.zeros(len(pos))
         if mesh == "face":
             s = parts["skin"]

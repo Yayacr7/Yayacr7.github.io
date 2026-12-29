@@ -867,7 +867,7 @@ def cape(suit, near, solid, frames=150):
     ra = np.arctan2(suit.ring[:, 1], -(suit.ring[:, 0] - nk[0]))
     o_ = np.argsort(ra)
     for i, t in enumerate(v):
-        a = u * np.radians(np.where(u > 0, np.interp(t, [0, .05, .12, .2, 1], [126, 104, 82, 68, 64]), np.interp(t, [0, .05, .12, .2, 1], [140, 139, 134, 126, 113])))  # wide round the throat, then back over the shoulders
+        a = u * np.radians(np.where(u > 0, np.interp(t, [0, .05, .12, .2, 1], [126, 104, 82, 68, 64]), np.interp(t, [0, .05, .12, .2, 1], [140, 141, 139, 133, 122])))  # wide round the throat, then back over the shoulders
         top = np.stack([np.interp(a, ra[o_], suit.ring[o_, k_]) for k_ in range(3)], 1)
         d_ = np.stack((-np.cos(a), np.sin(a), 0 * a), 1)
         r = np.interp(t, [0, .13, .2, 1], [.004, .112, .140, .27])
@@ -907,7 +907,7 @@ def cape(suit, near, solid, frames=150):
     s = m.settings
     s.quality, s.mass, s.air_damping = 10, .40, 1.4
     s.tension_stiffness = s.compression_stiffness = 22
-    s.shear_stiffness, s.bending_stiffness = 7, .12
+    s.shear_stiffness, s.bending_stiffness = 6, .08
     s.tension_damping = s.compression_damping = 12
     s.bending_damping = 1.0
     s.vertex_group_mass, s.pin_stiffness = "pin", 1.0
@@ -1042,7 +1042,7 @@ def sheet(suit, seed=8):
     twill = nz(w, h, 1.1) * .5 + .25 * np.sin((x * 2 + y) * w * 1.05)
     wool = (.62 + .40 * nz(w, h, 14) + .22 * nz(w, h, 5) + .12 * nz(w, h, 1.2))[..., None]
     b = bump(gaussian_filter(-hem * 1.5 + st * .45 + twill * .10 + nz(w, h, 2.2) * .7, .5), 1.0)
-    for name, tone in (("cape", CAPE), ("lining", LINING * .62)):
+    for name, tone in (("cape", CAPE), ("lining", LINING * .95)):
         put(name, tone * wool * (1 - .50 * hem + .25 * st)[..., None], b, .80)
     out = C.copy()
     out[..., :3] = Sk.SRGB(np.clip(C[..., :3], 0, 1))

@@ -470,7 +470,7 @@ def hero_parts(p, made, hp, placed, skin, w, neckmove, n, hs, at, centres, q):
     m[:, BONES.index("chest")] = W_[:, -1]
     for s_ in "LR":  # what lies on the point of the shoulder rides with the arm, so the arm cannot come through it
         tip, wr = made.j(f"upperarm01.{s_}____head"), made.j(f"wrist.{s_}____head")
-        k_ = .62 * np.exp(-(np.linalg.norm((P - tip - [0, 0, .02]) / [.075, .075, .085], axis=1)) ** 2)[:, None]
+        k_ = .97 * np.exp(-(np.linalg.norm((P - tip + [0, 0, .045]) / [.150, .150, .172], axis=1)) ** 4)[:, None]  # nearly all of the way: at half, the cloth stands up like a board when the arm comes down
         t_ = (np.arctan2(abs((wr - tip)[1]), -(wr - tip)[2]) - .13) * (1 if s_ == "L" else -1)  # it was hung with his arms down: turn it back up with them
         d_ = P - tip
         up_ = np.stack((d_[:, 0], d_[:, 1] * np.cos(t_) - d_[:, 2] * np.sin(t_), d_[:, 1] * np.sin(t_) + d_[:, 2] * np.cos(t_)), 1)

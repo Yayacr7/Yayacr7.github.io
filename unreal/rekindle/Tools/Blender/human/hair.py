@@ -386,8 +386,8 @@ def groom(sk, rng, lod=1.0):
     t = crown(P)
     ln = size(P) * rng.uniform(.84, 1.16, M)
     phase = fbm(P, .06, 3) * 11 + rng.normal(0, .7, M)
-    lines = lock_lines(sk, p, n, P, want, ln, .30 + .30 * (1 - t) * ss(.0, .02, P[:, 2]) + 1.0 * t * rng.uniform(.75, 1.15, M) * (1 - .6 * ss(-.055, -.10, P[:, 0])), .40 * ss(-.012, .01, P[:, 2]) + .50 * t, rng.uniform(.058, .092, M), phase,
-                       (rng.uniform(.5, 3.3, M)) * (.35 + .65 * t), 12, .0060 + .017 * t * rng.random(M) + .009 * (1 - t) * rng.random(M) * ss(.0, .02, P[:, 2]) + .002 * rng.random(M), .30 + .62 * t)
+    lines = lock_lines(sk, p, n, P, want, ln, .30 + .30 * (1 - t) * ss(.0, .02, P[:, 2]) + .86 * t * rng.uniform(.75, 1.15, M) * (1 - .6 * ss(-.055, -.10, P[:, 0])), .40 * ss(-.012, .01, P[:, 2]) + .50 * t, rng.uniform(.058, .092, M) * (1 - .26 * t), phase,
+                       (rng.uniform(.5, 3.3, M)) * (.35 + .65 * t), 12, .0060 + .021 * t * rng.uniform(.25, 1, M) + .009 * (1 - t) * rng.random(M) * ss(.0, .02, P[:, 2]) + .002 * rng.random(M), .30 + .62 * t)
     tri2, w2 = roots(sk.co, dens, int(1750 * lod), rng)
     _, own = cKDTree(P).query(at(tri2, w2))
     R.append(cards(tri2, w2, p, lines, own, 1.0, .55, .0066, (1, 6)))
@@ -398,7 +398,7 @@ def groom(sk, rng, lod=1.0):
     R.append(cards(tri3, w3, p, lines, own, 1.0, .95, .0042, (4, 8), roll=.8, fray=.0032))
 
     # 4. loose hairs that leave the outline
-    k = int(150 * lod)
+    k = int(210 * lod)
     tri, w = roots(sk.co, lambda P: dens(P) * ss(-.02, .05, P[:, 2]), k, rng)
     Q, n4, p4 = at(tri, w), unit((sk.n[tri] * w[..., None]).sum(1)), (sk.co[tri] * w[..., None]).sum(1)
     tq = crown(Q)
@@ -406,7 +406,8 @@ def groom(sk, rng, lod=1.0):
     R.append(ribbons(fly, n4, .0040 * fat * rng.uniform(.7, 1.2, k), (6, 8), rng, roll=1.0, taper=.6))
 
     # 5. curls that come down over the edge of the forehead: root (angle from the front, side) and shape
-    F = [(38, -1, .062, 2.0, .2), (30, -1, .070, 2.6, 1.6), (44, -1, .052, -1.4, 2.8), (12, -1, .044, 2.2, .9), (24, 1, .058, -2.2, 2.0), (6, 1, .046, 1.6, 3.4), (40, 1, .055, 2.0, .6)]
+    F = [(38, -1, .062, 2.0, .2), (30, -1, .070, 2.6, 1.6), (44, -1, .052, -1.4, 2.8), (12, -1, .044, 2.2, .9), (24, 1, .058, -2.2, 2.0), (6, 1, .046, 1.6, 3.4), (40, 1, .055, 2.0, .6),
+         (18, -1, .066, 3.0, 4.1), (34, 1, .064, -2.8, 1.1), (15, 1, .060, 2.7, 5.0), (50, -1, .058, 2.4, .4), (50, 1, .056, -2.2, 3.6)]
     ang, sd, fl, roll_, ph = np.array(F, float).T
     a = np.radians(ang)
     z0 = np.interp(ang, *line) + .004
@@ -441,6 +442,8 @@ def brows(sk, p, rng):
     line = curve([f(i) for i in (22, 23, 24, 25, 26)], 200)
     t = np.sort(rng.random(n) ** .9)
     line = line + [0, 0, p.get("brow_low", 0)]
+    line[:, 2] -= p.get("brow_flat", 0) * np.interp(np.linspace(0, 1, 200), [0, .25, .6, 1], [.0062, .0050, .0022, 0])   # low by the nose, highest past the middle: a set brow, not a worried one
+    line[:, 1] -= np.linspace(1, 0, 200) ** 2 * p.get("brow_flat", 0) * .0022   # and it starts nearer the nose
     c = line[(t * 199).astype(int)]
     w = np.interp(t, [0, .15, .55, .85, 1], [.0022, .0032, .0028, .0016, .0005]) * (.75 + .3 * th + .9 * max(0, th - 1.25)) * p.get("brow_deep", 1)
     place = c + np.stack((np.zeros(n), np.zeros(n), rng.uniform(-1, .7, n) * w), 1)
@@ -454,7 +457,7 @@ def brows(sk, p, rng):
         root = (sk.co[i] * g[..., None]).sum(1) + ((q - (REST[i] * g[..., None]).sum(1)) * [0, 1, 1])
         N = unit((sk.n[i] * g[..., None]).sum(1))
         root, _ = sk.out(root, .0002)
-        up = np.interp(t, [0, .2, .6, 1], [1.7, .75, .10, -.40]) + rng.normal(0, .18, n)
+        up = np.interp(t, [0, .2, .6, 1], [1.25, .60, .08, -.40] if p.get("brow_flat") else [1.7, .75, .10, -.40]) + rng.normal(0, .18, n)
         v = unit(np.stack((np.full(n, -.35), np.full(n, float(s)), up), 1))
         ln = np.interp(t, [0, .3, 1], [.0085, .0100, .0065]) * rng.uniform(.8, 1.15, n)
         G = [root - N * .0008]

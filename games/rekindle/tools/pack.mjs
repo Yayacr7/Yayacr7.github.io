@@ -132,7 +132,7 @@ if (!only || only === 'people') {
       if (kind === 'hairhero') { log.push(kind + ' ' + hero.mesh(kind, d).tris); continue; }
       if (kind === 'body' && who === 'MICAH') log.push('bodyhero ' + hero.mesh('bodyhero', simplify(d, .00022, .02, { weight: .8 })).tris); // seams and panels as real shapes, for close shots
       if (/^(hair|hairfar|lash|wet)$/.test(kind)) { put(kind, d); continue; }
-      if (kind === 'cape') { put(kind, simplify(d, .0012, .56, { weight: .3 })); put('capefar', simplify(plain(), .006, .02, { permissive: true, weight: .2 })); continue; }
+      if (kind === 'cape') { put(kind, simplify(d, .0013, .56, { weight: .3 })); put('capefar', simplify(plain(), .006, .02, { permissive: true, weight: .2 })); continue; }
       put(kind, simplify(d, civ ? (kind === 'face' ? .0009 : .0018) : kind === 'face' ? .00016 : .0007, .02, { weight: civ ? .4 : .6 }));
       if (!civ) put(kind + 'far', simplify(plain(), kind === 'face' ? .0014 : .0035, .02, { permissive: true, weight: .2 }));
     }

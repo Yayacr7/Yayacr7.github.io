@@ -40,6 +40,22 @@ GOVERNORS = [at(*p) for p in ((40.6935, -74.0165), (40.6925, -74.0120), (40.6895
 ROOSEVELT = [at(*p) for p in ((40.7500, -73.9610), (40.7620, -73.9500), (40.7725, -73.9405), (40.7715, -73.9395), (40.7600, -73.9490), (40.7495, -73.9600))]
 BATTERY = [at(*p) for p in ((40.7008, -74.0150), (40.7022, -74.0176), (40.7052, -74.0188), (40.7056, -74.0172), (40.7046, -74.0150), (40.7030, -74.0135), (40.7012, -74.0128))]
 CENTRAL = [at(*p) for p in ((40.7681, -73.9819), (40.8005, -73.9581), (40.7969, -73.9493), (40.7644, -73.9730))]
+
+
+def shore(poly, rounds=2, rough=2.2, seed=5):
+    """A typed outline has corners; a real shore has none. Rounds them off, then lets the edge wander a little (the same way for shapes that share it)."""
+    P = np.array(poly, float)
+    for _ in range(rounds):
+        Q = np.roll(P, -1, 0)
+        n = np.linalg.norm(Q - P, axis=1, keepdims=True)
+        k = np.minimum(.25, 70 / np.maximum(n, 1))   # only the corner is cut, never the long side
+        P = np.stack((P + (Q - P) * k, Q - (Q - P) * k), 1).reshape(-1, 2)
+    w = lambda a, b: np.sin(P[:, 0] * a + seed) * np.sin(P[:, 1] * b + 1.7)
+    return (P + np.stack((w(.031, .043), w(.047, .029)), 1) * rough).tolist()
+
+
+TIP = BATTERY
+ISLAND, BATTERY = shore(ISLAND), shore(BATTERY)
 print("tip", np.max(np.array(ISLAND)[:, 1]), "block to west shore, east shore", min(p[0] for p in ISLAND if abs(p[1]) < 500), max(p[0] for p in ISLAND if abs(p[1]) < 500))
 
 
@@ -305,7 +321,7 @@ def height(x, z, where):
         up = .5 * hill(x, z, 800, -8300, 700, 1800) + .45 * hill(x, z, -700, -8600, 500, 1800)
         k = max(fidi, mid, up)
         base = 20 + 105 * k
-        h = base * rng.uniform(.55, 1.25) + 255 * max(fidi, mid) ** 1.2 * r ** 4.5
+        h = base * rng.uniform(.55, 1.25) + 270 * max(fidi, mid) ** 1.2 * r ** 1.75  # about a fifth of the towers come near the top, as in the views it is modelled on
         if k < .22 and r > .93:
             h = rng.uniform(50, 85)
         return max(h, 13)
@@ -390,7 +406,7 @@ def city():
     b = np.array([q for q in b if q[1] < 9000])
     # one tall slab of glass on the west side, and a few more high neighbours, so the downtown has a peak
     K = list(KIT)
-    for x, z, w, h, s, st in ((-455, -190, 58, 415, "taper", 0), (-330, 250, 44, 262, "deco", 1), (330, 190, 40, 283, "spire", 1), (120, 330, 42, 236, "slant", 0), (-140, -260, 46, 248, "cross", 4), (420, -170, 38, 226, "deco", 5)):
+    for x, z, w, h, s, st in ((-455, -190, 58, 405, "taper", 0), (-330, 250, 44, 262, "deco", 1), (330, 190, 40, 283, "spire", 1), (120, 330, 42, 236, "slant", 0), (-140, -260, 46, 248, "cross", 4), (420, -170, 38, 226, "deco", 5)):
         b = b[~((np.abs(b[:, 0] - x) < (b[:, 2] + w) / 2) & (np.abs(b[:, 1] - z) < (b[:, 3] + w) / 2))]
         b = np.concatenate((b, [[x, z, w, w, h, K.index(s), st, int(rng.integers(256))]]))
     return b
@@ -398,7 +414,7 @@ def city():
 
 def trees():
     out = []
-    ways = [[(BATTERY[0][0], BATTERY[0][1] - 15), tuple(np.mean(BATTERY, 0))], [tuple(np.mean(BATTERY, 0)), (BATTERY[3][0] + 20, BATTERY[3][1])], [tuple(np.mean(BATTERY, 0)), (BATTERY[5][0], BATTERY[5][1] + 12)]]
+    ways = [[(TIP[0][0], TIP[0][1] - 15), tuple(np.mean(BATTERY, 0))], [tuple(np.mean(BATTERY, 0)), (TIP[3][0] + 20, TIP[3][1])], [tuple(np.mean(BATTERY, 0)), (TIP[5][0], TIP[5][1] + 12)]]
     for poly, n in ((BATTERY, 1500), (GOVERNORS, 800), (CENTRAL, 4200)):
         P = np.array(poly)
         c = rng.uniform(P.min(0), P.max(0), (n * 6, 2))
@@ -418,7 +434,7 @@ def trees():
 
 def _ways():
     m = np.mean(BATTERY, 0)
-    B_ = np.array(BATTERY)
+    B_ = np.array(TIP)
     w = [[p, m] for p in B_[[0, 2, 3, 5]]]
     ring = [m + (p - m) * .62 for p in B_]
     w += [[p, q] for p, q in zip(ring, ring[1:] + ring[:1])]

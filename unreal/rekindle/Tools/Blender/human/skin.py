@@ -15,7 +15,7 @@ import base as B
 
 SK = {  # deep colour, and how it leans: sRGB
     "warm": ((194, 151, 129), (172, 94, 82)), "olive": ((186, 145, 120), (158, 94, 78)), "tan": ((181, 134, 108), (148, 82, 66)), "pale": ((208, 167, 148), (190, 104, 92)), "fair": ((222, 180, 160), (208, 118, 104)),
-    "hero": ((197, 155, 128), (170, 102, 86)),
+    "hero": ((194, 158, 134), (168, 106, 90)),
     "brown": ((138, 97, 78), (112, 60, 52)), "deep": ((97, 68, 57), (80, 44, 40)),
 }
 LIN = lambda c: np.where(np.asarray(c) <= .04045, np.asarray(c) / 12.92, ((np.asarray(c) + .055) / 1.055) ** 2.4)
@@ -174,7 +174,7 @@ def beard_zone(A, z):
     top = ss(.006, -.008, h - line + (fbm(A, .008) - .5) * .008)
     neck = ss(L[8][2] - .034, L[8][2] - .018, h - .35 * (x - L[8][0]) * 0 - .25 * y)
     back = ss(ear[0] - .030, ear[0] - .016, x)
-    return top * neck * back * ss(.0008, .0035, z["lip"])
+    return top * neck * back * ss(*((.0001, .0014) if z.get("close") else (.0008, .0035)), z["lip"])
 
 
 def lines(p, z):
@@ -358,7 +358,7 @@ def paint(p, co, name="face", n=1536, hair=None):
     if name == "face":
         side = lambda s, v: np.stack((np.full_like(s, v[0]), s * v[1], np.full_like(s, v[2])), 1)
         if male and p.get("beard"):
-            zone = beard_zone(A, z)
+            zone = beard_zone(A, {**z, "close": p.get("fine_beard")})
             C = mixin(C, C.mean((0, 1)) * ([.34, .35, .38] if p.get("fit") else [.60, .64, .70]), zone * (.46 if p.get("fit") else .34) * min(1.0, p["beard"]))
             if p.get("fine_beard"):  # an even three-day stubble: a grey-brown cast under very many short, soft hairs
                 C = mixin(C, base * [.42, .43, .45], zone * (.30 + .22 * ss(.030, .010, np.abs(A[..., 1]))) * (.6 + .8 * fbm(P, .006, 1)))  # heavier on lip and chin
