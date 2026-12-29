@@ -46,7 +46,7 @@ for s, g in (('L', 1), ('R', -1)):
     m = lambda p: (p[0] * g, p[1], p[2])
     B['arm' + s] = (m(ARM[0]), m(ARM[1]), 'spine'); B['fore' + s] = (m(ARM[1]), m(ARM[2]), 'arm' + s); B['hand' + s] = (m(ARM[2]), m(HAND), 'fore' + s); B['leg' + s] = (m(LEG[0]), m(LEG[1]), 'root')
 face_k = Face(form); skin = hexc('#8fe8d4')
-face_k.eyes(.135, .10, .118, skin, inset=.42).brows(.14, .275, .062, .0155, hexc('#2f8f96')).mouth(-.085, .10, hexc('#4aa9a8'), h=.10)
+face_k.eyes(.135, .10, .118, skin, inset=.42).brows(.14, .275, .062, .0155, hexc('#2f8f96')).mouth(-.085, .10, hexc('#4aa9a8'), h=.10, talk=True)
 B.update(face_k.bones); rig = armature(B, 'BitRig')
 P = co(low); b, a, l, h = parts(P); X = P[:, 0]
 wa = ss(.035, -.03, a - b) * ss(.3, .4, np.abs(X)); wl = ss(.03, -.05, l - b) * ss(-.36, -.44, P[:, 2]); wh = ss(.02, -.03, h - b) * ss(.41, .47, P[:, 2])

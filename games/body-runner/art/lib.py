@@ -305,26 +305,43 @@ class Face:
             o = mesh_from('brow' + side, pts, fs); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
             paint(o, np.tile(col, (len(pts), 1))); s.parts.setdefault('skin', []).append((o, 'brow' + side)); s.bones['brow' + side] = (cp, cp + V(0, -.1, 0), parent)
         return s
-    def mouth(s, z, w, lip, h=None, parent='head', off=.006, lipw=.09):
-        """shape keys: smile, frown, open, wide, oh, side"""
+    def mouth(s, z, w, lip, h=None, parent='head', off=.006, lipw=.09, talk=False):
+        """shape keys: smile, frown, open, wide, oh, side. talk adds a tongue and ARKit-named keys, so Audio2Face curves can drive the mouth"""
         h = h or w
         #            width  curve  up    down
         S = {'rest': (.62, .22, .012, .012), 'smile': (1.0, .52, .02, .03), 'frown': (.66, -.36, .012, .012), 'open': (.66, .10, .22, .55),
              'wide': (1.0, .42, .10, .78), 'oh': (.34, .0, .32, .36), 'side': (.62, .1, .012, .012)}
-        N, R = 28, 8
+        N, R = 28, 8; TN, TR = 12, 5
+        # talking keys: W c u d as above, then per-side extras: corner lift, corner reach, extra opening, sideways shift, lift of the whole mouth
+        r0 = S['rest']; T = {}
+        def key(name, W=r0[0], c=r0[1], u=r0[2], d=r0[3], **k): T[name] = dict(p=(W, c, u, d), **k)
+        if talk:
+            key('jawOpen', .60, .12, .07, .80); key('mouthFunnel', .40, .04, .17, .20); key('mouthPucker', .30, .02, .03, .03, thick=1.35)
+            for sd, sg in (('Left', 1), ('Right', -1)):
+                key('mouthSmile' + sd, side=sg, lift=.34, reach=.42); key('mouthFrown' + sd, side=sg, lift=-.34, reach=.10); key('mouthStretch' + sd, side=sg, lift=-.10, reach=.45)
+                key('mouthUpperUp' + sd, side=sg, up=.20); key('mouthLowerDown' + sd, side=sg, dn=.30); key('mouth' + sd, shift=.22 * sg)
+            key('mouthShrugLower', raise_=.10); key('mouthPress', thick=.62); key('tongueUp', .60, .12, .07, .80, tongue=1.); key('tongueOut', .60, .12, .07, .80, tongue=.45, tout=1.)
+            S.update({n: t['p'] for n, t in T.items()})
         def build(p, key):
-            W, c, u, d = p; ring, fill = [], []
+            W, c, u, d = p; ring, fill = [], []; k = T.get(key, {}); sg = k.get('side', 0); q = lambda x: ss(-.15, .5, x * sg) if sg else 0.
+            fx = lambda x: x * W * w * (1 + k.get('reach', 0) * q(x)) + (.25 * w if key == 'side' else 0) + k.get('shift', 0) * w; fz = lambda x: k.get('lift', 0) * h * q(x) * x * x + k.get('raise_', 0) * h
             xs = [-math.cos(math.pi * i / N) for i in range(N + 1)]
             def base(x): return c * (x * x - .45) * h * .8 + (.22 * x * h * .6 if key == 'side' else 0)
-            top = [(x * W * w + (.25 * w if key == 'side' else 0), z + base(x) + u * h * max(1 - x * x, 0) ** .5) for x in xs]
-            bot = [(x * W * w + (.25 * w if key == 'side' else 0), z + base(x) - d * h * max(1 - x * x, 0) ** .6) for x in xs]
+            top = [(fx(x), z + fz(x) + base(x) + (u + k.get('up', 0) * q(x)) * h * max(1 - x * x, 0) ** .5) for x in xs]
+            bot = [(fx(x), z + fz(x) + base(x) - (d + k.get('dn', 0) * q(x)) * h * max(1 - x * x, 0) ** .6) for x in xs]
             fl = []
             for j in range(R + 1):
                 for i in range(N + 1):
                     a, b = top[i], bot[i]; t = j / R; p, n = s.hit(a[0], a[1] + (b[1] - a[1]) * t); fl.append(p + n * off)
+            if talk:   # the tongue: a low dome resting on the bottom lip, squeezed flat when the mouth is shut
+                ht = .42 if 'tongue' not in k else .42 + .45 * k['tongue']; rise = min(1., (u + d) / .5)
+                for j in range(TR + 1):
+                    for i in range(TN + 1):
+                        x = (i / TN * 2 - 1) * .60; tt = j / TR; a = fx(x); lo, hi = (np.interp(x, xs, [q_[1] for q_ in e]) for e in (bot, top)); crown = (1 - (x / .60) ** 2) ** .5
+                        g = (hi - lo) * ht * tt * (.25 + .75 * crown) - k.get('tout', 0) * h * .30 * (1 - tt) * crown; p, n = s.hit(a, lo + g); fl.append(p + n * (off + w * rise * (.10 + .16 * k.get('tout', 0)) * crown * math.sin(math.pi * min(1, .15 + tt * .85)) ** .7))
             loop = top + bot[-2:0:-1]; L = len(loop); C = []
             for q in loop: p, n = s.hit(*q); C.append((p, n))
-            tb = []; rad = lipw * h
+            tb = []; rad = lipw * h * k.get('thick', 1)
             for i in range(L):
                 t = C[(i + 1) % L][0] - C[i - 1][0]; t /= max(np.linalg.norm(t), 1e-6); n = C[i][1]; b = np.cross(n, t)
                 corner = 1 - .45 * abs(xs[i] if i <= N else xs[2 * N - i]) ** 6
@@ -332,10 +349,14 @@ class Face:
             return np.array(fl), np.array(tb), L
         fl0, tb0, L = build(S['rest'], 'rest')
         ff = [(j * (N + 1) + i, (j + 1) * (N + 1) + i, (j + 1) * (N + 1) + i + 1, j * (N + 1) + i + 1) for j in range(R) for i in range(N)]
+        M0 = (R + 1) * (N + 1)
+        if talk: ff += [(M0 + (j + 1) * (TN + 1) + i, M0 + j * (TN + 1) + i, M0 + j * (TN + 1) + i + 1, M0 + (j + 1) * (TN + 1) + i + 1) for j in range(TR) for i in range(TN)]
         tf = [(i * 6 + j, i * 6 + (j + 1) % 6, ((i + 1) % L) * 6 + (j + 1) % 6, ((i + 1) % L) * 6 + j) for i in range(L) for j in range(6)]
         fo = mesh_from('mouthIn', fl0, ff); to = mesh_from('mouthLip', tb0, tf)
         lay = fo.data.uv_layers.new(name='UVMap')
-        for lp in fo.data.loops: v = lp.vertex_index; lay.data[lp.index].uv = ((v % (N + 1)) / N, 1 - (v // (N + 1)) / R)
+        for lp in fo.data.loops:
+            v = lp.vertex_index; m = v - M0
+            lay.data[lp.index].uv = ((v % (N + 1)) / N, 1 - (v // (N + 1)) / R) if m < 0 else (.5 + ((m % (TN + 1)) / TN - .5) * .42, .035 + .19 * (m // (TN + 1)) / TR)   # the tongue uses the painted tongue's own colours
         paint(to, np.tile(lip, (len(tb0), 1)))
         for o, k in ((fo, 0), (to, 1)):
             o.shape_key_add(name='Basis')

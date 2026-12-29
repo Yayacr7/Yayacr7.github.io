@@ -52,7 +52,7 @@ if NAME == 'ferra':
     c = np.tile(hexc('#c2262b'), (len(P), 1)); c = lerp(c, hexc('#e8483c'), (ss(.4, .66, rho) * .75)[:, None]); c = lerp(c, hexc('#7d0f1e'), ((1 - peb) * .13)[:, None]); c = lerp(c, hexc('#e07a62'), (scuff * .6)[:, None])
     c = lerp(c, hexc('#f3a48c'), (scar * .8)[:, None]); c = lerp(c, hexc('#d63a33'), (isA * .5)[:, None]); c = lerp(c, hexc('#ff7a5c'), (np.exp(-(((ax - .33) / .07) ** 2 + ((P[:, 2] + .075) / .05) ** 2)) * front * .55)[:, None]); paint(high, c)
     unwrap(low); imgs = bake_set(high, low, NAME, SZ, .025, (.24, .5), .3, .32)
-    f = Face(form); f.eyes(.185, .075, .148, hexc('#cf3433'), inset=.30).brows(.195, .315, .105, .027, hexc('#5c0a16'), arch=.12).mouth(-.17, .155, hexc('#8f1420'), h=.12)
+    f = Face(form); f.eyes(.185, .075, .148, hexc('#cf3433'), inset=.30).brows(.195, .315, .105, .027, hexc('#5c0a16'), arch=.12).mouth(-.17, .155, hexc('#8f1420'), h=.12, talk=True)
     B = {'root': ((0, 0, -.6), (0, 0, -.4), None), 'spine': ((0, 0, -.4), (0, 0, 0), 'root'), 'head': ((0, 0, 0), (0, 0, .5), 'spine')}; arm_bones(B, AR, HD, 'spine')
     P = co(low); b, a = parts(P); wa = ss(.04, -.03, a - b) * ss(.6, .7, np.abs(P[:, 0])); hd = ss(-.35, .15, P[:, 2]); W = {'root': (1 - wa) * 0, 'spine': (1 - wa) * (1 - hd), 'head': (1 - wa) * hd}; arm_weights(W, P, wa, .80, .93)
     finish(NAME, low, imgs, f, B, W, '#c98a2e', .36, .80, (1, .25, .15), None, open_deg=(28, -45), key=('side', .8), cam=((0, 0, 0), 3.6, .06, 16))
@@ -79,7 +79,7 @@ elif NAME == 'gran':
     c = np.tile(hexc('#a874c9'), (len(P), 1)); c = lerp(c, hexc('#f0b45e'), (ss(-.1, -1.0, P[:, 2]) * .85)[:, None]); c = lerp(c, hexc('#d9a6e6'), (ss(.2, .8, P[:, 2]) * .7)[:, None]); c = lerp(c, hexc('#6b3c93'), ((1 - peb) * .4 * (1 - fm))[:, None])
     bd = np.min([sphere(P, q, r) for q, r in BUD], 0); c = lerp(c, hexc('#ffd59a'), (ss(.04, -.0, bd) * ss(.7, .85, P[:, 2]) * .85)[:, None]); c = lerp(c, hexc('#ff9fb0'), (np.exp(-(((ax - .45) / .1) ** 2 + ((P[:, 2] + .03) / .07) ** 2)) * front * .5)[:, None]); paint(high, c)
     unwrap(low); imgs = bake_set(high, low, NAME, SZ, .05, (.25, .5), .5, .6)
-    f = Face(form); f.eyes(.25, .17, .165, hexc('#b586d2'), inset=.38).brows(.265, .43, .13, .036, hexc('#f4dcc0'), arch=.3).mouth(-.13, .20, hexc('#7d4597'), h=.15)
+    f = Face(form); f.eyes(.25, .17, .165, hexc('#b586d2'), inset=.38).brows(.265, .43, .13, .036, hexc('#f4dcc0'), arch=.3).mouth(-.13, .20, hexc('#7d4597'), h=.15, talk=True)
     B = {'root': ((0, 0, -1.1), (0, 0, -.8), None), 'spine': ((0, 0, -.8), (0, 0, -.2), 'root'), 'head': ((0, 0, -.2), (0, 0, .7), 'spine')}; arm_bones(B, AR, HD, 'spine')
     P = co(low); b, a = parts(P); wa = ss(.06, -.05, a - b); rt = ss(-.45, -.85, P[:, 2]); hd = ss(-.4, .1, P[:, 2]); W = {'root': (1 - wa) * rt, 'spine': (1 - wa) * (1 - rt) * (1 - hd), 'head': (1 - wa) * (1 - rt) * hd}
     X, Y = np.abs(P[:, 0]), P[:, 1]; t1 = ss(-.26, -.42, Y); t2 = ss(-.70, -.82, Y)
@@ -99,7 +99,7 @@ elif NAME == 'platelet':
     gr = ss(.4, .2, d1); displace(high, gr * .014 * (1 - front) + fbm(P, 6, 4, 1) * .010 * (1 - front) + fbm(P, 30, 2, 2) * .0014)
     c = np.tile(hexc('#f2a63a'), (len(P), 1)); c = lerp(c, hexc('#ffd98a'), (ss(.4, .8, rho))[:, None]); c = lerp(c, hexc('#d8662a'), (gr * .75 * (1 - front))[:, None]); paint(high, c)
     unwrap(low); imgs = bake_set(high, low, NAME, 512, .03, (.25, .5), .25, .3)
-    f = Face(form); f.eyes(.155, .06, .135, hexc('#f2a63a'), inset=.4).brows(.16, .245, .06, .018, hexc('#8a3512')).mouth(-.13, .125, hexc('#b04e1c'), h=.11)
+    f = Face(form); f.eyes(.155, .06, .135, hexc('#f2a63a'), inset=.4).brows(.16, .245, .06, .018, hexc('#8a3512')).mouth(-.13, .125, hexc('#b04e1c'), h=.11, talk=True)
     B = {'root': ((0, 0, -.4), (0, 0, -.2), None), 'spine': ((0, 0, -.2), (0, 0, 0), 'root'), 'head': ((0, 0, 0), (0, 0, .4), 'spine')}
     P = co(low); hd = ss(-.35, .1, P[:, 2]); W = {'spine': 1 - hd, 'head': hd}
     finish(NAME, low, imgs, f, B, W, '#5a3a8c', .5, .95, (1, .5, .1), None, open_deg=(58, -52), key=('wide', .9), cam=((0, 0, 0), 2.7, .05, 16))

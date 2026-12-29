@@ -2,6 +2,10 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { flesh } from './gfx.js';
+// Lip-sync clips baked into the character's glb (one per spoken line, 30 fps morph weights made with Audio2Face-3D; see voice/README.md)
+function clipsOf(gltf) { if (gltf.lipsync) return gltf.lipsync; const m = gltf.lipsync = new Map(); for (const a of gltf.animations || []) { const c = { dur: a.duration, tr: {} }; for (const t of a.tracks) { const n = t.name.split('.')[0]; if (t.name.endsWith('.morphTargetInfluences')) c.tr[n] = { n: t.values.length / t.times.length, len: t.times.length, v: t.values }; } m.set(a.name, c); } return m; }
+const at = (t, i, f) => { const a = Math.min(t.len - 1, f | 0), b = Math.min(t.len - 1, a + 1), k = Math.min(1, f - a); return t.v[a * t.n + i] * (1 - k) + t.v[b * t.n + i] * k; };
+const KEEP = { open: .06, oh: .06, wide: .10, smile: .6, frown: .6, side: .3 };   // how much of a feeling's mouth stays while the lips are speaking
 const D = Math.PI / 180, q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), e1 = new THREE.Euler(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), m1 = new THREE.Matrix4();
 // lids: 0 = shut, 1 = wide. brow: height, tilt (+ worried, - cross). mouth: shape-key weights.
 export const FEEL = {
@@ -21,10 +25,11 @@ export const POSE = {
 };
 export class Actor {
   constructor(gltf, look) {
-    this.obj = new THREE.Group(); const root = this.model = clone(gltf.scene); this.obj.add(root); this.bones = {}; this.meshes = {}; this.mats = []; const cache = new Map();
+    this.obj = new THREE.Group(); const root = this.model = clone(gltf.scene); this.obj.add(root); this.bones = {}; this.meshes = {}; this.clips = clipsOf(gltf); this.sp = null; this.spK = 0; this.mats = []; const cache = new Map();
     root.updateMatrixWorld(true);
     root.traverse(o => {
       if (o.isBone) this.bones[o.name] = { b: o, rest: o.quaternion.clone(), pos: o.position.clone(), P: o.parent.getWorldQuaternion(new THREE.Quaternion()), a: new THREE.Vector3(), v: new THREE.Vector3(), add: new THREE.Vector3(), mv: new THREE.Vector3() };
+      if (o.name === 'a2fDrivers') { o.visible = false; this.drv = o.morphTargetDictionary; return; }
       if (o.isMesh) {
         const mn = o.material.name, k = mn === 'eye' || mn === 'mouthIn' || mn === 'facekit' || mn === 'nucleus' || mn === 'organelle' ? mn : 'body'; let m = cache.get(mn);
         if (!m) { const L = { eye: { coat: 1, coatR: .04, rough: .15, sssK: .12, rimK: .06, env: 1.15 }, mouthIn: { sssK: .1, rimK: 0, coat: .3 }, facekit: { ...look.face }, nucleus: { rough: .5, sssK: .8, rimK: .2, emissive: '#ff8a2a', glow: .0 }, organelle: { sssK: .5, rimK: .2 }, body: look.body }[k]; m = flesh(o.material, L); cache.set(mn, m); this.mats.push(m); m.userData.kind = k; }
@@ -36,6 +41,9 @@ export class Actor {
   }
   emote(n) { this.want = FEEL[n] || FEEL.calm; return this; }
   pose(n, stiff = 90) { this.poseW = typeof n === 'string' ? this.own[n] || POSE[n] || POSE.idle : n; this.stiff = stiff; return this; }
+  /** move the lips with a baked clip; clock() gives the sound's own time when it is really playing */
+  speak(id, clock) { const c = this.clips.get(id); if (!c) return false; this.sp = { c, t: 0, clock }; this.talk = 0; return true; }
+  hush() { this.sp = null; this.talk = 0; return this; }
   say(sec) { this.talk = Math.max(this.talk, sec); return this; }
   squash(v) { this.sqv += v; return this; }
   look(t) { this.lookAt = t; return this; }   // Vector3, Actor, or null
@@ -45,7 +53,9 @@ export class Actor {
     for (const c of ['u', 'd', 'b', 't', 'g']) F[c] += (W[c] - F[c]) * k; this.talk = Math.max(0, this.talk - dt);
     const syl = this.talk > 0 ? Math.max(0, Math.sin(t * 17) * .6 + Math.sin(t * 27.3 + 1) * .5) * Math.min(1, this.talk * 5) : 0, sy2 = this.talk > 0 ? Math.max(0, Math.sin(t * 11.7 + 2)) : 0;
     for (const key in F.m) { let w = W.m[key] || 0; if (this.talk > 0) { if (key === 'open') w = w * .4 + syl * .62; else if (key === 'oh') w = w * .3 + sy2 * .35 * (1 - syl); else w *= .6; } F.m[key] += (w - F.m[key]) * (1 - Math.exp(-dt * (this.talk > 0 ? 24 : 12))); }
-    for (const o of this.mouths) for (const key in F.m) o.morphTargetInfluences[o.morphTargetDictionary[key]] = F.m[key];
+    const sp = this.sp; let sf = 0, jaw = 0; if (sp) { sp.t += dt; const c = sp.clock?.(); if (c != null && Math.abs(c - sp.t) > .045) sp.t = Math.max(0, c); sf = sp.t * 30; if (sp.t > sp.c.dur + .12) this.sp = null; } this.spK += ((this.sp ? 1 : 0) - this.spK) * (1 - Math.exp(-dt * 26));
+    for (const o of this.mouths) { const I = o.morphTargetInfluences, tr = this.sp?.c.tr[o.name]; for (const key in F.m) I[o.morphTargetDictionary[key]] = F.m[key] * (1 - this.spK * (1 - KEEP[key])); if (o.morphTargetDictionary.jawOpen === undefined) continue; const n = I.length; for (let i = 6; i < n; i++) I[i] = tr ? at(tr, i, sf) * this.spK : I[i] * (1 - Math.min(1, dt * 22)); }
+    const X = this.drive ||= { up: 0, out: 0, down: 0, blink: 0, squint: 0, wide: 0, ex: 0, ey: 0 }, dt2 = this.drv && this.sp?.c.tr.a2fDrivers, dv = n => at(dt2, this.drv[n], sf); if (dt2) { X.up = dv('browInnerUp'); X.out = dv('browOuterUp'); X.down = dv('browDown'); X.blink = dv('eyeBlink'); X.squint = dv('eyeSquint'); X.wide = dv('eyeWide'); X.ex = dv('eyeRight') - dv('eyeLeft'); X.ey = dv('eyeDown') - dv('eyeUp'); jaw = dv('jaw'); } else for (const n in X) X[n] *= 1 - Math.min(1, dt * 14);
     this.blink -= dt; if (this.blink < 0) { this.blink = 1.6 + Math.random() * 3.4; this.bl = 1; } this.bl = Math.max(0, this.bl - dt * 6.5); const bk = 1 - Math.sin(Math.min(1, this.bl) * Math.PI) * .98;
     // where the eyes and head want to go
     let yaw = Math.sin(t * .37) * 4, pit = Math.sin(t * .53) * 2; if (this.lookAt) { const p = this.lookAt.headPos ? this.lookAt.headPos(v1) : v1.copy(this.lookAt); this.headPos(v2); p.sub(v2); this.obj.getWorldQuaternion(q1); p.applyQuaternion(q1.invert()); yaw = Math.atan2(p.x, Math.max(.05, p.z)) / D; pit = -Math.atan2(p.y, Math.hypot(p.x, p.z)) / D; } const ey = 1 - Math.exp(-dt * 10); this.lx += (Math.max(-75, Math.min(75, yaw)) - this.lx) * ey; this.ly += (Math.max(-45, Math.min(45, pit)) - this.ly) * ey;
@@ -56,11 +66,11 @@ export class Actor {
     for (const n in B) {
       const o = B[n], side = n.at(-1), base = n.slice(0, -1); let p = P[n]; if (!p && side === 'R' && P[base + 'L']) { const l = P[base + 'L']; p = [l[0], -l[1], -l[2]]; } let x = p ? p[0] : 0, y = p ? p[1] : 0, z = p ? p[2] : 0, stf = st, damp = 2 * Math.sqrt(st) * .72; const sg = side === 'L' ? 1 : -1;
       if (base === 'arm') { z += sg * (bob * 3 + 2) * this.wob; y += Math.sin(t * 1.3 + sg) * 3 * this.wob; if (this.wave && side === 'R') { z += -60; } } else if (base === 'fore') { z += sg * Math.sin(t * 2.1 - .7) * 4 * this.wob; if (this.wave && side === 'R') z += Math.sin(t * 13) * 26 * this.wave; } else if (base === 'hand') z += sg * Math.sin(t * 2.1 - 1.3) * 5 * this.wob;
-      if (n === 'head') { y += this.lx * .42; x += this.ly * .4 + (this.talk > 0 ? syl * -3 : 0); z += Math.sin(t * .9) * 1.4; } if (n === 'spine') { x += bob * .8; z += Math.sin(t * .7) * 1.2; }
+      if (n === 'head') { y += this.lx * .42; x += this.ly * .4 + (this.talk > 0 ? syl * -3 : 0) - jaw * 5 - X.up * 3 + X.down * 3; z += Math.sin(t * .9) * 1.4; } if (n === 'spine') { x += bob * .8; z += Math.sin(t * .7) * 1.2; }
       if (n === 'hook1' || n === 'hook2') { x = this.acc.z * -5 + bob * 2; z = this.acc.x * 5 + Math.sin(t * 1.7 + (n === 'hook2' ? 1 : 0)) * 3; stf = 130; damp = 5; } if (n.startsWith('tail')) { const i = +n[4]; x = Math.sin(t * 9 - i * 1.1) * 15; y = Math.cos(t * 9 - i * 1.1) * 15; }
-      if (base === 'eye') { y = Math.max(-26, Math.min(26, this.lx * .62)); x = Math.max(-18, Math.min(18, this.ly * .62)); stf = 500; damp = 42; }
-      if (base === 'lidU') { const u = Math.max(0, (F.u + this.lidBias - (side === 'L' ? this.sleepy : 0)) * bk); x = -60 * u + this.ly * .22; z = -sg * F.t * .35; stf = 900; damp = 55; } if (base === 'lidD') { x = 58 * F.d * bk; stf = 900; damp = 55; }
-      if (base === 'brow') { z = sg * -F.t; stf = 200; damp = 22; const s = this.browS ||= (this.bones.browL ? Math.abs(this.bones.browL.pos.length()) * .16 + .03 : .05); v1.set(0, F.b * s, 0).applyQuaternion(q3.copy(o.P).invert()); o.mv.lerp(v1, k); o.b.position.copy(o.pos).add(o.mv); }
+      if (base === 'eye') { y = Math.max(-26, Math.min(26, this.lx * .62)) + X.ex * 20; x = Math.max(-18, Math.min(18, this.ly * .62)) + X.ey * 20; stf = 500; damp = 42; }
+      if (base === 'lidU') { const u = Math.max(0, (F.u + this.lidBias - (side === 'L' ? this.sleepy : 0) + X.wide * .25 - X.squint * .18) * bk * (1 - X.blink * .9)); x = -60 * u + this.ly * .22; z = -sg * F.t * .35; stf = 900; damp = 55; } if (base === 'lidD') { x = 58 * Math.max(0, F.d - X.squint * .35) * bk; stf = 900; damp = 55; }
+      if (base === 'brow') { z = sg * -(F.t + X.up * 16 - X.down * 16); stf = 200; damp = 22; const s = this.browS ||= (this.bones.browL ? Math.abs(this.bones.browL.pos.length()) * .16 + .03 : .05); v1.set(0, Math.min(1.15, F.b + X.up * .7 + X.out * .7 - X.down * .8) * s, 0).applyQuaternion(q3.copy(o.P).invert()); o.mv.lerp(v1, k); o.b.position.copy(o.pos).add(o.mv); }
       const n2 = Math.max(1, Math.ceil(dt / .012)), hdt = dt / n2; for (let i = 0; i < n2; i++) { v1.set(x, y, z).sub(o.a).multiplyScalar(stf); o.v.addScaledVector(v1, hdt).multiplyScalar(Math.exp(-damp * hdt)); o.a.addScaledVector(o.v, hdt); }
       q2.setFromEuler(e1.set(o.a.x * D, o.a.y * D, o.a.z * D, 'YXZ')); q3.copy(o.P); o.b.quaternion.copy(q3).invert().multiply(q2).multiply(q3).multiply(o.rest);
     }

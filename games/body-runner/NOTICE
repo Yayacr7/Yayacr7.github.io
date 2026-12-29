@@ -1,0 +1,28 @@
+BODY RUNNER: third-party notices
+
+NVIDIA Audio2Face-3D (lip-sync and face motion, made offline; no NVIDIA code or model ships in the game)
+  Model: nvidia/Audio2Face-3D-v3.0 (network.onnx and its data files), from
+    https://huggingface.co/nvidia/Audio2Face-3D-v3.0, revision b74132732fd9a9d29b237bec193ded64c9745e91.
+    Licensed by NVIDIA Corporation under the NVIDIA Open Model License:
+    https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
+    The model is downloaded by voice/setup.sh. It is not stored in this repository.
+  SDK: voice/a2f.py ports parts of the Audio2Face-3D SDK's source to Python/numpy
+    (https://github.com/NVIDIA/Audio2Face-3D-SDK, commit 1ca0f02535ed774f5dbcd724a31cd486368dc783).
+    MIT License, Copyright (c) 2025 NVIDIA CORPORATION. Text: licenses/Audio2Face-3D-SDK-MIT.txt
+  Paper: "Audio2Face-3D: Audio-driven Realistic Facial Animation For Digital Avatars", arXiv:2508.16401
+
+Kokoro-82M (stand-in voices, made offline; the model does not ship in the game)
+  Weights by hexgrad, https://huggingface.co/hexgrad/Kokoro-82M; ONNX version from
+    https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX, revision 1939ad2a8e416c0acfeecc08a694d14ef25f2231.
+    Apache License 2.0. Text: licenses/Apache-2.0.txt
+  Text to sounds: eSpeak NG (GPL-3.0) through espeakng-loader and phonemizer-fork, used only as a tool on the
+    build computer. None of it is in this repository or in the game.
+
+Claude Code Game Studios (agents, skills and document templates in the repository's .claude/ folder)
+  https://github.com/Donchitos/Claude-Code-Game-Studios, commit abc0de79d6ceb0b5d7aa693945849b3937afbe6a.
+    MIT License. Text: licenses/Claude-Code-Game-Studios-MIT.txt
+
+In the game itself
+  three.js 0.187.0, MIT License. Text: licenses/three-MIT.txt
+  meshoptimizer decoder (inside three.js's add-ons), MIT License, Copyright (c) Arseny Kapoulkine
+  Bricolage Grotesque font, SIL Open Font License 1.1. Text: dist/fonts/LICENSE.txt
