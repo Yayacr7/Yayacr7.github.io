@@ -67,12 +67,13 @@ function land() {
   m.colorNode = Fn(() => {
     const P = positionWorld, N = normalWorldGeometry, s = spot(P), k = textureLoad(use, ivec2(s.mul(chart.w))).r.mul(255).toVar(), known = on(s).toVar(), part = varying(attribute('mat', 'uint').toFloat());
     const n1 = hash(floor(P.mul(.5))), n2 = sin(P.x.mul(.047)).mul(sin(P.z.mul(.061))).mul(.5).add(.5), n3 = hash(floor(P.div(3))), far = smoothstep(1400, 300, P.distance(cameraPosition));
-    const street = vec3(.075, .073, .074).mul(n1.mul(.22).mul(far).add(.9)), pave = vec3(.33, .31, .285).mul(n3.mul(.16).mul(far).add(.86)), grass = mix(vec3(.095, .125, .035), vec3(.20, .165, .045), n2).mul(n1.mul(.35).mul(far).add(.8)), path = vec3(.30, .265, .22);
+    const street = vec3(.075, .073, .074).mul(n1.mul(.07).mul(far).add(.96)), pave = vec3(.33, .31, .285).mul(n3.mul(.05).mul(far).add(.96)), grass = mix(vec3(.095, .125, .035), vec3(.20, .165, .045), n2).mul(n1.mul(.35).mul(far).add(.8)), path = vec3(.30, .265, .22);
     // Cars and cabs on the streets seen from the air, a speck each.
     const q = vec2(P.x.div(7.5), P.z.div(3.4)), c = hash(vec3(floor(q), 7)), f = fract(q), car = step(.80, c).mul(step(.18, f.x)).mul(step(f.x, .80)).mul(step(.22, f.y)).mul(step(f.y, .78)).mul(far), paint = select(c.greaterThan(.945), vec3(.75, .42, .03), mix(vec3(.05), vec3(.62), fract(c.mul(31))));
     const downtown = select(k.lessThan(32), mix(street, paint, car), select(k.lessThan(96), pave, select(k.lessThan(160), grass, path)));
     const uptown = mix(mix(street, pave, .5), grass, step(.5, part)), top = mix(uptown, downtown, known.mul(step(part, 1.5))), rock = vec3(.24, .215, .19).mul(n3.mul(.4).add(.7)).mul(smoothstep(-3.2, -1.2, P.y).mul(.65).add(.35));
-    const L = light(P, N, sunlit(P.add(vec3(0, .6, 0)))), lamps = vec3(1, .58, .26).mul(.16).mul(U.share).mul(step(k, 96)).mul(U.dusk.oneMinus()).mul(n3.mul(.8).add(.2));
+    const pool = fract(P.xz.div(vec2(27, 18))).sub(.5).mul(vec2(27, 18)); // round pools under the street lamps
+    const L = light(P, N, sunlit(P.add(vec3(0, .6, 0)))), lamps = vec3(1, .58, .26).mul(.16).mul(U.share).mul(step(k, 96)).mul(U.dusk.oneMinus()).mul(exp(dot(pool, pool).mul(-.018)).mul(1.5).add(.12));
     return vec4(asleep(mix(rock, top, step(.5, N.y)).mul(L).add(lamps.mul(step(.5, N.y)))), 1);
   })();
   return m;

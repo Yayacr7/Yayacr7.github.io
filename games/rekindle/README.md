@@ -1,12 +1,14 @@
 # Rekindle (browser version)
 
-A 3D story game: nine cutscenes, 22 story steps, one block of a made-up New York-style city. The city, rooms, people, clothes and textures are the Blender models from `unreal/rekindle`; everything is drawn with three.js.
+A 3D story game: twelve cutscenes, 25 story steps, one detailed block of a New York-style city with the whole island round it. The city, rooms, people, clothes and textures are the Blender models from `unreal/rekindle`; everything is drawn with three.js.
 
 - **Play:** serve this folder and open `index.html` (it cannot run from a double-click, because it loads model files).
 - **Build:** `npm install`, then `node build.mjs`. The story comes from `unreal/rekindle/Content/Story/story.json`, the choices and their consequences from `story/tale.ink`.
 - **Remake the people:** `python unreal/rekindle/Tools/Blender/human/export.py RAW_FOLDER MICAH` (one or two people at a time: it needs a lot of memory), then `node tools/pack.mjs RAW_FOLDER people MICAH`. Heads start from ICT-FaceKit and bodies from MakeHuman, see `CREDITS.txt`.
+- **Micah has two outfits:** `MICAH` (the plum suit and cape, `human/hero.py`) and `MICAHC` (the same head in everyday clothes, worn until he finds the suit). They share one skin sheet. The cape is eighteen bones in three strings moved by `src/cape.js`.
+- **Remake the island:** `unreal/rekindle/Tools/Blender/manhattan.py RAW_FOLDER`, then `node tools/pack.mjs RAW_FOLDER island`. In Free run he can fly over all of it (`src/island.js`).
 - **Remake the city:** `unreal/rekindle/Tools/Blender/web_export.py` (Blender 5.3 Python), then `node tools/pack.mjs RAW_FOLDER`, then `node tools/nav.mjs`.
-- **Tests:** `npm test` (rules against the C++, walk map), `node tests/story-test.mjs 0 6` (also `7 13` and `14 21`), `node tests/ui-test.mjs desktop` (also `phone`, `sizes`, `storage`), `node tests/moves-test.mjs` (movement), `node tests/systems-test.mjs` (Hunter tactics, sight, crowd, loose things, rescues, exposure), `node tests/film-test.mjs` (timelines, voices, lips).
+- **Tests:** `npm test` (rules against the C++, walk map), `node tests/story-test.mjs 0 6` (also `7 13`, `14 20` and `21 24`), `node tests/ui-test.mjs desktop` (also `phone`, `sizes`, `storage`), `node tests/moves-test.mjs` (movement), `node tests/systems-test.mjs` (Hunter tactics, sight, crowd, loose things, rescues, exposure), `node tests/film-test.mjs` (timelines, voices, lips).
 - **Voices:** 240 computer stand-ins. To use an actor, save the line as 24 kHz mono float in a folder and run `node tools/voice.mjs FOLDER`; the lips are worked out again from the new sound.
 - **Direct a scene by hand:** `node build.mjs studio`, open `studio.html` (Theatre.js editor, AGPL, never published), then export over `story/film.json`. `node tools/direct.mjs` makes that file again from the shot list.
 - **Remake the sky:** `node tools/sky.mjs FOLDER`.
@@ -18,7 +20,7 @@ The movement extras and the Hunter's hearing and learning exist only in this bro
 
 | Library | Its job |
 |---|---|
-| Theatre.js core | camera, focus, lens, light and handheld timelines for all nine scenes |
+| Theatre.js core | camera, focus, lens, light and handheld timelines for all twelve scenes |
 | callable-lipsync | face and neck movement for every recorded line, worked out once when the voices are made |
 | TalkingHead | lip shapes from spelling when a line has no sound |
 | n8ao-webgpu | contact shadows on Medium and High, deeper where the city is remembered |
@@ -31,6 +33,25 @@ The movement extras and the Hunter's hearing and learning exist only in this bro
 | inkjs | choices, exposure and what people remember |
 
 Left out on purpose: Jolt and Recast (they do the same jobs as Rapier and navcat), talking-avatar (there is no portrait on screen), three-volumetric-pass (no licence). Kinema was a reference for movement feel.
+
+## The cutscenes
+
+No two of the same kind in a row. Solo scenes have almost no words; combined ones start with Micah alone and somebody walks in.
+
+| Order | Scene | Kind |
+|---|---|---|
+| 1 | S0 Things I Kept | solo |
+| 2 | S1 Lights Out | dialogue |
+| 3 | N1 Sixty Watts | solo, one take |
+| 4 | S2 What Did You Do | dialogue |
+| 5 | N2 Old Skin | solo, montage |
+| 6 | S3 Dead Men Don't Climb | combined, one take until Nadia arrives |
+| 7 | S4 The Box Was Light | dialogue |
+| 8 | S5 Going Up | combined |
+| 9 | S6 Pallbearer | dialogue |
+| 10 | N3 Second Try | solo |
+| 11 | S7 Say Her Name | dialogue |
+| 12 | S8 Good Morning | combined |
 
 ## How people move
 

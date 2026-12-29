@@ -1,6 +1,6 @@
 // Plays the story in the real game. A stand-in player holds the real keys and follows the walk map.
 // node tests/story-test.mjs [from] [to]
-import { open } from '../tools/film.mjs'; const from = +(process.argv[2] ?? 0), to = +(process.argv[3] ?? 21), g = await open({ width: 480, height: 270, quality: 'low' }); let bad = 0;
+import { open } from '../tools/film.mjs'; const from = +(process.argv[2] ?? 0), to = +(process.argv[3] ?? 24), g = await open({ width: 480, height: 270, quality: 'low' }); let bad = 0;
 await g.p.evaluate(([from]) => { const g = rekindle; g.begin(from); let k = 5; g.rand = () => (k = (k * 48271) % 2147483647) / 2147483647;
   window.bot = () => { const I = g.input, P = g.player, d = g.step?.d; const press = (k) => { if (!I.down.has(k)) I.press(k); }, off = (k) => I.release(k); off('surge'); off('attack'); off('dash'); off('jump'); if (g.ui.choice) { g.ui.pick(0); } if (g.scene || !d) { off('f'); return; }
     const H = g.hunter; if (H.near(2.6) && !H.fight.down) { P.cam.yaw = Math.atan2(-(H.p.z - P.p.z), H.p.x - P.p.x); off('f'); if (H.fight.state === 'windup' && H.fight.t > .5) press('dash'); else press('attack'); return; }

@@ -8,7 +8,13 @@
 #   [GLIDE path lens f-stop side move]   a shot of things, not people, along a path in Tools/Story/world.py
 #   [POV path lens f-stop side move]     the same, but through Micah's eyes
 #   NAME (feeling): words
+#   {ACT NAME clip seconds}              a move from the motion library (mocap/clips.json) plays on that person
+#   {WEAR MICAH hero}                    he is in the suit from here on. {SLAM} breaks the ground under Micah
 #   {COMMAND ...}                        a beat, a move or a piece of motion art
+#
+# The running order never repeats a feeling:
+#   S0 alone   S1 talk   N1 alone, one take   S2 talk   N2 alone, a montage   S3 alone, then she walks in (one take, cuts start with the talk)
+#   S4 talk    S5 alone, then a voice   S6 talk   N3 alone, in the air   S7 talk   S8 the city, then all of them
 #
 # Sizes: EXTREME CLOSE MEDIUM OVER TWO WIDE LOW HIGH.  Sides: L or R.  Moves: hold push pull drift orbit rise whip hand even
 
@@ -124,6 +130,23 @@ MICAH (deciding): There's a battery in the basement. Don't you go anywhere.
 POSY (dry): I'll cancel my dancing.
 {WIPE ink}
 
+== N1 | SIXTY WATTS | micah_flat | 0.06
+# Alone. One take, no words. His hand wakes a dead lamp, and he makes it stop.
+@ MICAH micah_sink stand
+[GLIDE alone 35 f2.0 L even]
+{BEAT 4.6}
+{MOVE MICAH micah_desk 3.4}
+{BEAT 4.6}
+{ACT MICAH open 7.4}
+{BEAT 1.2}
+{SFX lens_wake}
+{BEAT 4.2}
+{SFX heartbeat}
+{BEAT 1.4}
+{SFX lens_off}
+{BEAT 3.6}
+{WIPE ink}
+
 == S2 | WHAT DID YOU DO | posy_flat | 0.20
 @ MICAH posy_door stand
 @ POSY posy_chair sit
@@ -165,12 +188,63 @@ MICAH (looking at the window): Every light in this city is off. And I just turne
 {SPLIT MICAH | CRANE | 2.8}
 {WIPE slash}
 
+== N2 | OLD SKIN | micah_flat | 0.10
+# Alone. A montage: what he kept, what he mends, what still fits.
+@ MICAH micah_sink stand
+[GLIDE wall 50 f2.8 L even]
+{BEAT 3.0}
+{MOVE MICAH micah_box 0.02}
+{POSE MICAH kneel}
+[WIDE MICAH 28 f2.8 L push]
+{ACT MICAH kneel_work 9}
+{BEAT 2.8}
+[EXTREME MICAH 100 f1.8 R hold]
+{SFX heartbeat}
+{BEAT 1.9}
+[MEDIUM MICAH 50 f2.0 L push]
+{BEAT 1.8}
+{WIPE ink}
+[GLIDE suit_up 50 f2.0 L even]
+{WEAR MICAH hero}
+{POSE MICAH stand}
+{MOVE MICAH micah_mid 0.02}
+{BEAT 5.6}
+[EXTREME MICAH 100 f1.8 R push]
+{WORD MOSTLY FITS | stamp}
+{BEAT 2.4}
+[LOW MICAH 24 f2.8 L pull]
+{SFX far_surge}
+{BEAT 2.2}
+{WIPE slash}
+
 == S3 | DEAD MEN DON'T CLIMB | a_roof | 0.25
-@ MICAH roof_edge stand
-@ NADIA roof_hatch stand
+@ MICAH roof_mid stand
+@ NADIA roof_door stand
 [GLIDE roof_open 21 f5.6 R even]
 {TITLE 2 | DEAD MEN DON'T CLIMB | The roof, 10:20 PM}
 {BEAT 1.0}
+# Alone. One take: the first try, the fall, and somebody behind him.
+[GLIDE first_try 28 f2.8 L even]
+{BEAT 1.6}
+{ACT MICAH fly_takeoff 1.4}
+{BEAT 0.4}
+{MOVE MICAH try_up 1.3}
+{BEAT 0.5}
+{ACT MICAH fly_hover 2.6}
+{BEAT 2.0}
+{ACT MICAH air_fall 0.75}
+{BEAT 0.25}
+{MOVE MICAH try_down 0.5}
+{BEAT 0.1}
+{ACT MICAH air_impact 1.7}
+{SFX grab}
+{BEAT 1.7}
+{ACT MICAH get_up 1.5}
+{BEAT 1.6}
+{MOVE MICAH roof_edge 1.6}
+{BEAT 1.2}
+{MOVE NADIA roof_hatch 1.8}
+{BEAT 1.7}
 [LOW NADIA 35 f2.0 L push]
 NADIA (cold): Hands where I can see them.
 [CLOSE MICAH 75 f1.8 R hold]
@@ -242,8 +316,13 @@ CRANE (leaving money): Keep the change. And go home, Mr. Rahal. It's going to ge
 {WIPE slash}
 
 == S5 | GOING UP | lobby | 0.25
-@ MICAH lift_front stand
+@ MICAH lobby_door stand
 @ THEO lift_in sit
+# Alone, until somebody answers.
+[GLIDE lobby_walk 28 f2.8 L even]
+{BEAT 0.8}
+{MOVE MICAH lift_front 6.2}
+{BEAT 6.4}
 [WIDE MICAH 28 f2.8 L push]
 {TITLE 4 | GOING UP | The lobby, 11:15 PM}
 THEO (muffled, frightened): Hello? Is somebody there? It smells like burning in here.
@@ -319,6 +398,38 @@ CRANE (into the radio): He's on six. Light him up.
 {SFX lights_slam}
 {WIPE slash}
 
+== N3 | SECOND TRY | sky | 0.12
+# Alone. The roof beat him once tonight. This time nobody is hiding.
+@ MICAH launch stand
+[GLIDE street_alone 28 f2.8 L even]
+{BEAT 3.6}
+[EXTREME MICAH 100 f1.8 R push]
+{SFX heartbeat}
+{BEAT 2.0}
+[GLIDE leap 24 f4 L even]
+{ACT MICAH fly_takeoff 1.0}
+{BEAT 0.5}
+{SLAM}
+{SFX far_surge}
+{MOVE MICAH sky_low 1.5}
+{BEAT 0.1}
+{ACT MICAH fly 3}
+{BEAT 1.0}
+[GLIDE rise 28 f5.6 R even]
+{ACT MICAH fly 2.6}
+{MOVE MICAH sky_top 2.1}
+{BEAT 1.9}
+[GLIDE over 28 f4 L even]
+{ACT MICAH fly_hover 12}
+{BEAT 8.2}
+[CLOSE MICAH 85 f1.8 L push]
+{BEAT 2.4}
+[GLIDE dive 24 f5.6 R even]
+{ACT MICAH fly_dive 4}
+{MOVE MICAH sky_dive 2.6}
+{BEAT 1.9}
+{WIPE slash}
+
 == S7 | SAY HER NAME | terrace | 0.35
 @ MICAH terrace_edge stand
 @ CRANE terrace_mid stand
@@ -373,6 +484,10 @@ CRANE (reaching for the switch): She hated the dark.
 @ POSY roof_edge sit
 @ MICAH roof_mid stand
 @ NADIA roof_hatch stand
+[GLIDE dawn_city 35 f8 L even]
+{BEAT 5.4}
+[EXTREME MICAH 100 f1.8 L hold]
+{BEAT 2.2}
 [GLIDE roof_dawn 21 f5.6 R even]
 {TITLE 7 | GOOD MORNING | The roof, 6:58 AM}
 POSY (pleased): Four flights. He carried me like a sofa.

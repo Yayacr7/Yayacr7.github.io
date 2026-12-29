@@ -4,8 +4,10 @@
     {"id": "m0_kept",     "type": "cutscene", "scene": "S0"},
     {"id": "m1_lights",   "type": "cutscene", "scene": "S1"},
     {"id": "m1_down",     "type": "goto", "place": "a_hall_door", "text": "Find a battery in the basement stairwell", "bark": "Every floor's dark. Keep a hand on the wall."},
+    {"id": "m1_watts",    "type": "cutscene", "scene": "N1", "stay": true},
     {"id": "m1_back",     "type": "goto", "place": "posy_door", "text": "Get back to Posy", "bark": "Dead. All of them. Twenty minutes, she said."},
     {"id": "m1_what",     "type": "cutscene", "scene": "S2"},
+    {"id": "m2_skin",     "type": "cutscene", "scene": "N2", "stay": true},
     {"id": "m2_roof",     "type": "goto", "place": "a_roof", "text": "Get to the roof", "bark": "I need to see how far it goes."},
     {"id": "m2_nadia",    "type": "cutscene", "scene": "S3"},
     {"id": "m2_street",   "type": "goto", "place": "avenue", "text": "Drop to the avenue", "bark": "Nadia: People are stuck in the dark down there. Go be useful."},
@@ -20,6 +22,7 @@
     {"id": "m4_pall",     "type": "cutscene", "scene": "S6", "arrive": true},
     {"id": "m4_escape",   "type": "escape", "seconds": 8, "text": "Get away from the Hunter", "bark": "Nadia: Run now. Be sad later."},
     {"id": "m4_restore",  "type": "restore", "share": 0.65, "text": "Wake the block. Let him come", "bark": "I'm done being hard to find."},
+    {"id": "m4_second",   "type": "cutscene", "scene": "N3", "stay": true},
     {"id": "m5_terrace",  "type": "goto", "place": "b_terrace", "text": "Meet him on the terrace"},
     {"id": "m5_name",     "type": "cutscene", "scene": "S7", "ends_hunt": true},
     {"id": "m5_morning",  "type": "cutscene", "scene": "S8", "restore_all": true}

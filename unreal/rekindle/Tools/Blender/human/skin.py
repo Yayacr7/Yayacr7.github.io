@@ -360,7 +360,7 @@ def paint(p, co, name="face", n=1536, hair=None):
             zone = beard_zone(A, z)
             C = mixin(C, C.mean((0, 1)) * [.60, .64, .70], zone * .34 * min(1.0, p["beard"]))
             if p.get("fine_beard"):  # an even three-day stubble: a grey-brown cast under very many short, soft hairs
-                C = mixin(C, base * [.42, .43, .45], zone * .34 * (.6 + .8 * fbm(P, .006, 1)))
+                C = mixin(C, base * [.42, .43, .45], zone * (.30 + .22 * ss(.030, .010, np.abs(A[..., 1]))) * (.6 + .8 * fbm(P, .006, 1)))  # heavier on lip and chin
                 grow(zone * (.6 + .4 * ss(.3, .6, fbm(P, .007))), 52000, lambda P, s: side(s, (-.05, .25, -1)), .0021, .46, .45)
             else:
                 grow(zone * (.35 + .65 * ss(.3, .6, fbm(P, .007))), int(30000 * p["beard"]), lambda P, s: side(s, (-.05, .25, -1)), .0016 + .0016 * p["beard"], .85, .5)

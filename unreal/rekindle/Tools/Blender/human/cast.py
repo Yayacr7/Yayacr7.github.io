@@ -2,9 +2,10 @@
 CAST = {
     "MICAH": dict(hero=True, wear_id="MICAH", tall=.72, body_h=1.835,
                   style="tousled", iris=((.030, .014, .007), (.13, .062, .026), (.20, .10, .036)),
-                  skin="olive", hair=(30, 26, 27), beard=.5, fine_beard=True, corner=.0016, brow=1.42, tired=.55, flush=.45, spots=.5, pores=1.0,
+                  skin="olive", hair=(30, 26, 27), beard=.62, fine_beard=True, corner=.0010, brow=1.42, brow_n=165,
+                  rest=dict(browDownLeft=.85, browDownRight=.85, eyeSquintLeft=.42, eyeSquintRight=.42, eyeBlinkLeft=.14, eyeBlinkRight=.14), tired=.55, flush=.45, spots=.5, pores=1.0,
                   sex="male", age=32, race={"caucasian": 1}, h=1.85, weight=.50, muscle=.93, seed=8, mh=.55,
-                  face=dict(face_w=-.2, cheek_w=.1, jaw_w=.9, chin_w=.7, face_h=.5, low_h=.5, nose_l=.5, nose_out=.7, nose_w=-.6, bridge=1.1, brow_out=1.2, brow_h=-2.6, lip_h=.0, mouth_w=.5, eye_open=-.1, eye_w=.6, eye_tilt=.3, chin_out=.9, eye_gap=-.3)),
+                  face=dict(face_w=-.2, cheek_w=.1, jaw_w=.9, chin_w=.7, face_h=.5, low_h=.5, nose_l=.5, nose_out=.7, nose_w=-.6, bridge=1.1, brow_out=1.2, brow_h=-3.9, lip_h=.0, mouth_w=.5, eye_open=-.1, eye_w=.6, eye_tilt=.3, chin_out=.9, eye_gap=-.3)),
     "NADIA": dict(suit="male_casualsuit01", shoes="shoes04", shoe_tone=.7, wear_id="NADIA",
                   style="curls", iris=((.020, .009, .005), (.085, .040, .018), (.13, .065, .025)),
                   skin="brown", hair=(24, 17, 15), brow=.8, flush=.7, spots=.5, pores=.7,
@@ -40,3 +41,7 @@ CAST = {
     "CIVILIAN4": dict(suit="male_worksuit01", shoes="shoes01", shoe_tone=.6, wear_id="CIV4", crowd=True, style="swept", iris=((.030, .014, .007), (.12, .060, .025), (.18, .09, .035)),
                       skin="tan", hair=(40, 30, 25), beard=1.1, brow=1.2, sex="male", age=44, race={"caucasian": .5, "asian": .5}, h=1.75, weight=.62, muscle=.65, seed=74, mh=.9, face=dict(jaw_w=.7, brow_out=.4)),
 }
+
+# Micah before the suit: the same head on the same build, in the clothes he fixes radios in. Shares MICAH's skin sheet in the browser.
+CAST["MICAHC"] = {**{k: v for k, v in CAST["MICAH"].items() if k not in ("hero", "tall", "body_h")},
+                  "suit": "male_casualsuit05", "shoes": "shoes02", "shoe_tone": .35, "muscle": .8}

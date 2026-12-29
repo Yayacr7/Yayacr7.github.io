@@ -1,4 +1,5 @@
 // Rekindle: the game. Story steps, scenes, play, the Hunter, and the loop that draws it all.
+import { BOUNCE } from './skin.js';
 import * as T from 'three/webgpu';
 import { memoryAt } from './surface.js';
 import { float, mix, positionWorld, vec3 } from 'three/tsl';
@@ -29,18 +30,24 @@ const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getI
 const TALK = { m2_street: 'street', m2_restore: 'ladder', m3_hide: 'watched', m3_lobby: 'switchboard', m4_office: 'kid', m4_restore: 'wren', m4_escape: 'after' };
 /** What the story remembers. heat is how exposed he is, 0 to 100. */
 const MIND = { trust: 0, open: 0, ashamed: 0, lied: 0, told: 0, heat: 20, saved: 0, nadia: 0, ladder_lit: 0, stayed_dark: 0 };
-const touchy = matchMedia('(pointer: coarse)').matches;
+const SUIT = story.steps.findIndex((s) => s.scene === 'N2'), touchy = matchMedia('(pointer: coarse)').matches;
 
 const tv = new T.Vector3(), ZERO = new T.Vector3();
 class Game {
   constructor() {
-    this.set = store.get(SET, { quality: 'auto', volume: .8, sens: 1, style: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, flashes: false }); this.save = store.get(SAVE, { step: 0, open: 0, trust: 0, best: 0, done: false });
+    this.set = store.get(SET, { quality: 'auto', volume: .8, sens: 1, style: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, flashes: false }); this.save = store.get(SAVE, { step: 0, open: 0, trust: 0, best: 0, done: false, list: 0 });
+    // Three scenes were added to the running order: saves from before that are moved to the same place in the new one.
+    if (this.save.list !== 2) { const kept = story.steps.map((_, i) => i).filter((i) => !['N1', 'N2', 'N3'].includes(story.steps[i].scene)); for (const k of ['step', 'best']) this.save[k] = kept[Math.min(this.save[k] ?? 0, kept.length - 1)]; this.save.list = 2; }
     this.story = story; this.mode = 'load'; this.time = 0; this.people = {}; this.words = []; this.scene = null; this.i = 0; this.look = new Look(); this.rand = Math.random; this.audio = new Audio(); this.audio.volume = this.set.volume; this.barkAt = {}; this.slow = 0; this.stop = 0; this.cover = 0; this.surgeCount = 0; this.fps = [];
   }
   get heat() { return this.ink?.heat ?? 20; }
   warm(by) { this.ink.heat = Math.max(this.ink.nadia === 2 ? 25 : 0, Math.min(100, this.ink.heat + by)); }
   get calm() { return this.set.calm || this.set.flashes; }
   person(who) { return this.people[who] ??= Object.assign(new Person(who, this.stage.scene, who.length + who.charCodeAt(1) % 5), {}); }
+  /** Micah's clothes: his own until he digs out the old suit (scene N2), the suit from then on. */
+  wear(plain) { this.plain = plain; const P = this.player, b = this.person(plain ? 'MICAHC' : 'MICAH'); if (P && P.body !== b) { const a = P.body; b.visible = a.visible; a.visible = false; b.position.copy(a.position); b.yaw = a.yaw; P.body = b; } }
+  /** A scene nobody speaks in has no sound file to fetch. */
+  voices(id) { if (story.scenes.find((s) => s.id === id)?.lines.length) this.audio.pack(id); }
   nameOf(w) { return story.characters.find((c) => c.id === w)?.name ?? w; }
   colorOf(w) { return story.characters.find((c) => c.id === w)?.color ?? '#fff'; }
   async open() {
@@ -63,7 +70,7 @@ class Game {
   focus() { return this.scene ? this.scene.focusPoint ?? this.stage.camera.position : this.mode === 'title' ? this.shotAt : this.player.p; }
 
   // ---- menus
-  titleShot() { this.stage.memory.reset(); this.stage.memory.all = 1; this.stage.setDusk(1); this.shotAt = new T.Vector3(-20, 0, 4); const m = this.person('MICAH'); m.visible = true; m.position.set(-33.2, this.stage.world.floor(new T.Vector3(-33.2, 18.2, -15.9)) ?? 17, -15.9); this.titleY = m.position.y; }
+  titleShot() { this.stage.memory.reset(); this.stage.memory.all = 1; this.stage.setDusk(1); this.shotAt = new T.Vector3(-20, 0, 4); this.wear(false); const m = this.person('MICAH'); m.visible = true; m.position.set(-33.2, this.stage.world.floor(new T.Vector3(-33.2, 18.2, -15.9)) ?? 17, -15.9); this.titleY = m.position.y; }
   menu() { this.stage.soften = null; this.stage.world.torch = null; this.stage.world.rimRgb.value.setScalar(0);
     this.mode = 'title'; this.scene = null; this.input.active = false; this.input.unlock(); this.crowd.show(true); for (const p of Object.values(this.people)) p.visible = p.who === 'MICAH'; this.titleShot(); show($('title'), true); show($('pause'), false); const nav = $('menu'); nav.replaceChildren(); const add = (t, fn, small, main) => { const b = document.createElement('button'); b.className = 'go' + (main ? ' main' : ''); b.textContent = t; if (small) { const s = document.createElement('small'); s.textContent = small; b.append(s); } b.onclick = () => { this.audio.start(); this.audio.play('ui'); fn(); }; nav.append(b); return b; };
     const s = this.save, cur = story.steps[s.step]; if (s.step > 0 && !s.done) add('Continue', () => this.begin(s.step), this.chapter(s.step), true); add(s.step > 0 || s.done ? 'New story' : 'Start the story', () => { this.ink = { ...MIND }; Object.assign(this.save, this.ink); this.begin(0); }, null, !(s.step > 0 && !s.done)); if (s.best > 0) add('Chapters', () => this.chapters()); add('Free run', () => this.free(), 'The whole block, no story. Crane comes if you are loud.'); add('Settings', () => this.settings(() => { show($('title'), true); show($('pause'), false); })); nav.firstChild.focus({ preventScroll: true });
@@ -86,6 +93,7 @@ class Game {
     this.audio.start(); this.audio.c?.resume?.(); show($('title'), false); show($('pause'), false); this.mode = 'play'; this.input.active = true; this.input.end(); this.freeRun = false; this.words = []; this.scene = null; this.queue = []; this.talkTo = null; this.newSurge = false; this.slow = this.stop = 0; this.talking = false; this.rescue?.end(); this.rescue = null; this.audio.hush(); this.crowd.reset(); this.stage.world.solid.reset(); this.stage.memory.reset(); this.hunter.on(false); this.hunter.paused = false; this.art.panels = []; this.ui.now = null; this.ui.choice = null; $('pick').hidden = true; for (const p of Object.values(this.people)) p.visible = false; LOOK.blur.value = LOOK.freeze.value = 0; this.stage.cut = true;
   }
   begin(i) {
+    if (typeof i === 'string') i = story.steps.findIndex((s) => s.id === i);
     this.fresh(); const m = this.stage.memory;
     // Put the block back the way it was at this point of the story.
     const steps = story.steps, share = Math.max(0, ...steps.slice(0, i).filter((s) => s.type === 'restore').map((s) => s.share)); if (share) { for (let k = 0; m.share < share && k < 30; k++) { m.surge([-34 + (k * 23) % 72, 1, (k % 2 ? 5 : -5)], true); m.advance(3, false); } m.pulse = null; } if (i > 4) { m.rooms.rooms.forEach((r) => { if (/posy/i.test(r.id)) { r.awake = true; r.r = 99; } }); }
@@ -93,21 +101,21 @@ class Game {
     const spot = [...past].reverse().find((s) => s.type === 'goto')?.place ?? 'start'; this.player.reset(this.place(spot), 0); this.lastPlace = spot; this.go(i);
   }
   go(i) {
-    this.i = i; const d = story.steps[i]; if (!d) { this.credits(); return; } this.step = new Step(d); if (!this.freeRun) { this.save.step = i; this.save.best = Math.max(this.save.best, i); this.save.done = false; store.set(SAVE, this.save); }
+    this.i = i; const d = story.steps[i]; if (!d) { this.credits(); return; } this.wear(i <= SUIT); this.step = new Step(d); if (!this.freeRun) { this.save.step = i; this.save.best = Math.max(this.save.best, i); this.save.done = false; store.set(SAVE, this.save); }
     this.stage.setDusk(this.night()); if (d.restore_all) this.stage.memory.all = 1; if (d.type === 'cutscene') { this.startScene(d); return; }
     this.crowd.show(true); this.check = { p: this.player.p.clone(), yaw: this.player.yaw }; if (d.bark) { const [, w, t] = d.bark.match(/^(?:(\w+): )?(.*)$/); const W = w ? w.toUpperCase() : 'MICAH'; if (!(W === 'NADIA' && this.ink.nadia === 1)) this.ui.say(W, t, this.ui.length(W, t) + .8, null, { radio: W === 'NADIA' }); }
     const key = this.input.mode === 'touch', H = { m1_down: key ? 'Left thumb moves, right thumb looks' : '<kbd>W A S D</kbd> move, mouse looks, <kbd>Shift</kbd> runs', m2_street: key ? 'Hold <b>Leap</b>, then let go. In the air, tap <b>Dash</b>' : 'Hold <kbd>Space</kbd> and let go to leap. <kbd>E</kbd> dashes in the air', m2_surge: key ? 'Tap <b>Surge</b>' : '<kbd>F</kbd> surge', m2_restore: key ? 'Each surge wakes the street, and tells him where you are. High up, tap <b>Leap</b> again to fly' : 'Each surge wakes the street, and tells him where you are. High up, press <kbd>Space</kbd> again to fly', m3_hide: key ? 'Tap <b>Hide</b> behind something, out of the light' : '<kbd>C</kbd> crouch behind the cart, a car or a desk', m4_escape: 'Jump at a wall and keep pushing to run up it', m4_restore: key ? 'If he reaches you: <b>Hit</b> and <b>Dash</b>' : 'If he reaches you: click to hit, <kbd>E</kbd> to dodge' }[d.id]; if (H) this.ui.hint(H, 9);
-    this.talking = !!TALK[d.id]; const film = story.steps.slice(i).find((x) => x.type === 'cutscene'); if (film) this.audio.pack(film.scene);
+    this.talking = !!TALK[d.id]; const film = story.steps.slice(i).find((x) => x.type === 'cutscene'); if (film) this.voices(film.scene);
     if (TALK[d.id]) this.talkAt = this.time + (d.bark ? 6.5 : 1.5); this.talkTo = TALK[d.id];
   }
   startScene(d) {
-    const sc = story.scenes.find((s) => s.id === d.scene), m = this.stage.memory; this.hunter.paused = true; this.crowd.show(!/flat|office|lobby/.test(sc.set)); this.player.body.visible = false; for (const p of Object.values(this.people)) { p.visible = false; } this.ui.choice = null; $('pick').hidden = true; this.words = []; if (d.scene === 'S1') m.all = 1; this.wasRoom = this.player.p.clone(); this.stage.world.torch = null; this.rescueOver(); this.scene = new Cutscene(this, { ...sc, lines: sc.lines.map((l) => this.told(l)) }); this.audio.pack(sc.id); this.scene.start(); this.stage.cut = true;
+    const sc = story.scenes.find((s) => s.id === d.scene), m = this.stage.memory; this.hunter.paused = true; this.crowd.show(!/flat|office|lobby/.test(sc.set)); this.player.body.visible = false; for (const p of Object.values(this.people)) { p.visible = false; } this.ui.choice = null; $('pick').hidden = true; this.words = []; if (d.scene === 'S1') m.all = 1; this.wasRoom = this.player.p.clone(); this.stage.world.torch = null; this.rescueOver(); this.scene = new Cutscene(this, { ...sc, lines: sc.lines.map((l) => this.told(l)) }); this.voices(sc.id); this.scene.start(); this.stage.cut = true;
   }
   skip() { if (this.scene) { this.scene.t = this.scene.sc.duration; this.cover = 1; } }
   sceneDone() {
     const d = this.step.d, sc = this.scene.sc, c = this.scene, m = this.stage.memory; for (const e of sc.events) if (!c.fired.has(e) && e.type === 'surge' && c.cast.MICAH) { const p = c.cast.MICAH.position; this.surgeAt([p.x, p.y + 1, p.z], true); } if (d.scene === 'S1') m.all = 0; if (d.scene === 'S0') m.all = 0;
     const me = c.cast.MICAH; this.scene = null; LOOK.blur.value = 0; for (const p of Object.values(c.cast)) p.visible = false; this.hunter.paused = false; this.stage.camera.fov = 58;
-    if (me) { const s = this.nav.at(me.position.x, me.position.y, me.position.z, 5); this.player.reset(s ? new T.Vector3(...s.p) : me.position, me.yaw); } else this.player.reset(this.wasRoom, this.player.yaw); this.player.body.visible = true; this.stage.cut = true;
+    if (sc.events.some((e) => e.type === 'wear')) this.wear(false); if (d.stay) this.player.reset(this.wasRoom, this.player.yaw); else if (me) { const s = this.nav.at(me.position.x, me.position.y, me.position.z, 5); this.player.reset(s ? new T.Vector3(...s.p) : me.position, me.yaw); } else this.player.reset(this.wasRoom, this.player.yaw); this.player.body.visible = true; this.stage.cut = true;
     if (d.arrive) { const cr = c.cast.CRANE, s = cr && this.nav.at(cr.position.x, cr.position.y, cr.position.z, 5), h = s ? new T.Vector3(...s.p) : this.place('avenue'); this.hunter.on(true, h, d.id === 'm4_pall'); m.alert.level = Math.max(m.alert.level, 50); if (h.distanceTo(this.player.p) < 7) { this.hunter.fight.go('recover'); this.hunter.fight.t = -1.6; } } if (d.ends_hunt) this.hunter.on(false);
     this.go(this.i + 1);
   }
@@ -128,7 +136,7 @@ class Game {
   rescueOver() { const r = this.rescue; if (!r) return; if (!r.done) { const s = this.tale(`missed_${r.kind}`); while (s.canContinue) s.Continue(); this.keep(s); } r.end(); this.rescue = null; }
   later(s, fn, keep) { (this.queue ??= []).push({ t: this.time + s, fn, i: this.i, keep }); }
   credits() { this.save.done = true; this.save.step = 0; store.set(SAVE, this.save); const o = this.ink.open; this.sheet('Good morning', (d, add) => { const N = this.ink.saved; for (const t of [N === 2 ? 'Two strangers got home because you were willing to be seen.' : N === 1 ? 'One stranger got home because you were willing to be seen. One had to manage without you.' : 'You stayed in the dark, and two strangers had to manage without you.', o >= 3 ? 'You told the truth every time it cost you something. Nadia kept the earpiece charged.' : o >= 1 ? 'Some of it you said out loud. The rest is for Tuesdays.' : 'You brought every light back, and kept the reasons to yourself. Nadia is still waiting for hers.', 'Rekindle. An original story. City, people and rooms made in Blender; drawn with three.js. The voices are computer-made stand-ins until actors record them. Full credits: CREDITS.txt.']) { const p = document.createElement('p'); p.textContent = t; d.append(p); } add('Free run', () => this.free(), true); add('Main menu', () => this.menu()); }); this.mode = 'title'; this.input.active = false; this.input.unlock(); this.stage.setDusk(1); this.stage.memory.all = 1; }
-  free() { this.fresh(); this.freeRun = true; this.step = null; this.stage.setDusk(1); this.crowd.show(true); this.player.reset(this.place('a_roof'), 0); this.player.body.visible = true; this.hunter.on(true, new T.Vector3(30, 0, 11.5)); this.hunter.brain.go('away'); this.check = { p: this.player.p.clone(), yaw: 0 }; this.ui.hint(this.input.mode === 'touch' ? 'Hold <b>Leap</b> and let go. Everything here can be climbed' : 'Hold <kbd>Space</kbd> and let go. <kbd>E</kbd> dash, <kbd>F</kbd> surge. <kbd>Space</kbd> again in the air: fly. The whole island is open: hold <kbd>Shift</kbd> and climb', 11); this.input.lock(); }
+  free() { this.fresh(); this.wear(false); this.freeRun = true; this.step = null; this.stage.setDusk(1); this.crowd.show(true); this.player.reset(this.place('a_roof'), 0); this.player.body.visible = true; this.hunter.on(true, new T.Vector3(30, 0, 11.5)); this.hunter.brain.go('away'); this.check = { p: this.player.p.clone(), yaw: 0 }; this.ui.hint(this.input.mode === 'touch' ? 'Hold <b>Leap</b> and let go. Everything here can be climbed' : 'Hold <kbd>Space</kbd> and let go. <kbd>E</kbd> dash, <kbd>F</kbd> surge. <kbd>Space</kbd> again in the air: fly. The whole island is open: hold <kbd>Shift</kbd> and climb', 11); this.input.lock(); }
 
   // ---- things that happen
   surge() { const p = this.player.p; this.surgeCount++; this.surgeAt([p.x, p.y + 1, p.z]); this.newSurge = true; this.warm(this.player.feetRoom >= 0 ? 3 : 7); this.stage.world.solid.blast(new T.Vector3(p.x, p.y + .4, p.z), 9, 7.5); this.later(1.1, () => this.bark('civilian_surge', 'SOMEONE', 12)); if (this.hunter.active && this.hunter.p.distanceTo(p) < FIGHT.surgeReach) { if (this.hunter.receive(FIGHT.surgePower, true, p)) this.slowFor(FIGHT.slow); } }
@@ -142,7 +150,7 @@ class Game {
 
   // ---- the loop
   frame(now) {
-    let real = Math.max(0, Math.min(.05, (now - this.last) / 1000)); this.last = now; this.speedCheck(real); this.input.poll(real); if (this.input.has('pause')) { if (this.mode === 'play') this.pause(); else if (this.mode === 'pause') this.resume(); this.input.end(); }
+    let real = Math.max(0, Math.min(.05, (now - this.last) / 1000)); this.last = now; this.ran = (this.ran ?? 0) + real; this.speedCheck(real); this.input.poll(real); if (this.input.has('pause')) { if (this.mode === 'play') this.pause(); else if (this.mode === 'pause') this.resume(); this.input.end(); }
     if (this.mode === 'pause') { this.input.end(); return; } if (this.shooting) return; this.tick(real); this.input.end();
   }
   tick(real) {
@@ -150,7 +158,7 @@ class Game {
     this.time += real; for (const x of [...(this.queue ?? [])]) if (this.time >= x.t) { this.queue.splice(this.queue.indexOf(x), 1); if (x.keep ? !this.scene : x.i === this.i) x.fn(); } const st = this.stage, m = st.memory, cam = st.camera;
     if (this.mode === 'title') this.title(dt); else if (this.scene) { const c = this.scene; if (c.wantPanels && !c.shooting) { c.shooting = true; this.shooting = true; c.shootPanels(this.art).finally(() => { this.shooting = false; this.last = performance.now(); }); return; } c.step(dt); m.advance(dt, false); if (c.done) this.sceneDone(); } else this.play(dt, real);
     this.crowd.update(dt, cam); st.world.updateTraffic(dt, m, this.scene ? [] : [this.player.p, ...(this.hunter.active ? [this.hunter.p] : []), ...this.crowd.running]);
-    const inside = m.rooms.in([cam.position.x, cam.position.y, cam.position.z]) >= 0, sunny = st.dusk > .08 ? .9 : .25, here = m.at([cam.position.x, cam.position.y, cam.position.z]); this.fx.update(dt, cam.position, inside ? [.9 * sunny, .62 * sunny, .36 * sunny] : [.3 * (sunny + here), .24 * (sunny + here), .2 * (sunny + here)], inside); { const P = this.player, on = !this.scene && P.body.visible, b = on ? P.body : this.scene?.cast.MICAH ?? P.body, near = on && (P.fly || this.power.air > .02) ? st.world.floor(tv.copy(b.position), .4, 17) : this.scene?.air ? this.scene.air.floor : null, air = this.scene?.air; this.power.update(dt, b, on ? P.v : air?.v ?? ZERO, on ? !!P.fly : !!air, near, st.dusk > .08 ? [.95, .72, .52] : [.07 + .34 * here, .085 + .23 * here, .125 + .10 * here]); }
+    const inside = m.rooms.in([cam.position.x, cam.position.y, cam.position.z]) >= 0, sunny = st.dusk > .08 ? .9 : .25, lift = BOUNCE.value += ((this.scene ? 0 : inside ? .035 : st.dusk > .08 ? .11 : .035) - BOUNCE.value) * Math.min(1, dt * 3 + (this.scene ? 1 : 0)), here = m.at([cam.position.x, cam.position.y, cam.position.z]); this.fx.update(dt, cam.position, inside ? [.9 * sunny, .62 * sunny, .36 * sunny] : [.3 * (sunny + here), .24 * (sunny + here), .2 * (sunny + here)], inside); { const P = this.player, on = !this.scene && P.body.visible, b = on ? P.body : this.scene?.cast.MICAH ?? P.body, near = on && (P.fly || this.power.air > .02) ? st.world.floor(tv.copy(b.position), .4, 17) : this.scene?.air ? this.scene.air.floor : null, air = this.scene?.air; this.power.update(dt, b, on ? P.v : air?.v ?? ZERO, on ? !!P.fly : !!air, near, st.dusk > .08 ? [.95, .72, .52] : [.07 + .34 * here, .085 + .23 * here, .125 + .10 * here], cam.position); }
     const v = this.scene || this.mode !== 'play' ? 0 : this.player.speed, art = this.scene?.sc, s = this.look.advance(real, { memory: here, speed: v, near: this.hunter.near(8), indoors: inside, scene: art ? { S0: .12, S7: .3 }[art.id] ?? .16 : this.mode === 'title' ? .16 : undefined, freeze: LOOK.freeze.value > .5 }); LOOK.style.value = s * this.set.style; LOOK.speed.value = this.calm ? 0 : Math.max(0, Math.min(1, (v - 11) / 15)); LOOK.hurt.value = Math.max(0, LOOK.hurt.value - real * 1.6);
     this.audio.update(real, { memory: Math.max(m.all, m.share), speed: v, chase: this.hunter.active && this.hunter.brain.state === 'chase' && !this.scene, indoors: inside, scene: !!this.scene }); if (!this.blind) { st.frame(dt, this.focus()); this.draw(real); } else { st.time += dt; st.world.updateLights(cam.position, this.focus(), m, dt, st.time); for (const w of this.words) w.t += dt; if (this.burst) this.burst.t += dt; this.cover = Math.max(0, this.cover - real * 1.9); st.cut = true; } this.ui.update(real);
   }

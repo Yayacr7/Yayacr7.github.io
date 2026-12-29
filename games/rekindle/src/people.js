@@ -15,14 +15,14 @@ function spelled(text, share) { const r = read[text] ??= reader.wordsToVisemes(r
 const TAU = Math.PI * 2, lr = (n, v) => ({ [n + 'Left']: v, [n + 'Right']: v }), VISEME = { aa: { jawOpen: .52, ...lr('mouthLowerDown', .2) }, E: { jawOpen: .28, ...lr('mouthStretch', .3), ...lr('mouthUpperUp', .15) }, I: { jawOpen: .18, ...lr('mouthStretch', .4), ...lr('mouthUpperUp', .2) }, O: { jawOpen: .38, mouthFunnel: .55 }, U: { jawOpen: .15, mouthPucker: .7, mouthFunnel: .2 }, PP: { mouthClose: .06, ...lr('mouthPress', .6), mouthRollLower: .3, mouthRollUpper: .2 }, FF: { jawOpen: .05, mouthRollLower: .5, ...lr('mouthUpperUp', .3) }, TH: { jawOpen: .15, tongueOut: .25 }, DD: { jawOpen: .14, ...lr('mouthLowerDown', .2) }, kk: { jawOpen: .2, ...lr('mouthStretch', .1) }, CH: { jawOpen: .1, mouthFunnel: .5 }, SS: { jawOpen: .05, ...lr('mouthStretch', .35), ...lr('mouthLowerDown', .25) }, nn: { jawOpen: .14, ...lr('mouthLowerDown', .15) }, RR: { jawOpen: .14, mouthPucker: .4 } };
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-export const CAST = ['MICAH', 'NADIA', 'CRANE', 'HAMID', 'POSY', 'THEO', 'CIVILIAN1', 'CIVILIAN2', 'CIVILIAN3', 'CIVILIAN4'];
+export const CAST = ['MICAH', 'MICAHC', 'NADIA', 'CRANE', 'HAMID', 'POSY', 'THEO', 'CIVILIAN1', 'CIVILIAN2', 'CIVILIAN3', 'CIVILIAN4'];
 const files = {}, bodies = {};
 /** Where the camera is and how much it magnifies, so far-off people can use lighter models. */
 export const VIEW = { p: V(), k: 1 };
 
 /** Fetches one person: the model and the four pictures. */
 export async function loadPerson(who, get, small) {
-  const end = small && !who.startsWith('CIV') ? '_s' : '', pic = (n) => loadSheet(`assets/${who}_${n}${end}.webp`, n.endsWith('C'));
+  const end = small && !who.startsWith('CIV') ? '_s' : '', pic = (n) => loadSheet(`assets/${who === 'MICAHC' && n.startsWith('skin') ? 'MICAH' : who}_${n}${end}.webp`, n.endsWith('C'));
   const [file, skinC, skinN, wearC, wearN] = await Promise.all([get(`assets/${who}.bin`).then((b) => ModelFile.open(b)), ...['skin_C', 'skin_N', 'wear_C', 'wear_N'].map(pic)]);
   files[who] = { file, sheets: { skinC, skinN, wearC, wearN } };
 }

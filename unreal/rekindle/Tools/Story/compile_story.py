@@ -101,7 +101,7 @@ def lead(item, before):
 
 def time_scene(sc):
     t, last = 0.0, None
-    lines, art, events, moves = [], [], [], []
+    lines, art, events, moves, acts = [], [], [], [], []
     pose = {w: c["pose"] for w, c in sc["cast"].items()}
     poses = [dict(t=0.0, who=w, pose=p) for w, p in pose.items()]
     for i, sh in enumerate(sc["shots"]):
@@ -144,7 +144,10 @@ def time_scene(sc):
             elif k == "BURST":
                 art.append(dict(type="burst", start=round(t, 2), end=round(t + .9, 2)))
                 t += .5
-            elif k in ("SURGE", "BLACKOUT", "SFX"):
+            elif k == "ACT":                  # a clip from the motion library, for so many seconds
+                who, clip, d = a[0].split()
+                acts.append(dict(who=who, clip=clip, start=round(t, 2), end=round(t + float(d), 2)))
+            elif k in ("SURGE", "BLACKOUT", "SFX", "WEAR", "SLAM"):
                 events.append(dict(t=round(t, 2), type=k.lower(), name=a[0] if a else ""))
                 if k == "SURGE":
                     t += .25
@@ -162,7 +165,7 @@ def time_scene(sc):
         t += .3
         sh["end"] = t = round(t, 2)
     # A new title or word must not sit on top of a freeze: check later in validate().
-    sc.update(duration=t, lines=lines, art=art, events=events, moves=moves, poses=poses)
+    sc.update(duration=t, lines=lines, art=art, events=events, moves=moves, poses=poses, acts=acts)
 
 
 # ------------------------------------------------------------------ people
@@ -390,6 +393,9 @@ def place_cameras(sc, chars):
             cam, end = (cam[0], cam[1], cam[2] - .35), (cam[0], cam[1], cam[2] + .5)
         if "path" in sh:
             end, aim2 = W.GLIDES[sh["path"]][-1]
+        if sh.get("path") in W.OPEN_AIR:
+            sh.update(cam=cam, cam_end=end, aim=aim, aim_end=aim2, real_lens=round(lens, 1), focus=focus, hidden=hidden)
+            continue
         cam = tuple(min(max(v, box[i] + WALL), box[i + 3] - WALL) for i, v in enumerate(cam))
         end = tuple(min(max(v, box[i] + WALL), box[i + 3] - WALL) for i, v in enumerate(end))
         sh.update(cam=cam, cam_end=end, aim=aim, aim_end=aim2, real_lens=round(lens, 1), focus=focus, hidden=hidden)
@@ -408,7 +414,7 @@ def to_json(chars, scenes, missions):
             art=[dict(type=a["type"], start=a["start"], end=a["end"], number=a.get("number", 0), text=a.get("text", ""),
                       sub=a.get("sub", ""), who=a.get("who", []),
                       **({"tags": [dict(at=g["at"], until=next(x["end"] for x in sc["shots"] if x["start"] <= g["at"] < x["end"]), pos=ue(W.TAGS[g["place"]]), text=g["text"], sub=g["sub"]) for g in a["tags"]]} if "tags" in a else {})) for a in sc["art"]],
-            events=sc["events"], poses=sc["poses"], cast=[], moves=[], shots=[])
+            events=sc["events"], poses=sc["poses"], acts=sc["acts"], cast=[], moves=[], shots=[])
         for w, c in sc["cast"].items():
             m = W.MARKS[c["mark"]]
             s["cast"].append(dict(who=w, pos=ue(m), yaw=-m[3], pose=c["pose"]))
@@ -441,7 +447,7 @@ def screenplay(chars, scenes):
                     o += ["**%s** *(%s)* %s" % (it["who"], it["feel"], it["text"]), ""]
                 elif it["kind"] in ("TITLE", "SPLIT", "FREEZE", "WIPE", "WORD", "BURST", "HUD", "TAG"):
                     o += ["> MOTION ART: %s %s" % (it["kind"].lower(), " / ".join(x for x in it["args"])), ""]
-                elif it["kind"] in ("SURGE", "BLACKOUT", "SFX"):
+                elif it["kind"] in ("SURGE", "BLACKOUT", "SFX", "ACT", "WEAR", "SLAM"):
                     o += ["> %s %s" % (it["kind"], " ".join(it["args"])), ""]
     o.insert(4, "Total cutscene time: about %d min %02d s." % (total // 60, total % 60))
     return "\n".join(o) + "\n"
@@ -472,11 +478,11 @@ def validate(chars, scenes, missions):
         prev = None
         for i, sh in enumerate(sc["shots"]):
             tag = "%s shot %d (%s %s)" % (sc["id"], i + 1, sh["size"], ",".join(sh["who"]) or sh["path"])
-            for key in ("cam", "cam_end"):
+            for key in ("cam", "cam_end") if sh.get("path") not in W.OPEN_AIR else ():
                 ok(inside(sh[key], box, .2), tag + ": camera goes through a wall")
             ok(not sh["hidden"], tag + ": somebody blocks the view")
             ok(sh["end"] - sh["start"] >= .8, tag + ": shorter than 0.8 s")
-            if "path" in sh:
+            if "path" in sh and sh["path"] not in W.OPEN_AIR:
                 for q in range(41):
                     ok(inside(camera_at(sh, sh["start"] + (sh["end"] - sh["start"]) * q / 40)[0], box, .1), tag + ": the path leaves the room")
             ok(sh["end"] - sh["start"] <= (40 if "path" in sh else 17), tag + ": too long (%.1f)" % (sh["end"] - sh["start"]))
@@ -510,7 +516,7 @@ def validate(chars, scenes, missions):
                     x, y = project(pos, cam, aim, sh["real_lens"])
                     ok(abs(x) < .92 and abs(y) < .85, "%s: label %s is off screen at %.1f s (%.2f, %.2f)" % (sc["id"], g["place"], t, x, y))
         kinds = {a["type"] for a in sc["art"]}
-        ok(len(kinds) >= 3, sc["id"] + ": fewer than 3 kinds of motion art")
+        ok(len(kinds) >= 3 or len(sc["lines"]) < 4, sc["id"] + ": fewer than 3 kinds of motion art")
     places, prev_cut = set(W.PLACES), None
     used = [s["scene"] for s in missions["steps"] if s["type"] == "cutscene"]
     ok(used == ids, "missions must play every scene once, in order")

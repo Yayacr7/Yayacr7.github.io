@@ -21,7 +21,7 @@ back, and every surge makes the dark city remember what it was. That light is al
 3. Open `Rekindle.sln` (or `.slnx`), choose **Development Editor** and **Win64**, then press **Ctrl+Shift+B**.
 4. When it succeeds, double-click `Rekindle.uproject`. It says the map L_Block is missing. That is expected.
 5. **Tools > Execute Python Script...** > `Content/Python/rekindle_setup.py`. It makes the materials, imports the
-   city and people, builds the level and films the nine cutscenes. Wait for `[Rekindle] DONE` in the Output Log.
+   city and people, builds the level and films the twelve cutscenes. Wait for `[Rekindle] DONE` in the Output Log.
    Shaders keep compiling after that. Let them finish.
 6. Press **Play**. The story starts by itself.
 
@@ -51,7 +51,7 @@ Type these in the console (the ` key):
 `rk.SteppedFrames 0|1` · `rk.ReduceFlashes 0|1` for light-sensitive eyes
 
 ## 4. The story
-Nine scenes, 106 shots, 121 spoken lines, about 11 minutes, with play in between. Read `Story/SCREENPLAY.md`.
+Twelve scenes, 125 shots, 121 spoken lines, about 13 minutes, with play in between. Read `Story/SCREENPLAY.md`. Three of them (N1, N2, N3) and the openings of S3, S5 and S8 are Micah alone; the body motion for those (`ACT`), his change of clothes (`WEAR`) and the broken roof (`SLAM`) play only in the browser game so far.
 
 `Story/rekindle.story` is the only file you write in. Shots look like `[CLOSE NADIA 75 f1.8 L push]`: size, who,
 lens, aperture, side, camera move. After a change:

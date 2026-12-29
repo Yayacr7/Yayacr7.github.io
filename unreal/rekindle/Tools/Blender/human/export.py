@@ -85,7 +85,7 @@ def thickness(pos, nor, blockers, far=.014):
 
 def person(who, out):
     crowd = who.startswith("CIV")
-    got = U.person_head(who, .30 if crowd else .62 if U.CAST[who].get("hero") else .72)
+    got = U.person_head(who, .30 if crowd else .46 if who.startswith("MICAH") else .72)
     p, hp, moves, co, centres, size = got
     parts, J, info = Bd.dress(p, who, got)
     parts = {k: v for k, v in {**hp, **parts}.items() if v["kind"] in KIND and len(v["pos"])}
@@ -116,7 +116,7 @@ def person(who, out):
     solid = [(g["pos"], g["tri"]) for k, g in parts.items() if g["kind"] in ("skin", "skin2", "cloth", "shoe", "mouth", "eye")]  # not the cape: it moves away from him
     book = {}
     if not crowd:  # fewer, wider locks for when the camera is far away
-        thin = U.person_head(who, .20 if p.get("hero") else .26)[1]
+        thin = U.person_head(who, .17 if who.startswith("MICAH") else .26)[1]
         far = {"hair": thin["hair"]}
         Bd_place(far["hair"], info, J, len(Bd.BONES) + len(p.get("_bones", [])))
         far["hair"]["tri"], far["hair"]["n"] = triangles(far["hair"]["faces"]), unit(np.asarray(far["hair"]["nor"], float))

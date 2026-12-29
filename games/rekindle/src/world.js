@@ -49,7 +49,7 @@ class Kind {
       const ex = eye.x - p.x, ez = eye.z - p.z, B = this.box, lx = ex * c - ez * q, ly = eye.y - p.y, lz = ex * q + ez * c, gap = (x, l, h) => Math.max(l - x, 0, x - h), d = Math.hypot(gap(lx, B.min.x, B.max.x), gap(ly, B.min.y, B.max.y), gap(lz, B.min.z, B.max.z));
       if (this.s && d < (this.room ? 10 : scale < 1 ? 45 : 70)) this.s.setMatrixAt(s++, this.matrix(i, this.far, m));
       if (!frustum.intersectsSphere(sphere)) continue;
-      if (this.b && d > reach) this.b.setMatrixAt(b++, this.matrix(i, this.far, m)); else if (this.b || d < (this.room ? 30 : Math.max(60, reach))) this.a.setMatrixAt(a++, this.matrix(i, this.size, m));
+      if (this.b && d > reach) this.b.setMatrixAt(b++, this.matrix(i, this.far, m)); else if (this.b || this.name === 'SM_Street' || d < (this.room ? 30 : Math.max(60, reach))) this.a.setMatrixAt(a++, this.matrix(i, this.size, m));
     }
     for (const [o, n] of [[this.a, a], [this.b, b], [this.s, s]]) if (o) { o.count = n; o.visible = n > 0; if (n) o.instanceMatrix.needsUpdate = true; }
   }

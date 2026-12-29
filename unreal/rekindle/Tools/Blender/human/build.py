@@ -81,6 +81,9 @@ def person_head(who, lod=1.0):
         for i in (48, 54):
             d = np.linalg.norm(B.CO[:9409] - Sk.L[i], axis=1)
             co[:9409] += np.array([-.0002, 0, p["corner"]]) * np.exp(-(d / .009) ** 2)[:, None]
+    rest = p.get("rest", {})  # the look he wears when he feels nothing in particular, from the same shapes that move his face later
+    for key, v in rest.items():
+        co += shape(key) * size * v
     rng = np.random.default_rng(p["seed"])
     k = p.get("size", size)
     parts = {}
@@ -127,7 +130,7 @@ def person_head(who, lod=1.0):
     parts["lash"] = Part(pos=r["pos"], nor=r["nor"], uv=slot(r["uv"], "lash"), faces=r["quads"].tolist(), kind="lash", src=r["tie"])
     for name, r in (("brows", Hr.brows(sk, p, rng)), *([("beard", Hr.beard(sk, p, rng, lambda P: Sk.beard_zone(P * [1, 1, 1], dict(lip=np.linalg.norm(P - Sk.L[62], axis=-1) - .02)) , p["beard_len"], p.get("beard_n", 2600), lod))] if p.get("beard_len") else [])):
         parts[name] = Part(pos=r["pos"], nor=r["nor"], uv=slot(r["uv"], "fine"), faces=r["quads"].tolist(), kind="hair", src=r["tie"])
-    moves = {key: shape(key) * k for key in ARKIT}
+    moves = {key: shape(key) * k * (1 - rest.get(key, 0)) for key in ARKIT}
     return p, parts, moves, co, centres, k
 
 

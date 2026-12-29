@@ -36,5 +36,7 @@ MOTION: full list in mocap/SOURCES.md. The data used in this project was obtaine
 
 MOVEMENT: ideas (not code) from Kinema by Pranshul Chandhok (MIT).
 
+THE ISLAND: outline, parks, piers and bridges drawn by us from real map coordinates of Manhattan; the towers are made up, none is a copy of a named building.
+
 Hair, skin textures, fabrics, the city, story and sounds: made for this game. No real person's likeness is used.
 Code libraries and their licences: see LIBRARIES.txt. Fonts: see fonts/.

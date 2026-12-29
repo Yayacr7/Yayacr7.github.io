@@ -46,7 +46,7 @@ The five idles, the flying jump (`fly`) and its landing (`fly_land`) are Yahya's
 | `crouch` | 2.90 | Quaternius Universal Animation Library: Crouch_Idle_Loop | yes |
 | `talk` | 2.90 | Quaternius Universal Animation Library: Idle_Talking_Loop | library only |
 | `sit_talk` | 2.90 | Quaternius Universal Animation Library: Sitting_Talking_Loop | library only |
-| `kneel_work` | 5.17 | Quaternius Universal Animation Library: Fixing_Kneeling | library only |
+| `kneel_work` | 5.17 | Quaternius Universal Animation Library: Fixing_Kneeling | yes (cutscenes) |
 | `air_hang` | 2.00 | Quaternius Universal Animation Library 2: LiftAir_Idle_Loop | library only |
 | `air_fall` | 1.30 | Quaternius Universal Animation Library 2: LiftAir_Fall_Air_Loop | yes |
 | `wall_run_l` | 0.73 | Quaternius Universal Animation Library 2: WallRun_L_Loop | yes |

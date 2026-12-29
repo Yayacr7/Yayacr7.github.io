@@ -232,15 +232,15 @@ def style(name, sk, rng, lod=1.0):
             t = top(P)[:, None]
             f = ss(-.02, .06, P[:, 0])[:, None]
             r = np.tanh((P[:, 1] - .026) / .014)  # falls to both sides of a loose parting, left of the middle
-            back = np.stack((-.62 - .25 * s + .25 * f[:, 0] * (1 - s), r * (.75 + .25 * s), .70 - 2.0 * s + 0 * P[:, 0]), 1)
+            back = np.stack((-.62 - .25 * s + .25 * f[:, 0] * (1 - s), r * (.62 + .05 * s), .70 - 2.0 * s + 0 * P[:, 0]), 1)
             down = np.stack((np.full(len(P), -.75), .06 * side(P), -.85 + 0 * P[:, 0]), 1)
-            wild = np.stack([fbm(P, .040, i) - .5 for i in range(3)], 1) * 1.5
+            wild = np.stack([fbm(P, .040, i) - .5 for i in range(3)], 1) * 1.2
             return back * t + down * (1 - t) + wild
         ln = lambda P: .030 + .078 * top(P) + .012 * ss(88, 125, a(P)) * (1 - top(P)) + .014 * ss(60, 84, a(P)) * (1 - top(P))
         layer("full", 1500, comb, lambda P: ln(P) * .50, lambda P: .30 + .30 * top(P), .0115, (0, 3), steps=4)
         layer("full", 1700, comb, ln, lambda P: .30 + .85 * top(P), .0100, (0, 4), steps=9, clump=(95, .86), curl=(.0060, 1.15, 1), gravity=1.1, taper=.75, blur=.004, roll=.35)
-        layer("full", 800, comb, lambda P: ln(P) * 1.10, lambda P: .36 + 1.05 * top(P), .0085, (0, 5), steps=9, clump=(75, .90), curl=(.0082, 1.35, 1), roll=.4, gravity=1.1, taper=.7)
-        layer("full", 110, comb, lambda P: ln(P) * 1.1, lambda P: .45 + 1.15 * top(P), .0048, (6, 8), steps=9, curl=(.0085, 1.5), roll=.9, gravity=1.0)
+        layer("full", 800, comb, lambda P: ln(P) * 1.04, lambda P: .30 + .88 * top(P), .0085, (0, 5), steps=9, clump=(75, .90), curl=(.0082, 1.35, 1), roll=.4, gravity=1.1, taper=.7)
+        layer("full", 110, comb, lambda P: ln(P) * .95, lambda P: .30 + .85 * top(P), .0048, (6, 8), steps=9, curl=(.0085, 1.5), roll=.9, gravity=1.0)
         fore = lambda P: ss(46, 20, a(P)) * ss(.022, .004, P[..., 2] - np.interp(azimuth(P), *LINES["full"]))
         layer("full", 95, lambda P, s: np.stack((.9 - 1.0 * s + 0 * P[:, 0], np.where(P[:, 1] > .01, .9, -.75), .55 - 2.1 * s + 0 * P[:, 0]), 1), lambda P: .050 + 0 * P[:, 0], 1.0, .0060, (3, 7), only=fore, steps=9, clump=(11, .88), curl=(.0070, 1.2, 1), gravity=.5, taper=.6)
         layer("full", 380, comb, lambda P: ln(P) * .6, .75, .0045, (5, 8), steps=4, only=lambda P: ss(.020, .002, P[..., 2] - np.interp(azimuth(P), *LINES["full"])))
@@ -301,7 +301,7 @@ STYLE_LINE = dict(tousled="full", swept="full", parted="receding", crop="recedin
 def brows(sk, p, rng):
     """Two rows of small cards: they start upright by the nose and lie down toward the temple."""
     th = p.get("brow", 1)
-    n = 230 if th > 1.25 else 120
+    n = p.get("brow_n", 230 if th > 1.25 else 120)
     f = lambda i: L[i] * [1, np.sign(L[i][1]) or 1, 1]
     line = curve([f(i) for i in (22, 23, 24, 25, 26)], 200)
     t = np.sort(rng.random(n) ** .9)

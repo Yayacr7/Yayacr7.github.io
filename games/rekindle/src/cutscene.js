@@ -14,10 +14,12 @@ export class Cutscene {
   constructor(game, scene) { Object.assign(this, { game, sc: scene, t: 0, done: false, fired: new Set(), cast: {}, shot: null, film3: Film.of(scene.id) }); this.look = Object.fromEntries(game.story.characters.map((c) => [c.id, c])); }
   async start() {
     const { game: g, sc } = this, st = g.stage;
-    for (const m of sc.cast) { const p = this.cast[m.who] = g.person(m.who); p.visible = true; p.hold = null; at(m.pos, p.position); p.yaw = m.yaw * -RAD; p.vel.set(0, 0, 0); p.act0 = m.pose; p.base = m.pose; p.walk = 0; p.mood = 'calm'; p.line = null; p.look = null; p.rate = 7; }
-    this.dusk = sc.id === 'S8' ? .9 : { dusk: 1 }[sc.sky] ?? g.night(); st.setDusk(this.dusk); if (sc.id === 'S0' || sc.id === 'S8') st.memory.all = 1;
+    for (const m of sc.cast) { const p = this.cast[m.who] = g.person(m.who === 'MICAH' && g.plain ? 'MICAHC' : m.who); p.visible = true; p.hold = null; at(m.pos, p.position); p.yaw = m.yaw * -RAD; p.vel.set(0, 0, 0); p.act0 = m.pose; p.base = m.pose; p.walk = 0; p.mood = 'calm'; p.line = null; p.look = null; p.rate = 7; }
+    this.air = null; this.dusk = sc.id === 'S8' ? .9 : { dusk: 1 }[sc.sky] ?? g.night(); st.setDusk(this.dusk); if (sc.id === 'S0' || sc.id === 'S8') st.memory.all = 1;
     LOOK.accent.value.set(0x1f8bff); this.step(0, true); if (sc.art.some((a) => a.type === 'split')) this.wantPanels = true;
   }
+  /** Out of his everyday clothes and into the suit, on a cut. */
+  dress() { const g = this.game, a = this.cast.MICAH; g.wear(false); const b = g.person('MICAH'); if (a === b) return; a.visible = false; b.visible = true; b.hold = null; b.position.copy(a.position); b.yaw = a.yaw; b.vel.set(0, 0, 0); b.act0 = b.base = a.act0; b.walk = 0; b.mood = 'calm'; b.line = null; b.look = null; b.rate = 7; this.cast.MICAH = b; }
   end() { this.game.audio.hush(); const w = this.game.stage.world; w.torch = null; this.game.stage.soften = null; w.rimRgb.value.setScalar(0); for (const p of Object.values(this.cast)) { p.line = null; p.look = null; p.mood = 'calm'; p.rate = 12; } LOOK.blur.value = 0; LOOK.freeze.value = 0; LOOK.fade.value = 0; this.done = true; }
   /** Where someone stands at time t, and how fast they walk. */
   place(who, t) {
@@ -34,15 +36,17 @@ export class Cutscene {
       const { p: q, yaw, v } = this.place(who, t); at(q, p.position); p.yaw = yaw * -RAD; for (const c of sc.poses) if (c.who === who && t >= c.t) p.act0 = c.pose;
       const talking = line?.who === who; p.line = talking ? { text: line.text, share: (t - line.start) / (line.end - line.start), voice: this.voice } : null; if (talking) p.mood = line.mood; else if (line && p.mood !== 'calm' && t - line.start > 1) p.mood = 'calm';
       p.walk = (p.walk + dt * v / 1.35) % 1; p.vel.set(v, 0, 0); let w; const a = p.act0, seed = p.seed;
-      const M = p.motion, stage = this.crew0?.[who]; let turn = 0; p.rate = 7; p.quick = false;
-      if (v > .1 && a !== 'sit' && a !== 'kneel') { w = M.go(v, dt, .3).step(dt); p.rate = 24; } else if (a === 'sit') w = poses.sit(p.clock, seed); else if (a === 'kneel') w = poses.kneel(p.clock, seed);
+      const act = sc.acts?.findLast((a) => a.who === who && t >= a.start && t < a.end), M = p.motion, stage = this.crew0?.[who]; let turn = 0; p.rate = 7; p.quick = false;
+      if (act && !poses.GESTURES.includes(act.clip)) { if (p.doing !== act) M.play(act.clip, { fade: first ? 0 : /impact|fall/.test(act.clip) ? .08 : .25, again: true }); w = M.step(dt); p.rate = 26; } else if (v > .1 && a !== 'sit' && a !== 'kneel') { w = M.go(v, dt, .3).step(dt); p.rate = 24; } else if (a === 'sit') w = poses.sit(p.clock, seed); else if (a === 'kneel') w = poses.kneel(p.clock, seed);
       else { // Which of Yahya's idles, and the snaps of the head, are on the Theatre.js timeline; people without a part stand as the recorded people stood.
         const i = stage ? Math.round(stage.idle) : -1, open = talking && i === 2; if (i >= 0) M.play(open ? 'idle_loose' : IDLES[i], { fade: first ? 0 : i === 4 ? .35 : .8 }); else M.play(['wait_a', 'wait_b', 'wait_c'][(seed | 0) % 3], { fade: first ? 0 : .6 }); w = M.step(dt); if (i === 4) w.head[1] *= .12; else if (line) w.head[1] *= .3; p.rate = 22; turn = stage?.turn ?? 0; }
-      if (poses.GESTURES.includes(a)) poses.hands(w, a, 1); else if (talking && v < .1) { const beat = Math.floor((t - line.start) / 2.1), k = smooth(Math.sin(((t - line.start) / 2.1 % 1) * Math.PI) * 1.4), kind = p.mood === 'hard' || p.mood === 'shout' ? ['point', 'one', 'open'] : p.mood === 'hurt' ? ['chest', 'rest', 'one'] : ['one', 'open', 'rest']; poses.hands(w, kind[(beat + line.id.length + line.text.length) % 3], k * (a === 'sit' ? .5 : .85)); w.chest[1] += Math.sin(p.clock * 1.3) * .04; }
-      p.want = w;
+      if (act && poses.GESTURES.includes(act.clip)) poses.hands(w, act.clip, smooth((t - act.start) / 1.1) * smooth((act.end - t) / .7)); else if (poses.GESTURES.includes(a)) poses.hands(w, a, 1); else if (talking && v < .1) { const beat = Math.floor((t - line.start) / 2.1), k = smooth(Math.sin(((t - line.start) / 2.1 % 1) * Math.PI) * 1.4), kind = p.mood === 'hard' || p.mood === 'shout' ? ['point', 'one', 'open'] : p.mood === 'hurt' ? ['chest', 'rest', 'one'] : ['one', 'open', 'rest']; poses.hands(w, kind[(beat + line.id.length + line.text.length) % 3], k * (a === 'sit' ? .5 : .85)); w.chest[1] += Math.sin(p.clock * 1.3) * .04; }
+      if (who === 'MICAH') { const flying = act && /^(fly|air_fall)/.test(act.clip) && act.clip !== 'fly_land', dir = act?.clip === 'fly_dive' ? -1 : 1, up1 = (this.high === undefined || dt <= 0 ? 0 : (p.position.y - this.high) / dt); this.high = p.position.y; const fast = flying && Math.abs(up1) > 12; // straight up or down: the body points the way it goes
+        p.spin = (p.spin ?? 0) + ((fast ? (dir > 0 ? -.95 : .55) : 0) - (p.spin ?? 0)) * (first ? 1 : 1 - Math.exp(-dt * 6)); if (flying) { const A = this.air ??= { v: new T.Vector3(), floor: null }; A.v.set(0, Math.max(-60, Math.min(60, up1)), 0); A.floor = st.world.floor(v1.copy(p.position), .4, 12); } else this.air = null; }
+      p.doing = act; p.want = w;
       // Eyes go to whoever is speaking; the speaker looks at the person they came to talk to, and sometimes away.
       const other = line && !talking && this.cast[line.who] ? this.cast[line.who] : Object.values(this.cast).filter((o) => o !== p).sort((x, y) => x.position.distanceTo(p.position) - y.position.distanceTo(p.position))[0];
-      if (other && other.position.distanceTo(p.position) < 14) p.look = (p.look ?? new T.Vector3()).copy(other.eyes(v0)); else p.look = null; if (Math.abs(turn) > .04) { p.look = null; p.quick = true; w.head[1] = turn; } // a sound: he looks there before he thinks
+      if (other && other.position.distanceTo(p.position) < 14) p.look = (p.look ?? new T.Vector3()).copy(other.eyes(v0)); else p.look = null; if (act && !poses.GESTURES.includes(act.clip)) p.look = null; if (Math.abs(turn) > .04) { p.look = null; p.quick = true; w.head[1] = turn; } // a sound: he looks there before he thinks
       p.group.updateMatrixWorld(true); p.update(dt, first || cut && dt === 0); if (first) p.update(0, true);
     }
     // The timeline (Theatre.js) says where the camera is, how long the lens, how nervous the hand.
@@ -57,7 +61,7 @@ export class Cutscene {
     if (R.rack > .001) { const o = this.cast[sc.cast[R.who]?.who], e = o ? o.eyes(v0) : v0.copy(R.to), x = project(v.copy(e), cam), far = deep(v0.copy(o ? o.eyes(v) : R.to)); if (x.front && Math.abs(x.sx) < 1.05 && Math.abs(x.sy) < 1.05 && far > .3) d = 1 / (1 / d + (1 / far - 1 / d) * R.rack); }
     LOOK.focus.value += (d - LOOK.focus.value) * (cut || first ? 1 : 1 - Math.exp(-dt * (R.rack > .001 ? 14 : 5)));
     LOOK.blur.value = Math.min(3.2, (C.lens / 50) ** 2 * (2.8 / C.fstop) * 1.5); this.focusPoint = who?.position ?? aim;
-    for (const e of sc.events) if (t >= e.t && !this.fired.has(e)) { this.fired.add(e); if (e.type === 'surge') { const m = this.cast.MICAH ?? who, p = m?.position ?? cam.position; g.surgeAt([p.x, p.y + 1, p.z], true); } else if (e.type === 'blackout') { st.memory.all = 0; g.audio?.play('power_down'); g.look.peak = .8; } else g.audio?.play(e.name, e); }
+    for (const e of sc.events) if (t >= e.t && !this.fired.has(e)) { this.fired.add(e); if (e.type === 'surge') { const m = this.cast.MICAH ?? who, p = m?.position ?? cam.position; g.surgeAt([p.x, p.y + 1, p.z], true); } else if (e.type === 'wear') this.dress(); else if (e.type === 'slam') g.power.slam(this.cast.MICAH.position, .75); else if (e.type === 'blackout') { st.memory.all = 0; g.audio?.play('power_down'); g.look.peak = .8; } else g.audio?.play(e.name, e); }
     this.film(st, who, cut || first); LOOK.freeze.value = 0; for (const a of sc.art) if (a.type === 'freeze' && t >= a.start && t < a.end) { const p = this.cast[a.who[0]], q = p ? p.eyes(v0).sub(cam.position).dot(cam.getWorldDirection(c0)) : 3; LOOK.freeze.value = smooth((t - a.start) / .1) * smooth((a.end - t) / .12); LOOK.figure.value.set(0, 0, q - .75, q + .55); }
   }
   /** The lights a camera crew would bring: a key from the side of the face away from the lens, and a rim behind. */
@@ -91,6 +95,6 @@ export class Cutscene {
   }
 }
 const g0 = () => window.rekindle?.calm; // no flicker for people who asked for calm
-const aim = new T.Vector3(), v0 = new T.Vector3(), up = new T.Vector3(0, 1, 0);
+const aim = new T.Vector3(), v0 = new T.Vector3(), v1 = new T.Vector3(), up = new T.Vector3(0, 1, 0);
 /** World point to the 1920 x 1080 page. The page covers the screen, so a wider or taller screen is allowed for. */
 export function project(p, cam) { v.copy(p).applyMatrix4(cam.matrixWorldInverse); const front = v.z < 0; v.applyMatrix4(cam.projectionMatrix); const a = cam.aspect, page = 16 / 9, kx = a > page ? 1 : a / page, ky = a > page ? page / a : 1; return { x: front ? 960 + v.x * 960 * kx : -999, y: 540 - v.y * 540 * ky, front, sx: v.x, sy: v.y }; }

@@ -2,7 +2,7 @@
 
 Made by `Tools/Story/compile_story.py` from `Story/rekindle.story`. Edit that file, not this one.
 Times are estimates from word count until real voices are recorded.
-Total cutscene time: about 10 min 53 s.
+Total cutscene time: about 12 min 39 s.
 
 ## People
 
@@ -165,6 +165,23 @@ Total cutscene time: about 10 min 53 s.
 > MOTION ART: wipe ink
 
 
+## N1. SIXTY WATTS
+
+*micah flat, about 21 seconds, 1 shots*
+
+`GLIDE alone, 35 mm, f/2.0, even`
+
+> ACT MICAH open 7.4
+
+> SFX lens_wake
+
+> SFX heartbeat
+
+> SFX lens_off
+
+> MOTION ART: wipe ink
+
+
 ## S2. WHAT DID YOU DO
 
 *posy flat, about 68 seconds, 12 shots*
@@ -236,13 +253,60 @@ Total cutscene time: about 10 min 53 s.
 > MOTION ART: wipe slash
 
 
+## N2. OLD SKIN
+
+*micah flat, about 26 seconds, 7 shots*
+
+`GLIDE wall, 50 mm, f/2.8, even`
+
+`WIDE MICAH, 28 mm, f/2.8, push`
+
+> ACT MICAH kneel_work 9
+
+`EXTREME MICAH, 73 mm, f/1.8, hold`
+
+> SFX heartbeat
+
+`MEDIUM MICAH, 26 mm, f/2.0, push`
+
+> MOTION ART: wipe ink
+
+`GLIDE suit up, 50 mm, f/2.0, even`
+
+> WEAR MICAH hero
+
+`EXTREME MICAH, 100 mm, f/1.8, push`
+
+> MOTION ART: word MOSTLY FITS / stamp
+
+`LOW MICAH, 24 mm, f/2.8, pull`
+
+> SFX far_surge
+
+> MOTION ART: wipe slash
+
+
 ## S3. DEAD MEN DON'T CLIMB
 
-*a roof, about 87 seconds, 13 shots*
+*a roof, about 100 seconds, 14 shots*
 
 `GLIDE roof open, 21 mm, f/5.6, even`
 
 > MOTION ART: title 2 / DEAD MEN DON'T CLIMB / The roof, 10:20 PM
+
+`GLIDE first try, 28 mm, f/2.8, even`
+
+> ACT MICAH fly_takeoff 1.4
+
+> ACT MICAH fly_hover 2.6
+
+> ACT MICAH air_fall 0.75
+
+> ACT MICAH air_impact 1.7
+
+> SFX grab
+
+> ACT MICAH get_up 1.5
 
 `LOW NADIA, 35 mm, f/2.0, push`
 
@@ -370,7 +434,9 @@ Total cutscene time: about 10 min 53 s.
 
 ## S5. GOING UP
 
-*lobby, about 68 seconds, 11 shots*
+*lobby, about 77 seconds, 12 shots*
+
+`GLIDE lobby walk, 28 mm, f/2.8, even`
 
 `WIDE MICAH, 28 mm, f/2.8, push`
 
@@ -506,6 +572,43 @@ Total cutscene time: about 10 min 53 s.
 > MOTION ART: wipe slash
 
 
+## N3. SECOND TRY
+
+*sky, about 27 seconds, 7 shots*
+
+`GLIDE street alone, 28 mm, f/2.8, even`
+
+`EXTREME MICAH, 100 mm, f/1.8, push`
+
+> SFX heartbeat
+
+`GLIDE leap, 24 mm, f/4.0, even`
+
+> ACT MICAH fly_takeoff 1.0
+
+> SLAM 
+
+> SFX far_surge
+
+> ACT MICAH fly 3
+
+`GLIDE rise, 28 mm, f/5.6, even`
+
+> ACT MICAH fly 2.6
+
+`GLIDE over, 28 mm, f/4.0, even`
+
+> ACT MICAH fly_hover 12
+
+`CLOSE MICAH, 85 mm, f/1.8, push`
+
+`GLIDE dive, 24 mm, f/5.6, even`
+
+> ACT MICAH fly_dive 4
+
+> MOTION ART: wipe slash
+
+
 ## S7. SAY HER NAME
 
 *terrace, about 90 seconds, 16 shots*
@@ -593,7 +696,11 @@ Total cutscene time: about 10 min 53 s.
 
 ## S8. GOOD MORNING
 
-*a roof, about 47 seconds, 8 shots*
+*a roof, about 56 seconds, 10 shots*
+
+`GLIDE dawn city, 35 mm, f/8.0, even`
+
+`EXTREME MICAH, 100 mm, f/1.8, hold`
 
 `GLIDE roof dawn, 21 mm, f/5.6, even`
 
