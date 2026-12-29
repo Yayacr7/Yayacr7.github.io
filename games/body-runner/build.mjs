@@ -1,0 +1,3 @@
+import { build } from 'esbuild'; import { cpSync, mkdirSync, statSync, copyFileSync } from 'node:fs';
+mkdirSync('dist/fonts', { recursive: true }); cpSync('src/index.html', 'dist/index.html'); cpSync('src/style.css', 'dist/style.css'); copyFileSync('node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2', 'dist/fonts/bricolage.woff2'); copyFileSync('node_modules/@fontsource-variable/bricolage-grotesque/LICENSE', 'dist/fonts/LICENSE.txt');
+await build({ entryPoints: ['src/main.js'], bundle: true, format: 'esm', minify: true, outfile: 'dist/game.js', target: 'es2022', legalComments: 'none' }); console.log('game.js', (statSync('dist/game.js').size / 1024 | 0) + ' KB');

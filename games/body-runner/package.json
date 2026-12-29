@@ -7,6 +7,12 @@
     "build": "node build.mjs",
     "test": "node tests/logic-test.mjs && node tests/browser-test.mjs"
   },
-  "dependencies": { "three": "0.187.0" },
-  "devDependencies": { "esbuild": "^0.25.0", "@gltf-transform/cli": "^4.0.0" }
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.0.0",
+    "esbuild": "^0.25.0"
+  }
 }

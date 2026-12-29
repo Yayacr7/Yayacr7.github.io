@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Body Runner</title>
+<meta name="description" content="You are one cell in a body of trillions, and you are the only one without a job. A 3D story runner through the inside of a human body."><meta name="theme-color" content="#1d0410"><meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='19' r='11' fill='%238fe8d4'/%3E%3Cpath d='M16 9V5M16 6l-4-4M16 6l4-4' stroke='%23ffc27a' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='18' r='2.4' fill='%23123'/%3E%3Ccircle cx='20' cy='18' r='2.4' fill='%23123'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Body Runner game view"></canvas>
+<div id="hud" hidden>
+  <div id="topl"><span id="stretch"></span><div id="track" aria-hidden="true"><i></i></div></div>
+  <div id="fed" aria-label="Cells fed"><b>0</b><span>/22 fed</span></div>
+  <button id="pauseB" aria-label="Pause">II</button>
+  <div id="beat" aria-hidden="true"><i class="hit"></i><i class="ring"></i><b></b></div>
+  <div id="air" aria-label="Oxygen held"></div>
+  <div id="pop" aria-live="polite"></div><div id="tip"></div>
+</div>
+<div class="bar top"></div><div class="bar bot"></div>
+<div id="cap"></div><div id="line" aria-live="polite"><b></b><span></span></div>
+<div id="skip" hidden><span>Hold any key to skip</span><i></i></div>
+<section id="title" class="screen" hidden><div class="inner"><h1>Body<br>Runner</h1><p>One cell. Trillions of neighbours.<br>No idea what it’s for.</p><nav><button id="bStory" class="go">Play the story</button><button id="bCh1">Skip to the river</button><button id="bSet">Settings</button></nav><p id="best"></p></div></section>
+<section id="menu" class="screen dim" hidden><div class="card"><h2 id="mTitle">Paused</h2>
+  <label>Sound <input id="sVol" type="range" min="0" max="1" step=".05"></label>
+  <label>Graphics <select id="sGfx"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low</option></select></label>
+  <label>Easier river <input id="sEasy" type="checkbox"></label><label>Calm camera <input id="sCalm" type="checkbox"></label>
+  <div id="help"><p><b>Steer</b> mouse, arrow keys, WASD, stick, or drag</p><p><b>Ride the beat</b> click, Space or tap, when the ring closes</p><p>Oxygen won’t stay in your hands. Get it to the blue cells in the wall.</p></div>
+  <div class="row"><button id="bBack" class="go">Back</button><button id="bAgain">Restart the river</button><button id="bQuit">Title screen</button></div></div></section>
+<section id="end" class="screen dim" hidden><div class="card"><small>Chapter 1</small><h2>The Red River</h2><div id="stars"></div><dl id="stat"></dl><p id="kept"></p><p id="next"><b>Chapter 2: The Breach</b> isn’t built yet.</p><div class="row"><button id="eAgain" class="go">Run it again</button><button id="eQuit">Title screen</button></div></div></section>
+<div id="load"><div><p>Growing cells…</p><div><i></i></div></div></div>
+<script type="module" src="game.js"></script>
+</body></html>

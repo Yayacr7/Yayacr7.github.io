@@ -1,0 +1,5 @@
+// Compress the Blender exports for the web: node models.mjs   (needs art/out/*.glb from art/build.sh)
+import { execFile } from 'node:child_process'; import { promisify } from 'node:util'; import { readdirSync, mkdirSync, statSync } from 'node:fs'; const run = promisify(execFile);
+mkdirSync('dist/assets', { recursive: true }); const list = readdirSync('art/out').filter(f => f.endsWith('.glb')), big = { marrow: 2048, vessel: 2048 }; let sum = 0;
+const one = async f => { const n = f.slice(0, -4), o = `dist/assets/${f}`; await run('npx', ['gltf-transform', 'optimize', `art/out/${f}`, o, '--compress', 'meshopt', '--texture-compress', 'webp', '--texture-size', String(big[n] || 1024), '--flatten', 'false', '--join', 'false', '--join-named', 'false', '--instance', 'false', '--simplify', 'false', '--palette', 'false', '--prune-solid-textures', 'false'], { maxBuffer: 1e8 }); const k = statSync(o).size / 1024; sum += k; console.log(n.padEnd(10), (statSync(`art/out/${f}`).size / 1024 | 0) + ' KB ->', (k | 0) + ' KB'); };
+for (let i = 0; i < list.length; i += 3) await Promise.all(list.slice(i, i + 3).map(one)); console.log('total', (sum / 1024).toFixed(2), 'MB');
