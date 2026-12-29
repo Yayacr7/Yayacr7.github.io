@@ -245,6 +245,7 @@ subtitles), the phone app.
 | Command | What it does |
 |---|---|
 | `npm ci && node build.mjs` | makes `dist/`, which is the whole game (any static host) |
+| `node build.mjs share` | the same game in `share/` for hosts that refuse `.glb` files |
 | `BLENDER=... art/build.sh && node models.mjs` | rebuilds the 14 models from the Python sculpts, then compresses them |
 | `node tests/logic-test.mjs` | rules and level: simulated good, poor and idle players |
 | `node tests/browser-test.mjs` | the live build in Chromium: real keys, mouse, touch, the whole chapter |
