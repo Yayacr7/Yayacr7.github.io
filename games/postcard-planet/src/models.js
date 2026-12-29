@@ -20,7 +20,9 @@ function colorize(geo, hex) {
 }
 // a small builder that collects coloured, placed shapes
 export class Kit {
-  constructor() { this.parts = []; this.foot = []; }
+  constructor() { this.parts = []; this.foot = []; this.moving = []; }
+  // a piece that moves on its own: built by fn round its own pivot point
+  piece(kind, x, y, z, fn) { const k = new Kit(); fn(k); this.moving.push({ kind, x, y, z, geometry: k.merged() }); return this; }
   add(geo, hex, x = 0, y = 0, z = 0, o) {
     o = o || {};
     const g = colorize(geo, hex);
@@ -59,7 +61,8 @@ const B = {
   liftbridge(k) {
     k.box(14, 0.3, 4, C.water, 0, -0.25, 0);
     for (const x of [-3, 3]) { k.box(2, 6, 2, C.stone, x, 0, 0); for (const sx of [-0.8, 0.8]) for (const sz of [-0.8, 0.8]) k.cone(0.25, 1.2, C.roof, x + sx, 6, sz, 4); }
-    k.box(4, 0.3, 1.6, C.roof, 0, 1.6, 0, { rz: 0.0 }).box(4, 0.4, 0.6, C.roof, 0, 5, 0.6).box(4, 0.4, 0.6, C.roof, 0, 5, -0.6);
+    k.piece('liftL', -2, 1.75, 0, (q) => q.box(2, 0.3, 1.6, C.roof, 1, -0.15, 0)).piece('liftR', 2, 1.75, 0, (q) => q.box(2, 0.3, 1.6, C.roof, -1, -0.15, 0));
+    k.box(4, 0.4, 0.6, C.roof, 0, 5, 0.6).box(4, 0.4, 0.6, C.roof, 0, 5, -0.6);
     k.box(3, 0.3, 1.6, C.roof, -5.5, 1.5, 0).box(3, 0.3, 1.6, C.roof, 5.5, 1.5, 0);
     k.block(-3, 0, 1.6).block(3, 0, 1.6).block(0, 0, 1.4);
   },
@@ -157,7 +160,7 @@ const B = {
     for (const [x, z, h, r] of [[-2.5, -1, 5, 1.2], [1, -2, 6.5, 1.3], [3, 1, 4, 1], [-0.5, 1.6, 3.2, 0.9], [-3.4, 2, 2.6, 0.7]]) {
       k.cyl(r * 0.8, r, h, C.rock, x, 0, z, 7); k.dome(r * 0.85, C.green, x, h, z, { sy: 0.6 });
     }
-    k.box(1.4, 0.4, 0.6, C.wood, 1.5, 0.1, 3).box(0.08, 1.6, 0.08, C.wood, 1.5, 0.5, 3).add(new THREE.PlaneGeometry(0.9, 1.1), C.red, 1.95, 1.2, 3, { ry: Math.PI / 2 });
+    k.piece('sail', 1.5, 0.1, 3.4, (q) => q.box(1.4, 0.4, 0.6, C.wood, 0, 0, 0).box(0.08, 1.8, 0.08, C.wood, 0, 0.4, 0).box(0.9, 1.1, 0.05, C.red, 0.1, 0.8, 0).box(0.6, 0.8, 0.05, C.red, -0.6, 0.7, 0));
     k.block(0, 0, 4.4);
   },
   wall(k) {
@@ -357,7 +360,7 @@ const B = {
     for (const side of [-1, 1]) { k.add(new THREE.ConeGeometry(3.6, 9, 6), 0x3f7a4a, side * 4.6, 4.5, -2, { sx: 0.8 }); k.add(new THREE.ConeGeometry(1, 1.6, 6), C.snow, side * 4.6, 8.3, -2); }
     k.add(new THREE.ConeGeometry(2.8, 7, 6), 0x4a8a56, 0, 3.5, -5);
     k.box(0.5, 6, 0.1, 0xd6f1fb, -2.6, 0.1, -1.5, { rz: 0.15 }).box(0.4, 5, 0.1, 0xd6f1fb, 2.8, 0.1, -1.2, { rz: -0.15 });
-    k.box(1.6, 0.4, 0.6, C.white, 0.6, 0.1, 1.5).box(0.6, 0.4, 0.5, C.red, 0.6, 0.5, 1.5);
+    k.piece('sail', 0.6, 0.1, 1.9, (q) => q.box(1.6, 0.4, 0.6, C.white, 0, 0, 0).box(0.6, 0.4, 0.5, C.red, 0, 0.4, 0));
     k.block(-4.6, -2, 3).block(4.6, -2, 3).block(0, -5, 2.6).block(0, 0.5, 2.4);
   },
 };
@@ -397,11 +400,13 @@ export function buildIsland(lm, rng = Math.random) {
     } else if (t < 0.65) { k.add(new THREE.DodecahedronGeometry(0.4 + rng() * 0.3, 0), 0xb8b0a4, x, 0.2, z); }
     else { for (let f = 0; f < 3; f++) k.sph(0.12, [0xff8fa6, 0xffd166, 0xffffff, 0xb39ddb][(i + f) % 4], x + f * 0.25, 0.15, z + (f % 2) * 0.2, null, 5, 4); }
   }
-  B[lm.kind](k);
+  const L = new Kit(); // the landmark itself: its own mesh, so it can come alive
+  B[lm.kind](L); k.foot.push(...L.foot);
   k.block(SIGN.x, SIGN.z, 0.5).block(-SIGN.x, SIGN.z + 0.4, 0.5);
-  return { geometry: k.merged(), foot: k.foot };
+  return { geometry: k.merged(), landmark: L.merged(), moving: L.moving, foot: k.foot };
 }
 export const SIGN = { x: 2.6, z: 7.2 };
+export const MAILBOX = { x: -SIGN.x, z: SIGN.z + 0.4 };
 export const SPAWN = { x: 0.4, z: 10.8 };
 export const ISLAND_R = 12;
 

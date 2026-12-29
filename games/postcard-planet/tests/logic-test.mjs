@@ -112,7 +112,8 @@ function reachable(foot, from, to, near) {
   return false;
 }
 for (const l of LANDMARKS) {
-  const { geometry, foot } = buildIsland(l, () => 0.5);
+  const { geometry: ground, landmark, moving, foot } = buildIsland(l, () => 0.5);
+  const geometry = { attributes: { color: ground.attributes.color && landmark.attributes.color, position: { count: [ground, landmark, ...moving.map((m) => m.geometry)].reduce((n, g) => n + g.attributes.position.count, 0) } } };
   check(`${l.id}: island has colours`, !!geometry.attributes.color && geometry.attributes.position.count > 300);
   const tris = geometry.attributes.position.count / 3;
   check(`${l.id}: island stays light (under 8,000 triangles)`, tris < 8000, tris);
@@ -126,6 +127,43 @@ for (const l of LANDMARKS) {
   const wall = [];
   for (let a = 0; a < Math.PI * 2; a += 0.2) wall.push({ x: SIGN.x + Math.cos(a) * 2.8, z: SIGN.z + Math.sin(a) * 2.8, r: 0.5 });
   check('control: a walled-in sign is reported unreachable', !reachable(wall, SPAWN, SIGN, 2.3));
+}
+
+// ---------- wonders, friends and keepsakes (Dec 29) ----------
+{
+  const { ISLAND_PLAY, wonderOf, friendOf, walkCells, placePlay, findRoute, lineClear, islandDone } = await import('../src/play.js');
+  const { animalGeometry, ANIMAL_KINDS } = await import('../src/extras.js');
+  const { MAILBOX } = await import('../src/models.js');
+  check('every landmark has a wonder and a friend, and nothing else does', LANDMARKS.every((l) => ISLAND_PLAY[l.id]) && Object.keys(ISLAND_PLAY).length === 43);
+  const FX = ['sparkle', 'rings', 'lift', 'confetti', 'lean', 'sun', 'fireworks', 'snow', 'tide', 'lanterns', 'mist', 'sail', 'petals', 'splash', 'stars', 'rainbow', 'birds'];
+  const extras = readFileSync(new URL('../src/extras.js', import.meta.url), 'utf8');
+  check('every wonder uses an effect that is really drawn', LANDMARKS.every((l) => FX.includes(wonderOf(l.id).fx)) && FX.every((f) => extras.includes(`'${f}'`)));
+  check('button words stay short (22 letters or less)', LANDMARKS.every((l) => wonderOf(l.id).verb.length <= 22));
+  check('friend names are all different', new Set(LANDMARKS.map((l) => friendOf(l.id).name)).size === 43);
+  for (const k of new Set(LANDMARKS.map((l) => friendOf(l.id).animal))) {
+    const g = ANIMAL_KINDS.includes(k) && animalGeometry(k); if (g) g.computeBoundingBox(); const b = g && g.boundingBox;
+    check(`the ${k} stands on the ground and is light`, !!g && b.min.y > -0.12 && b.min.y < 0.12 && b.max.y > 0.4 && b.max.y < 3.3 && g.attributes.position.count / 3 < 3500, g && `${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)} ${g.attributes.position.count / 3}`);
+  }
+  const seeded = (seed) => { let q = seed >>> 0 || 1; return () => { q ^= q << 13; q ^= q >>> 17; q ^= q << 5; return (q >>> 0) / 4294967296; }; };
+  const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  for (const l of LANDMARKS) {
+    const rng = seeded([...l.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)); // the same seed the game uses
+    const { foot, moving } = buildIsland(l, rng), cells = walkCells(foot), v = placePlay(foot, cells, rng), spots = [v.pad, v.friend, ...v.keeps];
+    check(`${l.id}: pad, friend and keepsakes can all be reached`, spots.every((q) => !isBlocked(foot, q.x, q.z) && reachable(foot, SPAWN, q, 0.6)));
+    check(`${l.id}: they are apart from each other, the sign and the mailbox`, spots.every((q, i) => spots.every((r, j) => i === j || d(q, r) > 2) && d(q, SIGN) > 2 && d(q, MAILBOX) > 2));
+    const ways = spots.map((q) => findRoute(foot, cells, SPAWN, q));
+    check(`${l.id}: tapping them finds a clear way there`, ways.every((w, i) => d(w[w.length - 1], spots[i]) < 0.6 && w.every((q, j) => j === 0 || lineClear(foot, w[j - 1], q))));
+    if (['lift', 'sail'].includes(wonderOf(l.id).fx)) check(`${l.id}: has the pieces that move`, moving.length >= 1);
+  }
+  { // control: with the back of the island walled off, the way there must not go through the wall
+    const wall = []; for (let x = -13; x <= 13; x += 0.4) wall.push({ x, z: -2, r: 0.4 });
+    const cells = walkCells(wall), w = findRoute(wall, cells, SPAWN, { x: 0, z: -8 });
+    check('control: a route never crosses a wall', w[w.length - 1].z > -2 && [...cells.values()].every((c) => c.z > -2));
+  }
+  const full = islandDone({ stamps: { eiffel: 'x' }, play: { eiffel: { w: 1, f: 1, k: 7 } } }, 'eiffel'), part = islandDone({ stamps: { eiffel: 'x' }, play: { eiffel: { w: 1, f: 1, k: 5 } } }, 'eiffel');
+  check('an island is finished only with everything found', !islandDone({ stamps: {}, play: {} }, 'eiffel').all && full.all && !part.all && part.keeps === 2);
+  const { TUNES } = await import('../src/music.js');
+  check('every continent has its own tune, and so does the globe', ['globe', ...CONTINENTS].every((c) => TUNES[c]) && new Set(Object.values(TUNES).map((t) => `${t.root}/${t.bpm}/${t.seed}`)).size === 7);
 }
 
 // ---------- manifest ----------

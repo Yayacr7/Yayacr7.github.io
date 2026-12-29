@@ -16,7 +16,12 @@
 
 ## Code and libraries
 - three.js 0.181 (MIT), @opengamehq/sdk (OpenGame), esbuild for the build.
-- No fonts, images or sounds are downloaded: the game uses system fonts and a tiny synth.
+- No fonts, images or sounds are downloaded: the game uses system fonts, and the music
+  (`src/music.js`), waves and sounds are made in code. The seven tunes are original and do not
+  copy any country's traditional music.
+- The toy animals (`src/extras.js`) were picked from general knowledge as animals people link
+  with each place or could meet near it. Their names are made up. This was not checked
+  against official sources.
 
 ## What is online and what is not
 - Stamps, mystery scores, postcards and settings stay in the browser (localStorage).

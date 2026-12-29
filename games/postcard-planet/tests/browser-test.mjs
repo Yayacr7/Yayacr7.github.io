@@ -1,5 +1,6 @@
 // Plays the built game in Chromium with real keys, clicks and taps.
-// Usage: npm run build && node tests/browser-test.mjs [port]
+// Usage: npm run build && node tests/browser-test.mjs [port] [part]
+// part: main, guide, islands, sizes, phone (all when left out; parts can run side by side)
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import http from 'node:http';
@@ -16,6 +17,7 @@ const ROOT = new URL('../dist/', import.meta.url).pathname;
 const SHOTS = new URL('./shots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
 const PORT = +(process.argv[2] || 8851);
+const PART = process.argv[3] || 'all', part = (n) => PART === 'all' || PART === n;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain' };
 const server = http.createServer((q, r) => {
   const f = join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname));
@@ -72,14 +74,13 @@ async function walkTo(page, x, z, near = 1.2, timeout = 40000) {
 }
 
 // ================= main journey =================
-{
+if (part('main')) {
   // Graphics fixed at High here: on this machine's software renderer, Auto would turn
   // shadows off part-way (a one-time shader rebuild), which hides the check below.
-  const { ctx, page, errors, outside } = await open({}, () => { if (!localStorage.getItem('postcardplanet.save.v1')) localStorage.setItem('postcardplanet.save.v1', JSON.stringify({ settings: { gfx: 'high' } })); });
-  check('welcome card shows on the first visit', (await st(page)).modal === 'Welcome to Postcard Planet');
+  const { ctx, page, errors, outside } = await open({}, () => { if (!localStorage.getItem('postcardplanet.save.v1')) localStorage.setItem('postcardplanet.save.v1', JSON.stringify({ guide: 99, settings: { gfx: 'high' } })); });
+  check('no wall of text at the start', (await st(page)).modal === null);
   await page.screenshot({ path: SHOTS + '01-welcome.png' });
   await page.keyboard.press('Escape');
-  check('Escape closes the welcome card', (await st(page)).modal === null);
   const info0 = await page.evaluate(() => window.__pp.info());
   check('globe draws in few calls', info0.calls <= 12, info0.calls);
 
@@ -104,7 +105,7 @@ async function walkTo(page, x, z, near = 1.2, timeout = 40000) {
   check('flying lands on the island', await waitFor(page, () => window.__pp.state.mode === 'island' && window.__pp.state.lm === 'eiffel'));
   await sleep(500);
   const info1 = await page.evaluate(() => window.__pp.info());
-  check('island draws in few calls', info1.calls <= 14, info1.calls);
+  check('island draws in few calls', info1.calls <= 28, info1.calls);
   await page.screenshot({ path: SHOTS + '03-island.png' });
 
   // walk to the sign with real keys and read it
@@ -218,7 +219,7 @@ check('without OpenGame the leaderboard says where it works', await waitFor(page
   await page.reload();
   await page.waitForFunction(() => window.__pp && document.getElementById('loading').classList.contains('gone'), null, { timeout: 60000 });
   s = await st(page);
-  check('after reload: stamps kept, no welcome card', s.stamps === 2 && s.modal === null, JSON.stringify(s));
+  check('after reload: stamps kept, no guide again', s.stamps === 2 && s.modal === null, JSON.stringify(s));
   check('after reload: postcard kept', (await page.evaluate(() => window.__pp.cards())) === 1);
   await page.keyboard.press('KeyM'); await sleep(200);
   check('after reload: today\'s mystery stays done', (await st(page)).modal === 'Daily Mystery: result');
@@ -236,8 +237,80 @@ check('without OpenGame the leaderboard says where it works', await waitFor(page
   await ctx.close();
 }
 
+// ================= first visit: the picture guide, then everything on one island =================
+if (part('guide')) {
+  const { ctx, page, errors } = await open();
+  const pl = () => page.evaluate(() => window.__pp.play), vis = (q) => page.isVisible(q);
+  check('first visit: the picture guide shows, no text card', await vis('#guide') && await vis('#point') && (await st(page)).modal === null);
+  check('guide: five words or fewer at a time', (await page.textContent('#guide-word')).split(' ').length <= 5);
+  for (let i = 0; i < 5 && (await pl()).guide === 0; i++) { await page.mouse.move(800, 380); await page.mouse.down(); await page.mouse.move(520, 380, { steps: 8 }); await page.mouse.up(); await sleep(250); }
+  check('guide: spinning the globe moves it on', (await pl()).guide === 1);
+  await sleep(1500);
+  const at = await page.evaluate(() => { const q = document.getElementById('point').style; return [parseFloat(q.left), parseFloat(q.top)]; });
+  await page.mouse.click(...at); await sleep(300);
+  check('guide: the hand points at a pin you can really click', !!(await st(page)).selected);
+  await page.click('#pc-go');
+  check('guide: it follows you to the island', await waitFor(page, () => window.__pp.play.guide === 2 && window.__pp.state.mode === 'island', null, 20000));
+  check('guide: footprints lead the way', await waitFor(page, () => window.__pp.play.trail, null, 15000));
+  check('the to-do pictures show, all still to do', (await page.locator('#todo i').count()) === 4 && (await page.locator('#todo .ok').count()) === 0);
+  const click = async (q) => { const g = await page.evaluate(([x, z]) => window.__pp.groundScreen(x, z), [q.x, q.z]); await page.mouse.click(g.x, g.y); };
+  await click(await page.evaluate(() => window.__pp.sign));
+  check('guide: reading the sign', await waitFor(page, () => window.__pp.state.modal));
+  await page.click('#sg-stay');
+  check('guide: next, the wonder', await waitFor(page, () => window.__pp.play.guide === 3));
+  await page.evaluate(() => { const p = window.__pp.play.pad; window.__pp.put(p.x, p.z + 0.8); });
+  check('the button says what will happen', await waitFor(page, () => { const b = document.getElementById('action'); return !b.hidden && !document.getElementById('action-text').textContent.includes('sign'); }));
+  await page.keyboard.press('KeyE');
+  check('E brings the landmark to life', await waitFor(page, () => window.__pp.play.fx && window.__pp.play.done.wonder));
+  await page.screenshot({ path: SHOTS + '12-wonder.png' });
+  check('the wonder ends by itself and the guide moves on to the friend', await waitFor(page, () => !window.__pp.play.fx && window.__pp.play.guide === 4, null, 40000));
+  for (let i = 0; i < 5 && !(await pl()).friend.met; i++) { await click((await pl()).friend); await sleep(2500); }
+  const v = await pl();
+  check('clicking the animal walks over and pets it', v.friend.met && v.done.friend, JSON.stringify(v.friend));
+  await page.evaluate(() => window.__pp.put(-3, 9.5));
+  check('the friend follows you', await waitFor(page, () => { const f = window.__pp.play.friend, s = window.__pp.state; return Math.hypot(f.x - s.x, f.z - s.z) < 2.9; }, null, 25000));
+  for (const [i, k] of v.keeps.entries()) { await page.evaluate(([x, z]) => window.__pp.put(x, z), [k.x, k.z]); check(`keepsake ${i + 1} is picked up by walking into it`, await waitFor(page, (n) => window.__pp.play.done.keeps === n, i + 1)); }
+  check('island finished: all four pictures are gold', (await pl()).done.all && (await page.locator('#todo .ok').count()) === 4);
+  const lm = (await st(page)).lm;
+  await page.keyboard.press('KeyN');
+  check('leaving for the next trip ends the guide', await waitFor(page, () => window.__pp.play.guide === 99, null, 5000));
+  await waitFor(page, () => window.__pp.state.mode === 'island', null, 20000);
+  await page.keyboard.press('KeyB'); await sleep(200);
+  check('the finished stamp is gold', (await page.locator(`.stamp.gold[data-id="${lm}"]`).count()) === 1);
+  await page.click('[data-t="friends"]');
+  check('the Friends page shows 43 animals, 1 met', (await page.locator('.friend').count()) === 43 && (await page.locator('.friend.met').count()) === 1);
+  await page.keyboard.press('Escape');
+  let a = await page.evaluate(() => window.__pp.audio());
+  const cont = byId[(await st(page)).lm].continent;
+  check('music plays, with this continent\'s tune', a.on && a.state === 'running' && a.tune === cont && a.music > 0.1, JSON.stringify(a));
+  await page.keyboard.press('Escape'); await sleep(200);
+  check('back on the globe the globe tune plays', (await page.evaluate(() => window.__pp.audio())).tune === 'globe');
+  await page.click('[data-act="settings"]');
+  await page.locator('#st-music').fill('0'); await sleep(900);
+  a = await page.evaluate(() => window.__pp.audio());
+  check('the music slider turns only the music off', a.music < 0.02 && a.sfx > 0.3, JSON.stringify(a));
+  await page.click('#st-help');
+  check('How to play is 8 pictures', (await page.locator('.how svg').count()) === 8);
+  await page.screenshot({ path: SHOTS + '13-help.png' });
+  await page.click('#hp-guide'); await sleep(200);
+  check('"Show me around" starts the guide again', (await pl()).guide === 0 && await vis('#guide'));
+  await page.click('#guide-skip'); await sleep(200);
+  check('Skip hides the guide', !(await vis('#guide')));
+  await page.reload();
+  await page.waitForFunction(() => window.__pp && document.getElementById('loading').classList.contains('gone'), null, { timeout: 60000 });
+  check('after reload: friends, music setting and skipped guide are kept', await page.evaluate((id) => { const s = JSON.parse(localStorage.getItem('postcardplanet.save.v1')); return s.play[id].f === 1 && s.play[id].k === 7 && s.settings.musicVol === 0 && s.guide === 99; }, lm) && !(await vis('#guide')));
+  check('guide journey: no errors', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+  // a save from the first version: no guide, muted stays muted
+  const old = await open({}, () => localStorage.setItem('postcardplanet.save.v1', JSON.stringify({ v: 1, stamps: { eiffel: '2026-12-11' }, welcomed: true, settings: { sound: false } })));
+  await old.page.click('[data-act="settings"]');
+  check('old saves: stamps kept, no guide, sound still off', (await st(old.page)).stamps === 1 && !(await old.page.isVisible('#guide')) && (await old.page.inputValue('#st-music')) === '0' && (await old.page.inputValue('#st-sound')) === '0');
+  check('old saves: no errors', old.errors.length === 0, old.errors.join(' | '));
+  await old.ctx.close();
+}
+
 // ================= storage blocked =================
-{
+if (part('phone')) {
   const { ctx, page, errors } = await open({}, () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
   await page.keyboard.press('Escape');
   check('blocked storage: the game still starts', (await st(page)).mode === 'globe');
@@ -249,7 +322,7 @@ check('without OpenGame the leaderboard says where it works', await waitFor(page
 }
 
 // ================= every island opens =================
-{
+if (part('islands')) {
   const { ctx, page, errors } = await open();
   await page.keyboard.press('Escape');
   let worst = 0;
@@ -258,14 +331,17 @@ check('without OpenGame the leaderboard says where it works', await waitFor(page
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const i = await page.evaluate(() => window.__pp.info());
     worst = Math.max(worst, i.calls);
+    await page.evaluate(() => { window.__pp.wonder(); window.__pp.fxTime(3); }); await sleep(60);
+    worst = Math.max(worst, (await page.evaluate(() => window.__pp.info())).calls);
+    if (!(await page.evaluate(() => window.__pp.play.fx))) check(`${l.id}: the wonder plays`, false);
   }
   check('all 43 islands open without errors', errors.length === 0, errors.join(' | '));
-  check('every island draws in 14 calls or fewer', worst <= 14, worst);
+  check('every island draws in 28 calls or fewer, wonders too', worst <= 28, worst);
   await ctx.close();
 }
 
 // ================= OpenGame screen sizes =================
-for (const [w, h] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 1440], [1024, 768]]) {
+if (part('sizes')) for (const [w, h] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 1440], [1024, 768]]) {
   const { ctx, page, errors } = await open({ viewport: { width: w, height: h } });
   await page.keyboard.press('Escape');
   const box = await page.evaluate(() => { const r = document.getElementById('tools').getBoundingClientRect(); const c = document.getElementById('game'); return { right: r.right, bottom: r.bottom, px: c.width * c.height, sw: document.documentElement.scrollWidth }; });
@@ -279,9 +355,9 @@ for (const [w, h] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 1440], [102
 }
 
 // ================= phone: touch only =================
-{
+if (part('phone')) {
   const { ctx, page, errors } = await open({ ...devices['iPhone 13'] });
-  await page.tap('#wl-go');
+  await page.tap('#guide-skip');
   await page.evaluate(() => window.__pp.lookAt(21, 105)); await sleep(300);
   const p = await page.evaluate(() => window.__pp.pinScreen('hoankiem'));
   await page.touchscreen.tap(p.x, p.y); await sleep(200);

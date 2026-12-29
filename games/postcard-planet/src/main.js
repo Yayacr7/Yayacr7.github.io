@@ -5,24 +5,33 @@ import manifest from '../opengame.json';
 import { LANDMARKS, CONTINENTS } from './data.js';
 import { rankFor, dayKey, mysteryFor, mysteryClues, mysteryScore, searchLandmarks, nextLandmark, distanceKm, latLonToXYZ } from './geo.js';
 import { makeGlobe, R } from './globe.js';
-import { buildIsland, Kit, SIGN, SPAWN, DESERT, groundY, isBlocked } from './models.js';
+import { buildIsland, Kit, SIGN, SPAWN, MAILBOX, DESERT, groundY, isBlocked } from './models.js';
+import { wonderOf, friendOf, walkCells, findRoute, lineClear, placePlay, islandDone } from './play.js';
+import { Effects, Trail, makeIcons, animalGeometry, starGeometry } from './extras.js';
+import { Music } from './music.js';
 
 const $ = (id) => document.getElementById(id);
 const byId = Object.fromEntries(LANDMARKS.map((l) => [l.id, l]));
 const CONT_COLOR = { Europe: '#d1495b', Asia: '#e07a1f', Africa: '#8a6d1d', 'North America': '#2f7fb5', 'South America': '#2f9e57', Oceania: '#7b5cff' };
-const MAILBOX = { x: -SIGN.x, z: SIGN.z + 0.4 };
 
 // ---------------- save (device only) ----------------
 const SAVE_KEY = 'postcardplanet.save.v1';
 let storageOk = true;
-function freshSave() { return { v: 1, stamps: {}, mystery: {}, cards: [], settings: { gfx: 'auto', calm: false, sound: true, fps: false }, welcomed: false, lastId: null }; }
+function freshSave() { return { v: 1, stamps: {}, play: {}, guide: 0, mystery: {}, cards: [], settings: { gfx: 'auto', calm: false, musicVol: 60, soundVol: 80, fps: false }, welcomed: false, lastId: null }; }
 function loadSave() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return freshSave();
     const s = JSON.parse(raw), f = freshSave();
     if (!s || typeof s !== 'object') return f;
-    return { ...f, ...s, settings: { ...f.settings, ...(s.settings || {}) }, stamps: s.stamps || {}, mystery: s.mystery || {}, cards: Array.isArray(s.cards) ? s.cards : [] };
+    const set = { ...f.settings, ...(s.settings || {}) };
+    if (s.settings && s.settings.sound === false) { set.musicVol = 0; set.soundVol = 0; } // muted before there were sliders
+    delete set.sound;
+    for (const k of ['musicVol', 'soundVol']) set[k] = Number.isFinite(+set[k]) ? Math.max(0, Math.min(100, +set[k])) : f.settings[k];
+    const play = s.play && typeof s.play === 'object' ? s.play : {};
+    // travellers from before the guide existed already know the way
+    const guide = Number.isInteger(s.guide) ? s.guide : s.welcomed ? 99 : 0;
+    return { ...f, ...s, settings: set, play, guide, stamps: s.stamps || {}, mystery: s.mystery || {}, cards: Array.isArray(s.cards) ? s.cards : [] };
   } catch { storageOk = false; return freshSave(); }
 }
 const save = loadSave();
@@ -43,29 +52,60 @@ const sdkReady = (async () => {
   try {
     await Promise.race([og.init({ manifest }), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))]);
     sdkOk = true;
-    og.onPause((p) => { S.hostPaused = p; });
-    og.audio.onHostMute((m) => { sound.hostMuted = m; });
+    og.onPause((p) => { S.hostPaused = p; sound.rest(p || document.hidden); });
+    og.audio.onHostMute((m) => { sound.hostMuted = m; sound.level(); });
   } catch { sdkOk = false; }
 })();
 function track(name, props) { if (sdkOk) { try { og.track(name, props); } catch { /* ignore */ } } }
 async function unlock(id) { if (!sdkOk) return; try { await og.achievements.unlock(id); } catch { /* ignore */ } }
 
 // ---------------- sound (tiny synth, no files) ----------------
+const TONES = { stamp: [523, 659, 784, 1047], click: [880], whoosh: [220, 330], rank: [523, 659, 784, 988, 1175], snap: [1400, 900], guess: [392, 523], pick: [784, 1175], pet: [659, 880, 784], chime: [784, 988, 1175, 1568], boing: [196, 294, 247, 330], done: [523, 659, 784, 1047, 1319], echo: [440, 554], chirp: [1760, 2093, 1865] };
 const sound = {
-  ctx: null, hostMuted: false,
-  ensure() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* none */ } } if (this.ctx?.state === 'suspended') this.ctx.resume(); },
+  ctx: null, hostMuted: false, music: null,
+  ensure() {
+    if (!this.ctx) {
+      try {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const lim = this.ctx.createDynamicsCompressor(); lim.threshold.value = -12; lim.connect(this.ctx.destination);
+        this.master = this.ctx.createGain(); this.master.connect(lim);
+        this.sfx = this.ctx.createGain(); this.sfx.connect(this.master);
+        this.mus = this.ctx.createGain(); this.mus.connect(this.master);
+        this.music = new Music(this.ctx, this.mus);
+        // soft waves round the islands: slow, quiet, filtered noise
+        const n = this.ctx.sampleRate * 4, buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+        this.noise = buf;
+        const src = this.ctx.createBufferSource(), lp = this.ctx.createBiquadFilter(), swell = this.ctx.createOscillator(), depth = this.ctx.createGain(), g = this.ctx.createGain();
+        src.buffer = buf; src.loop = true; lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0.022; swell.frequency.value = 0.11; depth.gain.value = 0.014;
+        this.sea = this.ctx.createGain(); this.sea.gain.value = 0;
+        swell.connect(depth).connect(g.gain); src.connect(lp).connect(g).connect(this.sea).connect(this.sfx); src.start(); swell.start();
+        this.level(); this.tune();
+      } catch { this.ctx = null; return; }
+    }
+    if (this.ctx.state === 'suspended' && !document.hidden && !S.hostPaused) this.ctx.resume();
+  },
+  level() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, v = (x) => (x / 100) ** 1.6;
+    this.master.gain.setTargetAtTime(this.hostMuted ? 0 : 1, t, 0.05);
+    this.sfx.gain.setTargetAtTime(v(save.settings.soundVol) * 1.3, t, 0.05); this.mus.gain.setTargetAtTime(v(save.settings.musicVol) * 1.7, t, 0.1);
+  },
+  // the right song for where you are
+  tune() { if (!this.ctx) return; this.music.set(S.mode === 'island' ? S.lm.continent : 'globe'); this.sea.gain.setTargetAtTime(S.mode === 'island' ? 1 : 0, this.ctx.currentTime, 0.8); },
+  rest(on) { if (this.ctx) { if (on) this.ctx.suspend(); else this.ctx.resume(); } },
+  tone(type, f, s, len, vol, attack = 0.01) { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(vol, s + attack); g.gain.exponentialRampToValueAtTime(0.0006, s + len); o.connect(g).connect(this.sfx); o.start(s); o.stop(s + len + 0.05); },
   play(kind) {
-    if (!save.settings.sound || this.hostMuted || !this.ctx) return;
-    const t = this.ctx.currentTime, notes = { stamp: [523, 659, 784, 1047], click: [880], whoosh: [220, 330], rank: [523, 659, 784, 988, 1175], snap: [1400, 900], guess: [392, 523] }[kind] || [660];
-    notes.forEach((f, i) => {
-      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-      o.type = kind === 'whoosh' ? 'sine' : 'triangle'; o.frequency.value = f;
-      const s = t + i * (kind === 'click' ? 0 : 0.08);
-      g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(0.12, s + 0.01); g.gain.exponentialRampToValueAtTime(0.001, s + (kind === 'whoosh' ? 0.5 : 0.35));
-      o.connect(g).connect(this.ctx.destination); o.start(s); o.stop(s + 0.6);
-    });
+    if (!this.ctx || !save.settings.soundVol) return;
+    const t = this.ctx.currentTime;
+    if (kind === 'bell') { for (const k of [0, 1.9]) for (const [m, v, l] of [[1, 0.16, 3.4], [2.02, 0.08, 2.4], [2.76, 0.06, 1.8], [5.4, 0.025, 0.8]]) this.tone('sine', 165 * m, t + k, l, v, 0.004); return; }
+    if (kind === 'wave') { const src = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); src.buffer = this.noise; f.type = 'lowpass'; f.frequency.setValueAtTime(300, t); f.frequency.linearRampToValueAtTime(1100, t + 1.4); f.frequency.linearRampToValueAtTime(250, t + 3.6); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 1.3); g.gain.linearRampToValueAtTime(0, t + 3.7); src.connect(f).connect(g).connect(this.sfx); src.start(t); src.stop(t + 3.8); return; }
+    const soft = kind === 'whoosh', reps = kind === 'echo' ? [1, 0.5, 0.25, 0.12] : kind === 'chirp' ? [1, 0.45, 0.2] : [1];
+    reps.forEach((v, k) => (TONES[kind] || [660]).forEach((f, i) => this.tone(soft || kind === 'pet' ? 'sine' : 'triangle', f, t + k * 0.7 + i * (kind === 'click' ? 0 : 0.08), soft ? 0.5 : 0.35, 0.12 * v)));
   },
 };
+setInterval(() => { if (sound.ctx && sound.ctx.state === 'running' && save.settings.musicVol) sound.music.tick(); }, 150);
+document.addEventListener('visibilitychange', () => sound.rest(document.hidden || S.hostPaused));
 
 // ---------------- renderer ----------------
 const canvas = $('game');
@@ -105,7 +145,7 @@ const SKY = 0xa8dcf5, SKY_DRY = 0xf3d9a8;
 iScene.background = new THREE.Color(SKY);
 iScene.fog = new THREE.Fog(SKY, 45, 120);
 const iCam = new THREE.PerspectiveCamera(50, 1, 0.3, 300);
-iScene.add(new THREE.HemisphereLight(0xffffff, 0x88aa77, 1.5));
+const iHemi = new THREE.HemisphereLight(0xffffff, 0x88aa77, 1.5); iScene.add(iHemi);
 const iSun = new THREE.DirectionalLight(0xfff0d8, 2.2);
 iSun.position.set(12, 22, 9); iSun.castShadow = true;
 iSun.shadow.mapSize.set(1024, 1024);
@@ -115,9 +155,18 @@ iScene.add(iSun, iSun.target);
 const water = new THREE.Mesh(new THREE.CircleGeometry(140, 48).rotateX(-Math.PI / 2), new THREE.MeshToonMaterial({ color: 0x55b8e0, gradientMap: gradient }));
 water.position.y = -0.55; water.receiveShadow = true; iScene.add(water);
 const islandMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradient });
-let islandMesh = null, foot = [];
-const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshToonMaterial({ color: 0xff6b5e, gradientMap: gradient, emissive: 0x552010 }));
-marker.position.set(SIGN.x, 3, SIGN.z); iScene.add(marker);
+let islandMesh = null, foot = [], cells = new Map(), land = null;
+const icons = makeIcons();
+for (const k of ['sign', 'wonder', 'friend']) iScene.add(icons[k]);
+icons.sign.position.set(SIGN.x, 3, SIGN.z);
+const padMesh = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.9, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.9 })); iScene.add(padMesh);
+const stars = new THREE.InstancedMesh(starGeometry(), new THREE.MeshToonMaterial({ color: 0xffc93c, gradientMap: gradient, emissive: 0x7a4a00 }), 3); stars.frustumCulled = false; iScene.add(stars);
+const friendMesh = new THREE.Mesh(new THREE.BufferGeometry(), islandMat); friendMesh.castShadow = true; iScene.add(friendMesh);
+const fx = new Effects(iScene, islandMat), trail = new Trail(iScene);
+const world = { sky: iScene.background, fog: iScene.fog.color, base: SKY, sun: iSun, hemi: iHemi, water, yaw: 0 };
+// this visit: where things are, and the friend's little life
+const V = { pad: { x: 0, z: 5 }, keeps: [], got: 0, friend: { x: 0, z: 0 } };
+const F = { x: 0, z: 0, face: 0, route: null, wait: 1, hop: 0, follow: false, met: false };
 
 // the traveller: one merged body plus two legs that swing
 const player = new THREE.Group();
@@ -139,8 +188,8 @@ const player = new THREE.Group();
   }
 }
 iScene.add(player);
-const P = { x: 0, z: 0, face: Math.PI, walk: 0, target: null, stuck: 0, autoRead: false };
-const cam = { yaw: 0, yawV: 0, dist: 16, pitch: 0.5, x: 0, y: 6, z: 12 };
+const P = { x: 0, z: 0, face: Math.PI, walk: 0, route: null, auto: null, stuck: 0 };
+const cam = { yaw: 0, yawV: 0, dist: 16, pitch: 0.5, x: 0, y: 6, z: 12, wide: 0, intro: 0, lx: 0, ly: 0, lz: 0 };
 
 // ---------------- sizing + quality ----------------
 const PIXEL_BUDGET = 1920 * 1080;
@@ -196,16 +245,32 @@ function updateHud() {
   const onIsland = S.mode === 'island';
   $('place').hidden = !onIsland; $('turn').hidden = !onIsland; $('btn-globe').hidden = !onIsland;
   if (onIsland) { $('place-name').textContent = S.lm.name; $('place-sub').textContent = `${S.lm.place}, ${S.lm.country}`; }
+  const c = (keys, word) => `<span>${keys.map((x) => `<kbd>${x}</kbd>`).join('')} ${word}</span>`;
   let hint;
-  if (S.mode === 'island') hint = 'WASD/arrows walk · click the ground to walk there · E use · Q/R turn camera · N next · P photo';
-  else if (S.guessing) hint = 'Mystery: click the globe where you think the secret place is · M for the clues';
-  else hint = `Drag to spin · wheel to zoom · click a pin · N next landmark · M mystery${S.filterCont ? ` · showing ${S.filterCont} only (F to change)` : ''}`;
-  $('hint').textContent = hint;
+  if (onIsland) hint = c(['W', 'A', 'S', 'D'], 'or click to walk') + c(['E'], 'use') + c(['Q', 'R'], 'turn') + c(['N'], 'next') + c(['P'], 'photo');
+  else if (S.guessing) hint = '<span>Click the globe where you think it is</span>' + c(['M'], 'clues');
+  else hint = '<span>Drag to spin</span><span>Scroll to zoom</span><span>Click a pin</span>' + c(['N'], 'next') + (S.filterCont ? `<span>Showing ${S.filterCont} only (F to change)</span>` : '');
+  $('hint').innerHTML = hint; $('hint').hidden = guideOn();
+  updateTodo();
   paintPins();
 }
 function shownSet() {
   if (S.guessing) return new Set();
   return new Set(searchLandmarks('', S.filterCont).filter((l) => !S.unstampedOnly || !save.stamps[l.id]).map((l) => l.id));
+}
+const TODO_ICON = {
+  stamp: '<svg viewBox="0 0 24 24"><path d="M4 5h7v14H4zM13 5h7v14h-7z"/></svg>',
+  wonder: '<svg viewBox="0 0 24 24"><path d="m12 2 2.9 6.6 7.1.7-5.4 4.7 1.6 7L12 17.300l-6.200 3.700 1.600-7L2 9.300l7.100-.7z"/></svg>',
+  friend: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5.500" ry="4.500"/><ellipse cx="4.800" cy="10.800" rx="2.200" ry="2.800"/><ellipse cx="9.200" cy="6" rx="2.200" ry="2.900"/><ellipse cx="14.800" cy="6" rx="2.200" ry="2.900"/><ellipse cx="19.200" cy="10.800" rx="2.200" ry="2.800"/></svg>',
+  keeps: '<svg viewBox="0 0 24 24"><path d="M12 3a7 7 0 0 1 7 7c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 7-7z"/></svg>',
+};
+// four small pictures: what is left to do on this island
+function updateTodo() {
+  const on = S.mode === 'island'; $('todo').hidden = !on; if (!on) return;
+  const d = islandDone(save, S.lm.id), w = wonderOf(S.lm.id).verb, f = friendOf(S.lm.id);
+  const one = (k, ok, label, extra = '') => `<i class="td-${k}${ok ? ' ok' : ''}" role="img" aria-label="${esc(label)}: ${ok ? 'done' : 'to do'}" title="${esc(label)}">${TODO_ICON[k]}${extra}</i>`;
+  $('todo').innerHTML = one('stamp', d.stamp, 'Passport stamp') + one('wonder', d.wonder, w) + one('friend', d.friend, `Meet ${f.name}`) + one('keeps', d.keeps === 3, 'Keepsakes', `<b>${d.keeps}/3</b>`);
+  $('todo').classList.toggle('all', d.all);
 }
 let pinZoom = 1;
 function paintPins() { globe.paint(save.stamps, shownSet(), S.selected?.id, pinZoom); }
@@ -240,6 +305,7 @@ const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 function flyTo(lm) {
   if (!lm) return;
+  if (save.guide === 5 && S.mode === 'island') { save.guide = 99; save.welcomed = true; }
   closeModal(); exitPhoto(); S.guessing = false; S.pendingGuess = null; globe.setGuess(null); $('guess-bar').hidden = true;
   selectPin(null);
   if (S.mode === 'island') { leaveIsland(true); }
@@ -260,28 +326,38 @@ function goNext() {
 
 // ---------------- island ----------------
 function seeded(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
+function clearIsland() {
+  if (!islandMesh) return;
+  fx.stop(land);
+  for (const m of [islandMesh, land.mesh, ...land.moving.map((x) => x.mesh)]) { iScene.remove(m); m.geometry.dispose(); }
+}
 function enterIsland(lm, warm = false) {
-  if (islandMesh) { iScene.remove(islandMesh); islandMesh.geometry.dispose(); }
-  const seed = [...lm.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7);
-  const built = buildIsland(lm, seeded(seed));
-  islandMesh = new THREE.Mesh(built.geometry, islandMat); islandMesh.castShadow = true; islandMesh.receiveShadow = true;
-  iScene.add(islandMesh); foot = built.foot;
-  const dry = DESERT.has(lm.kind);
-  iScene.background.setHex(dry ? SKY_DRY : SKY); iScene.fog.color.setHex(dry ? SKY_DRY : SKY);
+  clearIsland();
+  const rng = seeded([...lm.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
+  const built = buildIsland(lm, rng);
+  const add = (geo) => { const m = new THREE.Mesh(geo, islandMat); m.castShadow = m.receiveShadow = true; iScene.add(m); return m; };
+  islandMesh = add(built.geometry);
+  land = { mesh: add(built.landmark), moving: built.moving.map((p) => { const mesh = add(p.geometry); mesh.position.set(p.x, p.y, p.z); return { ...p, mesh }; }) };
+  foot = built.foot; cells = walkCells(foot);
+  Object.assign(V, placePlay(foot, cells, rng)); V.got = (save.play[lm.id]?.k) || 0;
+  padMesh.position.set(V.pad.x, 0.09, V.pad.z); icons.wonder.position.set(V.pad.x, 2.3, V.pad.z);
+  friendMesh.geometry.dispose(); friendMesh.geometry = animalGeometry(friendOf(lm.id).animal);
+  Object.assign(F, { x: V.friend.x, z: V.friend.z, face: Math.atan2(SPAWN.x - V.friend.x, SPAWN.z - V.friend.z), route: null, wait: 1.5, hop: 0, follow: false, met: false });
+  world.base = DESERT.has(lm.kind) ? SKY_DRY : SKY; fx.mood = 0;
   S.lm = lm; S.mode = 'island';
   if (warm) return;
   save.lastId = lm.id; persist();
-  P.x = SPAWN.x; P.z = SPAWN.z; P.face = Math.PI; P.target = null;
-  cam.yaw = 0; cam.yawV = 0; cam.dist = 14.5; cam.pitch = 0.5; snapCam();
-  marker.visible = !save.stamps[lm.id];
-  updateHud(); track('visit', { level: lm.id });
+  P.x = SPAWN.x; P.z = SPAWN.z; P.face = Math.PI; P.route = null; P.auto = null;
+  // arrive with the whole landmark in view, then come down to the traveller
+  cam.yaw = 0; cam.yawV = 0; cam.dist = 14.5; cam.pitch = 0.5; cam.intro = save.settings.calm ? 0 : 1.7; cam.wide = save.settings.calm ? 0 : 1; snapCam();
+  updateHud(); sound.tune(); track('visit', { level: lm.id });
   canvas.focus();
 }
 function leaveIsland(silent) {
   if (S.mode !== 'island') return;
   const lm = S.lm;
   orbit.lat = Math.max(-70, Math.min(70, lm.lat)); orbit.lon = lm.lon; orbit.dist = 18;
-  S.mode = 'globe'; S.lm = null; P.target = null;
+  S.mode = 'globe'; S.lm = null; P.route = null; fx.stop(land); sound.tune();
   if (!silent) { $('fade').classList.add('on'); setTimeout(() => $('fade').classList.remove('on'), 60); selectPin(lm); }
   updateHud();
 }
@@ -293,31 +369,97 @@ function moveBy(dx, dz) {
   else if (!blocked(P.x, P.z + dz)) { P.z += dz; moved = true; }
   return moved;
 }
+// where the camera wants to be: behind you, or further back to see the whole landmark
+function camGoal() {
+  const w = cam.wide * cam.wide * (3 - 2 * cam.wide), mix = (a, b) => a + (b - a) * w, narrow = Math.max(1, 1.25 / iCam.aspect);
+  const tx = mix(P.x, 0), ty = mix(groundY(P.x, P.z) + 1.3, 4.3), tz = mix(P.z, 0), dist = mix(cam.dist * Math.min(1.45, narrow), 21 * narrow), pitch = mix(cam.pitch, 0.27);
+  return { tx, ty, tz, x: tx + Math.sin(cam.yaw) * Math.cos(pitch) * dist, y: ty + Math.sin(pitch) * dist, z: tz + Math.cos(cam.yaw) * Math.cos(pitch) * dist };
+}
 function snapCam() {
-  const tx = P.x, ty = groundY(P.x, P.z) + 1.3, tz = P.z;
-  cam.x = tx + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist; cam.y = ty + Math.sin(cam.pitch) * cam.dist; cam.z = tz + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
-  iCam.position.set(cam.x, cam.y, cam.z); iCam.lookAt(tx, ty, tz);
+  const g = camGoal(); Object.assign(cam, { x: g.x, y: g.y, z: g.z, lx: g.tx, ly: g.ty, lz: g.tz });
+  iCam.position.set(g.x, g.y, g.z); iCam.lookAt(g.tx, g.ty, g.tz);
 }
 function nearest() {
-  const dS = Math.hypot(P.x - SIGN.x, P.z - SIGN.z), dM = Math.hypot(P.x - MAILBOX.x, P.z - MAILBOX.z);
-  if (dS < 2.4) return { kind: 'sign', text: save.stamps[S.lm.id] ? 'Read the sign again' : 'Read the sign' };
-  if (dM < 2.2) return { kind: 'mail', text: 'Open your postcards' };
-  if (P.z > 11.9 && Math.abs(P.x) < 1.2) return { kind: 'dock', text: 'Back to the globe' };
-  return null;
+  const near = (p, r) => Math.hypot(P.x - p.x, P.z - p.z) / r;
+  const list = [
+    [near(SIGN, 2.4), { kind: 'sign', text: save.stamps[S.lm.id] ? 'Read the sign again' : 'Read the sign' }],
+    [near(MAILBOX, 2.2), { kind: 'mail', text: 'Open your postcards' }],
+    [P.z > 11.9 && Math.abs(P.x) < 1.2 ? 0.5 : 9, { kind: 'dock', text: 'Back to the globe' }],
+    [fx.on ? 9 : near(V.pad, 1.7), { kind: 'wonder', text: wonderOf(S.lm.id).verb }],
+    [F.met ? 9 : near(F, 2.2), { kind: 'friend', text: `Pet ${friendOf(S.lm.id).name}` }],
+  ].sort((a, b) => a[0] - b[0])[0];
+  return list[0] < 1 ? list[1] : null;
 }
 function interact() {
   if (S.mode !== 'island' || modalOpen() || S.photo) return;
   const n = nearest();
   if (!n) return;
-  if (n.kind === 'sign') readSign();
-  else if (n.kind === 'mail') openPassport('cards');
-  else if (n.kind === 'dock') leaveIsland(false);
+  ({ sign: readSign, mail: () => openPassport('cards'), dock: () => leaveIsland(false), wonder: doWonder, friend: petFriend })[n.kind]();
 }
 $('action').onclick = interact;
 
+// ---------------- things to do on an island ----------------
+const playOf = (id) => (save.play[id] ||= {});
+const doneCount = (k) => Object.entries(save.play).filter(([id, p]) => byId[id] && p[k]).length;
+// after anything new: save it, refresh the pictures, and celebrate a finished island
+function progress(before) {
+  persist(); updateHud();
+  const id = S.lm.id, name = S.lm.name, d = islandDone(save, id);
+  if (d.all && !before.all) { setTimeout(() => { sound.play('done'); toast(`${name}: everything found! Gold stamp.`, 3600); }, 900); unlock('island_complete'); }
+}
+function doWonder() {
+  const w = wonderOf(S.lm.id), before = islandDone(save, S.lm.id);
+  if (fx.on) return;
+  P.route = null; fx.start(w, land, save.settings.calm); sound.play(w.sound || 'chime');
+  P.face = Math.PI + Math.atan2(P.x, P.z);
+  playOf(S.lm.id).w = 1; unlock('first_wonder'); track('wonder', { level: S.lm.id }); progress(before);
+}
+function petFriend() {
+  const f = friendOf(S.lm.id), before = islandDone(save, S.lm.id);
+  F.met = true; F.follow = true; F.route = null; F.hop = 1.2; F.wait = 1.4;
+  F.face = Math.atan2(P.x - F.x, P.z - F.z); P.face = F.face + Math.PI; P.route = null;
+  fx.love(F.x, 1.3, F.z); sound.play('pet');
+  toast(before.friend ? `${f.name} remembers you!` : `New friend: ${f.name} the ${ANIMAL_NAME[f.animal] || f.animal}!`);
+  playOf(S.lm.id).f = 1; unlock('first_friend'); if (doneCount('f') >= 10) unlock('ten_friends'); track('friend', { level: S.lm.id }); progress(before);
+}
+const ANIMAL_NAME = { sealion: 'sea lion', bighorn: 'bighorn sheep' };
+function takeKeeps() {
+  V.keeps.forEach((k, i) => {
+    if (V.got & (1 << i) || Math.hypot(P.x - k.x, P.z - k.z) > 0.95) return;
+    const before = islandDone(save, S.lm.id);
+    V.got |= 1 << i; playOf(S.lm.id).k = V.got; sound.play('pick'); fx.love(k.x, 0.8, k.z); progress(before);
+    toast(`Keepsake ${islandDone(save, S.lm.id).keeps} of 3`, 1500);
+  });
+}
+function goTo(p, auto) { P.route = findRoute(foot, cells, P, p); P.stuck = 0; P.auto = auto; }
+// the friend wanders about; once you are friends it trots after you
+function updateFriend(dt, t) {
+  F.wait -= dt; F.hop = Math.max(0, F.hop - dt);
+  const d = Math.hypot(P.x - F.x, P.z - F.z);
+  if (F.follow) {
+    if (d < 1.9) F.route = null;
+    else if (d > 2.6 && F.wait <= 0) { F.route = findRoute(foot, cells, F, P); F.wait = 0.5; }
+  } else if (!F.route && F.wait <= 0 && d > 2.6) {
+    const all = [...cells.values()].filter((c) => Math.hypot(c.x - V.friend.x, c.z - V.friend.z) < 2.6 && lineClear(foot, F, c));
+    if (all.length) F.route = [all[Math.floor(Math.random() * all.length)]];
+    F.wait = 2.5 + Math.random() * 3;
+  } else if (!F.follow && d < 2.6) { F.route = null; turn(F, Math.atan2(P.x - F.x, P.z - F.z), dt * 5); } // it notices you
+  let moving = false;
+  if (F.route && F.route.length) {
+    const n = F.route[0], dx = n.x - F.x, dz = n.z - F.z, l = Math.hypot(dx, dz), v = (F.follow ? 4.4 : 1.3) * dt;
+    if (l < 0.15 + v) { F.route.shift(); if (!F.route.length) F.route = null; }
+    else { F.x += dx / l * v; F.z += dz / l * v; turn(F, Math.atan2(dx, dz), dt * 9); moving = true; }
+  }
+  const calm = save.settings.calm, hop = calm ? 0 : F.hop > 0 ? Math.abs(Math.sin(F.hop * 9)) * 0.4 : moving ? Math.abs(Math.sin(t * 9)) * 0.1 : 0;
+  friendMesh.position.set(F.x, groundY(F.x, F.z) + hop, F.z); friendMesh.rotation.y = F.face;
+  friendMesh.scale.y = calm ? 1 : 1 + Math.sin(t * 2.6) * 0.015;
+}
+function turn(o, want, k) { const d = ((want - o.face + Math.PI * 3) % (Math.PI * 2)) - Math.PI; o.face += d * Math.min(1, k); }
+
 function readSign() {
+  const doneBefore = islandDone(save, S.lm.id);
   const lm = S.lm, isNew = !save.stamps[lm.id], before = rankFor(stampCount()).rank;
-  if (isNew) { save.stamps[lm.id] = dayKey(); persist(); marker.visible = false; sound.play('stamp'); }
+  if (isNew) { save.stamps[lm.id] = dayKey(); persist(); sound.play('stamp'); }
   const after = rankFor(stampCount()), rankUp = after.rank.name !== before.name;
   if (rankUp) setTimeout(() => sound.play('rank'), 500);
   const date = save.stamps[lm.id];
@@ -325,11 +467,11 @@ function readSign() {
     <p class="fact">${esc(lm.fact)}</p>
     <div class="big-stamp ${isNew ? 'anim' : ''}" style="border-color:${CONT_COLOR[lm.continent]};color:${CONT_COLOR[lm.continent]}">${esc(lm.name)}<br><small>${esc(date)}</small></div>
     <p style="text-align:center">${isNew ? '<b>Stamped!</b> ' : 'Already in your passport. '}${rankUp ? `You are now <b>${esc(after.rank.name)}</b>! ` : ''}${after.next ? `${after.toNext} more to ${esc(after.next.name)}.` : 'Your passport is complete.'}</p>
-    <div class="row" style="justify-content:center"><button type="button" class="primary" id="sg-next" autofocus>Next landmark (N)</button><button type="button" id="sg-stay">Keep exploring</button></div>`;
+    <div class="row" style="justify-content:center">${islandDone(save, lm.id).all ? '<button type="button" class="primary" id="sg-next" autofocus>Next landmark (N)</button><button type="button" id="sg-stay">Keep exploring</button>' : '<button type="button" class="primary" id="sg-stay" autofocus>Keep exploring</button><button type="button" id="sg-next">Next landmark (N)</button>'}</div>`;
   openModal(lm.name, html);
   $('sg-next').onclick = goNext; $('sg-stay').onclick = closeModal;
   if (isNew) {
-    updateHud(); track('stamp', { level: lm.id, score: stampCount() });
+    progress(doneBefore); track('stamp', { level: lm.id, score: stampCount() });
     const n = stampCount();
     unlock('first_stamp');
     for (const [need, id] of [[5, 'rank_bronze'], [12, 'rank_silver'], [22, 'rank_gold'], [32, 'rank_platinum'], [43, 'rank_diamond']]) if (n >= need) unlock(id);
@@ -446,10 +588,15 @@ function tap(x, y) {
     const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     if (!hit) return;
     let tx = hit.x, tz = hit.z;
-    const r = Math.hypot(tx, tz);
+    const r = Math.hypot(tx, tz); cam.intro = 0;
     if (r > 12 && !(tz > 11.5 && Math.abs(tx) < 1)) { tx *= 12 / r; tz *= 12 / r; }
-    P.target = { x: tx, z: tz }; P.stuck = 0;
-    P.autoRead = Math.hypot(tx - SIGN.x, tz - SIGN.z) < 1.6;
+    // tapping a thing (or just above it) walks there and uses it
+    const v = new THREE.Vector3(), hitOn = (p, h, px) => { v.set(p.x, h, p.z).project(iCam); return v.z < 1 && Math.hypot((v.x + 1) / 2 * window.innerWidth - x, (1 - v.y) / 2 * window.innerHeight - y) < px; };
+    const on = (p, h) => Math.hypot(tx - p.x, tz - p.z) < 1.3 || hitOn(p, h, 34);
+    if (!F.met && on(F, 0.8)) goTo(F, 'friend');
+    else if (on(SIGN, 1.7) || hitOn(SIGN, 3, 34)) goTo({ x: SIGN.x - 0.7, z: SIGN.z + 1.3 }, 'sign');
+    else if (!fx.on && (on(V.pad, 0.1) || hitOn(V.pad, 2.3, 34))) goTo(V.pad, 'wonder');
+    else goTo({ x: tx, z: tz }, null);
   }
 }
 
@@ -503,14 +650,17 @@ function openPassport(tab = 'stamps') {
   const head = `<div class="row"><b style="color:${rank.color};font-size:20px">${esc(rank.name)}</b><span class="muted">${n} of ${LANDMARKS.length} stamps${next ? ` · ${toNext} more to ${esc(next.name)}` : ' · complete'}</span></div>
     <div class="bar"><i style="width:${(n / LANDMARKS.length) * 100}%"></i></div>
     <p class="muted">Ranks: Bronze 5 · Silver 12 · Gold 22 · Platinum 32 · Diamond 43</p>`;
-  const tabs = `<div class="tabs" role="tablist"><button type="button" role="tab" data-t="stamps" aria-selected="${tab === 'stamps'}">Stamps</button><button type="button" role="tab" data-t="cards" aria-selected="${tab === 'cards'}">Postcards (${save.cards.length})</button></div>`;
+  const tabs = `<div class="tabs" role="tablist"><button type="button" role="tab" data-t="stamps" aria-selected="${tab === 'stamps'}">Stamps</button><button type="button" role="tab" data-t="cards" aria-selected="${tab === 'cards'}">Postcards (${save.cards.length})</button><button type="button" role="tab" data-t="friends" aria-selected="${tab === 'friends'}">Friends (${doneCount('f')})</button></div>`;
   let body = '';
   if (tab === 'stamps') {
     body = CONTINENTS.map((c) => `<div class="cont">${c}</div><div class="stamps">${LANDMARKS.filter((l) => l.continent === c).map((l, i) => {
       const got = save.stamps[l.id];
-      return got ? `<button type="button" class="stamp got" data-id="${l.id}" style="--c:${CONT_COLOR[c]};--r:${(i % 5) * 4 - 8}deg" title="Fly to ${esc(l.name)}">${esc(l.name)}<small>${esc(got)}</small></button>`
+      return got ? `<button type="button" class="stamp got${islandDone(save, l.id).all ? ' gold' : ''}" data-id="${l.id}" style="--c:${CONT_COLOR[c]};--r:${(i % 5) * 4 - 8}deg" title="Fly to ${esc(l.name)}${islandDone(save, l.id).all ? ' (everything found)' : ''}">${esc(l.name)}<small>${esc(got)}</small></button>`
         : `<button type="button" class="stamp" data-id="${l.id}" title="Fly to ${esc(l.name)}">${esc(l.name)}</button>`;
     }).join('')}</div>`).join('');
+  } else if (tab === 'friends') {
+    body = `<div class="friends">${LANDMARKS.map((l) => { const f = friendOf(l.id), met = save.play[l.id]?.f; return `<button type="button" class="friend${met ? ' met' : ''}" data-id="${l.id}" title="Fly to ${esc(l.name)}">${TODO_ICON.friend}<b>${met ? esc(f.name) : '?'}</b><small>${met ? esc(ANIMAL_NAME[f.animal] || f.animal) : esc(l.place)}</small></button>`; }).join('')}</div>
+      <p class="muted">Every island has a toy animal to meet. Finish everything on an island and its stamp turns gold.</p>`;
   } else {
     body = save.cards.length ? `<div class="cards">${save.cards.map((c, i) => `<figure><img src="${c.img}" alt="Postcard from ${esc(c.name)}"><figcaption><span>${esc(c.name)} · ${esc(c.date)}</span><span><a href="${c.img}" download="postcard-${i + 1}.jpg">Save</a> · <a href="#" data-del="${i}">Remove</a></span></figcaption></figure>`).join('')}</div>
       <p class="muted">Small copies are kept on this device. Use “Download” right after making a postcard for the full-size picture.</p>`
@@ -518,7 +668,7 @@ function openPassport(tab = 'stamps') {
   }
   openModal('Passport', head + tabs + body);
   for (const b of $('modal-body').querySelectorAll('[data-t]')) b.onclick = () => openPassport(b.dataset.t);
-  for (const b of $('modal-body').querySelectorAll('.stamp')) b.onclick = () => flyTo(byId[b.dataset.id]);
+  for (const b of $('modal-body').querySelectorAll('.stamp, .friend')) b.onclick = () => flyTo(byId[b.dataset.id]);
   for (const a of $('modal-body').querySelectorAll('[data-del]')) a.onclick = (e) => { e.preventDefault(); save.cards.splice(+a.dataset.del, 1); persist(); openPassport('cards'); };
 }
 
@@ -684,7 +834,8 @@ function openSettings() {
   openModal('Settings', `<div class="set">
     <label>Graphics <select id="st-gfx"><option value="auto">Auto (keeps it smooth)</option><option value="high">High</option><option value="low">Low (fastest)</option></select></label>
     <label>Calm motion (shorter flights, no stamp bounce) <input type="checkbox" id="st-calm" ${s.calm ? 'checked' : ''}></label>
-    <label>Sound <input type="checkbox" id="st-sound" ${s.sound ? 'checked' : ''}></label>
+    <label>Music <input type="range" id="st-music" min="0" max="100" step="5" value="${s.musicVol}"></label>
+    <label>Sounds <input type="range" id="st-sound" min="0" max="100" step="5" value="${s.soundVol}"></label>
     <label>Show frame rate <input type="checkbox" id="st-fps" ${s.fps ? 'checked' : ''}></label>
     <div class="row"><button type="button" id="st-help">How to play</button><button type="button" id="st-reset">Reset progress</button></div>
     <p class="muted">Your stamps, mystery scores and postcards stay in this browser on this device. Nothing is uploaded, except your daily mystery score when you play on OpenGame, which goes to OpenGame's leaderboard (OpenGame's own privacy policy applies there). Everything else works offline.</p>
@@ -692,25 +843,82 @@ function openSettings() {
   $('st-gfx').value = s.gfx;
   $('st-gfx').onchange = (e) => { s.gfx = e.target.value; S.quality = 1; S.shadows = true; persist(); applySize(); };
   $('st-calm').onchange = (e) => { s.calm = e.target.checked; document.body.classList.toggle('calm', s.calm); persist(); };
-  $('st-sound').onchange = (e) => { s.sound = e.target.checked; persist(); };
+  for (const [id, k] of [['st-music', 'musicVol'], ['st-sound', 'soundVol']]) { $(id).oninput = (e) => { s[k] = +e.target.value; sound.ensure(); sound.level(); }; $(id).onchange = () => { persist(); if (k === 'soundVol') sound.play('pick'); }; }
   $('st-fps').onchange = (e) => { s.fps = e.target.checked; $('fps').hidden = !s.fps; persist(); };
-  $('st-help').onclick = openWelcome;
+  $('st-help').onclick = openHelp;
   let armed = false;
   $('st-reset').onclick = (e) => {
     if (!armed) { armed = true; e.target.textContent = 'Tap again to erase everything'; return; }
-    const keep = save.settings; Object.assign(save, freshSave(), { settings: keep, welcomed: true }); persist();
-    marker.visible = true; closeModal(); updateHud(); toast('Progress reset. A fresh passport!');
+    const keep = save.settings; Object.assign(save, freshSave(), { settings: keep, welcomed: true, guide: 99 }); persist();
+    V.got = 0; F.met = F.follow = false; closeModal(); updateHud(); toast('Progress reset. A fresh passport!');
   };
 }
-function openWelcome() {
-  openModal('Welcome to Postcard Planet', `<p>Spin the toy globe and fly to 43 famous landmarks. Each one is a little island you can walk around.</p>
-    <ul><li><b>Read the sign</b> on each island to learn a fact and get a passport stamp.</li>
-    <li>Collect stamps to rank up: Bronze, Silver, Gold, Platinum and Diamond.</li>
-    <li><b>Daily Mystery</b> (M): one secret place for everyone, three clues, one guess.</li>
-    <li><b>Photo mode</b> (P): pick a filter and make a postcard.</li></ul>
-    <p class="muted">Drag to spin, wheel or pinch to zoom, click pins and the ground. WASD or arrows walk, E uses, Q/R turn the camera, N goes to the next landmark. There is no timer while you explore and no way to fail.</p>
-    <div class="row"><button type="button" class="primary" id="wl-go" autofocus>Start exploring</button></div>`, () => { save.welcomed = true; persist(); });
-  $('wl-go').onclick = closeModal;
+const PIC = {
+  spin: '<svg viewBox="0 0 90 60"><circle cx="45" cy="28" r="20" fill="#3f97cf"/><path d="M31 20q8-8 15-3t-2 9-13 2zM48 32q9-3 12 2t-9 8z" fill="#7cc86a"/><g class="a-drag"><use href="#hand" x="34" y="24"/></g></svg>',
+  pin: '<svg viewBox="0 0 90 60"><path d="M45 50V26" stroke="#2c2a3a" stroke-width="3"/><circle cx="45" cy="18" r="9" fill="#ff6b5e"/><circle class="a-ring" cx="45" cy="18" r="13" fill="none" stroke="#ff6b5e" stroke-width="3"/><g class="a-tap"><use href="#hand" x="42" y="18"/></g></svg>',
+  walk: '<svg viewBox="0 0 90 60"><g class="a-keys"><use href="#cap" x="35" y="6"/><use href="#cap" x="13" y="28"/><use href="#cap" x="35" y="28"/><use href="#cap" x="57" y="28"/></g><g fill="#2c2a3a" font-size="12" font-weight="800" text-anchor="middle"><text x="45" y="20">W</text><text x="23" y="42">A</text><text x="45" y="42">S</text><text x="67" y="42">D</text></g></svg>',
+  tapwalk: '<svg viewBox="0 0 90 60"><ellipse cx="45" cy="44" rx="34" ry="11" fill="#7cc86a"/><ellipse class="a-ring" cx="52" cy="42" rx="11" ry="4" fill="none" stroke="#ff6b5e" stroke-width="3"/><g class="a-tap"><use href="#hand" x="49" y="40" transform="translate(0,-2)"/></g><circle cx="24" cy="30" r="5" fill="#f2c14e"/><path d="M20 36h8v9h-8z" fill="#2f9e8f"/></svg>',
+  sign: '<svg viewBox="0 0 90 60"><path d="M45 56V34" stroke="#8a5a3b" stroke-width="5"/><rect x="24" y="10" width="42" height="26" rx="3" fill="#f6e7c1" stroke="#8a5a3b" stroke-width="3"/><path d="M31 18h28M31 24h28M31 30h16" stroke="#c9b48c" stroke-width="3"/><circle class="a-pop" cx="68" cy="38" r="11" fill="none" stroke="#d1495b" stroke-width="3" stroke-dasharray="4 2"/></svg>',
+  wonder: '<svg viewBox="0 0 90 60"><path d="M45 6 60 54H30z" fill="#7b6a5c"/><ellipse cx="45" cy="54" rx="26" ry="5" fill="none" stroke="#f2a81d" stroke-width="3"/><g class="a-twinkle" fill="#f2c14e"><circle cx="22" cy="18" r="4"/><circle cx="68" cy="14" r="5"/><circle cx="74" cy="36" r="3.500"/><circle cx="16" cy="38" r="3.500"/><circle cx="45" cy="24" r="4"/></g></svg>',
+  friend: '<svg viewBox="0 0 90 60"><ellipse cx="42" cy="40" rx="17" ry="11" fill="#e8742e"/><circle cx="59" cy="29" r="10" fill="#e8742e"/><path d="m51 22 2-9 6 6zM61 19l6-6 1 9z" fill="#e8742e"/><circle cx="62" cy="28" r="1.800" fill="#2c2a3a"/><path d="M30 46v9M40 48v7M52 46v9" stroke="#4a3a34" stroke-width="4"/><path d="M26 38q-14-4-10-18 8 4 14 14z" fill="#e8742e"/><path class="a-pop" d="M78 14c-3-6-11-2-6 4l6 6 6-6c5-6-3-10-6-4z" fill="#ff6b8a"/></svg>',
+  keeps: '<svg viewBox="0 0 90 60"><g class="a-pop" fill="#f2c14e" stroke="#c98a12" stroke-width="1.500"><path id="st" d="m22 20 3 7 7 .500-5.500 4.500 2 7-6.500-4-6.500 4 2-7L12 27.500l7-.500z"/><path d="m45 10 3 7 7 .500-5.500 4.500 2 7-6.500-4-6.500 4 2-7L35 17.500l7-.500z"/><path d="m68 20 3 7 7 .500-5.500 4.500 2 7-6.500-4-6.500 4 2-7L58 27.500l7-.500z"/></g></svg>',
+  next: '<svg viewBox="0 0 90 60"><path d="M12 46Q45 2 78 40" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="5 5"/><circle cx="12" cy="46" r="6" fill="#f2c14e"/><circle cx="78" cy="42" r="6" fill="#ff6b5e"/><path class="a-fly" d="m36 22 20-6-7 18-4-8z" fill="#7b5cff"/></svg>',
+};
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+function openHelp() {
+  const t = (pic, word) => `<figure class="how">${PIC[pic]}<figcaption>${word}</figcaption></figure>`;
+  openModal('How to play', `<div class="hows">${t('spin', 'Spin')}${t('pin', 'Pick a place')}${t(TOUCH ? 'tapwalk' : 'walk', 'Walk')}${t('sign', 'Read, get a stamp')}${t('wonder', 'Bring it to life')}${t('friend', 'Make a friend')}${t('keeps', 'Find 3 keepsakes')}${t('next', 'Next trip')}</div>
+    <p class="muted">No timer and no way to fail. Keys: E use, Q/R turn, N next, P photo, M mystery, F search, B passport.</p>
+    <div class="row"><button type="button" class="primary" id="hp-ok" autofocus>Got it</button><button type="button" id="hp-guide">Show me around</button></div>`);
+  $('hp-ok').onclick = closeModal; $('hp-guide').onclick = () => { guideSpin = 0; guideStart = orbit.lon; closeModal(); guideStep(S.mode === 'island' ? 2 : 0); };
+}
+
+// ---------------- the guide: pictures and pointing, hardly any words ----------------
+// 0 spin, 1 pick a pin, 2 read the sign, 3 bring the landmark to life, 4 meet the friend, 5 next trip
+const GUIDE = [['spin', 'Spin the globe'], ['pin', 'Pick a place'], ['walk', 'Follow the footprints'], ['wonder', 'Bring it to life'], ['friend', 'Say hello'], ['next', 'Next trip']];
+let guideT = 0, guideRoute = null, guideKey = '', guidePin = null, guideSpin = 0, guideStart = 0;
+function guideOn() { return save.guide < GUIDE.length && !S.guessing; }
+function guideStep(n) { save.guide = n; guideT = 0; guideRoute = null; guidePin = null; persist(); if (n >= GUIDE.length) { save.welcomed = true; persist(); } updateHud(); }
+$('guide-skip').onclick = () => { guideStep(99); canvas.focus(); };
+function updateGuide(dt, now) {
+  const on = guideOn() && !modalOpen() && !S.photo && S.mode !== 'flying';
+  $('guide').hidden = !on; const pt = $('point'), hide = () => { pt.hidden = true; };
+  if (!on) { hide(); trail.show(null); return; }
+  guideT += dt;
+  let g = save.guide;
+  // what you do always moves the guide along, in any order
+  if (g < 2 && S.mode === 'island') { guideStep(2); g = 2; }
+  if (g >= 2 && g < 5) {
+    if (S.mode === 'globe') g = 1; // back on the globe: pick a place again
+    else { const d = islandDone(save, S.lm.id), want = !d.stamp ? 2 : !d.wonder ? 3 : fx.on ? -1 : !d.friend ? 4 : 5; if (want !== g && want > 0) { guideStep(want); g = want; } if (want < 0) { $('guide').hidden = true; hide(); trail.show(null); return; } }
+  }
+  if (g === 0) { guideSpin += Math.abs(orbit.lon - guideStart) < 40 && (drag?.moved || keys.size) ? Math.abs(orbit.lon - guideStart) : 0; guideStart = orbit.lon; if (guideSpin > 25) { guideStep(1); g = 1; } }
+  const near = S.mode === 'island' ? nearest() : null, use = near && near.kind === ['', '', 'sign', 'wonder', 'friend'][g];
+  const key = `${g}|${use}|${S.selected ? 1 : 0}`;
+  if (key !== guideKey) {
+    guideKey = key;
+    const [pic, word] = GUIDE[g];
+    $('guide-pic').innerHTML = use ? PIC[pic === 'walk' ? 'sign' : pic] : PIC[pic === 'walk' && TOUCH ? 'tapwalk' : pic];
+    $('guide-word').textContent = g === 1 && S.selected ? 'Fly there' : use ? (g === 2 ? 'Read it' : word) : word;
+    $('guide-dots').innerHTML = GUIDE.map((_, i) => `<i class="${i < g ? 'ok' : i === g ? 'now' : ''}"></i>`).join('');
+  }
+  $('pc-go').classList.toggle('pulse', g === 1 && !!S.selected); $('action').classList.toggle('pulse', !!use);
+  document.querySelector('[data-act="next"]').classList.toggle('pulse', g === 5);
+  // the pointing hand: over the globe, a pin or the thing to use
+  const at = (x, y, cls) => { pt.hidden = false; pt.className = cls; pt.style.left = `${x}px`; pt.style.top = `${y}px`; };
+  if (g === 0) at(window.innerWidth / 2, window.innerHeight * 0.52, 'drag');
+  else if (g === 1 && !S.selected) {
+    const dir = gCam.position.clone().normalize(), front = (i) => globe.pinPos[i].head.clone().normalize().dot(dir), shown = shownSet();
+    const inside = (i) => { const q = globe.pinPos[i].head.clone().project(gCam); return Math.abs(q.x) < 0.8 && Math.abs(q.y) < 0.6; };
+    if (guidePin === null || front(guidePin) < 0.72 || !inside(guidePin) || !shown.has(LANDMARKS[guidePin].id)) { let b = -1; LANDMARKS.forEach((l, i) => { if (shown.has(l.id) && (b < 0 || front(i) > front(b))) b = i; }); guidePin = b < 0 ? null : b; }
+    if (guidePin === null) hide(); else { const v = globe.pinPos[guidePin].head.clone().project(gCam); at((v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight, 'tap'); }
+  } else hide();
+  // footprints to the next thing
+  const goal = g === 2 ? { x: SIGN.x - 0.7, z: SIGN.z + 1.2 } : g === 3 ? V.pad : g === 4 ? F : null;
+  if (goal && !use && cam.wide < 0.5) {
+    if (!guideRoute || guideT > 0.4) { guideRoute = findRoute(foot, cells, P, goal); guideT = 0; }
+    trail.show([{ x: P.x, z: P.z }, ...guideRoute], save.settings.calm ? 0 : now / 1000);
+  } else trail.show(null);
 }
 
 // ---------------- main loop ----------------
@@ -723,11 +931,12 @@ function frame(now) {
   const pad = pollPad();
   if (S.mode === 'globe' || S.mode === 'flying') updateGlobe(dt, pad);
   else updateIsland(dt, pad, now);
+  updateGuide(dt, now);
   renderNow();
   autoQuality(dt);
   perf.fpsT += dt; perf.fpsN++;
   if (perf.fpsT > 0.5) { if (save.settings.fps) $('fps').textContent = `${Math.round(perf.fpsN / perf.fpsT)} fps · ${renderer.info.render.calls} draws`; perf.fpsT = 0; perf.fpsN = 0; }
-  if (firstFrame) { firstFrame = false; $('loading').classList.add('gone'); $('hud').classList.remove('hidden'); sdkReady.then(() => { if (sdkOk) og.ready(); }); if (!save.welcomed) openWelcome(); if (!storageOk) toast('This browser is not keeping progress, so stamps last until you close the page.', 4000); }
+  if (firstFrame) { firstFrame = false; $('loading').classList.add('gone'); $('hud').classList.remove('hidden'); sdkReady.then(() => { if (sdkOk) og.ready(); }); if (!storageOk) toast('This browser is not keeping progress, so stamps last until you close the page.', 4000); }
 }
 function updateGlobe(dt, pad) {
   if (fly) {
@@ -741,18 +950,19 @@ function updateGlobe(dt, pad) {
     const ky = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - pad.y;
     if (kx || ky) { orbit.lon += kx * 70 * dt * (orbit.dist / 32); orbit.lat = Math.max(-80, Math.min(80, orbit.lat + ky * 50 * dt * (orbit.dist / 32))); orbit.vlon = orbit.vlat = 0; }
     if (!drag) { orbit.lon += orbit.vlon * dt; orbit.lat = Math.max(-80, Math.min(80, orbit.lat + orbit.vlat * dt)); const k = Math.exp(-dt * 4); orbit.vlon *= k; orbit.vlat *= k; }
-    if (!drag && !S.selected && !S.guessing && !kx && !ky && Math.abs(orbit.vlon) < 0.5 && !save.settings.calm) orbit.lon += dt * 2.5; // a gentle idle spin
+    if (!drag && !S.selected && !S.guessing && !(save.guide === 1) && !kx && !ky && Math.abs(orbit.vlon) < 0.5 && !save.settings.calm) orbit.lon += dt * 2.5; // a gentle idle spin
   }
   const z = Math.max(0.5, Math.min(1, orbit.dist / 30));
   if (Math.abs(z - pinZoom) > 0.03) { pinZoom = z; paintPins(); }
   globe.clouds.rotation.y += dt * (save.settings.calm ? 0.004 : 0.012);
   placeGlobeCam();
 }
+const tmpO = new THREE.Object3D();
 function updateIsland(dt, pad, now) {
   const mod = modalOpen();
   // camera turn (Q/R or bumpers)
-  const turn = (keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyR') ? 1 : 0) + (pad.turn || 0);
-  if (!mod && turn) cam.yaw += turn * 1.9 * dt;
+  const turnBy = (keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyR') ? 1 : 0) + (pad.turn || 0);
+  if (!mod && turnBy) cam.yaw += turnBy * 1.9 * dt;
   let ix = 0, iy = 0;
   if (!mod && !(S.photo && false)) {
     ix = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + pad.x;
@@ -760,22 +970,24 @@ function updateIsland(dt, pad, now) {
   }
   let mx = 0, mz = 0;
   if (ix || iy) {
-    P.target = null;
+    P.route = null; P.auto = null; cam.intro = 0;
     const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
     mx = ix * Math.cos(cam.yaw) - iy * Math.sin(cam.yaw); mz = -ix * Math.sin(cam.yaw) - iy * Math.cos(cam.yaw);
-  } else if (P.target && !mod) {
-    const dx = P.target.x - P.x, dz = P.target.z - P.z, d = Math.hypot(dx, dz);
-    const stopAt = P.autoRead ? 1.8 : 0.25;
-    if (d < stopAt) { P.target = null; if (P.autoRead) { P.autoRead = false; if (nearest()?.kind === 'sign') readSign(); } }
+  } else if (P.route && !mod) {
+    const goal = P.auto === 'friend' ? F : null; // the friend may have wandered on
+    const n = P.route[0], dx = n.x - P.x, dz = n.z - P.z, d = Math.hypot(dx, dz);
+    if (goal && Math.hypot(goal.x - P.x, goal.z - P.z) < 1.7) P.route = null;
+    else if (d < Math.max(0.2, 5 * dt)) { P.route.shift(); if (!P.route.length) P.route = null; }
     else { mx = dx / d; mz = dz / d; }
+    if (!P.route) { const want = P.auto; P.auto = null; if (want && nearest()?.kind === want) interact(); }
   }
   const speed = 5;
   if (mx || mz) {
     const ok = moveBy(mx * speed * dt, mz * speed * dt);
-    if (!ok && P.target) { P.stuck += dt; if (P.stuck > 0.6) { P.target = null; P.autoRead = false; } }
+    if (!ok && P.route) { P.stuck += dt; if (P.stuck > 0.6) { P.route = null; P.auto = null; } }
+    if (!ok && ix === 0 && iy === 0 && !P.route) P.walk = 0;
     const want = Math.atan2(mx, mz);
-    let dA = ((want - P.face + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    P.face += dA * Math.min(1, dt * 12);
+    turn(P, want, dt * 12);
     P.walk += dt * 10;
   } else P.walk = 0;
   const y = groundY(P.x, P.z);
@@ -783,13 +995,26 @@ function updateIsland(dt, pad, now) {
   player.rotation.y = P.face;
   const sw = P.walk ? Math.sin(P.walk) * 0.6 : 0;
   player.children[1].rotation.x = sw; player.children[2].rotation.x = -sw;
-  // follow camera
-  const tx = P.x, ty = y + 1.3, tz = P.z;
-  const wx = tx + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist, wy = ty + Math.sin(cam.pitch) * cam.dist, wz = tz + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
-  const k = 1 - Math.exp(-dt * 8);
-  cam.x += (wx - cam.x) * k; cam.y += (wy - cam.y) * k; cam.z += (wz - cam.z) * k;
-  iCam.position.set(cam.x, cam.y, cam.z); iCam.lookAt(tx, ty, tz);
-  marker.position.y = 3 + (save.settings.calm ? 0 : Math.sin(now / 400) * 0.18); marker.rotation.y += dt * 1.5;
+  if (!mod && !S.photo) takeKeeps();
+  const t = now / 1000, still = save.settings.calm;
+  updateFriend(dt, t);
+  // camera: wide on arrival and while the landmark comes alive, close otherwise
+  cam.intro = Math.max(0, cam.intro - dt);
+  const wide = cam.intro > 0 || (fx.on && !P.walk && !S.photo) ? 1 : 0; cam.wide += Math.sign(wide - cam.wide) * Math.min(Math.abs(wide - cam.wide), dt * (wide ? 1.3 : 1.1));
+  const goal = camGoal(), k = 1 - Math.exp(-dt * 8);
+  cam.x += (goal.x - cam.x) * k; cam.y += (goal.y - cam.y) * k; cam.z += (goal.z - cam.z) * k;
+  cam.lx = goal.tx; cam.ly = goal.ty; cam.lz = goal.tz;
+  iCam.position.set(cam.x, cam.y, cam.z); iCam.lookAt(cam.lx, cam.ly, cam.lz);
+  world.yaw = cam.yaw; fx.update(dt, land, world);
+  // floating icons only over what is left to do; none in photos
+  const d = islandDone(save, S.lm.id), show = !S.photo, bob = still ? 0 : Math.sin(now / 400) * 0.14;
+  icons.sign.visible = show && !d.stamp; icons.sign.position.y = 3 + bob;
+  icons.wonder.visible = show && !d.wonder && !fx.on; icons.wonder.position.y = 2.3 + bob;
+  icons.friend.visible = show && !d.friend && !F.met; friendMesh.geometry.boundingBox || friendMesh.geometry.computeBoundingBox(); icons.friend.position.set(F.x, friendMesh.geometry.boundingBox.max.y + 0.95 + bob, F.z);
+  padMesh.visible = show && !fx.on; padMesh.scale.setScalar(still ? 1 : 1 + Math.sin(now / 300) * 0.07); padMesh.position.y = 0.09;
+  let left = 0;
+  V.keeps.forEach((p, i) => { const on = !(V.got & (1 << i)); if (on) left++; tmpO.position.set(p.x, 0.85 + (still ? 0 : Math.sin(now / 500 + i) * 0.1), p.z); tmpO.rotation.set(0, still ? 0 : t * 1.6 + i, 0); tmpO.scale.setScalar(on ? 1.25 : 0.0001); tmpO.updateMatrix(); stars.setMatrixAt(i, tmpO.matrix); });
+  stars.visible = left > 0; stars.instanceMatrix.needsUpdate = true;
   const n = !mod && !S.photo ? nearest() : null;
   $('action').hidden = !n; if (n) $('action-text').textContent = n.text;
 }
@@ -800,14 +1025,18 @@ $('fps').hidden = !save.settings.fps;
 applySize(); placeGlobeCam(); updateHud();
 if (save.lastId && byId[save.lastId]) { orbit.lat = Math.max(-70, Math.min(70, byId[save.lastId].lat)); orbit.lon = byId[save.lastId].lon; }
 // compile every shader once behind the loading screen so the first flight does not hitch
-enterIsland(LANDMARKS[0], true); snapCam(); renderer.render(iScene, iCam);
+enterIsland(LANDMARKS[0], true); snapCam();
+fx.warm(true); trail.m.visible = true; renderer.render(iScene, iCam); fx.warm(false); trail.m.visible = false;
 S.mode = 'globe'; S.lm = null; globe.warm(true); renderer.render(gScene, gCam); globe.warm(false); updateHud();
 requestAnimationFrame(frame);
 
 // test hook (used by tests/browser-test.mjs)
 window.__pp = {
   get state() { return { mode: S.mode, lm: S.lm?.id || null, selected: S.selected?.id || null, x: P.x, z: P.z, stamps: stampCount(), photo: S.photo, guessing: S.guessing, modal: modalOpen() ? $('modal-title').textContent : null, quality: S.quality, shadows: S.shadows, orbit: { ...orbit } }; },
-  sign: SIGN, spawn: SPAWN,
+  sign: SIGN, spawn: SPAWN, touch: TOUCH,
+  get play() { return { pad: V.pad, keeps: V.keeps, got: V.got, friend: { x: F.x, z: F.z, met: F.met, follow: F.follow }, fx: fx.on ? fx.play.fx : null, wide: cam.wide, mood: fx.mood, trail: trail.m.visible, guide: save.guide, route: !!P.route, done: S.lm ? islandDone(save, S.lm.id) : null }; },
+  audio: () => ({ on: !!sound.ctx, state: sound.ctx?.state || null, tune: sound.music?.name || null, bar: sound.music?.bar || 0, music: sound.mus?.gain.value, sfx: sound.sfx?.gain.value, master: sound.master?.gain.value }),
+  Music,
   mystery: () => mysteryFor(dayKey()).id,
   progs: () => renderer.info.programs.map((p) => p.name + ':' + p.cacheKey.length),
   info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs?.length || 0 }),
@@ -819,5 +1048,7 @@ window.__pp = {
   board: async () => { const b = og.leaderboard('mystery_best'); return { top: await b.top({ limit: 10 }), me: await b.me() }; },
   shown: () => shownSet().size,
   cards: () => save.cards.length,
-  enter(id) { closeModal(); enterIsland(byId[id]); },
+  enter(id) { closeModal(); enterIsland(byId[id]); cam.intro = 0; cam.wide = 0; snapCam(); },
+  near() { cam.dist = 7; snapCam(); }, // close-up, for pictures
+  wonder() { doWonder(); }, put(x, z) { P.x = x; P.z = z; P.route = null; }, fxTime(t) { fx.t = t; cam.wide = 1; snapCam(); },
 };
