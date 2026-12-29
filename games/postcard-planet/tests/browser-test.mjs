@@ -368,6 +368,13 @@ if (part('phone')) {
   await page.touchscreen.tap(g.x, g.y);
   check('phone: tapping near the sign walks there and reads it', await waitFor(page, () => window.__pp.state.modal === 'Hoàn Kiếm Lake', null, 15000));
   await page.screenshot({ path: SHOTS + '11-phone.png' });
+  await page.keyboard.press('Escape'); await sleep(300);
+  for (let i = 0; i < 6 && !(await page.evaluate(() => window.__pp.play.friend.met)); i++) {
+    // walk on by tapping: the animal itself when it is on screen, else the ground on its side
+    const g = await page.evaluate(() => { const f = window.__pp.play.friend, q = window.__pp.groundScreen(f.x, f.z), w = window.innerWidth; return { x: Math.max(24, Math.min(w - 24, q.x)), y: Math.max(260, Math.min(480, q.y)) }; });
+    await page.touchscreen.tap(g.x, g.y); await sleep(2500);
+  }
+  check('phone: tapping walks to the animal and pets it', await page.evaluate(() => window.__pp.play.friend.met));
   const sw = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   check('phone: nothing sticks out sideways', sw);
   check('phone: no errors', errors.length === 0, errors.join(' | '));
