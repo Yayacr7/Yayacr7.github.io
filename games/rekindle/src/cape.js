@@ -26,6 +26,9 @@ export class Cape {
     for (let k = 0; k < 3; k++) for (let i = 0; i < N; i++) this.goal[k][i].copy(this.rest[k][i]).applyQuaternion(q).add(ch.position).applyMatrix4(g.matrixWorld);
     for (const s of this.solid) { s.A.copy(s.f.position).applyMatrix4(g.matrixWorld); s.B.copy(s.t.position).applyMatrix4(g.matrixWorld); s.D.subVectors(s.B, s.A); s.l = Math.max(s.D.lengthSq(), 1e-6); }
     this.floor = g.position.y + .025;
+    // which way his back faces, at the hips and at the chest: a cloak may lie on it but never slide round to the front
+    for (const [n, w] of [['hips', this.back[0]], ['chest', this.back[1]]]) { const B = this.body.B[n]; w.at.copy(B.position).applyMatrix4(g.matrixWorld); w.n.set(-1, 0, 0).applyQuaternion(B.quaternion).transformDirection(g.matrixWorld); }
+    this.across.subVectors(this.goal[2][1], this.goal[0][1]).normalize(); this.open += ((this.body.hovers ? 1 : 0) - this.open) * .05;
   }
   reset() { for (let k = 0; k < 3; k++) for (let i = 0; i < N; i++) { this.p[k][i].copy(this.goal[k][i]); this.o[k][i].copy(this.goal[k][i]); } }
   step(dt) {
@@ -35,22 +38,23 @@ export class Cape {
       b.copy(CLOTH.wind).sub(a).add(this.air); const v = b.length(), s = i / (N - 1); // the air it meets
       // cloth flaps across the wind, in waves that run down it
       const f = Math.min(v, 34) * .34 * s, w = Math.sin(t * (4.2 + v * .55) - i * 1.25 + k * 1.9) + .5 * Math.sin(t * (7.7 + v * .8) - i * 2.1 + k * 4.1); X.set(0, 1, 0).cross(b); if (X.lengthSq() > 1e-4) X.normalize();
-      c.copy(b).multiplyScalar(CLOTH.drag * (.45 + .55 * s)).addScaledVector(X, f * w).add(Y.set(0, f * .5 * Math.cos(t * (3.1 + v * .4) - i * 1.1 + k) - CLOTH.gravity, 0));
+      c.copy(b).multiplyScalar(CLOTH.drag * (.45 + .55 * s)).addScaledVector(X, f * w).add(Y.set(0, f * .5 * Math.cos(t * (3.1 + v * .4) - i * 1.1 + k) - CLOTH.gravity, 0)).addScaledVector(this.across, (k - 1) * 13 * this.open * s); // rising air opens it in a hover
       O.copy(P); P.addScaledVector(a, dt * Math.exp(-CLOTH.damp * dt)).addScaledVector(c, dd); P.lerp(goal[k][i], 1 - (1 - CLOTH.keep[i]) ** (dt * 60));
     }
     for (let n = 0; n < 5; n++) {
       for (let k = 0; k < 3; k++) { p[k][0].copy(goal[k][0]); for (let i = 1; i < N; i++) { const A = p[k][i - 1], P = p[k][i]; a.subVectors(P, A); const l = a.length() || 1e-6, e = (l - this.down[k][i - 1]) / l; if (i === 1) P.addScaledVector(a, -e); else { P.addScaledVector(a, -e * .5); A.addScaledVector(a, e * .5); } } }
-      for (let k = 0; k < 2; k++) for (let i = 1; i < N; i++) { const A = p[k][i], P = p[k + 1][i]; a.subVectors(P, A); const l = a.length() || 1e-6, r = this.wide[k][i], e = l > r ? (l - r) / l : l < r * .62 ? (l - r * .62) / l : 0; P.addScaledVector(a, -e * .5); A.addScaledVector(a, e * .5); }
+      for (let k = 0; k < 2; k++) for (let i = 1; i < N; i++) { const A = p[k][i], P = p[k + 1][i]; a.subVectors(P, A); const l = a.length() || 1e-6, r = this.wide[k][i] * (1 + this.open * .75 * i / N), e = l > r ? (l - r) / l : l < r * .62 ? (l - r * .62) / l : 0; P.addScaledVector(a, -e * .5); A.addScaledVector(a, e * .5); }
       for (let k = 0; k < 3; k++) for (let i = 1; i < N; i++) {
         const P = p[k][i];
         for (const s of this.solid) { const u = Math.max(0, Math.min(1, a.subVectors(P, s.A).dot(s.D) / s.l)); a.copy(P).sub(b.copy(s.A).addScaledVector(s.D, u)); const d = a.length(), r = s.r + .035; if (d < r) { if (d < 1e-4) a.copy(goal[k][i]).sub(b); P.addScaledVector(a.normalize(), (r - d) * .9); } }
+        if (i > 1) { const w = this.back[i > 3 ? 0 : 1], d = a.subVectors(P, w.at).dot(w.n) - .07; if (d < 0) P.addScaledVector(w.n, -d * .6); }
         if (P.y < this.floor) { P.y = this.floor; o[k][i].lerp(P, .3); }
       }
     }
     // one last pass from the top, so nothing ever looks stretched
     for (let k = 0; k < 3; k++) { p[k][0].copy(goal[k][0]); for (let i = 1; i < N; i++) { a.subVectors(p[k][i], p[k][i - 1]); const l = a.length() || 1e-6, r = this.down[k][i - 1]; if (l > r * 1.02) p[k][i].addScaledVector(a, r * 1.02 / l - 1); } }
   }
-  air = V();
+  air = V(); across = V(); open = 0; back = [{ at: V(), n: V() }, { at: V(), n: V() }];
   update(dt, snap) {
     if (!this.body.group.visible) { this.fresh = true; return; }
     this.aim(); const G = this.goal[1][0], far = G.distanceTo(this.last); this.last.copy(G);

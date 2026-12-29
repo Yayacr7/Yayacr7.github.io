@@ -169,7 +169,7 @@ export class Person {
       th.position.copy(at(J['thumb' + s], base, hq, hp)); th.quaternion.copy(hq).multiply(q.setFromAxisAngle(ta, g * .75));
     }
     if (this.spin) { const c = V(J.hip.x, .30 * h + p.hip[1] * h * .5, 0), r = new T.Quaternion().setFromAxisAngle(V(0, 0, 1), -this.spin); for (const o of this.bones) { o.position.sub(c).applyQuaternion(r).add(c); o.quaternion.premultiply(r); } } // head over heels
-    this.cape?.update(dt, snap);
+    if (this.cape) this.hovers = this.motion?.name === 'fly_hover' || this.doing?.clip === 'fly_hover' || this.doing === 'fly_hover'; this.cape?.update(dt, snap);
     if (this.detail() || snap || this.filmed) this.act(dt, gx, gy, snap);
   }
 
