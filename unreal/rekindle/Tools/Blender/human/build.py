@@ -14,8 +14,10 @@ import base as B  # noqa: E402
 import eyes as E  # noqa: E402
 import hair as Hr  # noqa: E402
 import skin as Sk  # noqa: E402
+import sculpt as Sc  # noqa: E402
 from cast import CAST  # noqa: E402
 
+sculpts = dict(micah=Sc.micah)
 SIZE = 2048
 SLOT = dict(face=(0, 0, 1536, 1536), back=(1536, 0, 512, 512), eye=(1536, 512, 512, 512), gums=(1536, 1024, 256, 256), teeth=(1792, 1024, 256, 256), lash=(1536, 1280, 512, 256), hair=(0, 1536, 1024, 512),
             tongue=(1024, 1536, 256, 256), fine=(1280, 1536, 768, 256))
@@ -74,7 +76,7 @@ class Part(dict):
 
 def person_head(who, lod=1.0):
     p = CAST[who]
-    co, size = B.head(p["seed"], p["face"], p["sex"], p["age"], p["race"], p["weight"], p["mh"])
+    co, size = B.head(p["seed"], p["face"], p["sex"], p["age"], p["race"], p["weight"], p["mh"], sculpt=sculpts.get(p.get("sculpt")), fit=p.get("fit"))
     r = Sk.relief(p, co)
     co[:9409, 0] += r[:9409]
     if p.get("corner"):  # the corners of the mouth at rest
@@ -84,6 +86,16 @@ def person_head(who, lod=1.0):
     rest = p.get("rest", {})  # the look he wears when he feels nothing in particular, from the same shapes that move his face later
     for key, v in rest.items():
         co += shape(key) * size * v
+    if p.get("fit"):  # skin always lies on the eyeball, never behind it
+        for s in "LR":
+            a, b = B.PART["eye" + s]
+            c = E.CENTRE[s] + (co[a:b] - B.CO[a:b]).mean(0)
+            R = np.linalg.norm(E.ball()[0], axis=1).max() + .0007
+            lids = np.unique(np.concatenate([f[:, 0] for m in ("M_Face", "M_LacrimalFluid", "M_EyeBlend", "M_EyeOcclusion") for f in B.faces(m)]))
+            d = co[lids] - c
+            r = np.linalg.norm(d, axis=1)
+            put = (r < R) & (d[:, 0] > 0)
+            co[lids[put]] = c + d[put] / r[put][:, None] * R
     rng = np.random.default_rng(p["seed"])
     k = p.get("size", size)
     parts = {}
@@ -161,7 +173,7 @@ def sheet(p, co, scale=1.0):
     for name, slot_ in (("face", "face"), ("head", "back")):
         r = Sk.paint(p, co, name, int(SLOT[slot_][2] * scale), zone)
         put(slot_, r["color"], r["normal"], r["rough"])
-    put("eye", Sk.SRGB(E.paint(512, p["iris"], rng, p["age"])), rough=.28)
+    put("eye", Sk.SRGB(E.paint(512, p["iris"], rng, p["age"]) * [[[p.get("white", 1)]]]), rough=.28)
     m = 256
     nz = lambda s: gaussian_filter(rng.random((m, m)), s, mode="wrap")
     unit = lambda a: (a - a.min()) / (a.max() - a.min())
@@ -177,8 +189,9 @@ def sheet(p, co, scale=1.0):
     # Brows and beards: short single hairs, some of them grey
     w, h = 1536, 512
     a, c = np.zeros((h, w)), np.ones((h, w))
-    for _ in range(84):
-        x0, ln, bend, th = rng.random() * w, rng.uniform(.5, .95), rng.normal(0, 26), rng.uniform(7, 11)
+    fit = bool(p.get("fit"))
+    for _ in range(70 if fit else 84):
+        x0, ln, bend, th = rng.random() * w, rng.uniform(.5, .95), rng.normal(0, 26), rng.uniform(4.5, 7.5) if fit else rng.uniform(7, 11)
         tint = rng.uniform(.6, 1.35) * (rng.uniform(2.5, 4.5) if rng.random() < p.get("grey", 0) else 1)
         s = np.linspace(0, 1, 800)
         X, Y = x0 + bend * s ** 1.5, s * ln * (h - 1)
@@ -188,7 +201,7 @@ def sheet(p, co, scale=1.0):
             y, j = Y.astype(int), j % w
             c[y, j] = np.where(k > a[y, j] * .8, np.where(k > 0, tint, c[y, j]), c[y, j])
             a[y, j] = np.maximum(a[y, j], k)
-    put("fine", Sk.SRGB(np.clip(tone * c[..., None], 0, 1)), rough=.52, alpha=a)
+    put("fine", Sk.SRGB(np.clip(tone * (1.7 if p.get("fit") else 1) * c[..., None], 0, 1)), rough=.52, alpha=a)
     # Lashes: thin, tapering, curved apart in small groups
     w, h = 1024, 256
     a = np.zeros((h, w))
@@ -272,6 +285,19 @@ def scene_head(who, x=0, turn=0.0, mood=None, maps=None, got=None, gaze=(0, 0), 
 SCATTER = .0032
 
 
+def hexes(bpy, w=64, h=111):
+    """One repeat of a hexagon mesh as a height picture."""
+    y, x = np.mgrid[:h, :w]
+    p = np.stack(((x + .5) / w, (y + .5) / h * 1.7321), -1)
+    d = np.min([np.maximum(np.abs(q[..., 0]), np.abs(q[..., 0]) * .5 + np.abs(q[..., 1]) * .866) for q in [p - np.array(c) for c in ((0, 0), (1, 0), (0, 1.7321), (1, 1.7321), (.5, .866))]], 0)
+    a = 1 - Sk.ss(.34, .48, d)
+    im = bpy.data.images.new("hex", w, h, float_buffer=True)
+    im.colorspace_settings.name = "Non-Color"
+    im.pixels.foreach_set(np.repeat(a[..., None], 4, 2).astype(np.float32).ravel())
+    im.pack()
+    return im
+
+
 def materials(maps):
     import bpy
     C, N = maps
@@ -295,7 +321,7 @@ def materials(maps):
         if kind == "wet":
             g, tr, mx, fr = n.new("ShaderNodeBsdfGlossy"), n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeMixShader"), n.new("ShaderNodeFresnel")
             g.inputs["Roughness"].default_value = .02
-            fr.inputs["IOR"].default_value = 1.40
+            fr.inputs["IOR"].default_value = 1.30
             l.new(fr.outputs[0], mx.inputs[0])
             l.new(tr.outputs[0], mx.inputs[1])
             l.new(g.outputs[0], mx.inputs[2])
@@ -324,17 +350,7 @@ def materials(maps):
         l.new(sp.outputs[1], cb.inputs[1])
         cb.inputs[2].default_value = 1
         if kind == "cape":  # plum outside, grey inside
-            import hero
-            geo, mx, mul = n.new("ShaderNodeNewGeometry"), n.new("ShaderNodeMix"), n.new("ShaderNodeMix")
-            mx.data_type = mul.data_type = "RGBA"
-            mul.blend_type = "MULTIPLY"
-            mul.inputs[0].default_value = 1
-            mx.inputs[6].default_value, mx.inputs[7].default_value = (*(hero.CAPE * 2), 1), (*(hero.LINING * 2.6), 1)
-            l.new(geo.outputs["Backfacing"], mx.inputs[0])
-            l.new(tx.outputs[0], mul.inputs[6])
-            l.new(mx.outputs[2], mul.inputs[7])
-            l.new(mul.outputs[2], b.inputs["Base Color"])
-            b.inputs["Sheen Weight"].default_value = .3
+            b.inputs["Sheen Weight"].default_value = .12
         if kind == "trim":
             b.inputs["Specular IOR Level"].default_value = .7
             b.inputs["Metallic"].default_value = .15
@@ -343,8 +359,20 @@ def materials(maps):
         if kind in ("skin", "cloth", "cape"):
             l.new(cb.outputs[0], nm.inputs["Color"])
             l.new(nm.outputs[0], b.inputs["Normal"])
+        if kind in ("cloth", "cape"):  # hexagon knit, 2.6 mm across, finer than the sheet can hold
+            hx = bpy.data.images.get("hex") or hexes(bpy)
+            uv, mp, ht, bm = [n.new("ShaderNode" + k) for k in ("UVMap", "Mapping", "TexImage", "Bump")]
+            ht.image = hx
+            mp.inputs["Scale"].default_value = (560, 560 / 1.7321, 1)
+            l.new(uv.outputs[0], mp.inputs[0])
+            l.new(mp.outputs[0], ht.inputs[0])
+            l.new(ht.outputs[0], bm.inputs["Height"])
+            bm.inputs["Strength"].default_value = .35
+            bm.inputs["Distance"].default_value = .0004
+            l.new(nm.outputs[0], bm.inputs["Normal"])
+            l.new(bm.outputs[0], b.inputs["Normal"])
         if kind == "cloth":
-            b.inputs["Sheen Weight"].default_value = .25
+            b.inputs["Sheen Weight"].default_value = .10
             b.inputs["Sheen Roughness"].default_value = .5
         if kind == "skin":
             b.subsurface_method = "RANDOM_WALK_SKIN"
@@ -355,6 +383,14 @@ def materials(maps):
         if kind in ("hair", "lash"):
             l.new(tx.outputs[1], b.inputs["Alpha"])
             b.inputs["Specular IOR Level"].default_value = .22
+            if kind == "hair":  # the shine runs across the strands
+                b.inputs["Specular IOR Level"].default_value = .34
+                b.inputs["Roughness"].default_value = .50
+                b.inputs["Anisotropic"].default_value = .85
+                tg = n.new("ShaderNodeTangent")
+                tg.direction_type = "UV_MAP"
+                l.new(tg.outputs[0], b.inputs["Tangent"])
+                l.remove(b.inputs["Roughness"].links[0])
         if kind in ("eye", "mouth"):
             b.inputs["Subsurface Weight"].default_value = .3
             b.inputs["Subsurface Scale"].default_value = .002

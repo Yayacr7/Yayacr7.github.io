@@ -124,20 +124,22 @@ if (!only || only === 'city') {
 if (!only || only === 'people') {
   // One file and four pictures for each person (unreal/rekindle/Tools/Blender/human/export.py).
   for (const f of fs.readdirSync(raw).filter((f) => /^[A-Z0-9]+\.json$/.test(f) && (!process.argv[4] || f.startsWith(process.argv[4])))) {
-    const who = f.slice(0, -5), civ = who.startsWith('CIV'), { meshes, rig, bones } = JSON.parse(fs.readFileSync(path.join(raw, f))), pack = new Pack(), keys = {}, log = [];
+    const who = f.slice(0, -5), civ = who.startsWith('CIV'), { meshes, rig, bones } = JSON.parse(fs.readFileSync(path.join(raw, f))), pack = new Pack(), hero = new Pack(), keys = {}, log = [];
     for (const [name, info] of Object.entries(meshes)) {
       const d = load(name, info), kind = name.split('_')[1]; for (let i = 0; i < d.uv.length; i++) d.uv[i] = Math.round(d.uv[i] * 8192) / 8192;
       d.mat = Uint16Array.from(d.mat, (m, i) => m | d.ao[i] << 8);
       const put = (n, r) => { const b = pack.mesh(n, r); if (r.morph) keys[n] = info.keys; log.push(n + ' ' + b.tris); }, plain = () => { const o = { ...d }; delete o.morph; return o; };
+      if (kind === 'hairhero') { log.push(kind + ' ' + hero.mesh(kind, d).tris); continue; }
+      if (kind === 'body' && who === 'MICAH') log.push('bodyhero ' + hero.mesh('bodyhero', simplify(d, .00022, .02, { weight: .8 })).tris); // seams and panels as real shapes, for close shots
       if (/^(hair|hairfar|lash|wet)$/.test(kind)) { put(kind, d); continue; }
-      if (kind === 'cape') { put(kind, d); put('capefar', simplify(plain(), .006, .02, { permissive: true, weight: .2 })); continue; }
+      if (kind === 'cape') { put(kind, simplify(d, .0012, .56, { weight: .3 })); put('capefar', simplify(plain(), .006, .02, { permissive: true, weight: .2 })); continue; }
       put(kind, simplify(d, civ ? (kind === 'face' ? .0009 : .0018) : kind === 'face' ? .00016 : .0007, .02, { weight: civ ? .4 : .6 }));
       if (!civ) put(kind + 'far', simplify(plain(), kind === 'face' ? .0014 : .0035, .02, { permissive: true, weight: .2 }));
     }
-    pack.save(`${who}.bin`, { rig, bones, keys }); console.log(who, log.join(', '));
+    pack.save(`${who}.bin`, { rig, bones, keys }); if (hero.blobs.length) hero.save(`${who}_hero.bin`, {}); console.log(who, log.join(', '));
     for (const tag of ['skin', 'wear']) for (const k of ['C', 'N']) {
       const src = path.join(raw, `${who}_${tag}_${k}.png`), w = (await sharp(src).metadata()).width;
-      for (const [size, end] of civ ? [[w, '']] : [[w, ''], [w / 2, '_s']]) {
+      for (const [size, end] of civ ? [[w, '']] : [[Math.min(w, 2048), ''], [Math.min(w, 2048) / 2, '_s']]) {
         let im = sharp(src); if (size !== w) im = im.resize(size); if (tag === 'wear' || k === 'N') im = im.removeAlpha();
         await im.webp({ quality: k === 'N' ? 88 : 86, alphaQuality: 90, smartSubsample: true }).toFile(`${out}/${who}_${tag}_${k}${end}.webp`);
       }

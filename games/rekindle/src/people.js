@@ -24,7 +24,8 @@ export const VIEW = { p: V(), k: 1 };
 export async function loadPerson(who, get, small) {
   const end = small && !who.startsWith('CIV') ? '_s' : '', pic = (n) => loadSheet(`assets/${who === 'MICAHC' && n.startsWith('skin') ? 'MICAH' : who}_${n}${end}.webp`, n.endsWith('C'));
   const [file, skinC, skinN, wearC, wearN] = await Promise.all([get(`assets/${who}.bin`).then((b) => ModelFile.open(b)), ...['skin_C', 'skin_N', 'wear_C', 'wear_N'].map(pic)]);
-  files[who] = { file, sheets: { skinC, skinN, wearC, wearN } };
+  files[who] = { file, sheets: { skinC, skinN, wearC, wearN, suit: who === 'MICAH', groomed: who.startsWith('MICAH') }, hero: null };
+  if (who === 'MICAH' && !small) files[who].hero = await ModelFile.open(await get(`assets/${who}_hero.bin`)); // his close-up set, for scenes
 }
 
 /** Normals of every face shape, so a smile catches the light like a smile. Points that share a place share a normal. */
@@ -49,8 +50,8 @@ function scalp(geo, sheet, under) {
 }
 function build(who) {
   if (bodies[who]) return bodies[who];
-  const { file, sheets } = files[who], { rig, bones, keys } = file.info, mats = makeFlesh(sheets), geo = {};
-  for (const [name, m] of Object.entries(file.meshes)) {
+  const { file, sheets, hero } = files[who], { rig, bones, keys } = file.info, mats = makeFlesh(sheets), geo = {}, parts = [file, hero];
+  for (const [file, name, m] of parts.flatMap((f) => f ? Object.entries(f.meshes).map(([n, m]) => [f, n, m]) : [])) {
     const g = geo[name] = new T.BufferGeometry(), n = m.n, p = file.read(m.pos, n, Uint16Array), q = file.read(m.nor, n, Int8Array), pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), info = new Uint8Array(n * 4), index = file.index(m);
     for (let i = 0; i < n; i++) { for (let j = 0; j < 3; j++) { pos[i * 3 + j] = p[i * 4 + j] / 65535 * m.span + m.lo[j]; nor[i * 4 + j] = q[i * 4 + j]; } info[i * 4] = p[i * 4 + 3] & 255; info[i * 4 + 1] = p[i * 4 + 3] >> 8; info[i * 4 + 2] = q[i * 4 + 3] * 2; }
     // The light model throws the shadow, so it stays just inside the full one.
@@ -64,7 +65,7 @@ function build(who) {
       if (name === 'face') g.morphAttributes.normal = morphNormals(pos, index, moves, q).map((o) => new T.BufferAttribute(o, 3));
     }
   }
-  scalp(geo, sheets.skinC, mats.under);
+  if (!sheets.groomed) scalp(geo, sheets.skinC, mats.under); // his roots are painted in Blender
   return bodies[who] = { rig, bones, geo, mats, keys };
 }
 
@@ -96,11 +97,11 @@ export class Person {
     this.bones = b.bones.map((n) => { const o = new T.Bone(); o.name = n; o.position.copy(heads[n]); this.group.add(o); return o; }); this.B = Object.fromEntries(this.bones.map((o) => [o.name, o]));
     this.bind = heads; const inv = b.bones.map((n) => new T.Matrix4().makeTranslation(heads[n].clone().negate())), skel = new T.Skeleton(this.bones, inv);
     // Close up: the full models. Far away, and for every shadow: the light ones.
-    this.near = []; this.far = []; this.faces = []; const crowd = this.crowd = !b.geo.facefar;
+    this.near = []; this.far = []; this.best = []; this.faces = []; const crowd = this.crowd = !b.geo.facefar;
     for (const [name, g] of Object.entries(b.geo)) {
-      const light = name.endsWith('far'), m = new T.SkinnedMesh(g, b.mats[light ? name.slice(0, -3) : name]); m.frustumCulled = false; m.receiveShadow = name !== 'wet'; m.bind(skel, new T.Matrix4()); this.group.add(m); if (name === 'wet') m.renderOrder = 2; if (name === 'lash') m.renderOrder = 3;
+      const light = name.endsWith('far'), best = name.endsWith('hero'), m = new T.SkinnedMesh(g, b.mats[name.replace(/(far|hero)$/, '')]); m.name = name; m.frustumCulled = false; m.receiveShadow = name !== 'wet'; m.bind(skel, new T.Matrix4()); this.group.add(m); if (name === 'wet') m.renderOrder = 2; if (name === 'lash') m.renderOrder = 3;
       if ((light || crowd && name !== 'hair') && name !== 'wet') { m.castShadow = true; m.layers.enable(SHADOW_LAYER); }
-      if (light) this.far.push(m); else if ((!crowd || name === 'wet') && !(name === 'lash' && g.index.count > 30000)) this.near.push(m); if (g.morphAttributes.position) this.faces.push([m, b.keys[name]]);
+      if (best) { m.visible = false; this.best.push(m); } else if (light) this.far.push(m); else if ((!crowd || name === 'wet') && !(name === 'lash' && g.index.count > 30000)) this.near.push(m); if (g.morphAttributes.position) this.faces.push([m, b.keys[name]]);
     }
     this.isNear = null; if (this.faces.length) this.K = Object.fromEntries(b.keys.face.map((k, i) => [k, i])); this.face = this.faces[0]?.[0];
     // Bind directions, so a bone knows how it was turned when the clothes were sewn on.
@@ -175,7 +176,9 @@ export class Person {
 
   /** The full model close to the lens, the light one further off. */
   detail() {
-    const close = this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.crowd ? 5 : this.filmed ? 11 : 6.5); if (close !== this.isNear) { this.isNear = close; for (const m of this.near) m.visible = close; for (const m of this.far) close ? m.layers.disable(0) : m.layers.enable(0); }
+    const close = this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.crowd ? 5 : this.filmed ? 11 : 6.5); if (close !== this.isNear) { this.isNear = close; for (const m of this.near) m.visible = close; this.isBest = null; for (const m of this.far) close ? m.layers.disable(0) : m.layers.enable(0); }
+    // The close-up set: every strand and every seam, only while the camera is near enough to see them.
+    if (this.best.length) { const best = close && this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.isBest ? 3.4 : 3); if (best !== this.isBest) { this.isBest = best; for (const m of this.best) m.visible = best; for (const m of this.near) if (m.name === 'hair' || m.name === 'body') m.visible = close && !best; } }
     return close;
   }
 

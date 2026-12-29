@@ -197,8 +197,15 @@ def follow(d, base):
     return out
 
 
-def head(seed, want, sex="male", age=30, race=None, weight=.5, mh=1.0, sculpt=None):
-    """The neutral head, eyes at the origin."""
+def head(seed, want, sex="male", age=30, race=None, weight=.5, mh=1.0, sculpt=None, fit=None):
+    """The neutral head, eyes at the origin. fit: a head already solved to match a portrait (see likeness.py)."""
+    if fit:
+        co = np.load(os.path.join(SRC, fit + ".npz"))["co"].astype(float)
+        size = carried(macro(sex, age, race, .5, weight))[1]
+        if sculpt:
+            co = sculpt(co)
+        mid = (co[slice(*PART["eyeL"])].mean(0) + co[slice(*PART["eyeR"])].mean(0)) / 2
+        return co - mid, size
     co = CO + np.tensordot(identity(seed, **want), IDN, 1)
     d, size = carried(macro(sex, age, race, .5, weight))
     co = co + follow(d * mh, co)

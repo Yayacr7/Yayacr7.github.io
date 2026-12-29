@@ -24,6 +24,7 @@ def azimuth(P):
 
 LINES = {  # height of the hairline at each angle from the front
     "full": ([0, 14, 27, 38, 47, 55, 62, 69, 74, 80, 100, 110, 122, 150, 180], [.067, .065, .062, .058, .046, .024, .000, -.014, -.002, .020, .022, .000, -.038, -.074, -.080]),
+    "hero": ([0, 14, 27, 38, 47, 55, 61, 64, 73, 77, 82, 100, 110, 122, 150, 180], [.060, .059, .057, .053, .043, .024, .004, -.034, -.035, .002, .020, .022, .000, -.040, -.078, -.086]),
     "receding": ([0, 12, 24, 34, 44, 53, 62, 69, 74, 80, 100, 110, 122, 150, 180], [.076, .077, .080, .078, .062, .034, .004, -.014, -.002, .020, .022, .000, -.038, -.074, -.080]),
     "soft": ([0, 14, 27, 38, 47, 55, 62, 69, 76, 82, 100, 110, 122, 150, 180], [.058, .059, .060, .053, .040, .026, .014, .008, .010, .020, .022, -.004, -.040, -.080, -.086]),
 }
@@ -164,7 +165,7 @@ def strand_tile(n, tone, rng, wave=0.0, grey=0.0):
             end = rng.uniform(.62, 1.0)
             th = (rng.uniform(1.5, 2.9) if c < 6 else rng.uniform(1.0, 1.5)) * m / 1024
             wd = th * np.clip((end - s) / .28, 0, 1) ** .7
-            tint = rng.uniform(.55, 1.3) * (rng.uniform(1.8, 3.2) if rng.random() < grey else 1)
+            tint = rng.uniform(.42, 1.75) * (rng.uniform(1.8, 3.2) if rng.random() < grey else 1)
             px = (c + x) * w
             for o in range(-4, 5):
                 j = np.floor(px).astype(int) + o
@@ -215,6 +216,8 @@ def style(name, sk, rng, lod=1.0):
 
     top = lambda P: ss(.030, .075, P[:, 2] - .22 * np.clip(-P[:, 0] - .10, 0, 1)) * ss(125, 95, a(P))
     J = lambda k: rng.normal(0, k, 3)
+    if name == "groomed":
+        return groom(sk, rng, lod)
     if name == "swept":  # grown out a little, pushed back by hand
         def comb(P, s):
             t = top(P)[:, None]
@@ -295,7 +298,139 @@ def style(name, sk, rng, lod=1.0):
     return merge(R)
 
 
-STYLE_LINE = dict(tousled="full", swept="full", parted="receding", crop="receding", curls="soft", coils="soft", mop="full")
+def turn(v, ax, a):
+    """Rotates v about unit axes by angles."""
+    a = np.reshape(a, (-1, 1))
+    return v * np.cos(a) + np.cross(ax, v) * np.sin(a) + ax * (ax * v).sum(1, keepdims=True) * (1 - np.cos(a))
+
+
+def lock_lines(sk, p, n, rest, want, length, lift, wave, period, phase, tip, steps, least, droop):
+    """The middle line of each lock. The way it heads swings from side to side, so it bends like real wavy hair; the last third rolls over."""
+    G, ds = [p - n * .002], length / steps
+    m = n
+    for k in range(steps):
+        s = (k + .5) / steps
+        base = want(rest, s)
+        base = unit(base - m * (base * m).sum(1, keepdims=True) * .75)
+        ax = unit(np.cross(base, m))
+        d = turn(base, m, wave * np.sin(6.283 * s * length / period + phase) * min(1, .35 + 1.6 * s))
+        d = turn(d, ax, lift * (1 - s) ** 1.6 - droop * s - tip * max(0, s - .5) ** 1.3 * 2.2)
+        q, m2 = sk.out(G[-1] + unit(d) * ds[:, None], least * min(1, .25 + 1.5 * s))
+        m = unit(m * .55 + m2 * .45)
+        G.append(q)
+    return np.stack(G, 1)
+
+
+def groom(sk, rng, lod=1.0):
+    """Micah's hair: thick near-black waves, thrown up and back off the brow from a loose side parting, longest on top, a few curls come down.
+
+    It is built the way a groom is: a hundred and seventy combed locks first, then the cards that make up each lock, then single loose hairs.
+    """
+    fat, dens = lod ** -.5, zone("hero", .004)
+    R = []
+    at = lambda tri, w: (REST[tri] * w[..., None]).sum(1)
+    crown = lambda P: ss(.026, .072, P[:, 2] - .20 * np.clip(-P[:, 0] - .10, 0, 1)) * ss(125, 95, azimuth(P))
+    line = LINES["hero"]
+    above = lambda P: P[..., 2] - np.interp(azimuth(P), *line)
+
+    def want(P, s):
+        t, front = crown(P)[:, None], ss(-.05, .015, P[:, 0])
+        r = np.tanh((P[:, 1] + .034) / .055) + .25 * (fbm(P, .025, 2) - .5)     # thrown over from his right, no hard parting
+        rear = ss(-.055, -.10, P[:, 0])                                        # past the crown everything lies down and back
+        over = np.stack((-.75 + .95 * front * (1 - s) - .35 * s - .3 * rear, r * (.70 + .35 * s) * (1 - .65 * rear), (.55 - 1.35 * s) * (1 - rear) - .75 * rear), 1)
+        down = np.stack((-.92 + 0 * s * P[:, 0], .05 * side(P), -.62 - .25 * s + 0 * P[:, 0]), 1)
+        nape = ss(105, 140, azimuth(P))[:, None]
+        down = down * (1 - nape) + np.stack((-.25 + 0 * P[:, 0], .22 * side(P), -1.0 + 0 * P[:, 0]), 1) * nape
+        return over * t + down * (1 - t) + np.stack([fbm(P, .055, i) - .5 for i in range(3)], 1) * .55
+
+    def size(P):
+        t = crown(P)
+        burn = ss(.030, .008, P[:, 2]) * ss(84, 76, azimuth(P))
+        return (.047 + .064 * t + .012 * ss(88, 125, azimuth(P)) * (1 - t)) * (1 - .80 * burn)
+
+    def cards(tri, w, c_root, c_line, own, keep, spread, width, cols, roll=.35, taper=.7, puff=.5, fray=.0014):
+        """Dresses lines with cards: each card keeps its place across the lock, closing in toward the tip."""
+        p = (sk.co[tri] * w[..., None]).sum(1)
+        n = unit((sk.n[tri] * w[..., None]).sum(1))
+        k = c_line.shape[1]
+        s = np.linspace(0, 1, k)[None, :, None]
+        off = np.clip(p - c_root[own], -.012, .012)
+        stay = keep * (1 - s) ** .8 + spread * s ** .5 * (1 - .75 * s ** 2)
+        # each card stops at its own length along the lock
+        cut = rng.uniform(.74, 1.0, len(p))[:, None] * np.linspace(0, 1, k)[None] * (k - 1)
+        i0 = np.minimum(cut.astype(int), k - 2)
+        f = (cut - i0)[..., None]
+        L_ = c_line[own]
+        rows = np.arange(len(p))[:, None]
+        mid = L_[rows, i0] * (1 - f) + L_[rows, i0 + 1] * f
+        G = mid + off[:, None] * stay + rng.normal(0, 1, (len(p), 1, 3)) * fray * np.sin(s * 2.6)
+        G[:, 0] = p - n * .0015
+        for j in range(1, k):
+            G[:, j], _ = sk.out(G[:, j], .0016)
+        r = ribbons(G, n, width * fat * rng.uniform(.75, 1.2, len(p)), cols, rng, roll=roll, taper=taper)
+        around = unit(G - mid + unit(G - C0) * .004)                            # a lock catches light as one rounded form
+        around = np.repeat(around[:, :, None], 2, 2).reshape(-1, 3)
+        r["nor"] = unit(r["nor"] * (1 - puff) + around * puff)
+        return r
+
+    # 1. a short dense coat that hides the scalp
+    tri, w = roots(sk.co, dens, int(1000 * lod), rng)
+    P = at(tri, w)
+    G, N = grow(sk, tri, w, want, size(P) * .42 * rng.uniform(.8, 1.2, len(P)), .30 + .35 * crown(P), steps=4, rng=rng)
+    R.append(ribbons(G, N, .0105 * fat * rng.uniform(.8, 1.2, len(P)), (0, 3), rng, roll=.3))
+
+    # 2. the locks
+    M = 170
+    tri, w = roots(sk.co, lambda P: dens(P) * (.6 + .4 * ss(.0, .07, P[:, 2])), M, rng)
+    P, n, p = at(tri, w), unit((sk.n[tri] * w[..., None]).sum(1)), (sk.co[tri] * w[..., None]).sum(1)
+    t = crown(P)
+    ln = size(P) * rng.uniform(.84, 1.16, M)
+    phase = fbm(P, .06, 3) * 11 + rng.normal(0, .7, M)
+    lines = lock_lines(sk, p, n, P, want, ln, .30 + .30 * (1 - t) * ss(.0, .02, P[:, 2]) + 1.0 * t * rng.uniform(.75, 1.15, M) * (1 - .6 * ss(-.055, -.10, P[:, 0])), .40 * ss(-.012, .01, P[:, 2]) + .50 * t, rng.uniform(.058, .092, M), phase,
+                       (rng.uniform(.5, 3.3, M)) * (.35 + .65 * t), 12, .0060 + .017 * t * rng.random(M) + .009 * (1 - t) * rng.random(M) * ss(.0, .02, P[:, 2]) + .002 * rng.random(M), .30 + .62 * t)
+    tri2, w2 = roots(sk.co, dens, int(1750 * lod), rng)
+    _, own = cKDTree(P).query(at(tri2, w2))
+    R.append(cards(tri2, w2, p, lines, own, 1.0, .55, .0066, (1, 6)))
+
+    # 3. finer strands on the outside of the same locks
+    tri3, w3 = roots(sk.co, lambda P: dens(P) * (.25 + ss(.0, .06, P[:, 2])), int(620 * lod), rng)
+    _, own = cKDTree(P).query(at(tri3, w3))
+    R.append(cards(tri3, w3, p, lines, own, 1.0, .95, .0042, (4, 8), roll=.8, fray=.0032))
+
+    # 4. loose hairs that leave the outline
+    k = int(150 * lod)
+    tri, w = roots(sk.co, lambda P: dens(P) * ss(-.02, .05, P[:, 2]), k, rng)
+    Q, n4, p4 = at(tri, w), unit((sk.n[tri] * w[..., None]).sum(1)), (sk.co[tri] * w[..., None]).sum(1)
+    tq = crown(Q)
+    fly = lock_lines(sk, p4, n4, Q, want, size(Q) * rng.uniform(.9, 1.25, k), .45 + 1.0 * tq, rng.uniform(.3, .7, k), rng.uniform(.055, .085, k), rng.random(k) * 6.3, rng.uniform(.4, 3.6, k), 12, .007 + .012 * rng.random(k), .1 + .3 * tq)
+    R.append(ribbons(fly, n4, .0040 * fat * rng.uniform(.7, 1.2, k), (6, 8), rng, roll=1.0, taper=.6))
+
+    # 5. curls that come down over the edge of the forehead: root (angle from the front, side) and shape
+    F = [(38, -1, .062, 2.0, .2), (30, -1, .070, 2.6, 1.6), (44, -1, .052, -1.4, 2.8), (12, -1, .044, 2.2, .9), (24, 1, .058, -2.2, 2.0), (6, 1, .046, 1.6, 3.4), (40, 1, .055, 2.0, .6)]
+    ang, sd, fl, roll_, ph = np.array(F, float).T
+    a = np.radians(ang)
+    z0 = np.interp(ang, *line) + .004
+    from_ = np.stack((np.zeros(len(F)), np.zeros(len(F)), z0), 1)
+    scalp = REST[:N_SKIN]
+    az = np.degrees(np.arctan2(scalp[:, 1], scalp[:, 0] - C0[0]))
+    pick = np.array([np.hypot((az - x * y) * .0012, scalp[:, 2] - h).argmin() for x, y, h in zip(ang, sd, z0)])
+    fall = lambda P, s: np.stack((.75 - .9 * s + 0 * P[:, 0], sd * (.75 - .5 * s), .45 - 1.9 * s + 0 * P[:, 0]), 1)
+    fl_ = lock_lines(sk, sk.co[pick], sk.n[pick], scalp[pick], fall, fl, np.full(len(F), .95), np.full(len(F), .85), np.full(len(F), .046), ph, roll_, 12, .004 + .003 * rng.random(len(F)), .5)
+    own = np.repeat(np.arange(len(F)), max(3, int(8 * lod ** .5)))
+    m = len(own)
+    s = np.linspace(0, 1, 13)[None, :, None]
+    G = fl_[own] + rng.normal(0, .0021, (m, 1, 3)) * (1 - .55 * s) + rng.normal(0, .0016, (m, 1, 3)) * s
+    R.append(ribbons(G, sk.n[pick][own], .0036 * rng.uniform(.8, 1.2, m), (3, 8), rng, roll=.6, taper=.45))
+
+    # 6. a soft edge along the hairline
+    tri, w = roots(sk.co, lambda P: dens(P) * ss(.016, .001, above(P)), int(420 * lod), rng)
+    P6 = at(tri, w)
+    G, N = grow(sk, tri, w, want, size(P6) * .42 * rng.uniform(.6, 1.2, len(P6)), .45, steps=4, rng=rng)
+    R.append(ribbons(G, N, .0040 * fat * rng.uniform(.7, 1.2, len(P6)), (5, 8), rng, roll=.5))
+    return merge(R)
+
+
+STYLE_LINE = dict(groomed="hero", tousled="full", swept="full", parted="receding", crop="receding", curls="soft", coils="soft", mop="full")
 
 
 def brows(sk, p, rng):
@@ -305,8 +440,9 @@ def brows(sk, p, rng):
     f = lambda i: L[i] * [1, np.sign(L[i][1]) or 1, 1]
     line = curve([f(i) for i in (22, 23, 24, 25, 26)], 200)
     t = np.sort(rng.random(n) ** .9)
+    line = line + [0, 0, p.get("brow_low", 0)]
     c = line[(t * 199).astype(int)]
-    w = np.interp(t, [0, .15, .55, .85, 1], [.0022, .0032, .0028, .0016, .0005]) * (.75 + .3 * th + .9 * max(0, th - 1.25))
+    w = np.interp(t, [0, .15, .55, .85, 1], [.0022, .0032, .0028, .0016, .0005]) * (.75 + .3 * th + .9 * max(0, th - 1.25)) * p.get("brow_deep", 1)
     place = c + np.stack((np.zeros(n), np.zeros(n), rng.uniform(-1, .7, n) * w), 1)
     out = []
     tree = cKDTree(REST[:9409])
@@ -338,7 +474,7 @@ def lashes(sk, p, rng):
     out = []
     tree = cKDTree(REST[:9409])
     for s in (1, -1):
-        for lid, idx, ln, up, n, fwd in (("up", (42, 43, 44, 45), .0098, .50, 30, 1.0), ("low", (42, 47, 46, 45), .0052, -.40, 22, 1.0)):
+        for lid, idx, ln, up, n, fwd in (("up", (42, 43, 44, 45), .0098, .50, 30, 1.0), ("low", (42, 47, 46, 45), .0026 if p.get("fit") else .0052, -.40, 22, 1.0)):
             f = [L[i] * [1, s * np.sign(L[i][1]), 1] for i in idx]
             c = curve(f, 200)
             for row in range(2 if lid == "up" else 1):
@@ -371,7 +507,8 @@ def beard(sk, p, rng, dens, length, count, lod=1.0):
 
     def comb(P, s):
         return np.stack((np.full(len(P), .25), .18 * side(P), np.full(len(P), -1.0)), 1) + np.stack([fbm(P, .009, i) - .5 for i in range(3)], 1) * 1.6
-    G, N = grow(sk, tri, w, comb, length * rng.uniform(.6, 1.2, len(tri)), .55, steps=4, rng=rng, hug=.0008, curl=(.0012, .7))
-    r = ribbons(G, N, .0040 * lod ** -.5 * rng.uniform(.7, 1.2, len(tri)), (4, 8), rng, roll=.5, flat=True)
+    short = length < .002  # stubble: single short hairs that lie close
+    G, N = grow(sk, tri, w, comb, length * rng.uniform(.6, 1.2, len(tri)), .8 if short else .55, steps=2 if short else 4, rng=rng, hug=.0008, curl=(.0012, .7))
+    r = ribbons(G, N, (.0010 if short else .0040) * lod ** -.5 * rng.uniform(.7, 1.2, len(tri)), (4, 8), rng, roll=.5, flat=True)
     r["tie"] = tri[r["curve"], 0]
     return r

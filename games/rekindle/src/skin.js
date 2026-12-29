@@ -2,7 +2,7 @@
 // Every person brings two sheets from Blender (skin and clothes): colour + alpha, and bumps + roughness.
 import * as T from 'three/webgpu';
 import {
-  attribute, color, diffuseColor, dot, float, frontFacing, interleavedGradientNoise, max, mix, normalMap, normalView, normalViewGeometry, normalize, positionView, positionViewDirection, positionWorld, pow, roughness, saturate, screenCoordinate, select, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4,
+  attribute, diffuseColor, dot, float, interleavedGradientNoise, max, mix, normalMap, normalView, normalViewGeometry, normalize, positionView, positionViewDirection, positionWorld, pow, roughness, saturate, screenCoordinate, select, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { Surface, U, fabric, memoryAt } from './surface.js';
 
@@ -44,11 +44,18 @@ class Strands extends T.PhysicalLightingModel {
     const lobe = (shift, p) => { const t = normalize(along.add(N.mul(shift.add(jitter)))), th = dot(t, H), s = max(float(1).sub(th.mul(th)), 0).sqrt(); return smoothstep(-1, 0, th).mul(pow(s, p)); };
     const lit = saturate(nl.add(.30).div(1.30)), tone = diffuseColor.rgb;
     reflectedLight.directDiffuse.addAssign(lightColor.mul(tone).mul(lit).mul(.30));
-    reflectedLight.directSpecular.addAssign(lightColor.mul(lobe(float(-.10), 95).mul(.012).add(lobe(float(.12), 22).mul(tone.add(.004)).mul(.15))).mul(lit).mul(shine));
+    reflectedLight.directSpecular.addAssign(lightColor.mul(lobe(float(-.10), 80).mul(.020).add(lobe(float(.12), 20).mul(tone.add(.010)).mul(.24))).mul(lit).mul(shine));
     const back = pow(saturate(dot(V, L.negate())), 6);
-    reflectedLight.directDiffuse.addAssign(lightColor.mul(tone.add(.004)).mul(back).mul(.45));
+    reflectedLight.directDiffuse.addAssign(lightColor.mul(tone.add(.004)).mul(back).mul(.22));
   }
 }
+
+/** A knit of tiny hexagons, felt more than seen; it melts away before it can shimmer. */
+const hexes = (st) => {
+  const c = vec2(1, 1.7321), p = st, a = p.mod(c).sub(c.mul(.5)), b = p.add(c.mul(.5)).mod(c).sub(c.mul(.5)), g = select(dot(a, a).lessThan(dot(b, b)), a, b).toVar();
+  const d = max(g.x.abs(), g.x.abs().mul(.5).add(g.y.abs().mul(.866))), k = smoothstep(.30, .47, d), near = float(1).sub(smoothstep(.25, .75, max(p.dFdx().length(), p.dFdy().length())));
+  return { bump: g.mul(2).mul(k).mul(near), tone: float(1).sub(k.mul(near).mul(.22)) };
+};
 
 class Person extends Surface { static get type() { return 'RekindlePerson'; } setupLightingModel() { return this.userData.model(); } }
 
@@ -66,23 +73,23 @@ class Wet extends T.PhysicalLightingModel { direct(given, builder) { super.direc
 export function makeFlesh(s) {
   const st = uv(), out = {};
   { // face, ears, neck, eyeballs, mouth
-    const under = out.under = uniform(new T.Color(.02, .015, .012)), m = out.face = new Person({ side: T.FrontSide }), { kind, ao, thin, hairy } = common(m), eye = is(kind, 3), mouth = is(kind, 4), skin = is(kind, 0), bare = texture(s.skinC, st).rgb, pic = mix(bare, under.mul(bare.g.mul(.8).add(.75)), smoothstep(.05, .8, hairy.add(bare.r.sub(bare.g).mul(.2))).mul(skin).mul(.92));
+    const under = out.under = uniform(new T.Color(.02, .015, .012)), m = out.face = new Person({ side: T.FrontSide }), { kind, ao, thin, hairy } = common(m), eye = is(kind, 3), mouth = is(kind, 4), skin = is(kind, 0), bare = texture(s.skinC, st).rgb, pic = s.groomed ? mix(mix(bare, bare.mul(vec3(.96, .85, .74)), skin), vec3(.012, .010, .010), smoothstep(.80, .97, hairy).mul(skin)).mul(mix(vec3(1), vec3(1.35, 1.05, .80), mouth)) : mix(bare, under.mul(bare.g.mul(.8).add(.75)), smoothstep(.05, .8, hairy.add(bare.r.sub(bare.g).mul(.2))).mul(skin).mul(.92));
     // creases: a second look at the shade baked in Blender, redder in skin than in air
-    m.colorNode = vec4(pic.mul(pow(ao, mix(vec3(.36, .44, .47), vec3(1.6), mouth))).mul(mix(1, .82, eye)), 1);
+    m.colorNode = vec4(pic.mul(pow(max(ao, mouth.mul(.75)), mix(vec3(.36, .44, .47), vec3(1.6), mouth))).mul(mix(1, .82, eye)), 1);
     m.emissiveNode = bounce(m.colorNode.rgb, ao).mul(mouth.oneMinus());
     m.normalNode = select(kind.lessThan(.5), bumps(s.skinN, st, .9), normalViewGeometry); m.roughnessNode = mix(mix(texture(s.skinN, st).b, 1, hairy.mul(skin)), .5, mouth).clamp(.2, 1);
-    m.userData.model = () => new Flesh({ skin, thin, open: smoothstep(.0, .42, ao).mul(mix(1, .5, mouth)) });
+    m.userData.model = () => new Flesh({ skin, thin, open: smoothstep(.0, .42, max(ao, mouth.mul(.36))).mul(mix(1, .8, mouth)) });
   }
   { // hands and clothes
-    const m = out.body = new Person({ side: T.DoubleSide }), { kind, ao: raw } = common(m), cloth = is(kind, 1), ao = mix(raw, raw.mul(.62).add(.38), cloth), /* cloth lets light through a collar */ skin = is(kind, 0), pic = texture(s.wearC, st).rgb, f = fabric(st.mul(vec2(46, 46 * s.wearC.image.height / s.wearC.image.width)));
+    const m = out.body = new Person({ side: T.DoubleSide }), { kind, ao: raw } = common(m), cloth = is(kind, 1), ao = mix(raw, raw.mul(.62).add(.38), cloth), /* cloth lets light through a collar */ skin = is(kind, 0), pic = texture(s.wearC, st).rgb, f = s.suit ? hexes(st.mul(560)) : fabric(st.mul(vec2(46, 46 * s.wearC.image.height / s.wearC.image.width)));
     m.colorNode = vec4(pic.mul(pow(ao, .45)).mul(mix(1, f.tone, cloth)), 1); const t = texture(s.wearN, st).xy.mul(2).sub(1).mul(1.25), w = t.add(f.bump.mul(cloth).mul(.55)).toVar();
     m.aoNode = m.aoNode.mul(ao.div(raw.max(.02))); m.emissiveNode = bounce(m.colorNode.rgb, ao);
-    m.normalNode = normalMap(vec3(w.mul(.5).add(.5), max(float(1).sub(dot(w, w)), .05).sqrt().mul(.5).add(.5)), vec2(1)); m.roughnessNode = texture(s.wearN, st).b;
+    m.normalNode = normalMap(vec3(w.mul(.5).add(.5), max(float(1).sub(dot(w, w)), .05).sqrt().mul(.5).add(.5)), vec2(1)); m.roughnessNode = s.suit ? texture(s.wearN, st).b.max(.50) : texture(s.wearN, st).b;
     m.userData.model = () => new Flesh({ skin, cloth, open: smoothstep(.0, .40, ao) });
   }
   { // a cloak: plum outside, grey lining inside, heavy weave
-    const m = out.cape = new Person({ side: T.DoubleSide }), { ao } = common(m), f = fabric(st.mul(150)), tone = texture(s.wearC, st).g, t = texture(s.wearN, st).xy.mul(2).sub(1).mul(1.1).add(f.bump.mul(.7)).toVar();
-    m.colorNode = vec4(mix(color('#6b6f75'), color('#38263f'), frontFacing.select(1, 0)).mul(tone.mul(2.5)).mul(f.tone).mul(ao.mul(.3).add(.7)), 1);
+    const m = out.cape = new Person({ side: T.FrontSide /* two layers of cloth: each is only ever seen from its own side */, shadowSide: T.DoubleSide }), { ao } = common(m), f = fabric(st.mul(150)), pic = texture(s.wearC, st).rgb, t = texture(s.wearN, st).xy.mul(2).sub(1).mul(1.1).add(f.bump.mul(.7)).toVar();
+    m.colorNode = vec4(pic.mul(f.tone).mul(ao.mul(.3).add(.7)), 1);
     m.emissiveNode = bounce(m.colorNode.rgb, ao);
     m.normalNode = normalMap(vec3(t.mul(.5).add(.5), max(float(1).sub(dot(t, t)), .05).sqrt().mul(.5).add(.5)), vec2(1)); m.roughnessNode = float(.76);
     m.userData.model = () => new Flesh({ skin: null, cloth: float(1), open: float(1) });
@@ -90,9 +97,9 @@ export function makeFlesh(s) {
   for (const name of ['hair', 'lash']) { // cards cut out by their alpha, each strand with its own direction
     const fine = name === 'lash', m = out[name] = new Person({ side: T.DoubleSide, transparent: fine, depthWrite: !fine }), { ao, kind } = common(m), pic = texture(s.skinC, st), dp1 = positionView.dFdx(), dp2 = positionView.dFdy(), d1 = st.dFdx(), d2 = st.dFdy();
     const along = normalize(dp2.mul(d1.x).sub(dp1.mul(d2.x)).mul(d1.x.mul(d2.y).sub(d2.x.mul(d1.y)).sign()).add(1e-6)).toVar();
-    m.colorNode = vec4(pic.rgb.mul(mix(.45, 1, ao)), fine ? smoothstep(.04, .62, pic.a) : 1); m.normalNode = normalViewGeometry; m.roughnessNode = float(.62);
+    m.colorNode = vec4((s.groomed ? pic.rgb.min(vec3(.05)) : pic.rgb).mul(mix(.45, 1, ao)), fine ? (s.groomed ? smoothstep(.04, .62, pic.a).mul(.94) : smoothstep(.04, .62, pic.a)) : 1); m.normalNode = normalViewGeometry; m.roughnessNode = float(.62);
     // Far away the strands of a card melt together, so the cut moves with distance and hair never thins out.
-    const far = saturate(positionView.z.negate().sub(1.5).div(9)); m.maskNode = fine ? pic.a.greaterThan(.05) : pic.a.greaterThan(mix(.42, .20, far).add(interleavedGradientNoise(screenCoordinate).sub(.5).mul(.30)));
+    const far = saturate(positionView.z.negate().sub(1.5).div(9)); m.maskNode = fine ? pic.a.greaterThan(.05) : pic.a.greaterThan(mix(.46, .20, far).add(interleavedGradientNoise(screenCoordinate).sub(.5).mul(mix(.08, .30, far))));
     const lash = is(kind, 5); m.userData.model = () => new Strands({ along, jitter: pic.g.sub(.2).mul(.35), shine: fine ? float(0) : lash.oneMinus() });
   }
   { // cornea and tears: nothing but reflection

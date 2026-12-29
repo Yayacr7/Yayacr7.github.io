@@ -119,18 +119,24 @@ def person(who, out):
         thin = U.person_head(who, .17 if who.startswith("MICAH") else .26)[1]
         far = {"hair": thin["hair"]}
         Bd_place(far["hair"], info, J, len(Bd.BONES) + len(p.get("_bones", [])))
+        if who == "MICAH":  # the close-up set for scenes: every strand he was groomed with
+            far["hero"] = U.person_head(who, 1.0)[1]["hair"]
+            Bd_place(far["hero"], info, J, len(Bd.BONES) + len(p.get("_bones", [])))
+            far["hero"]["tri"], far["hero"]["n"] = triangles(far["hero"]["faces"]), unit(np.asarray(far["hero"]["nor"], float))
         far["hair"]["tri"], far["hair"]["n"] = triangles(far["hair"]["faces"]), unit(np.asarray(far["hair"]["nor"], float))
-    for mesh in ("body", "face", "hair", "lash", "wet", "hairfar", "cape"):
+    for mesh in ("body", "face", "hair", "lash", "wet", "hairfar", "hairhero", "cape"):
         gs = [g for k, g in parts.items() if (("lash" if k in ("brows", "beard") and not crowd else MESH[g["kind"]]) if not (crowd and g["kind"] == "lash") else "hair") == mesh]
         if mesh == "hairfar" and not crowd:
             gs = [far["hair"]]
+        if mesh == "hairhero" and not crowd:
+            gs = [far["hero"]] if "hero" in far else []
         if not gs:
             continue
         at = np.cumsum([0] + [len(g["pos"]) for g in gs])
         pos, nor = np.concatenate([g["pos"] for g in gs]), np.concatenate([g["n"] for g in gs])
         if mesh == "wet":
             ao = np.ones(len(pos))
-        elif mesh in ("hair", "hairfar"):  # cards: roots sit deep in the hair, tips catch the light
+        elif mesh in ("hair", "hairfar", "hairhero"):  # cards: roots sit deep in the hair, tips catch the light
             skull = np.array(J["skull"]) + [.0, 0, .09]
             r = np.linalg.norm(pos - skull, axis=1)
             ao = np.clip(.35 + .65 * (r - np.percentile(r, 5)) / max(np.percentile(r, 80) - np.percentile(r, 5), 1e-3), .35, 1)
@@ -177,8 +183,8 @@ def person(who, out):
         print("WEB", name, book[name]["verts"], book[name]["tris"], len(keys), flush=True)
     rig = dict(height=p["h"], joints={k: [round(float(q), 4) for q in turn(np.asarray(v, float)[None])[0]] for k, v in J.items()})
     from PIL import Image
-    s = .5 if crowd else 1.0
-    for tag, (C, N) in (("skin", U.sheet(p, co, s)), ("wear", Bd.sheet(p, s))):
+    s = .5 if crowd else 2.0 if who == "MICAH" else 1.0  # his skin is painted at 4K
+    for tag, (C, N) in (("skin", U.sheet(p, co, s)), ("wear", Bd.sheet(p, min(s, 1.0)))):
         for t, a in (("C", C), ("N", N)):
             Image.fromarray(np.round(np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(out, f"{who}_{tag}_{t}.png"))
     with open(os.path.join(out, who + ".json"), "w") as f:

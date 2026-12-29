@@ -276,6 +276,7 @@ def dress(p, who, head, moves=None):
     # Which skin shows: not what clothes cover, not what the head's own neck covers
     if p.get("hero"):
         import hero
+        hero.Suit.detail = p.get("detail", 1)
         made = hero.Suit(q, k)
         return hero_parts(p, made, hp, placed, skin, w, neckmove, n, hs, at, centres, q)
     suit = p["suit"]
@@ -436,8 +437,8 @@ def hero_parts(p, made, hp, placed, skin, w, neckmove, n, hs, at, centres, q):
         parts[name] = Part(pos=P[v], nor=None, uv=hero.slot(u, tile), faces=f, kind=kind, weight=w_[v], weld=v)
     D, G, uv = made.surface(near)
     add("suit", D, G, uv, "suit", near(D, .018, 10))
-    P, F = made.trim(D)
-    parts["trim"] = Part(pos=P, nor=None, uv=hero.slot(np.full((len(P), 2), .5), "trim"), faces=F, kind="trim", weight=near(P, .018, 10), weld=np.arange(len(P)))
+    P, F, tuv = made.trim(D)
+    parts["trim"] = Part(pos=P, nor=None, uv=hero.slot(tuv, "trim"), faces=F, kind="trim", weight=near(P, .018, 10), weld=np.arange(len(P)))
     P, G, uv, S, SF, su = hero.boots(made)
     foot = np.zeros(len(BONES))
     for s, sg in (("L", 1), ("R", -1)):
@@ -467,7 +468,16 @@ def hero_parts(p, made, hp, placed, skin, w, neckmove, n, hs, at, centres, q):
     m = np.zeros((len(P), len(BONES) + len(names)))
     m[:, len(BONES):] = W_[:, :-1]
     m[:, BONES.index("chest")] = W_[:, -1]
-    parts["cape"] = Part(pos=P, nor=None, uv=hero.slot(uv, "cape"), faces=F, kind="cape", weight=m, weld=np.arange(len(P)))
+    for s_ in "LR":  # what lies on the point of the shoulder rides with the arm, so the arm cannot come through it
+        tip, wr = made.j(f"upperarm01.{s_}____head"), made.j(f"wrist.{s_}____head")
+        k_ = .62 * np.exp(-(np.linalg.norm((P - tip - [0, 0, .02]) / [.075, .075, .085], axis=1)) ** 2)[:, None]
+        t_ = (np.arctan2(abs((wr - tip)[1]), -(wr - tip)[2]) - .13) * (1 if s_ == "L" else -1)  # it was hung with his arms down: turn it back up with them
+        d_ = P - tip
+        up_ = np.stack((d_[:, 0], d_[:, 1] * np.cos(t_) - d_[:, 2] * np.sin(t_), d_[:, 1] * np.sin(t_) + d_[:, 2] * np.cos(t_)), 1)
+        P = P * (1 - k_) + (tip + up_) * k_
+        m = m * (1 - k_)
+        m[:, BONES.index("upper" + s_)] += k_[:, 0]
+    parts["cape"] = Part(pos=P, nor=None, uv=uv, faces=F, kind="cape", weight=m, weld=np.arange(len(P)))
     p["_suit"], p["_bones"] = made, names
     floor = min(parts["soleL"]["pos"][:, 2].min(), 0)
     got = joints(parts, hp, q, at, hs, centres, neckmove, near, floor, J)
