@@ -1,0 +1,23 @@
+# Written with /sprint-plan's format. Updated by /story-done and /dev-story.
+sprint: 2
+goal: "Every line in the slice is heard and lip-synced"
+updated: "2026-12-29"
+stories:
+  - id: "talking-faces-001"
+    name: "Audio2Face pipeline"
+    file: "production/epics/talking-faces/story-001-audio2face-pipeline.md"
+    priority: must-have
+    status: done
+    completed: "2026-12-29"
+  - id: "talking-faces-002"
+    name: "Compare with NVIDIA's SDK on a GPU"
+    file: "production/epics/talking-faces/story-002-gpu-compare.md"
+    priority: should-have
+    status: blocked
+    blocker: "needs an NVIDIA GPU machine"
+  - id: "talking-faces-003"
+    name: "Real recorded voices"
+    file: "production/epics/talking-faces/story-003-real-voices.md"
+    priority: should-have
+    status: blocked
+    blocker: "needs recordings"

@@ -1,0 +1,21 @@
+# Claude Code Game Studios settings for Body Runner only. The repository's own project.yaml (all other games) is unchanged.
+# Made with /setup-engine web, path W1 (an existing web project: recorded as it is, no game file changed).
+schema_version: 1
+engine:
+  name: Web
+  version: "0.25.12"      # esbuild, the bundler; the runtime library is three.js 0.187.0 (package.json)
+  language: JavaScript
+  code_root: src
+  test_root: tests
+specialists:
+  code: lead-programmer   # the studio has no web specialist agent
+  shader: lead-programmer
+  ui: lead-programmer
+  additional: []
+commands:
+  build: npm run build
+  test: npm test
+  smoke: npm run build
+modes:
+  rigor: standard         # written GDDs, art bible, asset specs, ADRs, sprints, stories, reviews
+  automation: guided

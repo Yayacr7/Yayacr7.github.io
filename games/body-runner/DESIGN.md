@@ -206,7 +206,7 @@ not fit a code-and-git workflow.
 | Vessel | one Blender-sculpted wall module, repeated and bent along the path in the vertex shader; radius, narrowing and heartbeat bulge are also applied there |
 | Crowd | instanced red cells with LODs, tumbling in the same flow field |
 | Cutscenes | `src/cinema/`: a timeline of shots, lines, poses and events played by the live game; the same rigs and camera as play |
-| Faces | shape keys (blink, smile, sad, open, wide, brows) + a small rig, driven by an emotion mixer, look-at and murmur lip flap |
+| Faces | shape keys + a small rig, driven by an emotion mixer and look-at. Speech: NVIDIA Audio2Face-3D curves made offline, baked into the glTF, one animation per line (`voice/README.md`) |
 | Rules | `src/game/sim.js` has no graphics in it, fixed 60 Hz step, so it can be tested in Node |
 | Sound | all made in code (Web Audio): heartbeat that is the game clock, plasma rush, soft score, murmurs |
 | Quality levels | High (bloom, full detail) / Low (phones): lower pixel ratio, fewer cells. Auto drops resolution if slow |
@@ -239,14 +239,19 @@ Read through web search summaries of these pages, not page by page.
 "The Red River" (5 stretches, 22 hungry cells) with its three scenes (Keep Up, Slippery, Three
 More Days), results, and a "Chapter 2 isn't built yet" note. 14 Blender models.
 
-**Not built:** Chapters 2 to 9, the final cutscene, recorded voices (characters murmur; words are
-subtitles), the phone app.
+**Voices:** all 155 lines are spoken and lip-synced. The voices are computer stand-ins (Kokoro),
+to be replaced by real recordings.
+
+**Not built:** Chapters 2 to 9, the final cutscene, recorded voices, the phone app.
+
+**Studio documents:** art bible `design/art/`, rules `design/gdd/`, assets `design/assets/`,
+architecture `docs/architecture/`, sprint `production/`.
 
 | Command | What it does |
 |---|---|
 | `npm ci && node build.mjs` | makes `dist/`, which is the whole game (any static host) |
 | `node build.mjs share` | the same game in `share/` for hosts that refuse `.glb` files |
-| `BLENDER=... art/build.sh && node models.mjs` | rebuilds the 14 models from the Python sculpts, then compresses them |
+| `BLENDER=... art/build.sh && node models.mjs` | rebuilds the 14 models from the Python sculpts, then compresses them. **Run `voice/bake.mjs` after it** or the faces lose their speech |
 | `node tests/logic-test.mjs` | rules and level: simulated good, poor and idle players |
 | `node tests/browser-test.mjs` | the live build in Chromium: real keys, mouse, touch, the whole chapter |
 | `node tests/tools/compare.cjs` | Blender Cycles next to the live game, for each character |
