@@ -34,6 +34,9 @@ skills (no game here uses those engines), `steam-publish` (not selling on Steam)
 `prototype-fast` and `game-docs` (the game studio's `/prototype` and `design/game-brief.md` already do
 those jobs; two competing flows would confuse which one runs).
 
+Our own, written here Dec 29, 2026: `3d-modeling` (reference pictures to a finished game model: base meshes, sculpting,
+hair, clothes, rig, LODs, side-by-side quality gate, licence rules), with tested helper scripts.
+
 The other skills in this folder (`prototype`, `start`, `cut`...) come from Claude Code Game Studios
 (MIT, see `../LICENSE-claude-code-game-studios`).
 
