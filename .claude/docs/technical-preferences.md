@@ -10,59 +10,61 @@
 
 ## Engine & Language
 
-- **Engine**: [TO BE CONFIGURED — run /setup-engine]
-- **Language**: [TO BE CONFIGURED]
-- **Rendering**: [TO BE CONFIGURED]
-- **Physics**: [TO BE CONFIGURED]
+- **Engine**: Web (esbuild 0.28.2, three.js 0.187)
+- **Language**: JavaScript
+- **Rendering**: three.js WebGPURenderer with TSL, on WebGL 2 (`?webgpu` is untested)
+- **Physics**: Rapier 0.21
 
 ## Input & Platform
 
 <!-- Written by /setup-engine. Read by /ux-design, /ux-review, /test-setup, /team-ui, and /dev-story -->
 <!-- to scope interaction specs, test helpers, and implementation to the correct input methods. -->
 
-- **Target Platforms**: [TO BE CONFIGURED — e.g., PC, Console, Mobile, Web]
-- **Input Methods**: [TO BE CONFIGURED — e.g., Keyboard/Mouse, Gamepad, Touch, Mixed]
-- **Primary Input**: [TO BE CONFIGURED — the dominant input for this game]
-- **Gamepad Support**: [TO BE CONFIGURED — Full / Partial / None]
-- **Touch Support**: [TO BE CONFIGURED — Full / Partial / None]
-- **Platform Notes**: [TO BE CONFIGURED — any platform-specific UX constraints]
+- **Target Platforms**: Web browsers on computers, tablets and phones
+- **Input Methods**: Keyboard and mouse, gamepad, touch
+- **Primary Input**: Keyboard and mouse
+- **Gamepad Support**: Full, never tried on a real gamepad
+- **Touch Support**: Full, tried only in a simulated phone
+- **Platform Notes**: No player has a model to download for speech: faces are baked
 
 ## Naming Conventions
 
-- **Classes**: [TO BE CONFIGURED]
-- **Variables**: [TO BE CONFIGURED]
-- **Signals/Events**: [TO BE CONFIGURED]
-- **Files**: [TO BE CONFIGURED]
-- **Scenes/Prefabs**: [TO BE CONFIGURED]
-- **Constants**: [TO BE CONFIGURED]
+- **Classes**: PascalCase
+- **Variables**: camelCase
+- **Signals/Events**: plain callbacks
+- **Files**: one lower-case word, or kebab-case
+- **Scenes/Prefabs**: scene ids S0 to S8, N1 to N3
+- **Constants**: SCREAMING_SNAKE_CASE
 
 ## Performance Budgets
 
-- **Target Framerate**: [TO BE CONFIGURED]
-- **Frame Budget**: [TO BE CONFIGURED]
-- **Draw Calls**: [TO BE CONFIGURED]
-- **Memory Ceiling**: [TO BE CONFIGURED]
+- **Target Framerate**: 60, not yet measured on a real graphics card
+- **Frame Budget**: 16.7 ms
+- **Draw Calls**: no number agreed yet
+- **Memory Ceiling**: no number agreed yet
 
 ## Testing
 
-- **Framework**: [TO BE CONFIGURED]
-- **Minimum Coverage**: [TO BE CONFIGURED]
+- **Framework**: plain node scripts; Playwright for the running game
+- **Minimum Coverage**: none set; every fixed bug gets a check
 - **Required Tests**: Balance formulas, gameplay systems, networking (if applicable)
 
 ## Forbidden Patterns
 
 <!-- Add patterns that should never appear in this project's codebase -->
-- [None configured yet — add as architectural decisions are made]
+- Another 3D or physics engine beside three.js and Rapier (Yahya, Dec 27, 2026)
+- Models or assets without a clear licence for a commercial game
+- Theatre.js studio in anything players download (AGPL)
 
 ## Allowed Libraries / Addons
 
 <!-- Add approved third-party dependencies here -->
-- [None configured yet — add as dependencies are approved]
+- Those in `games/rekindle/package.json`; jobs in `games/rekindle/README.md`, licences in `LIBRARIES.txt` and `NOTICE`
 
 ## Architecture Decisions Log
 
 <!-- Quick reference linking to full ADRs in docs/architecture/ -->
-- [No ADRs yet — use /architecture-decision to create one]
+- [ADR-0001](../../docs/architecture/adr-0001-faces-baked-with-audio2face.md): talking faces are baked with Audio2Face-3D
 
 ## Engine Specialists
 
@@ -70,12 +72,12 @@
 <!-- Read by /code-review, /architecture-decision, /architecture-review, and team skills -->
 <!-- to know which specialist to spawn for engine-specific validation. -->
 
-- **Primary**: [TO BE CONFIGURED — run /setup-engine]
-- **Language/Code Specialist**: [TO BE CONFIGURED]
-- **Shader Specialist**: [TO BE CONFIGURED]
-- **UI Specialist**: [TO BE CONFIGURED]
-- **Additional Specialists**: [TO BE CONFIGURED]
-- **Routing Notes**: [TO BE CONFIGURED]
+- **Primary**: lead-programmer (Web has no engine specialist)
+- **Language/Code Specialist**: lead-programmer
+- **Shader Specialist**: technical-artist
+- **UI Specialist**: ui-programmer
+- **Additional Specialists**: cinematic-director for scenes
+- **Routing Notes**: check API answers against `games/rekindle/package.json`, not the template's version table
 
 ### File Extension Routing
 
@@ -84,9 +86,9 @@
 
 | File Extension / Type | Specialist to Spawn |
 |-----------------------|---------------------|
-| Game code (primary language) | [TO BE CONFIGURED] |
-| Shader / material files | [TO BE CONFIGURED] |
-| UI / screen files | [TO BE CONFIGURED] |
-| Scene / prefab / level files | [TO BE CONFIGURED] |
-| Native extension / plugin files | [TO BE CONFIGURED] |
+| Game code (primary language) | lead-programmer |
+| Shader / material files | technical-artist |
+| UI / screen files | ui-programmer |
+| Scene / prefab / level files | cinematic-director (scenes), level-designer (city) |
+| Native extension / plugin files | none on the web |
 | General architecture review | Primary |

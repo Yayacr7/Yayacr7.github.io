@@ -1,6 +1,7 @@
 // Turns spoken lines into what the game plays: one sound file per scene, and the face for every 1/25 s of it.
 // node tools/voice.mjs FOLDER   (FOLDER holds <pack>_<key>.f32, 24 kHz mono; swap in an actor's recording of a line and run again)
-// The face comes from callable-lipsync (Apache-2.0): speech in, 51 ARKit shapes and the turn of the head out. It runs here, once, so players download no model.
+// The small nods of the head come from callable-lipsync (Apache-2.0), and so does a first face; tools/a2f/bake.mjs then puts the Audio2Face-3D face in its place.
+// It all runs here, once, so players download no model. Next steps: tools/a2f/README.md
 import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import * as ort from 'onnxruntime-web'; import { LipSync, Arkit } from 'callable-lipsync'; import { allLines, keyOf } from './lines.mjs';
 const dir = process.argv[2], RATE = 24000, GAP = .32, model = await LipSync.load(ort, { model: 'tiny' }), arkit = await Arkit.load({ model: 'tiny' }), packs = {}; for (const l of allLines()) (packs[l.pack] ??= []).push(l);
 const only = process.argv[3]?.split(','), names = arkit.names, neckAt = 106;

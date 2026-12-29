@@ -5,18 +5,18 @@ Each agent owns a specific domain, enforcing separation of concerns and quality.
 
 ## Technology Stack
 
-- **Engine**: Web
-- **Language**: JavaScript (TypeScript once a game grows into a Vite project)
+- **Engine**: Web (esbuild 0.28.2; three.js 0.187), for Rekindle in `games/rekindle`
+- **Language**: JavaScript
 - **Version Control**: Git with trunk-based development
-- **Build System**: [SPECIFY after choosing engine]
-- **Asset Pipeline**: [SPECIFY after choosing engine]
+- **Build System**: esbuild: `npm --prefix games/rekindle run build`
+- **Asset Pipeline**: Blender 5.3.1 Python in `unreal/rekindle/Tools/Blender`, packed by `games/rekindle/tools`
 
 > **Note**: Engine-specialist agents exist for Godot, Unity, and Unreal with
 > dedicated sub-specialists. Use the set matching your engine.
 
 ## Project Structure
 
-@.claude/docs/directory-structure.md
+@./directory-structure.md
 
 ## Engine Version Reference
 
@@ -25,6 +25,7 @@ Each agent owns a specific domain, enforcing separation of concerns and quality.
      step and /project-settings (engine.name) write
      @docs/engine-reference/<engine>/VERSION.md here for the chosen engine. Skills
      that need the pinned version read that file on demand either way. -->
+@../../docs/engine-reference/web/VERSION.md
 
 
 ## Technical Preferences
@@ -40,7 +41,7 @@ after it runs `project.yaml` holds the real values.
 
 ## Coordination Rules
 
-@.claude/docs/coordination-rules.md
+@./coordination-rules.md
 
 ## Collaboration Protocol
 
@@ -65,7 +66,7 @@ See `docs/COLLABORATIVE-DESIGN-PRINCIPLE.md` for full protocol and examples.
 
 ## Coding Standards
 
-@.claude/docs/coding-standards.md
+@./coding-standards.md
 
 ## Context Management
 

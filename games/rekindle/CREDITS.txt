@@ -30,7 +30,7 @@ BODIES AND CLOTHES: MakeHuman base mesh and clothes, CC0 (public domain), from t
 SKY: cloud shapes and the evening air come from takram three-geospatial (@takram/three-clouds 0.7.6 and @takram/three-atmosphere 0.19.1), MIT License, by Shota Matsuda, Takram, cut down by us with tools/sky.mjs.
 https://github.com/takram-design-engineering/three-geospatial
 
-VOICES: computer voices made with Kokoro-82M (Apache-2.0). They are stand-ins until real actors record the lines. No real person was recorded or copied. The faces that go with them were worked out from the sound with callable-lipsync (Apache-2.0).
+VOICES: computer voices made with Kokoro-82M (Apache-2.0). They are stand-ins until real actors record the lines. No real person was recorded or copied. The small nods of the head that go with them were worked out from the sound with callable-lipsync (Apache-2.0).
 
 MOTION: full list in mocap/SOURCES.md. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217 (BVH conversion by Bruce Hahne). Also Universal Animation Library 1 and 2 by Quaternius (CC0) and KayKit Character Animations 1.1 by Kay Lousberg, www.kaylousberg.com (CC0). The idles, the flying jump and all flight are key poses drawn for this game, not motion capture.
 
@@ -40,3 +40,5 @@ THE ISLAND: outline, parks, piers and bridges drawn by us from real map coordina
 
 Hair, skin textures, fabrics, the city, story and sounds: made for this game. No real person's likeness is used.
 Code libraries and their licences: see LIBRARIES.txt. Fonts: see fonts/.
+
+TALKING FACES: made with NVIDIA Audio2Face-3D v3.0, under the NVIDIA Open Model License. See NOTICE and licenses/.

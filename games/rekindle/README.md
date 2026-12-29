@@ -8,8 +8,8 @@ A 3D story game: twelve cutscenes, 25 story steps, one detailed block of a New Y
 - **Micah has two outfits:** `MICAH` (the plum suit and cape, `human/hero.py`) and `MICAHC` (the same head in everyday clothes, worn until he finds the suit). They share one skin sheet. The cape is eighteen bones in three strings moved by `src/cape.js`.
 - **Remake the island:** `unreal/rekindle/Tools/Blender/manhattan.py RAW_FOLDER`, then `node tools/pack.mjs RAW_FOLDER island`. In Free run he can fly over all of it (`src/island.js`).
 - **Remake the city:** `unreal/rekindle/Tools/Blender/web_export.py` (Blender 5.3 Python), then `node tools/pack.mjs RAW_FOLDER`, then `node tools/nav.mjs`.
-- **Tests:** `npm test` (rules against the C++, walk map, and the packed people: height, joints, face shapes, budgets, colours), `node tests/story-test.mjs 0 6` (also `7 13`, `14 20` and `21 24`), `node tests/ui-test.mjs desktop` (also `phone`, `sizes`, `storage`), `node tests/moves-test.mjs` (movement), `node tests/systems-test.mjs` (Hunter tactics, sight, crowd, loose things, rescues, exposure), `node tests/film-test.mjs` (timelines, voices, lips), `node tests/closeup-test.mjs` (the right set of models at every distance).
-- **Voices:** 240 computer stand-ins. To use an actor, save the line as 24 kHz mono float in a folder and run `node tools/voice.mjs FOLDER`; the lips are worked out again from the new sound.
+- **Tests:** `npm test` (rules against the C++, walk map, the packed people: height, joints, face shapes, budgets, colours, and the Audio2Face faces), `python tests/a2f_port_test.py [MODEL]` (our port of NVIDIA's maths), `node tests/story-test.mjs 0 6` (also `7 13`, `14 20` and `21 24`), `node tests/ui-test.mjs desktop` (also `phone`, `sizes`, `storage`), `node tests/moves-test.mjs` (movement), `node tests/systems-test.mjs` (Hunter tactics, sight, crowd, loose things, rescues, exposure), `node tests/film-test.mjs` (timelines, voices, lips, tongue), `node tests/closeup-test.mjs` (the right set of models at every distance).
+- **Voices:** 240 computer stand-ins. To use an actor, save the line as 24 kHz mono float in a folder and run `node tools/voice.mjs FOLDER`, then the two Audio2Face steps in `tools/a2f/README.md`; the face is worked out again from the new sound.
 - **Direct a scene by hand:** `node build.mjs studio`, open `studio.html` (Theatre.js editor, AGPL, never published), then export over `story/film.json`. `node tools/direct.mjs` makes that file again from the shot list.
 - **Remake the sky:** `node tools/sky.mjs FOLDER`.
 - **Web address options:** `?q=low|medium|high` picks the graphics, `?webgpu` tries the newer WebGPU path, which is not tested yet (the normal one is WebGL 2). Only that path has the pmndrs denoiser: it needs compute shaders.
@@ -21,7 +21,8 @@ The movement extras and the Hunter's hearing and learning exist only in this bro
 | Library | Its job |
 |---|---|
 | Theatre.js core | camera, focus, lens, light and handheld timelines for all twelve scenes |
-| callable-lipsync | face and neck movement for every recorded line, worked out once when the voices are made |
+| NVIDIA Audio2Face-3D | lips, jaw, tongue, cheeks, brows and eye darts for every recorded line, worked out once (`tools/a2f/README.md`, `NOTICE`) |
+| callable-lipsync | the small nods and tilts of the head for every recorded line, worked out once |
 | TalkingHead | lip shapes from spelling when a line has no sound |
 | n8ao-webgpu | contact shadows on Medium and High, deeper where the city is remembered |
 | takram three-geospatial | cloud shapes and the colour of the evening air |
@@ -33,6 +34,8 @@ The movement extras and the Hunter's hearing and learning exist only in this bro
 | inkjs | choices, exposure and what people remember |
 
 Left out on purpose: Jolt and Recast (they do the same jobs as Rapier and navcat), talking-avatar (there is no portrait on screen), three-volumetric-pass (no licence). Kinema was a reference for movement feel.
+
+Design documents, the sprint and stories: `design/`, `docs/architecture/` and `production/` at the top of the repository.
 
 ## The cutscenes
 

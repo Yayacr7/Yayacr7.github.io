@@ -1,0 +1,28 @@
+Rekindle: notices for NVIDIA Audio2Face-3D
+
+Licensed by NVIDIA Corporation under the NVIDIA Open Model License
+
+THE MODEL. The talking faces were made with nvidia/Audio2Face-3D-v3.0 (revision
+b74132732fd9a9d29b237bec193ded64c9745e91, https://huggingface.co/nvidia/Audio2Face-3D-v3.0),
+under the NVIDIA Open Model License Agreement, last modified October 24, 2025:
+licenses/NVIDIA-Open-Model-License.txt. The model itself is not in this folder and is not
+sent to players. What is here is its output: faces/*.glb, the face tracks in
+assets/voice/*.bin, and faces/lips.json (measurements taken from its face shapes).
+The agreement says "NVIDIA claims no ownership rights in outputs".
+The licence text was copied from another model page of NVIDIA's own Hugging Face account
+that links to the same agreement, because nvidia.com could not be reached from the computer
+that built this.
+
+THE CODE. tools/a2f/post.py is our numpy port of parts of the Audio2Face-3D SDK
+(https://github.com/NVIDIA/Audio2Face-3D-SDK, commit
+1ca0f02535ed774f5dbcd724a31cd486368dc783), Copyright (c) 2025, NVIDIA CORPORATION. All
+rights reserved. MIT License: licenses/Audio2Face-3D-SDK-MIT.txt.
+The SDK itself was not run, and none of its programs are included.
+
+NOT USED. NVIDIA's Audio2Emotion models (they need someone to accept a separate licence)
+and the Unreal Engine plugin.
+
+NVIDIA and Audio2Face are trademarks of NVIDIA Corporation. NVIDIA did not make, check or
+approve this game.
+
+Other credits: CREDITS.txt (people, sky), LIBRARIES.txt (code), mocap/SOURCES.md (motion).

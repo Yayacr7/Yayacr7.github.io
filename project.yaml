@@ -27,9 +27,34 @@ framework:
 # precedence order.
 
 # Set for Yaya's website (Dec 8, 2026). Games here are browser games.
+# Dec 29, 2026: the studio's current game is Rekindle (games/rekindle), set with /setup-engine web.
+# One file serves the whole repository. For another game, change code_root, test_root and commands,
+# and use rigor minimal for a quick prototype.
 engine:
   name: Web
+  version: "0.28.2"              # esbuild, the bundler; the library is three.js 0.187 (games/rekindle/package.json)
+  language: JavaScript
+  rendering: "three.js 0.187, WebGPURenderer on WebGL 2"
+  physics: "Rapier 0.21"
+  code_root: games/rekindle/src
+  test_root: games/rekindle/tests
+
+specialists:                     # Web has no engine specialist agent
+  code: lead-programmer
+  shader: technical-artist
+  ui: ui-programmer
+
+naming:
+  classes: PascalCase
+  variables: camelCase
+  constants: SCREAMING_SNAKE_CASE
+  files: kebab-case or one lower-case word
+
+commands:
+  build: "npm --prefix games/rekindle run build"
+  test: "npm --prefix games/rekindle test"
+  smoke: "npm --prefix games/rekindle run build"
 
 modes:
-  rigor: minimal        # one-page brief, then build (the template's default)
+  rigor: standard       # design docs, architecture, sprints and stories (Yaya's order, Dec 29, 2026)
   automation: guided    # big choices are asked, small ones are decided and said

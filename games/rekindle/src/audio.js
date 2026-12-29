@@ -5,10 +5,13 @@ export const keyOf = (who, text) => { let h = 2166136261; for (const c of `${who
 const LEAD = .1, ready = {}, asked = {};
 /** One spoken line: how far it has got, and the face at this moment. */
 class Said {
-  constructor(pack, row) { this.pack = pack; [this.at, this.len, this.from, this.n] = row; this.gap = pack.head.gap; this.secs = this.len - this.gap * 2; this.out = {}; this.neck = [0, 0, 0]; }
+  constructor(pack, row) { this.pack = pack; [this.at, this.len, this.from, this.n] = row; this.gap = pack.head.gap; this.secs = this.len - this.gap * 2; this.out = {}; this.neck = [0, 0, 0]; this.eyes = pack.head.eyes ? [0, 0] : null; this.raw = !!pack.head.raw; }
   get time() { return this.clock ? this.clock.currentTime - this.t0 : null; }
-  /** t: seconds since the line began. Fills out (ARKit names) and neck (nod, turn, tilt). */
-  face(t) { const W = this.pack.head.names, w = W.length + 3, f = Math.max(0, Math.min(this.n - 1.001, (t + this.gap - LEAD) * 25)), i = Math.floor(f), k = f - i, F = this.pack.face, a = (this.from + i) * w, b = a + w, g = (j) => F[a + j] + (F[b + j] - F[a + j]) * k; for (let j = 0; j < W.length; j++) this.out[W[j]] = g(j) / 255; for (let j = 0; j < 3; j++) this.neck[j] = (g(W.length + j) - 128) / 200; return this; }
+  /** t: seconds since the line began. Fills out (ARKit names), neck (nod, turn, tilt) and eyes (turn, tip, in degrees). */
+  face(t) {
+    const { names: W, fps = 25, lead = LEAD, eyes = 0 } = this.pack.head, w = W.length + 3 + eyes, f = Math.max(0, Math.min(this.n - 1.001, (t + this.gap - lead) * fps)), i = Math.floor(f), k = f - i, F = this.pack.face, a = (this.from + i) * w, b = a + w, g = (j) => F[a + j] + (F[b + j] - F[a + j]) * k;
+    for (let j = 0; j < W.length; j++) this.out[W[j]] = g(j) / 255; for (let j = 0; j < 3; j++) this.neck[j] = (g(W.length + j) - 128) / 200; for (let j = 0; j < eyes; j++) this.eyes[j] = (g(W.length + 3 + j) - 128) / 5; return this;
+  }
   stop() { if (this.src) { const t = this.clock.currentTime; this.g.gain.setTargetAtTime(0, t, .03); this.src.stop(t + .15); this.src = null; } this.clock = null; }
 }
 export class Audio {

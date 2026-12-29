@@ -78,3 +78,17 @@ ever rebuilt in one of these engines.
 | ue-umg-specialist | Menus in an Unreal version. |
 
 18 + 17 + 15 = 50.
+
+## Working on Rekindle (from Dec 29, 2026)
+
+Rekindle (`games/rekindle`) is the studio's current game, at rigor `standard`. Its documents:
+
+| What | Where | Who keeps it |
+|---|---|---|
+| Concept, systems, design documents | `design/gdd/` | game-designer, narrative-director |
+| Art bible, asset specs | `design/art/`, `design/assets/` | art-director, technical-artist |
+| Architecture and decisions | `docs/architecture/` | technical-director, lead-programmer |
+| Sprint, epics, stories | `production/` | producer, qa-lead |
+| Shots and cuts | `design/cinematics.md` | cinematic-director |
+
+For each change: pick or write a story, build it, `/code-review`, `/story-done`. Yaya's rules in `CLAUDE.md` still come first.

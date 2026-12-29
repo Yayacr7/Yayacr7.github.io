@@ -48,6 +48,12 @@ function scalp(geo, sheet, under) {
   const c = new OffscreenCanvas(256, 256).getContext('2d', { willReadFrequently: true }); c.drawImage(sheet.image, 0, 0, 256, 256); const q = c.getImageData(0, 0, 256, 256).data, uv = H.attributes.uv.array, sum = [0, 0, 0]; let n = 0; for (let i = 0; i < uv.length; i += 14) { const o = (Math.min(255, Math.max(0, Math.floor(uv[i + 1 - i % 2] * 256))) * 256 + Math.min(255, Math.max(0, Math.floor(uv[i - i % 2] * 256)))) * 4; if (q[o + 3] > 150) { for (let k = 0; k < 3; k++) sum[k] += (q[o + k] / 255) ** 2.2; n++; } }
   if (n) under.value.setRGB(...sum.map((v) => v / n * .75));
 }
+/** Two more shapes for the tongue (up to the roof of the mouth, drawn back), made from the one that puts it out. */
+function tongue(names, moves, n, info) {
+  const o = moves[names.indexOf('tongueOut')], j = moves[names.indexOf('jawOpen')], up = new Float32Array(n * 3), back = new Float32Array(n * 3); if (!o) return;
+  for (let i = 0; i < n; i++) { const d = [0, 1, 2].map((k) => o[i * 3 + k] - .35 * j[i * 3 + k]), r = Math.hypot(...d), l = r - .0015; if (info[i * 4] !== 4 || l < 0) continue; /* the lips, gums and teeth stay where they are */ up[i * 3 + 1] = l * .30; for (let k = 0; k < 3; k++) back[i * 3 + k] = d[k] / r * l * -.22; }
+  moves.push(up, back); if (!names.includes('tongueUp')) names.push('tongueUp', 'tongueBack');
+}
 function build(who) {
   if (bodies[who]) return bodies[who];
   const { file, sheets, hero } = files[who], { rig, bones, keys } = file.info, mats = makeFlesh(sheets), geo = {}, parts = [file, hero];
@@ -61,6 +67,7 @@ function build(who) {
     g.setIndex(new T.BufferAttribute(n < 65536 ? new Uint16Array(index) : index, 1)); g.boundingSphere = new T.Sphere(V(0, 1, 0), 2.4);
     if (m.morph) {
       const moves = m.morph.map((s) => { const r = file.read(s, n, Int16Array), o = new Float32Array(n * 3), k = m.morphScale / 2047; for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = r[i * 4 + j] * k; return o; });
+      if (name === 'face') tongue(keys.face, moves, n, info); // before the shapes go into the mesh
       g.morphAttributes.position = moves.map((o) => new T.BufferAttribute(o, 3)); g.morphTargetsRelative = true;
       if (name === 'face') g.morphAttributes.normal = morphNormals(pos, index, moves, q).map((o) => new T.BufferAttribute(o, 3));
     }
@@ -162,7 +169,8 @@ export class Person {
       B['foot' + s].position.copy(an); B['foot' + s].quaternion.setFromEuler(e.set(0, Math.atan2(-kh.z, kh.x) * .8, -pitch));
     }
     // Eyes turn first, the head follows. Each eye sits in the head and swings on its own centre.
-    const [sx, sy] = glanceAt(this.clock, this.seed); this.eyeX = Math.max(-1, Math.min(1, gx + sx)); this.eyeY = Math.max(-1, Math.min(1, gy + sy));
+    const [ax, ay] = glanceAt(this.clock, this.seed), E0 = this.line?.voice?.eyes, own = this.ownEyes = (this.ownEyes ?? 1) + ((E0 ? 0 : 1) - (this.ownEyes ?? 1)) * (snap ? 1 : 1 - Math.exp(-dt * 10)); if (E0) { this.dart ??= [0, 0]; this.dart[0] = E0[0] * Math.PI / 180 / .5; this.dart[1] = -E0[1] * Math.PI / 180 / .36; } // while he speaks, the small darts of his eyes come with the voice
+    const sx = ax * own + (this.dart?.[0] ?? 0) * (1 - own), sy = ay * own + (this.dart?.[1] ?? 0) * (1 - own); this.eyeX = Math.max(-1, Math.min(1, gx + sx)); this.eyeY = Math.max(-1, Math.min(1, gy + sy));
     for (const s of 'LR') { B['eye' + s].position.copy(at(J['eye' + s], this.skull, qhd, B.head.position)); B['eye' + s].quaternion.copy(qhd).multiply(q.setFromEuler(e.set(0, this.eyeX * .50, this.eyeY * .36, 'YXZ'))); }
     for (const s of 'LR') { // fingers
       const g = s === 'L' ? p.gl : p.gr, hq = B['hand' + s].quaternion, hp = B['hand' + s].position, [fa, ta] = this.curl[s], base = J['wrist' + s], a = B['fingA' + s], b2 = B['fingB' + s], th = B['thumb' + s];
@@ -193,9 +201,9 @@ export class Person {
     set('browInnerUp', iu + beat); both('browDown', dn + Math.max(0, stir) * .08, lean); both('browOuterUp', ou + beat * .6, lean * 1.5); both('mouthSmile', sm + Math.max(0, stir) * .03, lean); both('mouthFrown', fr); both('mouthDimple', set1 * .25, lean * 2); both('cheekSquint', ch); both('noseSneer', sn); set('jawForward', dn * .10 + set1 * .05); set('mouthShrugUpper', fr * .15); set('mouthShrugLower', fr * .3 + set1 * .1);
     const bl = blinkAt(c, this.seed), x = this.eyeX, y = this.eyeY; both('eyeBlink', Math.max(bl, this.shut ?? 0, (.13 - Math.min(0, y) * .2) * (1 - (this.wide ?? 0)))); both('eyeSquint', sq * (1 - bl)); both('eyeWide', this.wide ?? 0);
     set('eyeLookOutLeft', Math.max(0, x)); set('eyeLookInRight', Math.max(0, x)); set('eyeLookOutRight', Math.max(0, -x)); set('eyeLookInLeft', Math.max(0, -x)); both('eyeLookUp', Math.max(0, y)); both('eyeLookDown', Math.max(0, -y));
-    // A recorded voice brings its own face (callable-lipsync): the mouth is all its own, brows and cheeks add to the mood; eyes and blinks stay ours, because they belong to who he looks at.
-    const T0 = L?.voice?.out ?? (L ? spelled(L.text, L.share) : null), hush = this.quiet = (this.quiet ?? 0) + ((T0 ? 1 : 0) - (this.quiet ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 14)); if (T0) this.lastFace = T0;
-    if (hush > .01 && this.lastFace) for (const n in this.lastFace) { const v = soft(n, this.lastFace[n], this.lastFace.jawOpen ?? 0); if (/^(jaw|mouth|tongue)/.test(n)) w[n] = (w[n] ?? 0) * (1 - hush) + (v * (L?.voice ? 1.12 : loud || 1) + (/Smile|Frown|Dimple/.test(n) ? (w[n] ?? 0) * .6 : 0)) * hush; else if (/^(brow|cheek|nose)/.test(n)) w[n] = (w[n] ?? 0) + v * .8 * hush; else if (n.startsWith('eyeWide') || n.startsWith('eyeSquint')) w[n] = Math.max(w[n] ?? 0, v * .8 * hush); }
+    // A recorded voice brings its own face (NVIDIA Audio2Face-3D, made beforehand by tools/a2f; already fitted to our lips, so it is used as it comes): the mouth is all its own, brows and cheeks add to the mood; where he looks and when he blinks stay ours; the voice adds the small darts.
+    const T0 = L?.voice?.out ?? (L ? spelled(L.text, L.share) : null), hush = this.quiet = (this.quiet ?? 0) + ((T0 ? 1 : 0) - (this.quiet ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 14)); if (T0) { this.lastFace = T0; this.lastRaw = !!L.voice?.raw; } const raw = this.lastRaw;
+    if (hush > .01 && this.lastFace) for (const n in this.lastFace) { const v = raw ? this.lastFace[n] : soft(n, this.lastFace[n], this.lastFace.jawOpen ?? 0); if (/^(jaw|mouth|tongue)/.test(n)) w[n] = (w[n] ?? 0) * (1 - hush) + (v * (raw ? 1 : L?.voice ? 1.12 : loud || 1) + (/Smile|Frown|Dimple/.test(n) ? (w[n] ?? 0) * .6 : 0)) * hush; else if (/^(brow|cheek|nose)/.test(n)) w[n] = (w[n] ?? 0) + v * .8 * hush; else if (n.startsWith('eyeWide') || n.startsWith('eyeSquint')) w[n] = Math.max(w[n] ?? 0, v * .8 * hush); }
     for (const [m, keys] of this.faces) { const f = m.morphTargetInfluences; for (let i = 0; i < keys.length; i++) f[i] = clamp01(w[keys[i]] ?? 0); }
   }
   gasp() { return this.open ?? 0; }

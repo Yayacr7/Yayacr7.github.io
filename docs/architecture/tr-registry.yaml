@@ -38,32 +38,55 @@
 #   line in any other shape is reported as unsupported layout, with its number.
 
 version: 1
-last_updated: ""
+last_updated: "2026-12-29"
 
-requirements: []
-
-# --- EXAMPLE ENTRIES (remove when first real entries are added) ---
-#
-# - id: TR-combat-001
-#   system: combat
-#   gdd: design/gdd/combat-system.md
-#   requirement: "Player takes damage from enemies based on attack power minus defence"
-#   created: 2026-03-10
-#   revised: ""
-#   status: active
-#
-# - id: TR-combat-002
-#   system: combat
-#   gdd: design/gdd/combat-system.md
-#   requirement: "Combo window timing is 0.4 seconds between hits"
-#   created: 2026-03-10
-#   revised: "2026-04-01"
-#   status: active
-#
-# - id: TR-combat-003
-#   system: combat
-#   gdd: design/gdd/combat-system.md
-#   requirement: "Old damage formula using raw stats"
-#   created: 2026-03-10
-#   revised: ""
-#   status: "superseded-by: TR-combat-001"
+requirements:
+- id: TR-faces-001
+  system: faces
+  gdd: design/gdd/talking-faces.md
+  requirement: "Every spoken line has a face made from its own recording, as long as the sound"
+  created: 2026-12-29
+  revised: ""
+  status: active
+- id: TR-faces-002
+  system: faces
+  gdd: design/gdd/talking-faces.md
+  requirement: "The packs the game plays hold those faces, frame by frame"
+  created: 2026-12-29
+  revised: ""
+  status: active
+- id: TR-faces-003
+  system: faces
+  gdd: design/gdd/talking-faces.md
+  requirement: "Our lips part as far as NVIDIA's do and do not pass through each other"
+  created: 2026-12-29
+  revised: ""
+  status: active
+- id: TR-faces-004
+  system: faces
+  gdd: design/gdd/talking-faces.md
+  requirement: "Tongue and eyes move with the voice in the running game"
+  created: 2026-12-29
+  revised: ""
+  status: active
+- id: TR-faces-005
+  system: faces
+  gdd: design/gdd/talking-faces.md
+  requirement: "Players download no model, and all face tracks together stay under 2 MB"
+  created: 2026-12-29
+  revised: ""
+  status: active
+- id: TR-faces-006
+  system: faces
+  gdd: design/gdd/talking-faces.md
+  requirement: "Licence texts and NVIDIA's notice are in the game's folder"
+  created: 2026-12-29
+  revised: ""
+  status: active
+- id: TR-faces-007
+  system: faces
+  gdd: design/gdd/talking-faces.md
+  requirement: "The result is compared with NVIDIA's own SDK on an NVIDIA card"
+  created: 2026-12-29
+  revised: ""
+  status: active
