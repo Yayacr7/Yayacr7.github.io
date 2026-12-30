@@ -53,6 +53,15 @@ function velocity() {
 function landing(t) {
   for (let i = S.on; i <= min(END, S.on + 1); i++) { const p = pad(i), h = S.p[2] - p.top - R, q = S.vz * S.vz + 2 * K.g * h; if (h < 0 || q < 0) continue; const f = (S.vz + sqrt(q)) / K.g; if (f > t) continue; const x = S.p[0] + cos(S.heading) * S.speed * f - p.x, y = S.p[1] + sin(S.heading) * S.speed * f - p.y; if (abs(x * cos(p.yaw) + y * sin(p.yaw)) < p.len / 2 + 15 && abs(y * cos(p.yaw) - x * sin(p.yaw)) < p.wide / 2 + 10) return true; } return false;
 }
+/** How well he turns in the air. The stick makes this stronger. */
+export const AIR = { turn: .45 };
+/** Where he comes down: now, if he is in the air, or if he let go of the hop this instant. on: 2 the next pad, 1 this one, 0 nothing. */
+export function lands() {
+  const air = !S.ground && S.air > .1 || S.jumping, vz = air ? S.vz : mix(K.hop, K.full, S.charge), v = air ? S.speed : clamp(S.speed + mix(70, 230, S.charge), K.low, max(K.top, S.speed)); let miss = null;
+  for (let i = min(END, S.on + 1); i >= S.on; i--) { const p = pad(i), q = vz * vz + 2 * K.g * (S.p[2] - p.top - R); if (q < 0) continue; const f = (vz + sqrt(q)) / K.g, x = S.p[0] + cos(S.heading) * v * f, y = S.p[1] + sin(S.heading) * v * f, a = x - p.x, b = y - p.y;
+    const hit = { x, y, z: p.top, on: i > S.on ? 2 : 1 }; if (abs(a * cos(p.yaw) + b * sin(p.yaw)) < p.len / 2 + 8 && abs(b * cos(p.yaw) - a * sin(p.yaw)) < p.wide / 2 + 4) return hit; miss ||= { ...hit, on: 0 }; }
+  return miss;
+}
 function think(pedal, steer, jump, d) {
   const { g: G, top: TOP, walk: WALK, hop: HOP, full: FULL } = K; S.bit = S.jumped = false; S.landed = S.bonk = 0; S.air = S.ground ? 0 : S.air + d; const push = S.air <= .1 && !S.jumping;
   if (jump && !S.was) { S.charge = 0; S.press = 0; S.airTap = !push; } if (jump) S.press += d;
@@ -79,7 +88,7 @@ function think(pedal, steer, jump, d) {
     if (abs(pedal) < .1 && S.n[2] > .995) S.speed = toward(S.speed, 0, 14 * d);
   }
   S.speed = clamp(S.speed, -BACK * 1.6, TOP * 1.5); S.steer = ease(S.steer, steer, 9, d);
-  S.heading += S.steer * mix(125, 78, sat(abs(S.speed) / TOP)) * PI / 180 * (S.ground ? mix(1, .7, S.hug) : .45) * d;
+  S.heading += S.steer * mix(125, 78, sat(abs(S.speed) / TOP)) * PI / 180 * (S.ground ? mix(1, .7, S.hug) : AIR.turn) * d;
   if (!S.ground) S.vz -= G * d;
 }
 function wall(nx, ny) {
