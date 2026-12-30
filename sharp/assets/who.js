@@ -10,10 +10,13 @@ function set(w){ try{ if(w === 'adult' || w === 'teen') localStorage.setItem('sh
 window.SharpWho = { get: get, set: set, isAdult: function(){ return get() === 'adult'; } };
 var who = get(); if(who) document.documentElement.setAttribute('data-who', who);
 // Halal mode (owner chose it 2026-12-12): an optional setting for Muslims, saved on this device only ('sharp-halal' = 'on').
-// Sets <html data-halal="on">; pages show .halal-on lines and hide .halal-off ones. Never sent anywhere (not to the AI).
+// Sets <html data-halal="on">; pages show .halal-on lines and hide .halal-off ones. 
+// Rome's AI is told only after a second, separate yes ('sharp-halal-ai' = 'on', owner 2026-12-30); turning Halal mode off removes that yes.
 function halal(){ try{ return localStorage.getItem('sharp-halal') === 'on'; }catch(e){ return false; } }
-window.SharpHalal = { on: halal, set: function(v){ try{ if(v) localStorage.setItem('sharp-halal', 'on'); else localStorage.removeItem('sharp-halal'); }catch(e){}
-  if(v) document.documentElement.setAttribute('data-halal', 'on'); else document.documentElement.removeAttribute('data-halal'); } };
+window.SharpHalal = { on: halal, set: function(v){ try{ if(v) localStorage.setItem('sharp-halal', 'on'); else { localStorage.removeItem('sharp-halal'); localStorage.removeItem('sharp-halal-ai'); } }catch(e){}
+  if(v) document.documentElement.setAttribute('data-halal', 'on'); else document.documentElement.removeAttribute('data-halal'); },
+  ai: function(){ try{ return halal() && localStorage.getItem('sharp-halal-ai') === 'on'; }catch(e){ return false; } },
+  setAi: function(v){ try{ if(v && halal()) localStorage.setItem('sharp-halal-ai', 'on'); else localStorage.removeItem('sharp-halal-ai'); }catch(e){} } };
 if(halal()) document.documentElement.setAttribute('data-halal', 'on');
 // Home: which example fits (the 3 pills): teen / first job (the default), college, or full-time adult. Saved as 'sharp-preset'.
 // College uses the app's 18+ version everywhere else, with student-sized numbers here.

@@ -183,6 +183,7 @@ function turn(raw){
   var timer = setTimeout(function(){ if(ctrl) ctrl.abort(); }, 70000);
   var body = { page: page(), messages: chat.map(function(m){ return { role: m.role, text: m.text }; }) };
   var hd = { 'content-type': 'application/json' }, tk = token(); if(tk) hd.authorization = 'Bearer ' + tk; if(window.SharpDevice) hd['x-sharp-device'] = window.SharpDevice; var wh = ''; try{ wh = localStorage.getItem('sharp-who') || ''; }catch(e){} if(wh === 'teen' || wh === 'adult') hd['x-sharp-who'] = wh;
+  if(window.SharpHalal && window.SharpHalal.ai()) hd['x-sharp-halal'] = 'on';   // only after the visitor's own yes (footer)
   // 409 = someone else just asked the very same question (a whole class can tap one starter question together): wait, then get that
   // answer from the cache instead of showing an error. Stops with the 70-second timer above.
   function ask(){

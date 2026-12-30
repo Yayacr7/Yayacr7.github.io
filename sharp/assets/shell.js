@@ -125,6 +125,18 @@ ready(function(){
     });
     var a3 = document.createElement('a'); a3.href = (document.querySelector('link[rel="manifest"]') ? new URL('about/index.html#halal', document.querySelector('link[rel="manifest"]').href).href : '/about/#halal'); a3.textContent = 'What it changes'; r3.appendChild(a3);
     foot.appendChild(r3);
+    // Telling Rome's AI is a separate choice, and starts at No: it can hint at someone's religion.
+    if(hon){
+      var r5 = document.createElement('div'); r5.className = 'who-switch'; r5.setAttribute('role', 'group'); r5.setAttribute('aria-label', 'Tell Rome\'s AI about Halal mode');
+      var l5 = document.createElement('span'); l5.textContent = 'Tell Rome\'s AI too?'; r5.appendChild(l5);
+      var ys = [[false, 'No'], [true, 'Yes']].map(function(o){
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = o[1]; b.setAttribute('aria-pressed', window.SharpHalal.ai() === o[0] ? 'true' : 'false');
+        b.addEventListener('click', function(){ window.SharpHalal.setAi(o[0]); ys.forEach(function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); });
+        r5.appendChild(b); return b;
+      });
+      var n5 = document.createElement('span'); n5.style.flexBasis = '100%'; n5.textContent = 'Yes sends "Halal mode is on" with your questions to the AI company, so Rome leaves out interest. That can hint at your religion.'; r5.appendChild(n5);
+      foot.appendChild(r5);
+    }
   }
   // How often the intro tour plays by itself (assets/intro.js): every visit, sometimes (about once a week) or never (the default). This device only.
   var ip = 'never'; try{ ip = localStorage.getItem('sharp-intro-pref') || 'never'; }catch(e){}
@@ -141,7 +153,7 @@ ready(function(){
   var site = document.querySelector('.site-foot .wrap'), box = site || document.querySelector('.mini-foot') || document.querySelector('main'); if(!box) return;
   // Everything is saved in this browser, so a shared computer needs one button that removes it all.
   var r4 = document.createElement('div'); r4.className = 'who-switch'; r4.setAttribute('role', 'group'); r4.setAttribute('aria-label', 'Saved on this device');
-  var l4 = document.createElement('span'); l4.textContent = 'Your work saves on this device. Shared computer?'; r4.appendChild(l4);
+  var l4 = document.createElement('span'); l4.textContent = 'Your work saves on this device only.'; r4.appendChild(l4);
   var b4 = document.createElement('button'); b4.type = 'button'; b4.textContent = 'Clear my data'; r4.appendChild(b4);
   b4.addEventListener('click', function(){
     if(!confirm('Clear everything Sharp saved on this device? Your numbers, goals, check-ins, lesson progress and chats will be gone. This can\'t be undone.')) return;
@@ -155,6 +167,8 @@ ready(function(){
     b4.style.cssText = 'min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid currentColor;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer';
   }
   box.appendChild(r4);
+  window.SharpCopyBox = { row: r4, before: b4, look: b4.style.cssText };   // "Save a copy" and "Load a copy" (copy.js) go here
+  var cs = document.createElement('script'); cs.src = base + 'assets/copy.js'; document.body.appendChild(cs);
 });
 // Home: tap Rome's logo and he hops, pops a few gold coins and opens.
 ready(function(){
