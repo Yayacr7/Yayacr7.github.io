@@ -1,0 +1,66 @@
+/* The coach buttons (assets/voice.js). */
+.vo-launch{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));z-index:902;
+  display:flex;align-items:center;gap:10px;min-height:54px;padding:0 22px 0 8px;border:0;border-radius:999px;cursor:pointer;
+  background:#22d3ee;color:#04202a;font:800 17px/1 "Karla","Helvetica Neue",Arial,system-ui,sans-serif;
+  box-shadow:0 12px 34px -10px rgba(34,211,238,.65),0 0 0 1px rgba(255,255,255,.18) inset}
+.vo-launch:hover{filter:brightness(1.06)}
+.vo-launch:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.vo-lface{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#04202a;color:#22d3ee;font:800 13px/1 "Bricolage Grotesque",system-ui,sans-serif}
+.vo-launch::after{content:"";position:absolute;inset:-4px;border-radius:999px;border:2px solid #22d3ee;opacity:.5;animation:vo-ping 2.2s infinite;pointer-events:none}
+@keyframes vo-ping{0%{transform:scale(1);opacity:.55}100%{transform:scale(1.18,1.5);opacity:0}}
+
+@media (prefers-reduced-motion:reduce){.vo-launch::after{animation:none}}
+@media print{.vo-launch{display:none!important}}
+.vo-launch.vo-hide{opacity:0;visibility:hidden;pointer-events:none}
+.vo-launch{transition:opacity .2s,visibility .2s}
+html.vo-on .ag-launch{display:none}
+.vo-head{display:inline-flex;align-items:center;gap:8px;min-height:40px;margin-right:10px;padding:0 14px 0 4px;border:1px solid #22d3ee;border-radius:999px;
+  background:#0a2530;color:#ecfeff;font:800 15px/1 "Karla","Helvetica Neue",Arial,system-ui,sans-serif;cursor:pointer;box-shadow:0 0 22px -6px rgba(34,211,238,.7)}
+.vo-head:hover{background:#10343f}.vo-head:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.vo-hface{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#22d3ee;color:#04202a;font:800 12px/1 "Bricolage Grotesque",system-ui,sans-serif}
+@media (max-width:520px){.vo-head .vo-ht{display:none}.vo-head{padding:0 4px;margin-right:6px}}
+
+/* Rome's face: drawn portrait instead of a letter. */
+.vo-lface,.vo-hface{background:url(rome.svg) center/cover no-repeat,#0891b2;color:transparent}
+
+/* Typed Rome while the AI is off (assets/cherry-offline.js). */
+.co-panel{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 64px);z-index:904;
+  display:flex;flex-direction:column;width:min(400px,calc(100vw - 32px));max-height:min(560px,calc(100dvh - 120px));padding:14px;border-radius:20px;
+  background:#151a30;color:#f2f3f9;border:1px solid #283050;box-shadow:0 24px 60px -20px rgba(0,0,0,.9);font:15px/1.45 "Karla","Helvetica Neue",Arial,system-ui,sans-serif}
+.co-panel[hidden]{display:none!important}
+.co-top{display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid #283050}
+.co-top>div{flex:1;min-width:0}
+.co-face{width:44px;height:44px;border-radius:50%;flex:none;background:url(rome.svg) center/cover no-repeat,#0891b2;box-shadow:0 0 22px -4px rgba(34,211,238,.7)}
+.co-title{margin:0;font:800 17px/1.2 "Bricolage Grotesque",system-ui,sans-serif}
+.co-sub{margin:2px 0 0;color:#a4aac4;font-size:12px}
+.co-x{width:40px;height:40px;border-radius:50%;border:1px solid #283050;background:#1e2442;color:#f2f3f9;font-size:16px;cursor:pointer;flex:none}
+.co-list{flex:1;min-height:120px;overflow-y:auto;padding:10px 0;display:flex;flex-direction:column;gap:8px}
+.co-msg{max-width:92%;padding:10px 12px;border-radius:16px}
+.co-msg p{margin:0}
+.co-msg.ch{align-self:flex-start;background:#1e2442;border-bottom-left-radius:4px}
+.co-msg.me{align-self:flex-end;background:#22d3ee;color:#04202a;font-weight:700;border-bottom-right-radius:4px}
+.co-hit{display:block;margin-top:8px;padding:10px;border-radius:12px;background:#10142a;border:1px solid #283050;color:#f2f3f9;text-decoration:none}
+.co-hit:hover{border-color:#22d3ee}
+.co-hit b{display:block;color:#22d3ee;font-size:14px}
+.co-hit b::after{content:" →"}
+.co-hit span{display:block;margin-top:3px;font-size:13px;color:#c9cde0}
+.co-chips{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 10px}
+.co-chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #283050;background:#10142a;color:#ecfeff;font:700 13px "Karla",system-ui,sans-serif;cursor:pointer}
+.co-chip:hover{border-color:#22d3ee}
+.co-form{display:flex;gap:8px}
+.co-form input{flex:1;min-width:0;min-height:46px;padding:0 14px;border-radius:14px;border:1px solid #283050;background:#0b0f20;color:#f2f3f9;font:16px "Karla",system-ui,sans-serif}
+.co-form button{min-height:46px;padding:0 18px;border-radius:999px;border:0;background:#22d3ee;color:#04202a;font:800 15px "Karla",system-ui,sans-serif;cursor:pointer}
+.co-x:focus-visible,.co-chip:focus-visible,.co-hit:focus-visible,.co-form button:focus-visible,.co-form input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media print{.co-panel{display:none!important}}
+.co-chips[hidden]{display:none}
+.co-msg p+p{margin-top:6px}
+.co-dots{display:flex;gap:4px;padding:14px 14px}
+.co-dots i{width:7px;height:7px;border-radius:50%;background:#a4aac4;animation:co-b 1s infinite}
+.co-dots i:nth-child(2){animation-delay:.15s}.co-dots i:nth-child(3){animation-delay:.3s}
+@keyframes co-b{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.co-dots i{animation:none}}
+html.ag-open .vo-launch{display:none}
+/* The combined Type + Talk coach window is ready (coach.js): its own button replaces these two. */
+html.co-on .vo-launch,html.co-on .ag-launch{display:none!important}
+@media print{#sb-money-coach{display:none!important}}
+.vo-wait{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;max-width:calc(100vw - 32px);box-sizing:border-box;padding:14px 20px;background:#22d3ee;color:#03222b;border-radius:4px;font:700 16px/1.35 "Karla",system-ui,sans-serif;text-align:center}
