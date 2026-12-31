@@ -40,7 +40,7 @@ NVIDIA's network turns each recorded line into a face once, on our computer. The
 1. Run NVIDIA's own `network.onnx` with onnxruntime, on the processor or a card, whichever is there.
 2. Port what the SDK does around it to numpy (`tools/a2f/post.py`), and say plainly that it is a port.
 3. Keep the untouched result as glTF (`faces/`); bake a fitted copy into the game's packs.
-4. Solve `mouthClose` again for each speaker's lips and keep a third of `cheekPuff`; carry the rest across as it is.
+4. Solve `mouthClose` again for each speaker's lips and keep a twelfth of `cheekPuff` (a third until December 31, 2026); carry the rest across as it is.
 
 ### Implementation Guidelines
 - Never commit the model. Never edit a `.glb` or `.bin` by hand: change the tool and run it again.

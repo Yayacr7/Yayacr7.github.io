@@ -27,6 +27,7 @@ LINES = {  # height of the hairline at each angle from the front
     "hero": ([0, 14, 27, 38, 47, 55, 61, 64, 73, 77, 82, 100, 110, 122, 150, 180], [.060, .059, .057, .053, .043, .024, .004, -.034, -.035, .002, .020, .022, .000, -.040, -.078, -.086]),
     "receding": ([0, 12, 24, 34, 44, 53, 62, 69, 74, 80, 100, 110, 122, 150, 180], [.076, .077, .080, .078, .062, .034, .004, -.014, -.002, .020, .022, .000, -.038, -.074, -.080]),
     "soft": ([0, 14, 27, 38, 47, 55, 62, 69, 76, 82, 100, 110, 122, 150, 180], [.066, .066, .064, .058, .047, .032, .012, -.006, .000, .018, .022, -.004, -.040, -.080, -.086]),
+    "puff": ([0, 14, 27, 38, 47, 55, 62, 69, 76, 82, 90, 100, 110, 122, 150, 180], [.068, .067, .066, .060, .046, .030, .010, -.006, -.004, .006, .010, .010, -.008, -.040, -.080, -.086]),
 }
 
 
@@ -313,23 +314,23 @@ def style(name, sk, rng, lod=1.0):
             return flat.reshape(G.shape), unit((sk.n[tri] * w[..., None]).sum(1))
 
         def layer2(count, wide, cols, hug, steps, share, sag=.10, blur=.004, only=None, taper=.6, roll=.08):
-            z = zone("soft", blur)
+            z = zone("puff", blur)
             tri, w = roots(sk.co, z if only is None else (lambda P: z(P) * only(P)), many(count), rng)
             G, N = drawn(tri, w, hug * rng.uniform(.7, 1.3, (len(tri), 1, 1)), steps, share(len(tri)), sag)
             r = ribbons(G, N, wide * fat * rng.uniform(.75, 1.2, len(tri)), cols, rng, roll=roll, taper=taper)
             R.append(r)
-        back = lambda P: ss(.004, .016, P[..., 2] - np.interp(azimuth(P), *LINES["soft"]) + .012 * ss(70, 100, azimuth(P)))  # the thick cards start a finger behind the edge
-        layer2(900, .0120, (0, 3), .0012, 8, lambda n: rng.uniform(.55, .95, n), only=back)
-        layer2(900, .0080, (0, 4), .0026, 10, lambda n: rng.uniform(.80, 1.0, n), .16, only=lambda P: .12 + .88 * back(P))
-        layer2(700, .0040, (4, 8), .0036, 10, lambda n: rng.uniform(.6, 1.0, n), .24, blur=.007)
+        back = lambda P: ss(.006, .040, P[..., 2] - np.interp(azimuth(P), *LINES["puff"]) + .012 * ss(70, 100, azimuth(P)))  # the thick cards start a finger behind the edge
+        layer2(560, .0150, (0, 3), .0012, 6, lambda n: rng.uniform(.55, .95, n), only=back)
+        layer2(420, .0110, (0, 4), .0026, 8, lambda n: rng.uniform(.80, 1.0, n), .16, only=lambda P: .05 + .95 * back(P))
+        layer2(420, .0044, (4, 8), .0030, 6, lambda n: rng.uniform(.6, 1.0, n), .24, blur=.007)
         # baby hairs along the edge: short, fine, lying down
-        layer2(700, .0030, (6, 8), .0008, 4, lambda n: rng.uniform(.05, .15, n), .5, blur=.009, roll=.2, taper=.4, only=lambda P: ss(.012, .000, P[..., 2] - np.interp(azimuth(P), *LINES["soft"])))
+        layer2(420, .0036, (6, 8), .0008, 3, lambda n: rng.uniform(.05, .15, n), .5, blur=.009, roll=.2, taper=.4, only=lambda P: ss(.012, .000, P[..., 2] - np.interp(azimuth(P), *LINES["puff"])))
         # the puff: coils that leave the band in every direction and hang a little
         def ball(n, r0, r1, wide, cols, curl, steps, clump):
-            u = unit(rng.normal(size=(n, 3)) * [1, 1.12, 1] + [-.62, 0, .18])
-            w = unit(rng.normal(size=(clump, 3)) * [1, 1.12, 1] + [-.62, 0, .18])
+            u = unit(rng.normal(size=(n, 3)) * [1, 1.12, 1] + [-.45, 0, .22])
+            w = unit(rng.normal(size=(clump, 3)) * [1, 1.12, 1] + [-.45, 0, .22])
             own = (u @ w.T).argmax(1)
-            u = unit(u * .30 + w[own] * .70)
+            u = unit(u * .55 + w[own] * .45)
             s = np.linspace(0, 1, steps + 1)[None, :, None]
             ln = (r0 + (r1 - r0) * rng.random(n) ** .6)[:, None, None]
             G = band + u[:, None] * (.006 + ln * s) + np.array([-.012, 0, .004]) * s - UP * .016 * s ** 2
@@ -352,17 +353,17 @@ def style(name, sk, rng, lod=1.0):
             for hz, hx, lnk, ph in ((.022, -.030, .062, .3), (.012, -.036, .050, 2.1), (.034, -.024, .046, 4.0)):
                 j = np.linalg.norm(scalp_ - [hx, sd * .070, hz], axis=1).argmin()
                 m = 5
-                t_ = np.linspace(0, 1, 19)[None, :, None]
+                t_ = np.linspace(0, 1, 21)[None, :, None]
                 mid = sk.co[j] + sk.n[j] * (.002 + .006 * np.sin(t_ * 2.4)) + np.array([.006, sd * .001, 0]) * t_ - UP * lnk * t_
-                an = ph + t_[..., 0] * 3.1 * 6.283 * sd
-                rad = .0042 * np.minimum(1, t_[..., 0] * 4) * (1 - .25 * t_[..., 0])
+                an = ph + t_[..., 0] * 1.7 * 6.283 * sd
+                rad = .0046 * np.minimum(1, t_[..., 0] * 4) * (1 - .25 * t_[..., 0])
                 C_ = mid + (np.stack((np.cos(an), 0 * an, 0 * an), -1) + sk.n[j] * np.sin(an)[..., None]) * rad[..., None]
                 G = C_ + rng.normal(0, .0007, (m, 1, 3)) * (1 + t_)
                 flat, _ = sk.out(G.reshape(-1, 3), .0014)
                 R.append(ribbons(flat.reshape(G.shape), np.repeat(sk.n[j][None], m, 0), .0030 * rng.uniform(.8, 1.2, m), (3, 8), rng, roll=.5, taper=.6))
-        ball(many(420), .036, .058, .0105, (0, 3), (.0030, 1.5), 7, 140)
-        ball(many(1000), .056, .088, .0072, (0, 5), (.0046, 2.6), 16, 210)
-        ball(many(170), .074, .098, .0040, (5, 8), (.0052, 2.8), 16, 120)
+        ball(many(300), .036, .052, .0130, (0, 3), (.0040, 1.5), 5, 150)
+        ball(many(640), .046, .064, .0085, (0, 5), (.0068, 1.6), 9, 260)
+        ball(many(150), .058, .074, .0042, (5, 8), (.0072, 1.8), 10, 110)
     elif name == "coils":  # short white coils, rounded
         def comb(P, s):
             return unit(np.stack((P[:, 0] - C0[0], P[:, 1] * 1.1, P[:, 2] + .01), 1)) + np.stack([fbm(P, .012, i) - .5 for i in range(3)], 1) * 2.4 - UP * .3 * s
@@ -517,7 +518,7 @@ def groom(sk, rng, lod=1.0):
     return merge(R)
 
 
-STYLE_LINE = dict(groomed="hero", tousled="full", swept="full", parted="receding", crop="receding", curls="soft", puff="soft", coils="soft", mop="full")
+STYLE_LINE = dict(groomed="hero", tousled="full", swept="full", parted="receding", crop="receding", curls="soft", puff="puff", coils="soft", mop="full")
 
 
 def brows(sk, p, rng):

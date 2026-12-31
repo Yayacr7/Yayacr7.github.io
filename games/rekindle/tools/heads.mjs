@@ -9,7 +9,7 @@ export async function studio(px = 480) {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: px, height: Math.round(px * 1.2) } }), errors = [];
   p.on('console', (m) => { const t = m.text().slice(0, 700); if (m.type() === 'error' && !/favicon|404/.test(t)) errors.push(t); }); p.on('pageerror', (e) => errors.push(String(e.stack).slice(0, 700)));
   await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction(() => window.ready, null, { timeout: 60000 }); await p.evaluate(() => window.ready);
-  return { errors, page: p, shoot: async (s) => { await p.evaluate((s) => window.shoot(s), s); return p.screenshot(); }, close: async () => { await b.close(); srv.close(); } };
+  return { errors, page: p, url: `http://localhost:${srv.address().port}/`, shoot: async (s) => { await p.evaluate((s) => window.shoot(s), s); return p.screenshot(); }, close: async () => { await b.close(); srv.close(); } };
 }
 if (process.argv[1] === import.meta.filename) {
   const [out, list, px = '480', cols] = process.argv.slice(2), shots = JSON.parse(list), s = await studio(+px), t = Date.now(), pics = []; for (const q of shots) pics.push((await s.shoot(q)).toString('base64')); if (s.errors.length) console.log(s.errors.slice(0, 4));

@@ -69,7 +69,7 @@ Voices and sound (hard). Models with ARKit names (hard). Script moods (soft: cal
 | Knob | Where | Safe range | Too much |
 |---|---|---|---|
 | Feelings by mood | `MOODS`, `run.py` | 0 to .7 | the same grimace on every line |
-| Cheek puff | `PUFF`, `bake.mjs` | .2 to .5 | swollen cheeks |
+| Cheek puff | `PUFF`, `bake.mjs` | 0 to .2 | swollen cheeks |
 | Tongue weights | `tongueOf`, `bake.mjs` | 0 to 1 | tongue through the teeth |
 | Tongue lift | `tongue()`, `people.js` | .2 to .4 | tongue through the palate |
 

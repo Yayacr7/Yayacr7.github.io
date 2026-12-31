@@ -1,7 +1,7 @@
 // Puts Audio2Face faces into the packs the game plays. node tools/a2f/bake.mjs [FOLDER=faces] [pack,pack]
 // tools/voice.mjs makes assets/voice/<pack>.mp3 and .bin first (sound, timing, nods of the head); this swaps the face in the .bin for the one in FOLDER/<pack>.glb.
-import fs from 'node:fs'; import { gunzipSync, gzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url'; import { castLips, closeFor } from './lips.mjs';
-let cast; export const PUFF = .33; // Their solver uses cheekPuff to cancel the way their other shapes hollow the cheeks. Ours do not hollow them, so most of it would only look swollen. Chosen by eye.
+import fs from 'node:fs'; import { gunzipSync, gzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url'; import { castLips, closeFor, ease } from './lips.mjs';
+let cast; export const PUFF = .08; // Their solver uses cheekPuff to cancel the way their other shapes hollow the cheeks. Ours do not hollow them, so most of it would only look swollen. Chosen by eye.
 export const FPS = 30, TONGUE = ['tongueUp', 'tongueBack'], NECK = 3, EYES = 2;
 /** A face file: shape and tongue names, and for each line the raw tracks. */
 export function readFaces(path) {
@@ -22,7 +22,7 @@ export async function bake(pack, dir = 'faces') {
     const rest = (a) => { const v = Array.from({ length: N }, (_, i) => (q(L.eyeLTurn, i, a) + q(L.eyeRTurn, i, a)) / 2).sort((x, y) => x - y); return v[N >> 1]; };
     const shape = names.slice(0, -2).map((n) => F.shapes.indexOf(n)), tongue = (i, n) => L.tongue[i * G + F.tongue.indexOf(n)], q = (T, i, a) => 2 * Math.asin(T[i * 4 + a]) * 180 / Math.PI; lines[key] = [at, dur, out.length / wide, N]; const mid = [rest(0), rest(1)];
     for (let i = 0; i < N; i++) {
-      const w = Object.fromEntries(shape.map((j) => [F.shapes[j], L.face[i * S + j]])); w.cheekPuff *= PUFF; w.mouthClose = closeFor(ours[L.who], theirs[L.actor], w); for (const n of names.slice(0, -2)) out.push(byte(w[n] * 255)); for (const v of tongueOf(tongue, i)) out.push(byte(v * 255));
+      const w = Object.fromEntries(shape.map((j) => [F.shapes[j], L.face[i * S + j]])); w.cheekPuff *= PUFF; w.mouthClose = closeFor(ours[L.who], theirs[L.actor], w); ease(ours[L.who], w); for (const n of names.slice(0, -2)) out.push(byte(w[n] * 255)); for (const v of tongueOf(tongue, i)) out.push(byte(v * 255));
       const f = Math.min(count - 1.001, i / FPS * old), a = Math.floor(f), k = f - a; for (let j = 0; j < NECK; j++) { const r = (n) => rows[(from + n) * oldWide + oldNeck + j]; out.push(byte(r(a) + (r(a + 1) - r(a)) * k)); }
       for (const a of [1, 0]) out.push(byte(((q(L.eyeLTurn, i, a) + q(L.eyeRTurn, i, a)) / 2 - mid[a]) * 5 + 128)); // fifths of a degree from where they mostly rest: turn, tip. Where he looks is the scene's business.
     }

@@ -6,15 +6,15 @@ CAST = {
                   style="groomed", iris=((.012, .006, .003), (.070, .034, .015), (.12, .060, .022)), white=.72,
                   skin="hero", photo=dict(cm=.6, yc=.4), hair=(34, 28, 27), beard=.62, fine_beard=True, brow=1.35, brow_n=300, brow_flat=.55, lash=.72, detail=2, beard_len=.0017, beard_n=2400, frown=2.0, lip=(160, 108, 98),
                   # the scan shapes that match the approved picture, solved from marks on it (coef), then a stronger jaw, chin and nose
-                  coef=COEF, face=dict(face_w=-.9, cheek_w=-.7, jaw_w=.7, chin_w=.9, nose_l=1.3, nose_out=.5, bridge=.9, chin_out=1.8, brow_h=-.5, lip_h=-.5, brow_out=.8, face_h=1.0),
+                  drop=.0020, bite=.93, slim=.050, coef=COEF, face=dict(face_w=-.9, cheek_w=-.7, jaw_w=.7, chin_w=.9, nose_l=1.3, nose_out=.5, bridge=.9, chin_out=1.8, brow_h=-.5, lip_h=-.5, brow_out=.8, face_h=1.0),
                   rest=dict(eyeSquintLeft=.28, eyeSquintRight=.28, eyeBlinkLeft=.10, eyeBlinkRight=.10, browDownLeft=.25, browDownRight=.25), tired=.55, flush=.45, spots=.5, pores=1.0,
                   sex="male", age=32, race={"caucasian": 1}, h=1.85, weight=.50, muscle=.93, seed=8, mh=.5),
-    "NADIA": dict(lead=True, suit="male_casualsuit01", shoes="shoes04", shoe_tone=.7, wear_id="NADIA",
+    "NADIA": dict(lead=True, slim=.034, suit="male_casualsuit01", shoes="shoes04", shoe_tone=.7, wear_id="NADIA",
                   style="puff", lid=.45, iris=((.008, .004, .003), (.034, .015, .008), (.056, .027, .011)), white=.74, bite=.95,
                   skin="brown", photo=dict(af=.8, cf=.2), hair=(24, 17, 15), brow=.95, brow_n=420, brow_flat=.25, lash=1.05, flush=.6, spots=.4, pores=.8, tired=.5, lip=(128, 74, 68),
                   sex="female", age=38, race={"african": .7, "caucasian": .3}, h=1.72, weight=.42, muscle=.55, seed=17, mh=.9,
-                  rest=dict(eyeBlinkLeft=.12, eyeBlinkRight=.12, eyeSquintLeft=.12, eyeSquintRight=.12),
-                  face=dict(jaw_w=-1.2, chin_w=-.8, nose_w=-.6, nose_l=-.3, brow_out=-.9, brow_h=-.1, lip_h=1.4, lip_out=.5, eye_open=.45, eye_w=.6, eye_tilt=.6, face_h=-.1, cheek_w=.4)),
+                  rest=dict(eyeBlinkLeft=.16, eyeBlinkRight=.16, eyeSquintLeft=.25, eyeSquintRight=.25, browDownLeft=.22, browDownRight=.22, mouthSmileLeft=.10, mouthSmileRight=.10),
+                  face=dict(jaw_w=-1.2, chin_w=-.8, nose_w=-.6, nose_l=-.3, brow_out=-.9, brow_h=-.1, lip_h=1.4, lip_out=.5, eye_open=.2, eye_w=.6, eye_tilt=.6, face_h=-.1, cheek_w=.4)),
     "CRANE": dict(suit="male_elegantsuit01", shoes="shoes06", shoe_tone=.8, wear_id="CRANE",
                   style="parted", iris=((.07, .10, .13), (.30, .37, .42), (.40, .38, .28)),
                   skin="pale", hair=(92, 86, 82), grey=.35, beard=.22, brow=1.0, frown=1.25, flush=.9,
@@ -48,4 +48,4 @@ CAST = {
 
 # Micah before the suit: the same head on the same build, in the clothes he fixes radios in. Shares MICAH's skin sheet in the browser.
 CAST["MICAHC"] = {**{k: v for k, v in CAST["MICAH"].items() if k not in ("hero", "tall", "body_h")},
-                  "suit": "male_casualsuit05", "shoes": "shoes02", "shoe_tone": .35, "muscle": .8}
+                  "suit": "male_casualsuit05", "shoes": "shoes02", "shoe_tone": .35, "muscle": .8, "slim": .036}

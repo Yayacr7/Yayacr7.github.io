@@ -40,6 +40,8 @@ Danger is never shown by colour alone: it also has a word, a sound or a shape. M
 - **Real clothes:** weave, seams, folds, thickness at every edge. Nothing painted on.
 - A face must hold in a close-up that fills the screen, and stay readable at ten metres.
 - Micah matches `games/rekindle/refs/micah/micah_plum_main_look.jpg`. Everyone else is an original person, nobody's likeness.
+- Heads stay in the scan's own shape space: no sculpting or warping on top. Nothing in a face glows. Brows and lashes are hairs.
+- A face passes only on its sheet (`games/rekindle/refs/review/faces/`): neutral, smile, talking, close-up, day and night, and in a real scene.
 - Mouths move from the voice (`design/gdd/talking-faces.md`).
 
 ## 6. Environment Design Language
@@ -56,6 +58,7 @@ Danger is never shown by colour alone: it also has a word, a sound or a shape. M
 | Asset | Most triangles | Texture |
 |---|---|---|
 | Micah: body, face, hair, cape | 45,000 / 25,000 / 30,000 / 6,000 | 2048 skin, 2048 wear, half size on Low |
+| Nadia: body, face, hair | 45,000 / 25,000 / 30,000 | 2048 skin, 2048 wear, half size on Low |
 | Micah: far versions | 18,000 / 8,000 / 13,000 / 2,500 | shared |
 | Micah: close-up set | over twice the body, used within about 3 m | shared |
 | Micah: everything he downloads | 4.5 MB | |

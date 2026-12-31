@@ -256,20 +256,12 @@ def _lips():
     return _lip[0]
 
 
-def head(seed, want, sex="male", age=30, race=None, weight=.5, mh=1.0, sculpt=None, fit=None, coef=None, sym=.85):
-    """The neutral head, eyes at the origin. fit: a head already solved to match a portrait (see likeness.py)."""
-    if fit:
-        co = np.load(os.path.join(SRC, fit + ".npz"))["co"].astype(float)
-        size = carried(macro(sex, age, race, .5, weight))[1]
-        if sculpt:
-            co = sculpt(co)
-        mid = (co[slice(*PART["eyeL"])].mean(0) + co[slice(*PART["eyeR"])].mean(0)) / 2
-        return co - mid, size
+def head(seed, want, sex="male", age=30, race=None, weight=.5, mh=1.0, coef=None, sym=.85):
+    """The neutral head, eyes at the origin. coef: sixty scan-shape numbers to start from instead of a random person (cast.py, COEF).
+    Every head stays inside what the scans allow: strokes and warps on top are what once made faces puffy."""
     co = CO + np.tensordot(identity(seed, start=coef, **want), IDN, 1)
     d, size = carried(macro(sex, age, race, .5, weight))
     co = seal(even(co + follow(d * mh, co), sym))
-    if sculpt:
-        co = sculpt(co)
     mid = (co[slice(*PART["eyeL"])].mean(0) + co[slice(*PART["eyeR"])].mean(0)) / 2
     return co - mid, size
 

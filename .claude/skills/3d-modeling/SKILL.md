@@ -65,7 +65,9 @@ How to do each: `references/faces-and-hair.md`, `references/clothing-and-cloth.m
 | Tell | Usual cause | Fix |
 | --- | --- | --- |
 | Plastic or waxy skin | one roughness, no fine bumps, too much light under the skin | pores, T-zone and cheek roughness, scatter of 1 to 3 mm |
-| Mushy, puffy face | shape set by a few sliders | fit to marks, then sculpt cheekbone, jaw edge, brow and lid folds |
+| Mushy, puffy face | the head was warped or sculpted away from the scan | go back to the scan's own shape numbers; fit those to the marks and stop there |
+| Doll's head | shoulders too wide for the head | joints 15 to 20% of the height apart |
+| Glowing nostrils, tongue or iris | sky reflections where no sky is seen | cut mirrored light by occlusion; shade a mouth by depth and by how far it is open |
 | Dead or staring eyes | lids too open, white whites, no corner | lower the lids, warm grey whites, separate cornea and tear line |
 | Clumpy hair | noise-combed cards, wide cards | combed locks first, narrow cards inside each lock, a few loose hairs |
 | Sweater suit | muscle smoothed away, seams only painted | firm forms under the cloth, raised panels, cut seams, real piping |

@@ -47,7 +47,7 @@ Run the network with onnxruntime; port the SDK's steps; keep raw glTF; fit `mout
 ## Completion Notes
 **Run result:** OBSERVED, `production/qa/evidence/talking-faces-before-after.jpg` (Chromium, software graphics)
 **Own calls, waiting for Yaya to keep or change:**
-1. `cheekPuff` is kept to a third (`bake.mjs`).
+1. `cheekPuff` is kept to a twelfth (`bake.mjs`; a third until December 31, 2026).
 2. The strength of the feelings: warm .45 joy, hurt .5 sadness and .2 grief, hard .5 anger, shout .7 anger and .2 fear (`run.py`).
 3. NVIDIA's Claire speaks for Nadia and Posy, James for Micah, Theo and strangers, Mark for Crane and Hamid (`run.py`).
 

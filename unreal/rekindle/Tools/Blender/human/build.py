@@ -14,10 +14,8 @@ import base as B  # noqa: E402
 import eyes as E  # noqa: E402
 import hair as Hr  # noqa: E402
 import skin as Sk  # noqa: E402
-import sculpt as Sc  # noqa: E402
 from cast import CAST  # noqa: E402
 
-sculpts = dict(micah=Sc.micah)
 SIZE = 2048
 SLOT = dict(face=(0, 0, 1536, 1536), back=(1536, 0, 512, 512), eye=(1536, 512, 512, 512), gums=(1536, 1024, 256, 256), teeth=(1792, 1024, 256, 256), lash=(1536, 1280, 512, 256), hair=(0, 1536, 1024, 512),
             tongue=(1024, 1536, 256, 256), fine=(1280, 1536, 768, 256))
@@ -34,6 +32,21 @@ def slot(uv, name):
     return np.stack(((x + uv[..., 0] * w) / SIZE, 1 - (y + (1 - uv[..., 1]) * h) / SIZE), -1)
 
 
+_DROP = None
+
+
+def tongue_drop():
+    """As the jaw opens the tongue lies down behind the lower teeth, so the upper teeth and the dark of the mouth can be seen."""
+    global _DROP
+    if _DROP is None:
+        t = tongue_part()
+        x = B.CO[t, 0]
+        s = np.clip((x - x.min()) / (x.max() - x.min()), 0, 1)
+        _DROP = np.zeros_like(B.CO)
+        _DROP[t] = np.stack((-.007 * s, 0 * s, -.011 * np.sin(np.pi * np.clip(s * .8 + .1, 0, 1))), 1)
+    return _DROP
+
+
 def shape(key):
     """One ARKit shape as movements of the ICT head."""
     if key == "tongueOut":
@@ -44,9 +57,12 @@ def shape(key):
         s = np.clip((g[:, 0] - .05) / .045, 0, 1) ** 1.5
         d[a:b][tongue] = np.stack((s * .030, 0 * s, s * -.004), 1)[tongue]
         return d + B.EXP["jawOpen"] * .35
+    if key == "jawOpen":
+        return B.EXP[key] + tongue_drop()
     if key in ("browInnerUp", "cheekPuff"):
         return B.EXP[key + "_L"] + B.EXP[key + "_R"]
-    return B.EXP[key.replace("Left", "_L").replace("Right", "_R") if key not in ("jawLeft", "jawRight", "mouthLeft", "mouthRight") else key]
+    far = {"mouthPucker": 1.3, "mouthFunnel": 1.2}.get(key, 1)  # the scan's average person hardly purses: too little to read as speech
+    return far * B.EXP[key.replace("Left", "_L").replace("Right", "_R") if key not in ("jawLeft", "jawRight", "mouthLeft", "mouthRight") else key]
 
 
 _tongue = None
@@ -98,7 +114,7 @@ def relaxed(co, d, rounds=RELAX, reach=.026):
 
 def person_head(who, lod=1.0):
     p = CAST[who]
-    co, size = B.head(p["seed"], p["face"], p["sex"], p["age"], p["race"], p["weight"], p["mh"], sculpt=sculpts.get(p.get("sculpt")), fit=p.get("fit"), coef=p.get("coef"))
+    co, size = B.head(p["seed"], p["face"], p["sex"], p["age"], p["race"], p["weight"], p["mh"], coef=p.get("coef"))
     r = Sk.relief(p, co)
     co[:9409, 0] += r[:9409]
     if p.get("corner"):  # the corners of the mouth at rest
@@ -112,6 +128,10 @@ def person_head(who, lod=1.0):
         for part in ("gums", "teeth"):
             a, b = B.PART[part]
             co[a:b] = co[a:b] * [1, p["bite"], 1] - [.0010, 0, 0]
+    if p.get("drop"):  # how far the upper teeth hang below a resting lip
+        for part in ("gums", "teeth"):
+            a, b = B.PART[part]
+            co[a:b, 2] -= p["drop"]
     balls = []
     if p.get("lead"):  # skin always lies on the eyeball, never behind it
         for s in "LR":

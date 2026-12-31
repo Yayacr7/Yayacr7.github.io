@@ -14,3 +14,6 @@ export const partOf = (lips, w, but) => { let t = 0; for (const n in w) if (n !=
 /** Our mouthClose for a frame of theirs. Pressed lips stop at 1.5 mm past touching: theirs are soft and squash further, ours would cross. */
 export const PRESS = -1.5;
 export const closeFor = (ours, theirs, w) => Math.max(0, Math.min(1, (Math.max(PRESS, partOf(theirs, w)) - partOf(ours, w, 'mouthClose')) / ours.mouthClose));
+/** Rolled, pressed and shrugged lips add up, and together can push past each other even with mouthClose at 0. Ease every closing shape by the same share until they only press. */
+export const MEET = -2.5;
+export function ease(ours, w) { const t = partOf(ours, w); if (t >= MEET) return w; let shut = 0; for (const n in w) shut += Math.min(0, w[n] * (ours[n] ?? 0)); const k = Math.max(0, 1 - (MEET - t) / -shut); for (const n in w) if ((ours[n] ?? 0) < 0) w[n] *= k; return w; }

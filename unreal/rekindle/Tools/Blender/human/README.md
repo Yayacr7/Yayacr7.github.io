@@ -10,7 +10,7 @@ npm install
 PYTHON=/path/to/python-with-bpy tools/micah.sh
 ```
 
-It exports both outfits, packs them, builds the game and runs `tests/model-test.mjs`. Anyone else: `python export.py RAW_DIR NADIA`, then `node tools/pack.mjs RAW_DIR people NADIA`, then `node build.mjs`.
+It exports both outfits, packs them, builds the game and runs `tests/model-test.mjs`. Changed only a shape, not a colour? `python export.py RAW_DIR WHO --no-sheets` keeps the painted sheets and takes about a minute. Run one person at a time: two big exports can use up 16 GB. Anyone else: `python export.py RAW_DIR NADIA`, then `node tools/pack.mjs RAW_DIR people NADIA`, then `node build.mjs`.
 
 ## What each file does
 
@@ -18,7 +18,7 @@ It exports both outfits, packs them, builds the game and runs `tests/model-test.
 |---|---|
 | `cast.py` | who they are: height, build, face numbers, hair style, skin, eyes, outfit. **Start here to change someone** |
 | `base.py` | the scanned average head (ICT-FaceKit, MIT) and how it is stretched into a person |
-| `sculpt.py` | Micah's own bone structure: single strokes of a few millimetres, both sides at once |
+| `photo.py` | reads real colour variation off MakeHuman's photographed skins (CC0) into `skins.npz` |
 | `makehuman.py`, `body.py`, `closet.py` | the body (MakeHuman, CC0), its joints and weights, everyday clothes |
 | `hero.py` | Micah's suit: trained build, raised panels, seams, piping, emblem, collar, gloves, boots, and the cape (hung by Blender's cloth solver) |
 | `skin.py`, `eyes.py` | skin colour, pores, stubble, wrinkles; irises, corneas, tears |
@@ -29,7 +29,15 @@ It exports both outfits, packs them, builds the game and runs `tests/model-test.
 
 ## Micah's face
 
-`Art/Source/human/micah_face.npz` holds the head shape solved from marks placed on the approved picture (`games/rekindle/refs/micah/micah_plum_main_look.jpg`), a character made for this project and not a real person. The same method works for any head: `.claude/skills/3d-modeling/scripts/fit_head.py`.
+`COEF` in `cast.py` is his head: sixty numbers in the space of the scanned faces, solved from marks on the approved picture (`games/rekindle/refs/micah/micah_plum_main_look.jpg`), a character made for this project and not a real person. The same method works for any head: `.claude/skills/3d-modeling/scripts/fit_head.py`, but keep only its numbers.
+
+**Never warp or sculpt on top of them.** Until December 31, 2026 the head was also bent point by point toward the picture and then sculpted with strokes. It fitted the marks and looked puffy and squinting. The scan already knows how a cheek joins a jaw.
+
+## Checking a face
+
+1. `node tools/heads.mjs OUT.png '[{"who":"NADIA","face":{"jawOpen":0.5},"light":"night"}]' 480` takes a portrait with the game's own materials in about 10 seconds.
+2. `node tools/faces.mjs refs/review/faces [PHOTO.png]` makes the review sheets.
+3. `node tests/face-test.mjs` measures lips, range, symmetry, budgets and shoulders.
 
 ## What the game loads
 
@@ -53,7 +61,9 @@ It exports both outfits, packs them, builds the game and runs `tests/model-test.
 | the head is off the neck | a joint was placed wrongly in `body.py`. `model-test` and `motion-test` both catch it |
 | the corner of the mouth tears when he talks | `tuck.py` pushed points too far. `model-test` measures every face shape |
 | an eyelid sinks into the eye, or a dark slit or orange spot by the eye | the lining of the socket and the rim of the lid. `build.py` (`relaxed`, `lining`) and `export.py` (shade and normals near the eye). `model-test` blinks both eyes and measures |
-| a tooth pokes through a lip | `bite` in `cast.py` narrows the teeth |
+| a tooth pokes through a lip | `bite` in `cast.py` narrows the teeth, `drop` sets how far the upper ones hang |
+| the head looks like a doll's | the shoulders are too wide, not the head too small: `slim` in `cast.py` |
+| nostrils, mouth or eyes glow | the sky is mirrored where it cannot reach: `mirror` in `src/skin.js` |
 | pale patches in the hair | bare scalp. Painted roots are in `skin.py`, their shine is removed in `src/skin.js` |
 | the lining shows through the cape | each layer must be drawn from its own side only (`src/skin.js`, cape) |
 | the game says the city could not be drawn | a file is missing from `assets/`. Look at the first 404 in the browser console |

@@ -23,6 +23,8 @@ GAP, OUT_FPS, BATCH = .32, 30, 6
 ACTORS = ["Claire", "James", "Mark"]
 FACES = dict(NADIA="Claire", POSY="Claire", MICAH="James", THEO="James", SOMEONE="James", CRANE="Mark", HAMID="Mark")
 FEELINGS = "amazement anger cheekiness disgust fear grief joy outofbreath pain sadness".split()
+# How much further than NVIDIA's default the lips and jaw move (their own setting, 1 by default). Raised so that speech reads at film distance.
+BIG = 1.2
 MOODS = dict(calm={}, warm=dict(joy=.45), hurt=dict(sadness=.5, grief=.2), hard=dict(anger=.5), shout=dict(anger=.7, fear=.2))
 
 
@@ -80,6 +82,8 @@ def main(model, voice, lines, out, only=None):
     todo = [l for l in json.load(open(lines)) if not only or l["pack"] in only.split(",")]
     net, faces, done, t0 = Network(model), {a: post.Face(model, a) for a in ACTORS}, {}, time.time()
     print("running on", net.where[0], flush=True)
+    for f in faces.values():
+        f.c["lower_face_strength"] = BIG
     picks = {a: f.skin.pick for a, f in faces.items()}
     for l in todo:
         l["sound"] = load(f"{voice}/{l['pack']}_{l['key']}.f32")

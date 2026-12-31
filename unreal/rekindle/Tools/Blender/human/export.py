@@ -83,6 +83,22 @@ def thickness(pos, nor, blockers, far=.014):
     return out
 
 
+def frame(P, d, N=None):
+    """Brings the shoulders in by d metres on each side: chest by degrees, arms and hands whole. MakeHuman's strong builds stand
+    wider across the joints than people do, and a wide frame makes the best head look like a doll's."""
+    y, z = np.abs(P[:, 1]), P[:, 2]
+    step = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    k = lambda y: step(y, .060, .225) * np.maximum(step(z, 1.02, 1.24), step(y, .27, .34))
+    out = P.copy()
+    out[:, 1] = np.sign(P[:, 1]) * (y - d * k(y))
+    if N is None:
+        return out
+    slope = 1 - d * (k(y + 1e-4) - k(y - 1e-4)) / 2e-4
+    n = N.copy()
+    n[:, 1] = N[:, 1] / np.maximum(slope, .3)
+    return out, unit(n)
+
+
 def person(who, out):
     crowd = who.startswith("CIV")
     got = U.person_head(who, .30 if crowd else .388 if who.startswith("MICAH") else .72)
@@ -147,6 +163,9 @@ def person(who, out):
             skull = np.array(J["skull"]) + [.0, 0, .09]
             r = np.linalg.norm(pos - skull, axis=1)
             ao = np.clip(.35 + .65 * (r - np.percentile(r, 5)) / max(np.percentile(r, 80) - np.percentile(r, 5), 1e-3), .35, 1)
+            if p["style"] == "puff":  # pulled tight, every strand lies in the open
+                puff = np.linalg.norm(pos - pos[r > np.percentile(r, 97)].mean(0), axis=1)
+                ao = np.where(puff < .062, .30 + .25 * np.clip(puff / .05, 0, 1), .78)
             if crowd:
                 ao[np.concatenate([np.full(len(g["pos"]), "src" in g) for g in gs])] = .8
         elif mesh == "lash":
@@ -160,7 +179,7 @@ def person(who, out):
                     ao = np.where(kinds == 0, np.maximum(ao, .72 * np.clip((.030 - q) / .006, 0, 1)), ao)
         if mesh == "body":  # a neck in an open collar is dimmer, not black, and its points are too far apart to draw a clean edge
             soft = np.concatenate([np.full(len(g["pos"]), g["kind"] == "skin2") for g in gs])
-            ao = np.where(soft, .45 + .55 * ao, ao)
+            ao = np.where(soft, .72 + .28 * ao, ao)
         if mesh == "face" and "teeth" in parts:  # with the lips shut no ray gets out of a mouth, so its shade comes from how deep each point lies instead
             front = parts["teeth"]["pos"][:, 0].max()
             for i, g in enumerate(gs):
@@ -176,6 +195,8 @@ def person(who, out):
                 t *= np.clip((np.linalg.norm(s["pos"] - np.asarray(J["eye" + e]), axis=1) - .024) / .008, 0, 1)
             t *= np.clip((np.abs(s["pos"][:, 1]) - .010) / .004, 0, 1) * np.where((np.abs(s["pos"][:, 1]) < .045) & (s["pos"][:, 2] < J["eyes"][2] - .052), 0, 1)
             thin[at[i]:at[i + 1]] = t
+        if p.get("slim") and mesh in ("body", "cape"):
+            pos, nor = frame(pos, p["slim"], nor)
         W = np.concatenate([g["weight"] for g in gs])
         joints, weights = Bd.four(W)
         d = dict(pos=turn(pos).astype(np.float32), nor=turn(nor).astype(np.float32), uv=np.concatenate([g["uv"] for g in gs]).astype(np.float32),
@@ -202,16 +223,20 @@ def person(who, out):
                 f.write(v.tobytes())
                 f.write(b"\0" * (-f.tell() % 4))
         print("WEB", name, book[name]["verts"], book[name]["tris"], len(keys), flush=True)
+    if p.get("slim"):
+        for k in J:
+            if k[:-1] in ("shoulder", "elbow", "wrist", "fingA", "fingB", "thumb") or k.startswith("cape"):
+                J[k] = frame(np.asarray(J[k], float)[None], p["slim"])[0]
     rig = dict(height=p["h"], joints={k: [round(float(q), 4) for q in turn(np.asarray(v, float)[None])[0]] for k, v in J.items()})
     from PIL import Image
     s = .5 if crowd else 1.0
-    for tag, (C, N) in (("skin", U.sheet(p, co, s)), ("wear", Bd.sheet(p, min(s, 1.0)))):
+    for tag, (C, N) in (() if "--no-sheets" in sys.argv else (("skin", U.sheet(p, co, s)), ("wear", Bd.sheet(p, min(s, 1.0))))):
         for t, a in (("C", C), ("N", N)):
             Image.fromarray(np.round(np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(out, f"{who}_{tag}_{t}.png"))
     with open(os.path.join(out, who + ".json"), "w") as f:
         json.dump({"meshes": book, "rig": rig, "bones": Bd.BONES + p.get("_bones", [])}, f)
 
 
-for who_ in sys.argv[2:]:
+for who_ in [w for w in sys.argv[2:] if w != "--no-sheets"]:
     os.makedirs(sys.argv[1], exist_ok=True)
     person(who_, sys.argv[1])
