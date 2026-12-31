@@ -16,9 +16,9 @@ Yahya stopped all other work: the faces on the Audio2Face sheet did not read as 
 - [ ] Yahya approves both faces.
 
 ## Test Evidence
-- `games/rekindle/tests/face-test.mjs` (new), `model-test`, `a2f-test`, `film-test`, `closeup-test`, `motion-test` and the full story: all pass, 2026-12-31
+- `games/rekindle/tests/face-test.mjs` and `light-test.mjs` (new; the second fails without its fix), `model-test`, `a2f-test`, `film-test`, `closeup-test`, `motion-test` and the full story: all pass, 2026-12-31
 - `games/rekindle/refs/review/faces/`, `production/qa/evidence/faces-rebuilt-in-scenes.jpg`
 
 ## Code review (own work, 2026-12-31)
-Found and fixed: sky mirrored in nostrils, mouths and irises; shoulder joints 24% of his height apart (now 19%); lips crossing by 6.9 mm once speech was made bigger; ballooning cheeks; a run that lost all its work when memory ran out (now one pack at a time).
+Found and fixed: sky mirrored in nostrils, mouths and irises; shoulder joints 24% of his height apart (now 19%); lips crossing by 6.9 mm once speech was made bigger; ballooning cheeks; back lamps shining through the head onto the upper lip; a lamp glint between closed lips; a run that lost all its work when memory ran out (now one pack at a time).
 Known: `skin.js` treats Micah and Nadia (`LEADS`) and the rest differently until the others are rebuilt.

@@ -37,7 +37,7 @@ It exports both outfits, packs them, builds the game and runs `tests/model-test.
 
 1. `node tools/heads.mjs OUT.png '[{"who":"NADIA","face":{"jawOpen":0.5},"light":"night"}]' 480` takes a portrait with the game's own materials in about 10 seconds.
 2. `node tools/faces.mjs refs/review/faces [PHOTO.png]` makes the review sheets.
-3. `node tests/face-test.mjs` measures lips, range, symmetry, budgets and shoulders.
+3. `node tests/face-test.mjs` measures lips, range, symmetry, budgets and shoulders; `node tests/light-test.mjs` measures light where none should be. `lamp` and `sky` in a `heads.mjs` shot switch lights off one by one to find what makes a mark.
 
 ## What the game loads
 

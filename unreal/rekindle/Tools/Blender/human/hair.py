@@ -320,8 +320,10 @@ def style(name, sk, rng, lod=1.0):
             r = ribbons(G, N, wide * fat * rng.uniform(.75, 1.2, len(tri)), cols, rng, roll=roll, taper=taper)
             R.append(r)
         back = lambda P: ss(.006, .040, P[..., 2] - np.interp(azimuth(P), *LINES["puff"]) + .012 * ss(70, 100, azimuth(P)))  # the thick cards start a finger behind the edge
-        layer2(560, .0150, (0, 3), .0012, 6, lambda n: rng.uniform(.55, .95, n), only=back)
-        layer2(420, .0110, (0, 4), .0026, 8, lambda n: rng.uniform(.80, 1.0, n), .16, only=lambda P: .05 + .95 * back(P))
+        layer2(380, .0150, (0, 3), .0012, 6, lambda n: rng.uniform(.55, .95, n), only=back)
+        layer2(330, .0110, (0, 4), .0026, 8, lambda n: rng.uniform(.80, 1.0, n), .16, only=lambda P: .05 + .95 * back(P))
+        # the first two fingers of hair: narrow locks over the square ends of the thick cards, so the edge reads as strands
+        layer2(330, .0062, (3, 8), .0036, 6, lambda n: rng.uniform(.35, .75, n), .16, blur=.006, only=lambda P: ss(.062, .030, P[..., 2] - np.interp(azimuth(P), *LINES["puff"])))
         layer2(420, .0044, (4, 8), .0030, 6, lambda n: rng.uniform(.6, 1.0, n), .24, blur=.007)
         # baby hairs along the edge: short, fine, lying down
         layer2(420, .0036, (6, 8), .0008, 3, lambda n: rng.uniform(.05, .15, n), .5, blur=.009, roll=.2, taper=.4, only=lambda P: ss(.012, .000, P[..., 2] - np.interp(azimuth(P), *LINES["puff"])))

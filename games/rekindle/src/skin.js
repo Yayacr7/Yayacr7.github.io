@@ -2,7 +2,7 @@
 // Every person brings two sheets from Blender (skin and clothes): colour + alpha, and bumps + roughness.
 import * as T from 'three/webgpu';
 import {
-  attribute, diffuseColor, dot, float, interleavedGradientNoise, max, mix, normalMap, normalView, normalViewGeometry, normalize, positionView, positionViewDirection, positionWorld, pow, roughness, saturate, screenCoordinate, select, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4,
+  attribute, cameraViewMatrix, diffuseColor, dot, float, interleavedGradientNoise, max, mix, normalMap, normalView, normalViewGeometry, normalize, positionView, positionViewDirection, positionWorld, pow, roughness, saturate, screenCoordinate, select, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { Surface, U, fabric, memoryAt } from './surface.js';
 
@@ -19,7 +19,10 @@ class Flesh extends T.PhysicalLightingModel {
   /** The sky is not mirrored inside a nostril, a mouth or a sleeve, nor through a lid in the eye behind it. */
   ambientOcclusion(builder) { super.ambientOcclusion(builder); if (this.w.mirror) builder.context.reflectedLight.indirectSpecular.mulAssign(this.w.mirror); }
   direct(given, builder) {
-    const { skin, cloth, thin, open } = this.w, input = { ...given, lightColor: given.lightColor.mul(open) }; // lamps reach the inside of a mouth or a collar no better than the sky does
+    const { skin, cloth, thin, open, mid } = this.w, input = { ...given, lightColor: given.lightColor.mul(open) };
+    if (mid) { // the head itself stands in the way of a lamp behind it, even one that casts no shadow
+      const out = normalize(positionView.sub(cameraViewMatrix.mul(vec4(mid.xyz, 1)).xyz)); input.lightColor = input.lightColor.mul(mix(1, smoothstep(-.38, .02, dot(out, given.lightDirection)), mid.w)); }
+    // open: // lamps reach the inside of a mouth or a collar no better than the sky does
     const before = input.reflectedLight.directSpecular.toVar(); super.direct(input, builder);
     const { lightDirection, lightColor, reflectedLight } = input, nl = normalView.dot(lightDirection), smoothNl = normalViewGeometry.dot(lightDirection);
     if (skin) {
@@ -29,7 +32,7 @@ class Flesh extends T.PhysicalLightingModel {
       if (thin) reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(vec3(.80, .42, .32)).mul(saturate(smoothNl.negate().mul(.8).add(.10))).mul(thin.mul(skin).mul(.05)));
       // the second, oilier layer of shine
       const h = normalize(lightDirection.add(positionViewDirection)), nh = saturate(normalView.dot(h)), f = pow(saturate(dot(positionViewDirection, h)).oneMinus(), 5).mul(.972).add(.028);
-      reflectedLight.directSpecular.addAssign(lightColor.mul(saturate(nl)).mul(pow(nh, 90)).mul(f).mul(roughness.oneMinus()).mul(skin).mul(1.3));
+      reflectedLight.directSpecular.addAssign(lightColor.mul(saturate(nl)).mul(pow(nh, 90)).mul(f).mul(roughness.oneMinus()).mul(skin).mul(.9));
     }
     if (this.w.mirror) reflectedLight.directSpecular.assign(before.add(reflectedLight.directSpecular.sub(before).mul(this.w.mirror.max(this.w.glint ?? 0)))); // nor do lamps glint in there
     if (cloth) {
@@ -79,12 +82,12 @@ export function makeFlesh(s) {
   { // face, ears, neck, eyeballs, mouth
     const under = out.under = uniform(new T.Color(.02, .015, .012)), m = out.face = new Person({ side: T.FrontSide }), { kind, ao: baked, thin, hairy } = common(m), eye = is(kind, 3), ao = mix(baked, baked.mul(.55).add(.45), eye) /* the lids shade the eye, they do not black it out */, mouth = is(kind, 4), skin = is(kind, 0), bare = texture(s.skinC, st).rgb, roots = s.groomed ? float(1).sub(smoothstep(.022, .055, bare.r)).mul(skin) : hairy.mul(skin) /* scalp under hair: never shiny */, pic = s.groomed ? mix(mix(bare, bare.mul(vec3(.96, .85, .74)), skin), vec3(.010, .008, .008), roots).mul(mix(vec3(1), vec3(1.22, 1.02, .93), mouth)) : mix(bare, under.mul(bare.g.mul(.8).add(.75)), smoothstep(.05, .8, hairy.add(bare.r.sub(bare.g).mul(.2))).mul(skin).mul(.92));
     // creases: a second look at the shade baked in Blender, redder in skin than in air
-    const wide = out.wide = uniform(0), inside = ao.mul(wide.mul(.72).add(.28)); // in a mouth: how deep the point lies (baked) and how far the lips are apart (set by the face)
+    const wide = out.wide = uniform(0), mid = out.mid = uniform(new T.Vector4()), inside = ao.mul(wide.mul(.72).add(.28)); // in a mouth: how deep the point lies (baked) and how far the lips are apart (set by the face)
     m.colorNode = vec4(pic.mul(pow(max(ao, mouth.max(.07)), vec3(.36, .44, .47))).mul(mix(1, .82, eye)), 1);
     m.aoNode = m.aoNode.mul(mix(1, wide.mul(.72).add(.28), mouth)).mul(mix(1, ao.div(baked.max(.02)), eye));
-    m.emissiveNode = bounce(m.colorNode.rgb, ao).mul(mouth.oneMinus()).add(m.colorNode.rgb.mul(mouth).mul(inside).mul(.05)); // a little light passes from tooth to tooth
-    m.normalNode = select(kind.lessThan(.5), bumps(s.skinN, st, .9), normalViewGeometry); m.roughnessNode = mix(mix(texture(s.skinN, st).b, 1, roots), .5, mouth).clamp(.2, 1);
-    m.userData.model = () => new Flesh({ skin, thin, mirror: mix(mix(smoothstep(.15, .75, ao), .04, eye), inside.mul(.3), mouth), glint: mix(eye.mul(.25), inside.mul(.8), mouth), open: mix(smoothstep(.06, .46, ao), inside, mouth).mul(s.groomed ? mix(1, .12, roots) : 1) });
+    m.emissiveNode = bounce(m.colorNode.rgb, ao).mul(mouth.oneMinus()).add(m.colorNode.rgb.mul(mouth).mul(inside).mul(.008)); // a little light passes from tooth to tooth
+    m.normalNode = select(kind.lessThan(.5), bumps(s.skinN, st, .9), normalViewGeometry); m.roughnessNode = mix(mix(texture(s.skinN, st).b.add(skin.mul(.07)), 1, roots), .5, mouth).clamp(.2, 1);
+    m.userData.model = () => new Flesh({ mid, skin, thin, mirror: mix(mix(smoothstep(.15, .75, ao), .04, eye), inside.mul(.3), mouth), glint: mix(eye.mul(.25), inside.mul(.8), mouth), open: mix(smoothstep(.06, .46, ao), inside, mouth).mul(s.groomed ? mix(1, .12, roots) : 1) });
   }
   { // hands and clothes
     const m = out.body = new Person({ side: T.DoubleSide }), { kind, ao: raw } = common(m), cloth = is(kind, 1), ao = mix(raw, raw.mul(.62).add(.38), cloth), /* cloth lets light through a collar */ skin = is(kind, 0), pic = texture(s.wearC, st).rgb, f = s.suit ? hexes(st.mul(560)) : fabric(st.mul(vec2(46, 46 * s.wearC.image.height / s.wearC.image.width)));

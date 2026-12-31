@@ -30,6 +30,7 @@ export async function loadPerson(who, get, small) {
   if (who === 'MICAH' && !small) files[who].hero = await ModelFile.open(await get(`assets/${who}_hero.bin`)); // his close-up set, for scenes
 }
 
+const MIDDLE = new T.Vector3();
 /** Normals of every face shape, so a smile catches the light like a smile. Points that share a place share a normal. */
 function morphNormals(pos, index, moves, normal) {
   const n = pos.length / 3, seen = new Map(), key = new Uint32Array(n); let m = 0;
@@ -156,6 +157,7 @@ export class Person {
     const qk = qc.clone().slerp(qh, -.0), qn = qk.clone().multiply(Q([p.head[0] * .4 + N0[2] * .4, (this.lookNow[0] + N0[1]) * .4, -(this.lookNow[1] + nod) * .4])), qhd = qk.clone().multiply(Q([p.head[0] + sway + N0[2], this.lookNow[0] + N0[1], -(this.lookNow[1] + nod)])).multiply(q.setFromEuler(e.set(0, 0, p.chest[2] * .6 + p.turn[2] * .55)));
     B.neck.position.copy(neck); B.neck.quaternion.copy(qn); B.head.position.copy(at(this.skull, J.neck, qn, neck)); B.head.quaternion.copy(qhd);
     this.headAt.copy(J.eyes).sub(this.skull).applyQuaternion(qhd).add(B.head.position).applyMatrix4(this.group.matrixWorld);
+    if (!this.crowd && this.model.mats.mid) { const c = MIDDLE.set(-.085, -.02, 0).applyQuaternion(qhd).applyQuaternion(this.group.quaternion).add(this.headAt); this.model.mats.mid.value.set(c.x, c.y, c.z, 1); } // the middle of the skull
     // Arms and legs
     for (const s of 'LR') {
       const l = s === 'L', [ua, fa, ul, ll] = this.len[s], sh = at(J['shoulder' + s], J.chest, qc, chest), hand = (l ? p.hl : p.hr), hint = t2.fromArray(l ? p.el : p.er).applyQuaternion(qc).clone();

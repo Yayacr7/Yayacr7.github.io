@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node tests/rules-test.mjs && node tests/nav-test.mjs && node tests/model-test.mjs && node tests/face-test.mjs && node tests/a2f-test.mjs"
+    "test": "node tests/rules-test.mjs && node tests/nav-test.mjs && node tests/model-test.mjs && node tests/face-test.mjs && node tests/light-test.mjs && node tests/a2f-test.mjs"
   },
   "license": "ISC",
   "dependencies": {

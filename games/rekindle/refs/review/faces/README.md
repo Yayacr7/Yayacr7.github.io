@@ -6,7 +6,7 @@ Made with `node tools/faces.mjs`. Every face is the game's own model, materials 
 |---|---|---|---|
 | Starts from a real human base, no sculpting on top | yes | yes | ICT-FaceKit scan average; 60 shape numbers in `cast.py`; the old warp and sculpt code is deleted |
 | Eyes: own ball, iris, cornea, tear line, lids, catchlight | yes | yes | sheet. The caruncle (inner corner) is the scan's own small one |
-| Teeth, gums, tongue, dark mouth; no glow, no smear | yes | yes | sheet; tongue lies down as the jaw opens |
+| Teeth, gums, tongue, dark mouth; no glow, no smear | yes | yes | sheet; `tests/light-test.mjs`: black with the lamps off, and a lamp behind the head does not reach the mouth |
 | Skin with pores, no orange glow | yes | yes | sheet, day, night and scenes |
 | Brows and lashes are hairs | yes | yes | `tests/face-test.mjs` |
 | 52 shapes with real range | yes | yes | jaw opens 33 mm, a kiss pulls the corners in 7 mm |

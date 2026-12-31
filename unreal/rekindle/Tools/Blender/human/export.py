@@ -11,6 +11,7 @@ import sys
 
 import bpy  # noqa: F401  (gives mathutils its home)
 import numpy as np
+from scipy.spatial import cKDTree
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 import body as Bd  # noqa: E402
@@ -180,6 +181,15 @@ def person(who, out):
         if mesh == "body":  # a neck in an open collar is dimmer, not black, and its points are too far apart to draw a clean edge
             soft = np.concatenate([np.full(len(g["pos"]), g["kind"] == "skin2") for g in gs])
             ao = np.where(soft, .72 + .28 * ao, ao)
+        if mesh == "face" and p.get("lead"):  # where closed lips touch, each shades the other: no lamp glints on that wet edge
+            i = [k for k, g in enumerate(gs) if g is parts["skin"]][0]
+            sp, sn, mid = parts["skin"]["pos"], parts["skin"]["n"], parts["teeth"]["pos"].mean(0)
+            near = np.flatnonzero((np.abs(sp[:, 1]) < .036) & (np.abs(sp[:, 2] - mid[2]) < .016) & (sp[:, 0] > mid[0]))
+            up, down = near[sn[near, 2] > .25], near[sn[near, 2] < -.25]
+            for a, b in ((up, down), (down, up)):
+                q = cKDTree(sp[b]).query(sp[a])[0]
+                k = at[i] + a
+                ao[k] = np.maximum(ao[k] * (1 - .72 * np.exp(-(q / .0022) ** 2)), np.minimum(ao[k], .30))  # shaded, never a black rim when the mouth opens
         if mesh == "face" and "teeth" in parts:  # with the lips shut no ray gets out of a mouth, so its shade comes from how deep each point lies instead
             front = parts["teeth"]["pos"][:, 0].max()
             for i, g in enumerate(gs):
