@@ -98,7 +98,7 @@ def relaxed(co, d, rounds=RELAX, reach=.026):
 
 def person_head(who, lod=1.0):
     p = CAST[who]
-    co, size = B.head(p["seed"], p["face"], p["sex"], p["age"], p["race"], p["weight"], p["mh"], sculpt=sculpts.get(p.get("sculpt")), fit=p.get("fit"))
+    co, size = B.head(p["seed"], p["face"], p["sex"], p["age"], p["race"], p["weight"], p["mh"], sculpt=sculpts.get(p.get("sculpt")), fit=p.get("fit"), coef=p.get("coef"))
     r = Sk.relief(p, co)
     co[:9409, 0] += r[:9409]
     if p.get("corner"):  # the corners of the mouth at rest
@@ -107,13 +107,13 @@ def person_head(who, lod=1.0):
             co[:9409] += np.array([-.0002, 0, p["corner"]]) * np.exp(-(d / .009) ** 2)[:, None]
     rest = p.get("rest", {})  # the look he wears when he feels nothing in particular, from the same shapes that move his face later
     if rest:
-        co += relaxed(co, sum(shape(key) * size * v for key, v in rest.items())) if p.get("fit") else sum(shape(key) * size * v for key, v in rest.items())
+        co += relaxed(co, sum(shape(key) * size * v for key, v in rest.items())) if p.get("lead") else sum(shape(key) * size * v for key, v in rest.items())
     if p.get("bite"):  # a narrower set of teeth: thin lips press on a wide one, and it comes through at the corners
         for part in ("gums", "teeth"):
             a, b = B.PART[part]
             co[a:b] = co[a:b] * [1, p["bite"], 1] - [.0010, 0, 0]
     balls = []
-    if p.get("fit"):  # skin always lies on the eyeball, never behind it
+    if p.get("lead"):  # skin always lies on the eyeball, never behind it
         for s in "LR":
             a, b = B.PART["eye" + s]
             c = E.CENTRE[s] + (co[a:b] - B.CO[a:b]).mean(0)
@@ -223,7 +223,7 @@ def sheet(p, co, scale=1.0):
     put("gums", Sk.SRGB(pink), rough=.28)
     put("tongue", Sk.SRGB(np.array([.36, .13, .12]) * (.7 + .5 * unit(nz(2)))[..., None]), rough=.42)
     old = np.clip((p["age"] - 15) / 60, 0, 1)
-    put("teeth", Sk.SRGB(np.array([.62, .56, .46 - .10 * old]) * (.86 + .22 * unit(nz(6)))[..., None] * (1 - .10 * old)), rough=.18)
+    put("teeth", Sk.SRGB(np.array([.74, .69, .60 - .10 * old]) * (.86 + .22 * unit(nz(6)))[..., None] * (1 - .10 * old)), rough=.18)
     tone = Sk.LIN(np.array(p["hair"]) / 255)
     from hair import strand_tile
     c, a = strand_tile(1024, tone, rng, p.get("wave", 0), p.get("grey", 0))
@@ -231,7 +231,7 @@ def sheet(p, co, scale=1.0):
     # Brows and beards: short single hairs, some of them grey
     w, h = 1536, 512
     a, c = np.zeros((h, w)), np.ones((h, w))
-    fit = bool(p.get("fit"))
+    fit = bool(p.get("lead"))
     for _ in range(70 if fit else 84):
         x0, ln, bend, th = rng.random() * w, rng.uniform(.5, .95), rng.normal(0, 26), rng.uniform(4.5, 7.5) if fit else rng.uniform(7, 11)
         tint = rng.uniform(.6, 1.35) * (rng.uniform(2.5, 4.5) if rng.random() < p.get("grey", 0) else 1)
@@ -243,7 +243,7 @@ def sheet(p, co, scale=1.0):
             y, j = Y.astype(int), j % w
             c[y, j] = np.where(k > a[y, j] * .8, np.where(k > 0, tint, c[y, j]), c[y, j])
             a[y, j] = np.maximum(a[y, j], k)
-    put("fine", Sk.SRGB(np.clip(tone * (1.7 if p.get("fit") else 1) * c[..., None], 0, 1)), rough=.52, alpha=a)
+    put("fine", Sk.SRGB(np.clip(tone * (1.7 if p.get("lead") else 1) * c[..., None], 0, 1)), rough=.52, alpha=a)
     # Lashes: thin, tapering, curved apart in small groups
     w, h = 1024, 256
     a = np.zeros((h, w))

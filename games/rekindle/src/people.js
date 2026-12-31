@@ -15,8 +15,10 @@ function spelled(text, share) { const r = read[text] ??= reader.wordsToVisemes(r
 const TAU = Math.PI * 2, lr = (n, v) => ({ [n + 'Left']: v, [n + 'Right']: v }), VISEME = { aa: { jawOpen: .52, ...lr('mouthLowerDown', .2) }, E: { jawOpen: .28, ...lr('mouthStretch', .3), ...lr('mouthUpperUp', .15) }, I: { jawOpen: .18, ...lr('mouthStretch', .4), ...lr('mouthUpperUp', .2) }, O: { jawOpen: .38, mouthFunnel: .55 }, U: { jawOpen: .15, mouthPucker: .7, mouthFunnel: .2 }, PP: { mouthClose: .06, ...lr('mouthPress', .6), mouthRollLower: .3, mouthRollUpper: .2 }, FF: { jawOpen: .05, mouthRollLower: .5, ...lr('mouthUpperUp', .3) }, TH: { jawOpen: .15, tongueOut: .25 }, DD: { jawOpen: .14, ...lr('mouthLowerDown', .2) }, kk: { jawOpen: .2, ...lr('mouthStretch', .1) }, CH: { jawOpen: .1, mouthFunnel: .5 }, SS: { jawOpen: .05, ...lr('mouthStretch', .35), ...lr('mouthLowerDown', .25) }, nn: { jawOpen: .14, ...lr('mouthLowerDown', .15) }, RR: { jawOpen: .14, mouthPucker: .4 } };
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const sheetsOf = (who) => files[who].sheets;
 export const CAST = ['MICAH', 'MICAHC', 'NADIA', 'CRANE', 'HAMID', 'POSY', 'THEO', 'CIVILIAN1', 'CIVILIAN2', 'CIVILIAN3', 'CIVILIAN4'];
-const files = {}, bodies = {};
+/** People whose roots, brows and lids are painted and carded for close-ups (lead=True in cast.py). */
+const LEADS = new Set(['MICAH', 'MICAHC', 'NADIA']), files = {}, bodies = {};
 /** Where the camera is and how much it magnifies, so far-off people can use lighter models. */
 export const VIEW = { p: V(), k: 1 };
 
@@ -24,7 +26,7 @@ export const VIEW = { p: V(), k: 1 };
 export async function loadPerson(who, get, small) {
   const end = small && !who.startsWith('CIV') ? '_s' : '', pic = (n) => loadSheet(`assets/${who === 'MICAHC' && n.startsWith('skin') ? 'MICAH' : who}_${n}${end}.webp`, n.endsWith('C'));
   const [file, skinC, skinN, wearC, wearN] = await Promise.all([get(`assets/${who}.bin`).then((b) => ModelFile.open(b)), ...['skin_C', 'skin_N', 'wear_C', 'wear_N'].map(pic)]);
-  files[who] = { file, sheets: { skinC, skinN, wearC, wearN, suit: who === 'MICAH', groomed: who.startsWith('MICAH') }, hero: null };
+  files[who] = { file, sheets: { skinC, skinN, wearC, wearN, suit: who === 'MICAH', groomed: LEADS.has(who) }, hero: null };
   if (who === 'MICAH' && !small) files[who].hero = await ModelFile.open(await get(`assets/${who}_hero.bin`)); // his close-up set, for scenes
 }
 
@@ -108,7 +110,8 @@ export class Person {
     for (const [name, g] of Object.entries(b.geo)) {
       const light = name.endsWith('far'), best = name.endsWith('hero'), m = new T.SkinnedMesh(g, b.mats[name.replace(/(far|hero)$/, '')]); m.name = name; m.frustumCulled = false; m.receiveShadow = name !== 'wet'; m.bind(skel, new T.Matrix4()); this.group.add(m); if (name === 'wet') m.renderOrder = 2; if (name === 'lash') m.renderOrder = 3;
       if ((light || crowd && name !== 'hair') && name !== 'wet') { m.castShadow = true; m.layers.enable(SHADOW_LAYER); }
-      if (best) { m.visible = false; this.best.push(m); } else if (light) this.far.push(m); else if ((!crowd || name === 'wet') && !(name === 'lash' && g.index.count > 30000)) this.near.push(m); if (g.morphAttributes.position) this.faces.push([m, b.keys[name]]);
+      if (best) { m.visible = false; this.best.push(m); } else if (light) this.far.push(m); else if ((!crowd || name === 'wet') && !(name === 'lash' && g.index.count > 30000)) this.near.push(m); if (name === 'hair' && sheetsOf(who).groomed || name === 'hairhero') { const w = new T.SkinnedMesh(g, b.mats.soft); w.name = name + 'soft'; w.frustumCulled = false; w.receiveShadow = true; w.renderOrder = 1; w.visible = false; w.bind(skel, new T.Matrix4()); this.group.add(w); (this.wisps ??= []).push([m, w]); }
+      if (g.morphAttributes.position) this.faces.push([m, b.keys[name]]);
     }
     this.isNear = null; if (this.faces.length) this.K = Object.fromEntries(b.keys.face.map((k, i) => [k, i])); this.face = this.faces[0]?.[0];
     // Bind directions, so a bone knows how it was turned when the clothes were sewn on.
@@ -187,6 +190,7 @@ export class Person {
     const close = this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.crowd ? 5 : this.filmed ? 11 : 6.5); if (close !== this.isNear) { this.isNear = close; for (const m of this.near) m.visible = close; this.isBest = null; for (const m of this.far) close ? m.layers.disable(0) : m.layers.enable(0); }
     // The close-up set: every strand and every seam, only while the camera is near enough to see them.
     if (this.best.length) { const best = close && this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.isBest ? 3.4 : 3); if (best !== this.isBest) { this.isBest = best; for (const m of this.best) m.visible = best; for (const m of this.near) if (m.name === 'hair' || m.name === 'body') m.visible = close && !best; } }
+    if (this.wisps) { const near = close && this.group.position.distanceTo(VIEW.p) / VIEW.k < 3.4; for (const [m, w] of this.wisps) w.visible = near && m.visible; }
     return close;
   }
 
@@ -199,13 +203,16 @@ export class Person {
     // small things a real face does by itself: brows that work with the words, a corner of the mouth, a jaw that sets
     const beat = this.talk * Math.max(0, Math.sin(c * 2.3 + this.seed)) * .22, stir = Math.sin(c * .83 + this.seed) * Math.sin(c * .37), set1 = Math.max(0, Math.sin(c * .41 + this.seed * 2) - .86) * 3 * (1 - this.talk);
     set('browInnerUp', iu + beat); both('browDown', dn + Math.max(0, stir) * .08, lean); both('browOuterUp', ou + beat * .6, lean * 1.5); both('mouthSmile', sm + Math.max(0, stir) * .03, lean); both('mouthFrown', fr); both('mouthDimple', set1 * .25, lean * 2); both('cheekSquint', ch); both('noseSneer', sn); set('jawForward', dn * .10 + set1 * .05); set('mouthShrugUpper', fr * .15); set('mouthShrugLower', fr * .3 + set1 * .1);
-    const bl = blinkAt(c, this.seed), x = this.eyeX, y = this.eyeY; both('eyeBlink', Math.max(bl, this.shut ?? 0, (.13 - Math.min(0, y) * .2) * (1 - (this.wide ?? 0)))); both('eyeSquint', sq * (1 - bl)); both('eyeWide', this.wide ?? 0);
+    const bl = blinkAt(c, this.seed), x = this.eyeX, y = this.eyeY; both('eyeBlink', Math.max(bl, this.shut ?? 0, (.05 - Math.min(0, y) * .2) * (1 - (this.wide ?? 0)))); both('eyeSquint', sq * (1 - bl)); both('eyeWide', this.wide ?? 0);
     set('eyeLookOutLeft', Math.max(0, x)); set('eyeLookInRight', Math.max(0, x)); set('eyeLookOutRight', Math.max(0, -x)); set('eyeLookInLeft', Math.max(0, -x)); both('eyeLookUp', Math.max(0, y)); both('eyeLookDown', Math.max(0, -y));
     // A recorded voice brings its own face (NVIDIA Audio2Face-3D, made beforehand by tools/a2f; already fitted to our lips, so it is used as it comes): the mouth is all its own, brows and cheeks add to the mood; where he looks and when he blinks stay ours; the voice adds the small darts.
     const T0 = L?.voice?.out ?? (L ? spelled(L.text, L.share) : null), hush = this.quiet = (this.quiet ?? 0) + ((T0 ? 1 : 0) - (this.quiet ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 14)); if (T0) { this.lastFace = T0; this.lastRaw = !!L.voice?.raw; } const raw = this.lastRaw;
     if (hush > .01 && this.lastFace) for (const n in this.lastFace) { const v = raw ? this.lastFace[n] : soft(n, this.lastFace[n], this.lastFace.jawOpen ?? 0); if (/^(jaw|mouth|tongue)/.test(n)) w[n] = (w[n] ?? 0) * (1 - hush) + (v * (raw ? 1 : L?.voice ? 1.12 : loud || 1) + (/Smile|Frown|Dimple/.test(n) ? (w[n] ?? 0) * .6 : 0)) * hush; else if (/^(brow|cheek|nose)/.test(n)) w[n] = (w[n] ?? 0) + v * .8 * hush; else if (n.startsWith('eyeWide') || n.startsWith('eyeSquint')) w[n] = Math.max(w[n] ?? 0, v * .8 * hush); }
+    this.lips();
     for (const [m, keys] of this.faces) { const f = m.morphTargetInfluences; for (let i = 0; i < keys.length; i++) f[i] = clamp01(w[keys[i]] ?? 0); }
   }
+  /** How far the lips are apart decides how much light gets into the mouth. */
+  lips(w = this.shape) { const u = this.model.mats.wide; if (u) u.value = clamp01(((w.jawOpen ?? 0) - (w.mouthClose ?? 0)) * 3.2 + ((w.mouthUpperUpLeft ?? 0) + (w.mouthUpperUpRight ?? 0) + (w.mouthLowerDownLeft ?? 0) + (w.mouthLowerDownRight ?? 0)) * .35 + ((w.mouthSmileLeft ?? 0) + (w.mouthSmileRight ?? 0)) * .1); }
   gasp() { return this.open ?? 0; }
   dispose() { this.group.removeFromParent(); }
 }

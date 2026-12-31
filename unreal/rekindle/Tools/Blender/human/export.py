@@ -103,7 +103,7 @@ def person(who, out):
             if (np.cross(q[j] - q[i], q[k] - q[i]) * (q[i] - c)).sum() < 0:
                 g["tri"] = g["tri"][:, ::-1]
         g["n"] = unit(np.asarray(g["nor"], float)) if g["nor"] is not None else smooth(g["pos"], g["tri"])
-    if p.get("fit"):  # the rim of a lid turns in on itself, and its points would face anywhere: skin lying on the eye faces the way the eye does
+    if p.get("lead"):  # the rim of a lid turns in on itself, and its points would face anywhere: skin lying on the eye faces the way the eye does
         g = parts["skin"]
         for e in "LR":
             d = g["pos"] - np.asarray(J["eye" + e])
@@ -153,11 +153,20 @@ def person(who, out):
             ao = np.full(len(pos), .8)
         else:
             ao = shade(pos, nor, solid, 24 if crowd else 40)
-            if mesh == "face" and p.get("fit"):  # skin that rests on the eyeball is not in a dark hole; its lashes and creases already shade it
+            if mesh == "face" and p.get("lead"):  # skin that rests on the eyeball is not in a dark hole; its lashes and creases already shade it
                 kinds = np.concatenate([np.full(len(g["pos"]), KIND[g["kind"]]) for g in gs])
                 for e in "LR":
                     q = np.linalg.norm(pos - np.asarray(J["eye" + e]), axis=1)
                     ao = np.where(kinds == 0, np.maximum(ao, .72 * np.clip((.030 - q) / .006, 0, 1)), ao)
+        if mesh == "body":  # a neck in an open collar is dimmer, not black, and its points are too far apart to draw a clean edge
+            soft = np.concatenate([np.full(len(g["pos"]), g["kind"] == "skin2") for g in gs])
+            ao = np.where(soft, .45 + .55 * ao, ao)
+        if mesh == "face" and "teeth" in parts:  # with the lips shut no ray gets out of a mouth, so its shade comes from how deep each point lies instead
+            front = parts["teeth"]["pos"][:, 0].max()
+            for i, g in enumerate(gs):
+                if g["kind"] == "mouth":
+                    deep = np.clip(front - g["pos"][:, 0], 0, None)
+                    ao[at[i]:at[i + 1]] = (np.exp(-deep / .017) if g is parts["teeth"] else .75 * np.exp(-deep / .020)) * .9 + .06
         thin = np.zeros(len(pos))
         if mesh == "face":
             s = parts["skin"]
@@ -195,7 +204,7 @@ def person(who, out):
         print("WEB", name, book[name]["verts"], book[name]["tris"], len(keys), flush=True)
     rig = dict(height=p["h"], joints={k: [round(float(q), 4) for q in turn(np.asarray(v, float)[None])[0]] for k, v in J.items()})
     from PIL import Image
-    s = .5 if crowd else 2.0 if who == "MICAH" else 1.0  # his skin is painted at 4K
+    s = .5 if crowd else 1.0
     for tag, (C, N) in (("skin", U.sheet(p, co, s)), ("wear", Bd.sheet(p, min(s, 1.0)))):
         for t, a in (("C", C), ("N", N)):
             Image.fromarray(np.round(np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(out, f"{who}_{tag}_{t}.png"))

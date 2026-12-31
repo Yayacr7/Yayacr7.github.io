@@ -8,7 +8,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 import base as B
-from skin import REST, L, curve, fbm, ss
+from skin import REST, L, brow_line, curve, fbm, ss
 
 UP = np.array([0, 0, 1.0])
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
@@ -26,7 +26,7 @@ LINES = {  # height of the hairline at each angle from the front
     "full": ([0, 14, 27, 38, 47, 55, 62, 69, 74, 80, 100, 110, 122, 150, 180], [.067, .065, .062, .058, .046, .024, .000, -.014, -.002, .020, .022, .000, -.038, -.074, -.080]),
     "hero": ([0, 14, 27, 38, 47, 55, 61, 64, 73, 77, 82, 100, 110, 122, 150, 180], [.060, .059, .057, .053, .043, .024, .004, -.034, -.035, .002, .020, .022, .000, -.040, -.078, -.086]),
     "receding": ([0, 12, 24, 34, 44, 53, 62, 69, 74, 80, 100, 110, 122, 150, 180], [.076, .077, .080, .078, .062, .034, .004, -.014, -.002, .020, .022, .000, -.038, -.074, -.080]),
-    "soft": ([0, 14, 27, 38, 47, 55, 62, 69, 76, 82, 100, 110, 122, 150, 180], [.058, .059, .060, .053, .040, .026, .014, .008, .010, .020, .022, -.004, -.040, -.080, -.086]),
+    "soft": ([0, 14, 27, 38, 47, 55, 62, 69, 76, 82, 100, 110, 122, 150, 180], [.066, .066, .064, .058, .047, .032, .012, -.006, .000, .018, .022, -.004, -.040, -.080, -.086]),
 }
 
 
@@ -164,7 +164,7 @@ def strand_tile(n, tone, rng, wave=0.0, grey=0.0):
             x = np.clip(x0 + (x1 - x0) * s + bend, .05, .95)
             end = rng.uniform(.62, 1.0)
             th = (rng.uniform(1.5, 2.9) if c < 6 else rng.uniform(1.0, 1.5)) * m / 1024
-            wd = th * np.clip((end - s) / .28, 0, 1) ** .7
+            wd = th * np.clip((end - s) / .28, 0, 1) ** .7 * np.clip((s - rng.uniform(-.03, .07)) / .05, 0, 1)  # strands do not all leave the skin on one line
             tint = rng.uniform(.42, 1.75) * (rng.uniform(1.8, 3.2) if rng.random() < grey else 1)
             px = (c + x) * w
             for o in range(-4, 5):
@@ -267,16 +267,102 @@ def style(name, sk, rng, lod=1.0):
         layer("receding", 1500, comb, lambda P: ln(P) * .8, .7, .0075, (0, 4), steps=4)
         layer("receding", 1700, comb, ln, .9, .0062, (2, 7), steps=5, curl=(.0022, .9), blur=.004)
         layer("receding", 420, comb, ln, 1.1, .0040, (6, 8), roll=.9, steps=5)
-    elif name == "curls":  # loose dark curls to the jaw, off the face
+    elif name == "curls":  # natural curls to the jaw, lifted off the face from a soft side parting
+        part = .012 + .004 * rng.random()
+
         def comb(P, s):
-            out = unit(np.stack((P[:, 0] - C0[0] - .02, P[:, 1] * 1.4, np.full(len(P), .02)), 1))
-            f = ss(60, 20, a(P))[:, None]
-            return out * (1.0 - .75 * s) + np.array([-1.3, 0, .35]) * f * (1 - .5 * s) + side(P)[:, None] * f * [0, .8, 0] - UP * (2.0 * s) + np.stack([fbm(P, .025, i) - .5 for i in range(3)], 1) * .9
-        ln = lambda P: .062 + .050 * ss(60, 130, a(P)) * ss(.09, -.02, P[:, 2])
-        layer("soft", 1100, comb, lambda P: ln(P) * .5, .9, .0110, (0, 3), steps=5)
-        layer("soft", 1500, comb, ln, .95, .0080, (0, 5), steps=16, curl=(.0062, 2.6), clump=(210, .5), roll=.7, taper=.8)
-        layer("soft", 420, comb, lambda P: ln(P) * 1.05, 1.3, .0060, (4, 8), steps=16, curl=(.0085, 3.8), roll=1.0, taper=.8)
-        layer("soft", 420, comb, lambda P: ln(P) * .25, .5, .0045, (5, 8), only=lambda P: ss(.018, .002, P[..., 2] - np.interp(azimuth(P), *LINES["soft"])))
+            out = unit(np.stack((P[:, 0] - C0[0] - .02, P[:, 1] * 1.35, .55 * np.clip(P[:, 2] - .03, 0, 1) / .08 + 0 * P[:, 0]), 1))
+            f = ss(75, 15, a(P))[:, None]
+            away = np.where(P[:, 1:2] > part, 1.0, -1.0)
+            wild = np.stack([fbm(P, .030, i) - .5 for i in range(3)], 1) * .9
+            return out * (1.05 - .55 * s) + np.array([-1.5, 0, .30]) * f * (1 - .45 * s) + away * f * [0, .95, 0] - UP * (1.75 * s ** 1.2) + wild
+        ln = lambda P: .070 + .058 * ss(50, 120, a(P)) * ss(.10, -.02, P[:, 2]) + .016 * ss(.03, .08, P[:, 2])
+        layer("soft", 1000, comb, lambda P: ln(P) * .42, .7, .0110, (0, 3), steps=4)
+        # locks of four to six cards that turn together, then thinner ones on the outside
+        layer("soft", 1000, comb, ln, .95, .0080, (0, 4), steps=20, curl=(.0052, 2.9, 1), clump=(130, .82), roll=.45, taper=.75, blur=.005)
+        layer("soft", 480, comb, lambda P: ln(P) * 1.02, 1.15, .0050, (2, 6), steps=20, curl=(.0062, 3.1, 1), clump=(90, .70), roll=.8, taper=.7)
+        layer("soft", 70, comb, lambda P: ln(P) * .92, 1.2, .0026, (6, 8), steps=20, curl=(.0070, 2.8), roll=1.0, taper=.6)
+        layer("soft", 520, comb, lambda P: .020 + 0 * P[:, 0], .35, .0042, (5, 8), steps=5, blur=.004, only=lambda P: ss(.016, .001, P[..., 2] - np.interp(azimuth(P), *LINES["soft"])))
+    elif name == "puff":  # brushed back smooth and gathered into a full, curly puff at the crown of the back
+        knot = np.array([-.140, 0, .108])                      # where the band sits, on the average head
+        d = np.linalg.norm(sk.co - (knot + [.006, 0, -.004]), axis=1).argmin()
+        band = sk.co[d]
+
+        scalp = np.flatnonzero((REST[:N_SKIN, 2] > -.075) & (REST[:N_SKIN, 0] < .035))
+        way = cKDTree(unit(REST[scalp] - C0))
+
+        def drawn(tri, w, hug, steps, share, sag):
+            """Lines from each root to the band that lie on the skull the whole way, as hair under tension does."""
+            p0, u0 = (sk.co[tri] * w[..., None]).sum(1), unit((REST[tri] * w[..., None]).sum(1) - C0)
+            u1 = unit(knot - C0)
+            u1 = np.broadcast_to(u1, u0.shape) + rng.normal(0, .035, u0.shape)
+            s = np.linspace(0, 1, steps + 1)[None, :, None] * np.reshape(share, (-1, 1, 1))
+            bow = np.sin(s * np.pi) * (np.stack([fbm(p0, .02, i) - .5 for i in range(3)], 1) * sag)[:, None]
+            U_ = unit(u0[:, None] * (1 - s) + u1[:, None] * s + bow)
+            d, i = way.query(U_, k=5)
+            g = 1 / (d + .004) ** 2
+            g /= g.sum(-1, keepdims=True)
+            at = (sk.co[scalp[i]] * g[..., None]).sum(2)
+            nn = unit((sk.n[scalp[i]] * g[..., None]).sum(2))
+            G = at + nn * (hug * np.minimum(1, s * 7 + .12))
+            G[:, 0] = p0
+            # the average of five points jumps a little: smooth along the strand
+            for _ in range(3):
+                G[:, 1:-1] = G[:, 1:-1] * .5 + (G[:, :-2] + G[:, 2:]) * .25
+            flat, _ = sk.out(G.reshape(-1, 3), .0008)
+            return flat.reshape(G.shape), unit((sk.n[tri] * w[..., None]).sum(1))
+
+        def layer2(count, wide, cols, hug, steps, share, sag=.10, blur=.004, only=None, taper=.6, roll=.08):
+            z = zone("soft", blur)
+            tri, w = roots(sk.co, z if only is None else (lambda P: z(P) * only(P)), many(count), rng)
+            G, N = drawn(tri, w, hug * rng.uniform(.7, 1.3, (len(tri), 1, 1)), steps, share(len(tri)), sag)
+            r = ribbons(G, N, wide * fat * rng.uniform(.75, 1.2, len(tri)), cols, rng, roll=roll, taper=taper)
+            R.append(r)
+        back = lambda P: ss(.004, .016, P[..., 2] - np.interp(azimuth(P), *LINES["soft"]) + .012 * ss(70, 100, azimuth(P)))  # the thick cards start a finger behind the edge
+        layer2(900, .0120, (0, 3), .0012, 8, lambda n: rng.uniform(.55, .95, n), only=back)
+        layer2(900, .0080, (0, 4), .0026, 10, lambda n: rng.uniform(.80, 1.0, n), .16, only=lambda P: .12 + .88 * back(P))
+        layer2(700, .0040, (4, 8), .0036, 10, lambda n: rng.uniform(.6, 1.0, n), .24, blur=.007)
+        # baby hairs along the edge: short, fine, lying down
+        layer2(700, .0030, (6, 8), .0008, 4, lambda n: rng.uniform(.05, .15, n), .5, blur=.009, roll=.2, taper=.4, only=lambda P: ss(.012, .000, P[..., 2] - np.interp(azimuth(P), *LINES["soft"])))
+        # the puff: coils that leave the band in every direction and hang a little
+        def ball(n, r0, r1, wide, cols, curl, steps, clump):
+            u = unit(rng.normal(size=(n, 3)) * [1, 1.12, 1] + [-.62, 0, .18])
+            w = unit(rng.normal(size=(clump, 3)) * [1, 1.12, 1] + [-.62, 0, .18])
+            own = (u @ w.T).argmax(1)
+            u = unit(u * .30 + w[own] * .70)
+            s = np.linspace(0, 1, steps + 1)[None, :, None]
+            ln = (r0 + (r1 - r0) * rng.random(n) ** .6)[:, None, None]
+            G = band + u[:, None] * (.006 + ln * s) + np.array([-.012, 0, .004]) * s - UP * .016 * s ** 2
+            T = unit(np.gradient(G, axis=1))
+            a1 = unit(np.cross(T, UP + .013))
+            b1 = np.cross(T, a1)
+            ph0, sg = rng.random(clump)[own] * 6.283 + rng.normal(0, .35, n), np.where(rng.random(clump) > .5, 1, -1)[own]
+            ph = ph0[:, None] + s[..., 0] * curl[1] * 6.283 * sg[:, None]
+            rr = curl[0] * np.minimum(1, s[..., 0] * 5) * (.75 + .5 * rng.random((n, 1)))
+            G = G + (a1 * np.cos(ph)[..., None] + b1 * np.sin(ph)[..., None]) * rr[..., None]
+            flat = G.reshape(-1, 3)
+            flat, _ = sk.out(flat, .003)
+            r = ribbons(flat.reshape(G.shape), u, wide * fat * rng.uniform(.8, 1.2, n), cols, rng, roll=.8, taper=.8)
+            out = unit(G - band)
+            r["nor"] = unit(r["nor"] * .4 + np.repeat(out[:, :, None], 2, 2).reshape(-1, 3) * .6)
+            R.append(r)
+        # a few curls that got away in front of the ears
+        scalp_ = REST[:N_SKIN]
+        for sd in (1, -1):
+            for hz, hx, lnk, ph in ((.022, -.030, .062, .3), (.012, -.036, .050, 2.1), (.034, -.024, .046, 4.0)):
+                j = np.linalg.norm(scalp_ - [hx, sd * .070, hz], axis=1).argmin()
+                m = 5
+                t_ = np.linspace(0, 1, 19)[None, :, None]
+                mid = sk.co[j] + sk.n[j] * (.002 + .006 * np.sin(t_ * 2.4)) + np.array([.006, sd * .001, 0]) * t_ - UP * lnk * t_
+                an = ph + t_[..., 0] * 3.1 * 6.283 * sd
+                rad = .0042 * np.minimum(1, t_[..., 0] * 4) * (1 - .25 * t_[..., 0])
+                C_ = mid + (np.stack((np.cos(an), 0 * an, 0 * an), -1) + sk.n[j] * np.sin(an)[..., None]) * rad[..., None]
+                G = C_ + rng.normal(0, .0007, (m, 1, 3)) * (1 + t_)
+                flat, _ = sk.out(G.reshape(-1, 3), .0014)
+                R.append(ribbons(flat.reshape(G.shape), np.repeat(sk.n[j][None], m, 0), .0030 * rng.uniform(.8, 1.2, m), (3, 8), rng, roll=.5, taper=.6))
+        ball(many(420), .036, .058, .0105, (0, 3), (.0030, 1.5), 7, 140)
+        ball(many(1000), .056, .088, .0072, (0, 5), (.0046, 2.6), 16, 210)
+        ball(many(170), .074, .098, .0040, (5, 8), (.0052, 2.8), 16, 120)
     elif name == "coils":  # short white coils, rounded
         def comb(P, s):
             return unit(np.stack((P[:, 0] - C0[0], P[:, 1] * 1.1, P[:, 2] + .01), 1)) + np.stack([fbm(P, .012, i) - .5 for i in range(3)], 1) * 2.4 - UP * .3 * s
@@ -431,21 +517,17 @@ def groom(sk, rng, lod=1.0):
     return merge(R)
 
 
-STYLE_LINE = dict(groomed="hero", tousled="full", swept="full", parted="receding", crop="receding", curls="soft", coils="soft", mop="full")
+STYLE_LINE = dict(groomed="hero", tousled="full", swept="full", parted="receding", crop="receding", curls="soft", puff="soft", coils="soft", mop="full")
 
 
 def brows(sk, p, rng):
     """Two rows of small cards: they start upright by the nose and lie down toward the temple."""
     th = p.get("brow", 1)
     n = p.get("brow_n", 230 if th > 1.25 else 120)
-    f = lambda i: L[i] * [1, np.sign(L[i][1]) or 1, 1]
-    line = curve([f(i) for i in (22, 23, 24, 25, 26)], 200)
+    line = brow_line(p)
     t = np.sort(rng.random(n) ** .9)
-    line = line + [0, 0, p.get("brow_low", 0)]
-    line[:, 2] -= p.get("brow_flat", 0) * np.interp(np.linspace(0, 1, 200), [0, .25, .6, 1], [.0062, .0050, .0022, 0])   # low by the nose, highest past the middle: a set brow, not a worried one
-    line[:, 1] -= np.linspace(1, 0, 200) ** 2 * p.get("brow_flat", 0) * .0022   # and it starts nearer the nose
     c = line[(t * 199).astype(int)]
-    w = np.interp(t, [0, .15, .55, .85, 1], [.0022, .0032, .0028, .0016, .0005]) * (.75 + .3 * th + .9 * max(0, th - 1.25)) * p.get("brow_deep", 1)
+    w = np.interp(t, [0, .12, .45, .75, 1], [.0026, .0040, .0039, .0024, .0005]) * (.62 + .38 * th)
     place = c + np.stack((np.zeros(n), np.zeros(n), rng.uniform(-1, .7, n) * w), 1)
     out = []
     tree = cKDTree(REST[:9409])
@@ -477,7 +559,7 @@ def lashes(sk, p, rng):
     out = []
     tree = cKDTree(REST[:9409])
     for s in (1, -1):
-        for lid, idx, ln, up, n, fwd in (("up", (42, 43, 44, 45), .0098, .50, 30, 1.0), ("low", (42, 47, 46, 45), .0026 if p.get("fit") else .0052, -.40, 22, 1.0)):
+        for lid, idx, ln, up, n, fwd in (("up", (42, 43, 44, 45), .0098, .50, 30, 1.0), ("low", (42, 47, 46, 45), .0026 if p.get("lead") else .0052, -.40, 22, 1.0)):
             f = [L[i] * [1, s * np.sign(L[i][1]), 1] for i in idx]
             c = curve(f, 200)
             for row in range(2 if lid == "up" else 1):

@@ -1,16 +1,20 @@
 """Who they are. Face numbers are standard deviations from the average scanned face (see base.measures)."""
+# Micah: how much of each scanned shape (standard deviations), solved from marks on the approved picture with fit_head.py
+COEF = (0.98, -1.53, -1.12, 2.42, -0.5, 0.1, 0.49, 0.44, 0.45, -1.05, -0.2, 1.14, -0.53, 0.12, 1.6, -0.04, 0.45, 0.01, -0.03, -0.98, 0.53, -0.09, -0.35, 0.63, -0.03, -0.15, 0.11, 0.62, -0.56, -0.27, -0.62, 0.27, -0.0, 0.27, 0.06, -0.43, 0.08, -0.29, -0.02, 0.42, 0.74, 0.14, 0.02, -0.34, -0.82, 0.19, -0.19, -0.34, 0.26, -0.15, -0.23, -0.21, 0.19, 0.14, -0.2, -0.16, 0.17, -0.22, 0.06, 0.01)
 CAST = {
-    "MICAH": dict(hero=True, wear_id="MICAH", tall=.72, body_h=1.835,
-                  style="groomed", iris=((.012, .006, .003), (.070, .034, .015), (.12, .060, .022)), white=.62,
-                  skin="hero", hair=(34, 28, 27), beard=.62, fine_beard=True, brow=1.36, brow_n=250, lash=.72, detail=2, beard_len=.0017, beard_n=2400, brow_low=-.0026, brow_flat=1.0, brow_deep=1.15, frown=3.6, lip=(178, 118, 106),
-                  fit="micah_face", sculpt="micah", bite=.94, rest=dict(eyeSquintLeft=.60, eyeSquintRight=.60, eyeBlinkLeft=.37, eyeBlinkRight=.37, browDownLeft=.42, browDownRight=.42), tired=.55, flush=.45, spots=.5, pores=1.0,
-                  sex="male", age=32, race={"caucasian": 1}, h=1.85, weight=.50, muscle=.93, seed=8, mh=.55,
-                  face=dict(face_w=-.2, cheek_w=.1, jaw_w=.9, chin_w=.7, face_h=.5, low_h=.5, nose_l=.5, nose_out=.7, nose_w=-.6, bridge=1.1, brow_out=1.2, brow_h=-3.9, lip_h=.0, mouth_w=.5, eye_open=-.5, eye_w=.6, eye_tilt=.3, chin_out=.9, eye_gap=-.3)),
-    "NADIA": dict(suit="male_casualsuit01", shoes="shoes04", shoe_tone=.7, wear_id="NADIA",
-                  style="curls", iris=((.020, .009, .005), (.085, .040, .018), (.13, .065, .025)),
-                  skin="brown", hair=(24, 17, 15), brow=.8, flush=.7, spots=.5, pores=.7,
-                  sex="female", age=36, race={"african": .75, "caucasian": .25}, h=1.72, weight=.42, muscle=.55, seed=21, mh=.95,
-                  face=dict(face_w=-.5, jaw_w=-.9, chin_w=-.6, cheek_w=.3, lip_h=.6, lip_out=.4, eye_open=.35, eye_w=.6, eye_tilt=.6, nose_w=-.2, brow_out=-.7, brow_h=.4)),
+    "MICAH": dict(hero=True, lead=True, wear_id="MICAH", tall=.72, body_h=1.835,
+                  style="groomed", iris=((.012, .006, .003), (.070, .034, .015), (.12, .060, .022)), white=.72,
+                  skin="hero", photo=dict(cm=.6, yc=.4), hair=(34, 28, 27), beard=.62, fine_beard=True, brow=1.35, brow_n=300, brow_flat=.55, lash=.72, detail=2, beard_len=.0017, beard_n=2400, frown=2.0, lip=(160, 108, 98),
+                  # the scan shapes that match the approved picture, solved from marks on it (coef), then a stronger jaw, chin and nose
+                  coef=COEF, face=dict(face_w=-.9, cheek_w=-.7, jaw_w=.7, chin_w=.9, nose_l=1.3, nose_out=.5, bridge=.9, chin_out=1.8, brow_h=-.5, lip_h=-.5, brow_out=.8, face_h=1.0),
+                  rest=dict(eyeSquintLeft=.28, eyeSquintRight=.28, eyeBlinkLeft=.10, eyeBlinkRight=.10, browDownLeft=.25, browDownRight=.25), tired=.55, flush=.45, spots=.5, pores=1.0,
+                  sex="male", age=32, race={"caucasian": 1}, h=1.85, weight=.50, muscle=.93, seed=8, mh=.5),
+    "NADIA": dict(lead=True, suit="male_casualsuit01", shoes="shoes04", shoe_tone=.7, wear_id="NADIA",
+                  style="puff", lid=.45, iris=((.008, .004, .003), (.034, .015, .008), (.056, .027, .011)), white=.74, bite=.95,
+                  skin="brown", photo=dict(af=.8, cf=.2), hair=(24, 17, 15), brow=.95, brow_n=420, brow_flat=.25, lash=1.05, flush=.6, spots=.4, pores=.8, tired=.5, lip=(128, 74, 68),
+                  sex="female", age=38, race={"african": .7, "caucasian": .3}, h=1.72, weight=.42, muscle=.55, seed=17, mh=.9,
+                  rest=dict(eyeBlinkLeft=.12, eyeBlinkRight=.12, eyeSquintLeft=.12, eyeSquintRight=.12),
+                  face=dict(jaw_w=-1.2, chin_w=-.8, nose_w=-.6, nose_l=-.3, brow_out=-.9, brow_h=-.1, lip_h=1.4, lip_out=.5, eye_open=.45, eye_w=.6, eye_tilt=.6, face_h=-.1, cheek_w=.4)),
     "CRANE": dict(suit="male_elegantsuit01", shoes="shoes06", shoe_tone=.8, wear_id="CRANE",
                   style="parted", iris=((.07, .10, .13), (.30, .37, .42), (.40, .38, .28)),
                   skin="pale", hair=(92, 86, 82), grey=.35, beard=.22, brow=1.0, frown=1.25, flush=.9,

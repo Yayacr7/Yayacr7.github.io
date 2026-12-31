@@ -15,7 +15,7 @@ import base as B
 
 SK = {  # deep colour, and how it leans: sRGB
     "warm": ((194, 151, 129), (172, 94, 82)), "olive": ((186, 145, 120), (158, 94, 78)), "tan": ((181, 134, 108), (148, 82, 66)), "pale": ((208, 167, 148), (190, 104, 92)), "fair": ((222, 180, 160), (208, 118, 104)),
-    "hero": ((194, 158, 134), (168, 106, 90)),
+    "hero": ((186, 144, 117), (162, 98, 82)),
     "brown": ((138, 97, 78), (112, 60, 52)), "deep": ((97, 68, 57), (80, 44, 40)),
 }
 LIN = lambda c: np.where(np.asarray(c) <= .04045, np.asarray(c) / 12.92, ((np.asarray(c) + .055) / 1.055) ** 2.4)
@@ -171,7 +171,7 @@ def beard_zone(A, z):
     x, y, h = A[..., 0], A[..., 1], A[..., 2]
     ear = L[14] * [1, abs(np.sign(L[14][1])), 1]
     line = np.interp(y, [0, .018, .030, .045, .060, .075], [L[33][2] + .002, L[33][2] - .004, L[48][2] + .004, L[48][2] + .016, L[33][2] + .012, L[27][2] - .010])
-    top = ss(.006, -.008, h - line + (fbm(A, .008) - .5) * .008)
+    top = ss(.013, -.013, h - line + (fbm(A, .008) - .5) * .010 + (fbm(A, .0028, 1) - .5) * .006)
     neck = ss(L[8][2] - .034, L[8][2] - .018, h - .35 * (x - L[8][0]) * 0 - .25 * y)
     back = ss(ear[0] - .030, ear[0] - .016, x)
     return top * neck * back * ss(*((.0001, .0014) if z.get("close") else (.0008, .0035)), z["lip"])
@@ -276,6 +276,16 @@ def to_normal(h, gx, gy, mask=None):
     return n / np.linalg.norm(n, axis=-1, keepdims=True)
 
 
+def brow_line(p, n=200):
+    """The middle of the (left) brow, from the nose to the temple. The painted hairs and the hair cards both follow this one line."""
+    line = curve([L[i] * [1, np.sign(L[i][1]) or 1, 1] for i in (22, 23, 24, 25, 26)], n)
+    s = np.linspace(0, 1, n)
+    line = line + [0, 0, p.get("brow_low", 0)]
+    line[:, 2] -= p.get("brow_flat", 0) * np.interp(s, [0, .25, .6, 1], [.0062, .0050, .0022, 0])  # low by the nose, highest past the middle: a set brow, not a worried one
+    line[:, 1] -= (1 - s) ** 2 * p.get("brow_flat", 0) * .0022  # and it starts nearer the nose
+    return line
+
+
 def paint(p, co, name="face", n=1536, hair=None):
     """hair: function(places on the average head) -> 0-1, where the scalp hair grows."""
     t, z = tile(name, n)
@@ -291,6 +301,14 @@ def paint(p, co, name="face", n=1536, hair=None):
     C *= (1 + (big - .5) * .26 + (mid - .5) * .24 + (fine - .5) * .24)[..., None]
     C = mixin(C, red, .26 * ss(.42, .75, fbm(P, .008, 3)) + .06)                          # blotches
     C = mixin(C, base * [1.02, .97, .74], .28 * ss(.4, .7, fbm(P, .03, 2)))               # yellower patches
+    if p.get("photo"):
+        import photo
+        k = photo.tint(p["photo"])
+        k = np.concatenate((k, np.ones((len(co) - len(k), 3))))
+        far = ss(.105, .060, P[..., 2])[..., None]  # the photographed scalp is shaved: ours has its own hair
+        k = np.log(t.at(k))
+        grey = k.mean(-1, keepdims=True)  # light and dark, then colour: how much of each depends on the skin
+        C *= np.exp((grey * p.get("photo_light", .5) + (k - grey) * (.45 if dark else .85)) * far)
     rough = (.58 if dark else .50) + (mid - .5) * .10 + (fine - .5) * .08
     h = np.zeros(P.shape[:2])
     ear = ss(.066, .078, A[..., 1]) * ss(-.060, -.045, P[..., 0])
@@ -302,9 +320,9 @@ def paint(p, co, name="face", n=1536, hair=None):
         flush = p.get("flush", 1) * k
         C = mixin(C, red, flush * (.34 * np.exp(-(z["cheek"] / .020) ** 2) * (.6 + mid * .8) + .40 * np.exp(-(z["nose_tip"] / .013) ** 2) + .42 * np.exp(-(z["alar"] / .009) ** 2)))
         C = mixin(C, base * [1.05, 1.0, .88], .35 * ss(L[24][2] + .008, L[24][2] + .03, P[..., 2]))
-        shade = base * ([.62, .55, .58] if dark else [.70, .56, .58])
+        shade = base * ([.56, .58, .64] if dark else [.70, .56, .58])
         C = mixin(C, shade, (.30 + .30 * old) * np.exp(-(z["bag"] / .0085) ** 2) * p.get("tired", 1))
-        C = mixin(C, shade * [1.12, .98, .98], (.42 if age > 15 else .22) * ss(.010, .002, z["upper"][0]))
+        C = mixin(C, shade * [1.12, .98, .98], (.42 if age > 15 else .22) * p.get("lid", 1) * ss(.010, .002, z["upper"][0]))
         lid = np.minimum(z["upper"][0], z["lower"][0])
         C = mixin(C, LIN(np.array((176, 104, 96)) / 255) * (.55 if dark else 1), .55 * ss(.0026, .0007, lid))
         C = mixin(C, base * .30, (.55 if age > 15 else .2) * ss(.0020, .0004, z["upper"][0]))                    # lash roots
@@ -317,7 +335,7 @@ def paint(p, co, name="face", n=1536, hair=None):
         lp = p.get("lip", (204, 140, 128) if age < 16 else (172, 112, 100) if not dark else (122, 76, 68))
         inside = ss(.0009, -.0011, z["lip"] + (mid - .5) * .0012)
         lc = LIN(np.array(lp) / 255) * (1 + (fine - .5) * .30)[..., None]
-        lc = lc * (1 - .42 * ss(.0035, .0003, z["seam"]))[..., None]
+        lc = lc * (1 - .42 * ss(.0035, .0003, z["seam"]))[..., None] * (1 - .16 * ss(L[62][2] - .001, L[62][2] + .003, P[..., 2]))[..., None]  # the upper lip faces the ground
         C = C * (1 - inside[..., None] * .92) + lc * inside[..., None] * .92
         rough = rough * (1 - inside) + (.46 + (fine - .5) * .18) * inside
         pores *= 1 - inside
@@ -340,7 +358,7 @@ def paint(p, co, name="face", n=1536, hair=None):
     sp = p.get("spots", 1)
     for count, r0, r1, dark_k, tint in ((int(260 * sp), .0004, .0010, .30, (.62, .44, .30)), (int(9 * sp), .0008, .0017, .75, (.32, .20, .15)), (int(120 * old ** 2 * sp), .0012, .0034, .30, (.60, .44, .32))):
         if count:
-            q, y, x = scatter(t, real, np.ones_like(h), rng, count)
+            q, y, x = scatter(t, real, ss(.008, .016, A[..., 1]) + .02, rng, count)  # not on the middle line
             d, i = cKDTree(real[y, x]).query(real.reshape(-1, 3), workers=4)
             r = (r0 + (r1 - r0) * rng.random(count) ** 2)[i].reshape(n, n)
             C = mixin(C, base * tint, ss(1, .55, d.reshape(n, n) / r + (fine - .5) * .8) * dark_k)
@@ -359,32 +377,30 @@ def paint(p, co, name="face", n=1536, hair=None):
         side = lambda s, v: np.stack((np.full_like(s, v[0]), s * v[1], np.full_like(s, v[2])), 1)
         if male and p.get("beard"):
             zone = beard_zone(A, {**z, "close": p.get("fine_beard")})
-            C = mixin(C, C.mean((0, 1)) * ([.34, .35, .38] if p.get("fit") else [.60, .64, .70]), zone * (.46 if p.get("fit") else .34) * min(1.0, p["beard"]))
+            C = mixin(C, C.mean((0, 1)) * ([.34, .35, .38] if p.get("lead") else [.60, .64, .70]), zone * (.46 if p.get("lead") else .34) * min(1.0, p["beard"]))
             if p.get("fine_beard"):  # an even three-day stubble: a grey-brown cast under very many short, soft hairs
                 C = mixin(C, base * [.42, .43, .45], zone * (.30 + .22 * ss(.030, .010, np.abs(A[..., 1]))) * (.6 + .8 * fbm(P, .006, 1)))  # heavier on lip and chin
                 grow(zone * (.6 + .4 * ss(.3, .6, fbm(P, .007))), 52000, lambda P, s: side(s, (-.05, .25, -1)), .0021, .46, .45)
             else:
                 grow(zone * (.35 + .65 * ss(.3, .6, fbm(P, .007))), int(30000 * p["beard"]), lambda P, s: side(s, (-.05, .25, -1)), .0016 + .0016 * p["beard"], .85, .5)
-        # Under the brow cards: fine hairs that already read as a brow
-        th = p.get("brow", 1)
-        w = np.interp(z["brow_t"], [0, .15, .55, .85, 1], [.0036, .0046, .0040, .0028, .0010]) * (.8 + .25 * th + .8 * max(0, th - 1.25))
-        w = w * p.get("brow_deep", 1)
-        bd = z["brow"] if not p.get("brow_low") else to_line(A - [0, 0, p["brow_low"]], curve([L[i] * [1, np.sign(L[i][1]) or 1, 1] for i in (22, 23, 24, 25, 26)], 80))[0]
-        zone = ss(w, w * .55, bd + (fine - .5) * .002) * ss(-.02, .04, z["brow_t"]) * np.where(P[..., 0] > .0, 1, 0)
-        C = mixin(C, tone * .8 + C * .2, zone * .16 * th)
-        bt = z["brow_t"]
+        # Under the brow cards: a shadow of skin seen through hair, and fine short hairs that follow the same line
+        th, line = p.get("brow", 1), brow_line(p, 90)
+        bd, bt = to_line(A, line)
+        w = np.interp(bt, [0, .12, .45, .75, 1], [.0030, .0044, .0043, .0031, .0010]) * (.62 + .38 * th)
+        zone = ss(w * 1.1, w * .35, bd + (fine - .5) * .0016) * ss(-.02, .10, bt) * np.where(P[..., 0] > .0, 1, 0)
+        C = mixin(C, tone * .55 + C * .45, zone * .30 * th)
 
         def brow(P, s):
-            _, k = to_line(np.abs(P) * [1, 1, 0] + P * [0, 0, 1], curve([L[i] * [1, np.sign(L[i][1]) or 1, 1] for i in (22, 23, 24, 25, 26)], 80))
+            _, k = to_line(np.abs(P) * [1, 1, 0] + P * [0, 0, 1], line)
             up = np.interp(k, [0, .25, .6, 1], [1.5, .75, .15, -.35])
             return np.stack((np.full(len(P), -.25), s, up), 1)
-        grow(zone, int(1700 * th), brow, .0060, .8, .18)
+        grow(zone, int(2300 * th), brow, .0052, .62, .20)
     if hair is not None:
         zone = hair(P)
         C = mixin(C, tone * .7 + C * .3, zone * p.get("cover", .85))
         edge = ss(.02, .5, zone) * 1.0
         grow(edge, 26000 if name == "face" else 30000, lambda P, s: np.stack((np.full(len(P), -.8), s * .25, np.full(len(P), .1)), 1), .0065, .8, .3)
-    if hair is not None and p.get("fit"):  # so near-black hair never shows a pale scalp between its locks
+    if hair is not None and p.get("lead"):  # so near-black hair never shows a pale scalp between its locks
         k = (.96 * np.clip(zone, 0, 1) ** 1.5)[..., None]
         C = C * (1 - k) + tone * k
     C = C * (1 - hairs[..., None] * .92) + tone * hairs[..., None] * .92

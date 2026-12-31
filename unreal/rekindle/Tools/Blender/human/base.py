@@ -54,13 +54,16 @@ G = np.stack([_g[k] for k in NAMES])            # measure x mode
 SD = np.linalg.norm(G, axis=1)
 
 
-def identity(seed, spread=.55, **want):
-    """Identity coefficients that meet the wanted measurements (in standard deviations) and are otherwise a random, unremarkable person."""
+def identity(seed, spread=.55, start=None, **want):
+    """Identity coefficients that meet the wanted measurements (in standard deviations) and are otherwise a random, unremarkable person.
+    start: begin from these coefficients instead; the measurements then say how far to move away from them."""
     A = G / SD[:, None]
-    noise = np.random.default_rng(seed).normal(0, spread, len(IDN))
+    noise = np.random.default_rng(seed).normal(0, spread, len(IDN)) if start is None else np.asarray(start, float)
+    if not want:
+        return noise
     k = [NAMES.index(n) for n in want]
     W = A[k]
-    t = np.array([want[NAMES[i]] for i in k])
+    t = np.array([want[NAMES[i]] for i in k]) + (0 if start is None else W @ noise)
     c = noise + W.T @ np.linalg.solve(W @ W.T + .02 * np.eye(len(k)), t - W @ noise)
     return np.clip(c, -2.6, 2.6)
 
@@ -197,7 +200,63 @@ def follow(d, base):
     return out
 
 
-def head(seed, want, sex="male", age=30, race=None, weight=.5, mh=1.0, sculpt=None, fit=None):
+_twin = []
+
+
+def even(co, k=.85):
+    """Real faces are nearly, not exactly, the same on both sides. Mixes each side with the mirror of the other."""
+    if not _twin:
+        d, i = cKDTree(CO).query(CO * [1, -1, 1])
+        # each part of the head looks for its twin in the matching part, or lids could be paired with eyeballs
+        for name, (a, b) in PART.items():
+            other = name[:-1] + dict(L="R", R="L").get(name[-1], "") if name[:3] in ("eye", "tea", "las") else name
+            c, e = PART[other]
+            d[a:b], q = cKDTree(CO[c:e]).query(CO[a:b] * [1, -1, 1])
+            i[a:b] = q + c
+        _twin.extend((i, np.clip(1 - (d - .0006) / .001, 0, 1)[:, None]))
+    i, w = _twin
+    return co + ((co[i] * [1, -1, 1]) - co) * w * k / 2
+
+
+def seal(co, press=.0003):
+    """Lips at rest touch along their whole length."""
+    n = PART["face"][1]
+    out = co.copy()
+    up, lo = LM[[60, 61, 62, 63, 64]], LM[[60, 67, 66, 65, 64]]
+    y = CO[up][:, 1]
+    o = np.argsort(y)
+    gap = np.interp(CO[:n, 1], y[o], (co[up] - co[lo])[o][:, 2] + press)
+    line = np.interp(CO[:n, 1], y[o], ((CO[up] + CO[lo]) / 2)[o][:, 2])
+    x = np.interp(CO[:n, 1], y[o], CO[up][o][:, 0])
+    z = CO[:n, 2] - line
+    w = np.exp(-(z / .011) ** 2) * np.exp(-((CO[:n, 0] - x) / .018) ** 2) * (np.abs(CO[:n, 1]) < np.abs(y).max() * 1.02)
+    # which lip a point belongs to follows the surface, not the height: walk out from both lips along the mesh
+    side = _lips()
+    out[:n, 2] -= gap * w * side * .5
+    return out
+
+
+_lip = []
+
+
+def _lips():
+    """+1 on the skin above the mouth opening, -1 below it, smooth round the corners."""
+    if not _lip:
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import dijkstra
+        F = faces("M_Face")
+        e = np.array([(f[k, 0], f[k - 1, 0]) for f in F for k in range(len(f))])
+        e = e[(e < PART["face"][1]).all(1)]
+        n = PART["face"][1]
+        d = np.linalg.norm(CO[e[:, 0]] - CO[e[:, 1]], axis=1)
+        g = coo_matrix((d, (e[:, 0], e[:, 1])), (n, n)).tocsr()
+        a = dijkstra(g, False, LM[[61, 62, 63]], min_only=True)
+        b = dijkstra(g, False, LM[[67, 66, 65]], min_only=True)
+        _lip.append(np.clip((b - a) / .006, -1, 1))
+    return _lip[0]
+
+
+def head(seed, want, sex="male", age=30, race=None, weight=.5, mh=1.0, sculpt=None, fit=None, coef=None, sym=.85):
     """The neutral head, eyes at the origin. fit: a head already solved to match a portrait (see likeness.py)."""
     if fit:
         co = np.load(os.path.join(SRC, fit + ".npz"))["co"].astype(float)
@@ -206,9 +265,9 @@ def head(seed, want, sex="male", age=30, race=None, weight=.5, mh=1.0, sculpt=No
             co = sculpt(co)
         mid = (co[slice(*PART["eyeL"])].mean(0) + co[slice(*PART["eyeR"])].mean(0)) / 2
         return co - mid, size
-    co = CO + np.tensordot(identity(seed, **want), IDN, 1)
+    co = CO + np.tensordot(identity(seed, start=coef, **want), IDN, 1)
     d, size = carried(macro(sex, age, race, .5, weight))
-    co = co + follow(d * mh, co)
+    co = seal(even(co + follow(d * mh, co), sym))
     if sculpt:
         co = sculpt(co)
     mid = (co[slice(*PART["eyeL"])].mean(0) + co[slice(*PART["eyeR"])].mean(0)) / 2
