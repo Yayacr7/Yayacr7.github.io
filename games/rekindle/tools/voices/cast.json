@@ -1,0 +1,58 @@
+{
+  "MICAH": {
+    "name": "Micah Dunn", "about": "41 in the story, sounds early 30s. Building super who used to be the city's hero.",
+    "want": "Grounded, warm, a little tired. Quiet strength. Never a movie-trailer voice.",
+    "filters": { "gender": "male", "age": ["middle_aged", "young"], "accent": ["american"] },
+    "search": ["warm grounded conversational", "calm natural low", "weary honest"],
+    "good": ["warm", "grounded", "natural", "calm", "conversational", "casual", "soft", "sincere", "low", "relaxed"], "bad": ["trailer", "announcer", "narrator", "news", "asmr", "meditation", "epic", "energetic"],
+    "lines": [["calm", "That's no heatwave. Somebody's leaning on the whole city."], ["hurt", "No. No, I don't do this. I don't sit and watch."], ["warm", "You're heavier than a sofa."]]
+  },
+  "NADIA": {
+    "name": "Nadia Okafor", "about": "39 in the story. Emergency dispatcher. She was the voice in his ear.",
+    "want": "Sharp, quick, confident young woman. Dry humour, and real anger underneath.",
+    "filters": { "gender": "female", "age": ["young", "middle_aged"], "accent": ["american"] },
+    "search": ["confident sharp conversational", "direct assertive natural", "quick witty"],
+    "good": ["confident", "sharp", "direct", "natural", "conversational", "assertive", "expressive", "crisp", "sassy", "smart"], "bad": ["asmr", "meditation", "cute", "seductive", "child", "news", "valley"],
+    "lines": [["hard", "It's a net. And you just lit up in it. Take the earpiece. It still works. I kept it charged."], ["shout", "I got six years older. You got dead. I wrote eleven pages, Micah."], ["calm", "So. Are you dead, or are you working?"]]
+  },
+  "CRANE": {
+    "name": "Ansel Crane, the Hunter", "about": "52. An engineer who lost his daughter in the blackout Micah caused.",
+    "want": "Quiet, exact, polite. Grief held very still. He never raises his voice, and that is what scares you.",
+    "filters": { "gender": "male", "age": ["middle_aged", "old"], "accent": ["american", "british"] },
+    "search": ["calm deliberate low intense", "quiet menacing villain", "measured deep restrained"],
+    "good": ["calm", "deliberate", "measured", "quiet", "deep", "intense", "restrained", "low", "controlled", "gravelly", "menacing"], "bad": ["cartoon", "monster", "evil laugh", "energetic", "cheerful", "news", "announcer"],
+    "lines": [["calm", "I turned off a city so I could find one candle. I'd like to sit down with it."], ["hard", "I believe you. That's the part I can't live with. Nobody even told you."], ["hurt", "It was blue. I'd forgotten it was blue."]]
+  },
+  "POSY": {
+    "name": "Posy Abrams", "about": "78. Fourth floor, fifty-one years. She walked Micah to school.",
+    "want": "Warm, dry, unhurried older woman. Funny without trying. Not a cartoon granny.",
+    "filters": { "gender": "female", "age": ["old"], "accent": ["american"] },
+    "search": ["older woman warm grandmother", "elderly wise storyteller", "mature warm gentle"],
+    "good": ["warm", "wise", "gentle", "natural", "old", "mature", "grandmother", "kind", "storyteller", "southern"], "bad": ["witch", "cartoon", "evil", "crackly", "news", "asmr"],
+    "lines": [["warm", "It's a two-dollar fuse, Mike. You come up here for the soup."], ["calm", "I'm not afraid of the dark, sweetheart. I'm just nosy about how things turn out."], ["hurt", "Then sit with me."]]
+  },
+  "HAMID": {
+    "name": "Hamid Rahal", "about": "60. Coffee cart, same corner, twenty years.",
+    "want": "Kind and proud, sees more than he says. A light, natural accent that is the actor's own, never a put-on one.",
+    "filters": { "gender": "male", "age": ["middle_aged", "old"], "accent": ["arabic", "middle eastern", "american"] },
+    "search": ["warm older man arabic accent", "friendly middle eastern english", "kind mature storyteller"],
+    "good": ["warm", "kind", "friendly", "natural", "mature", "storyteller", "arabic", "gentle"], "bad": ["villain", "menacing", "cartoon", "news", "exaggerated", "parody"],
+    "lines": [["calm", "On the house. Everybody's scared tonight."], ["calm", "A window went on. One window! And the colour of it. Like my mother's kitchen."], ["calm", "I'm old. It was a reflection."]]
+  },
+  "THEO": {
+    "name": "Theo Lindqvist", "about": "11. Films everything.",
+    "want": "A real-sounding boy: curious, blunt, scared but not crying. An adult voice that plays young is fine if it does not squeak.",
+    "filters": { "gender": "male", "age": ["young"], "accent": ["american"] },
+    "search": ["young boy kid", "child character natural", "teen boy youthful"],
+    "good": ["kid", "boy", "child", "young", "youthful", "teen", "natural", "innocent"], "bad": ["squeaky", "anime", "cartoon", "deep", "news", "elf", "chipmunk"],
+    "lines": [["calm", "My grandpa's garage. It has a train set. The lights go all the way round."], ["hurt", "That's you. You're the guy on the mural. You're dead."], ["calm", "My mum cried when you died. I'm going to tell her she can stop."]]
+  },
+  "SOMEONE": {
+    "name": "People in the street", "about": "13 short lines from strangers. All three picks can be used, so the crowd is not one person.",
+    "want": "Ordinary New Yorkers. Three clearly different people.",
+    "filters": { "gender": "", "age": ["middle_aged", "young", "old"], "accent": ["american"] }, "different": true,
+    "search": ["new york everyday conversational", "casual natural neighbor", "ordinary person authentic"],
+    "good": ["natural", "casual", "conversational", "new york", "authentic", "friendly", "brooklyn"], "bad": ["announcer", "narrator", "asmr", "cartoon", "news", "epic"],
+    "lines": [["calm", "I counted eleven floors. In the dark. In heels."], ["calm", "It's like somebody turned the colour back on."], ["shout", "Leave the bags. Run!"]]
+  }
+}

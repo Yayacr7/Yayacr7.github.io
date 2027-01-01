@@ -7,6 +7,7 @@ import { Story as Ink } from 'inkjs';
 import story from '../story/story.json';
 import radio from '../story/tale.json';
 import { Stage, LOOK } from './stage.js';
+import { dress } from './dress.js';
 import { SHADOW_LAYER } from './world.js';
 import { Nav } from './nav.js';
 import { unzip } from './load.js';
@@ -50,7 +51,7 @@ class Game {
   voices(id) { if (story.scenes.find((s) => s.id === id)?.lines.length) this.audio.pack(id); }
   nameOf(w) { return story.characters.find((c) => c.id === w)?.name ?? w; }
   colorOf(w) { return story.characters.find((c) => c.id === w)?.color ?? '#fff'; }
-  async open() {
+  async open() { dress();
     let want = q.get('q') ?? this.set.quality; this.auto = want === 'auto'; if (this.auto) want = touchy ? 'low' : 'medium';
     const nav = fetch('assets/nav.bin').then((r) => r.arrayBuffer()); this.stage = await Stage.open($('view'), { quality: want, forceWebGL: !q.has('webgpu'), onLoad: (k) => { document.querySelector('#load .t i').style.width = k * 92 + '%'; } }); this.nav = Nav.load((await unzip(new Uint8Array(await nav))).buffer);
     this.input = new Input($('view')); this.input.touch($('pad')); this.input.sens = this.set.sens; if (touchy) this.input.mode = 'touch';
