@@ -19,6 +19,8 @@ export const QUALITY = {
 };
 const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); };
 
+/** What a scrim makes of the evening sun on a face: warm, not orange. */
+const PALE = new T.Color(1, .80, .62);
 export class Stage {
   static async open(canvas, { quality = 'medium', forceWebGL = false, tablet = false, onLoad = () => {} } = {}) {
     const s = new Stage(), q = s.quality = { ...QUALITY[quality] }; let done = 0; const tick = (x) => { onLoad(++done / 8); return x; };
@@ -44,7 +46,7 @@ export class Stage {
     this.dusk = d; U.dusk.value = d; const k = Math.min(1, d * 1.6);
     this.dir.copy(d > .08 ? SUN : MOON).normalize(); const night = 1 - Math.min(1, d / .08);
     this.key.color.setRGB(...(d > .08 ? [1, .40 + .23 * d, .17 + .22 * d] : [.52, .68, 1])); this.key.intensity = d > .08 ? .9 + 7.7 * k : 4.4 * night + .2;
-    this.bright = this.key.intensity; this.fill.intensity = this.soft = 1.75 - .8 * d; RAYS.rgb.value.copy(this.key.color); HORIZON.sun.value.set(this.key.color.r, this.key.color.g, this.key.color.b); HORIZON.power.value = this.bright;
+    this.bright = this.key.intensity; this.sunRgb = this.key.color.clone(); this.fill.intensity = this.soft = 1.75 - .8 * d; RAYS.rgb.value.copy(this.key.color); HORIZON.sun.value.set(this.key.color.r, this.key.color.g, this.key.color.b); HORIZON.power.value = this.bright;
   }
   setEnv() { // reflections follow the light; rebuilt only when it changed a lot
     const k = `${Math.round(this.dusk * 3)}-${Math.round(U.share.value * 3)}`; if (k === this.envNow) return; this.envNow = k;
@@ -57,7 +59,7 @@ export class Stage {
   frame(dt, focus) {
     this.time += dt; shareMemory(this.memory, this.time); this.clouds.draw(this.renderer, dt, this.dir); this.setEnv(); const c = this.camera, w = this.world, close = Math.min(.5, Math.max(.05, (c.position.y - 40) / 160)); if (Math.abs(c.near - close) > .02) { c.near = close; c.updateProjectionMatrix(); } c.updateMatrixWorld(); VIEW.p.copy(c.position); VIEW.k = .577 / Math.tan(c.fov * Math.PI / 360);
     w.update(c); this.island.update(c, this.time); w.updateLights(c.position, focus, this.memory, dt, this.time);
-    this.key.intensity = this.bright * (this.scrim ?? 1) * (this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0 && this.dusk < .08 ? .3 : 1);
+    this.key.color.copy(this.sunRgb).lerp(PALE, this.pale ?? 0); this.key.intensity = this.bright * (this.scrim ?? 1) * (this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0 && this.dusk < .08 ? .3 : 1);
     this.fill.intensity = this.soft * (this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0 ? 1.35 : 1);
     // The surge lights the street from where he stands. In a wide shot the same lamp is the soft light a film crew hangs overhead.
     const F = w.flashRgb.value; this.pop = Math.max(0, (this.pop ?? 0) - dt / .75); if (this.pop > 0 && this.popAt) { w.flash.position.copy(this.popAt); w.flash.position.y += 1.7; F.set(.30, .62, 1).multiplyScalar(60 * this.pop ** 2 * (this.gentle ? .25 : 1) / Math.max(.5, LOOK.exposure.value)); } else if (this.soften) { w.flash.position.copy(this.soften.p); F.copy(this.soften.rgb); } else F.setScalar(0);

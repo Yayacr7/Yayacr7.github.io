@@ -312,7 +312,17 @@ def dress(p, who, head, moves=None):
     bust = np.flatnonzero(w > .6)
     _, j = cKDTree(q[:13380]).query(skin[bust])
     o2 = under(skin[bust], qn[j])
-    skin[bust] -= qn[j] * np.where(o2 < 9, np.clip(.008 - o2, 0, .025) + .003, 0)[:, None]
+    step = np.zeros(n)
+    step[bust] = np.where(o2 < 9, np.clip(.008 - o2, 0, .025) + .003, 0)
+    if p.get("lead"):  # skin that steps back behind a shirt does it on a slope that starts in the open, or the edge of the cloth prints on the chest as a row of dents
+        for k_ in range(22):
+            m, c = np.zeros(n), np.zeros(n)
+            for a, b in ((0, 1), (1, 0)):
+                np.add.at(m, F[:, a], step[F[:, b]])
+                np.add.at(c, F[:, a], 1)
+            m /= np.maximum(c, 1)
+            step = np.where(w > .6, np.maximum(m * .97, step) if k_ < 12 else (m + step) / 2, 0)
+    skin[bust] -= qn[j] * step[bust][:, None]
     neckmove[:n] = skin - placed[:n]
     hide |= over < .05
     nk = B.joint("neck01____head", q)  # skin seen past an open collar stays, a step behind the cloth

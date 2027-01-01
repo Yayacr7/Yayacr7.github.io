@@ -82,7 +82,7 @@ export class Cutscene {
     // In close-up the light of the night itself steps back, and loses its blue: it comes from everywhere at once and flattens a face. What is left is key, a quieter fill from the other side in the opposite tint, and the rim.
     const near = 1 - smooth((e.distanceTo(cam.position) / VIEW.k - 1.2) / 3.2), dark = 1 - Math.max(m, st.dusk), F = FILM.fill.value; FILM.sky.value.set(1, 1, 1).lerp(v0.set(.52, .44, .36).lerp(v1.set(.52, .50, .48), 1 - dark), near); if (st.soften) st.soften.rgb.multiplyScalar(1 - .7 * near);
     FILM.from.value.copy(to).applyAxisAngle(up, .75 * side).setY(.12).normalize(); F.copy(t.rgb).multiplyScalar((.030 + .010 * dark) * near * L.fillBy); { const y = F.x * .3 + F.y * .59 + F.z * .11; F.lerp(v0.set(y * .86, y * .97, y * 1.22), .55); }
-    const g = t.rgb.x * .3 + t.rgb.y * .59 + t.rgb.z * .11; FILM.eyes.value.set(g, g * .96, g * .88).multiplyScalar(.10); st.scrim = (1 - near * (1 - .62 * (METER[p.who] ?? 1) ** .8)); /* and a scrim over the moon or the sun */ U.close.value = near * .75; LOOK.clean.value = near > .25 ? e.distanceTo(cam.position) + .9 : 0;
+    const g = t.rgb.x * .3 + t.rgb.y * .59 + t.rgb.z * .11; FILM.eyes.value.set(g, g * .90, g * .76).multiplyScalar(.16); st.pale = near * .8; st.scrim = (1 - near * (1 - .62 * (METER[p.who] ?? 1) ** .8)); /* and a scrim over the moon or the sun */ U.close.value = near * .75; LOOK.clean.value = near > .25 ? e.distanceTo(cam.position) + .9 : 0;
   }
   /** Stills for the split panels, one camera for each person. */
   async shootPanels(art) {
@@ -102,7 +102,7 @@ export class Cutscene {
 }
 /** How much key light each face takes, as a cameraman would meter it: pale skin less, deep skin more. */
 const METER = { CRANE: .58, THEO: .85, POSY: 1.55, HAMID: 1.15, NADIA: 1.05 };
-const unscrim = (s) => { if (s.game) s.game.stage.scrim = 1; };
+const unscrim = (s) => { if (s.game) Object.assign(s.game.stage, { scrim: 1, pale: 0 }); };
 const g0 = () => window.rekindle?.calm; // no flicker for people who asked for calm
 const aim = new T.Vector3(), v0 = new T.Vector3(), v1 = new T.Vector3(), up = new T.Vector3(0, 1, 0);
 /** World point to the 1920 x 1080 page. The page covers the screen, so a wider or taller screen is allowed for. */

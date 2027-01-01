@@ -196,7 +196,8 @@ def person(who, out):
             ao[at[i]:at[i + 1]] = b[one]
         if mesh == "body":  # a neck in an open collar is dimmer, not black, and its points are too far apart to draw a clean edge
             soft = np.concatenate([np.full(len(g["pos"]), g["kind"] == "skin2") for g in gs])
-            ao = np.where(soft, .72 + .28 * ao, ao)
+            at_throat = np.clip((pos[:, 2] - J["eyes"][2] + .36) / .08, 0, 1) if p.get("lead") else 0  # the throat is as dim as the head's own neck beside it
+            ao = np.where(soft, .72 - .55 * at_throat + (.28 - .10 * at_throat) * ao, ao)
         if mesh == "face" and p.get("lead"):  # where closed lips touch, each shades the other: no lamp glints on that wet edge
             i = [k for k, g in enumerate(gs) if g is parts["skin"]][0]
             sp, sn, mid = parts["skin"]["pos"], parts["skin"]["n"], parts["teeth"]["pos"].mean(0)
@@ -206,6 +207,20 @@ def person(who, out):
                 q = cKDTree(sp[b]).query(sp[a])[0]
                 k = at[i] + a
                 ao[k] = np.maximum(ao[k] * (1 - .72 * np.exp(-(q / .0022) ** 2)), np.minimum(ao[k], .30))  # shaded, never a black rim when the mouth opens
+            tri, one = parts["skin"]["tri"].astype(int), np.unique(np.round(sp * 5e4).astype(int), axis=0, return_inverse=True)[1].ravel()
+            E_, m, a = one[np.concatenate((tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]))], one.max() + 1, ao[at[i]:at[i + 1]]
+            b, d = np.bincount(one, a, m) / np.bincount(one, minlength=m), np.maximum(np.bincount(E_[:, 0], minlength=m) + np.bincount(E_[:, 1], minlength=m), 1)
+            lip = np.bincount(one[near], minlength=m) > 0
+            for _ in range(4):  # one dark point among light ones would print as a nick in the lip
+                mean = (np.bincount(E_[:, 0], b[E_[:, 1]], m) + np.bincount(E_[:, 1], b[E_[:, 0]], m)) / d
+                b = np.where(lip, np.maximum(b * .5 + mean * .5, mean * .8), b)
+            ao[at[i]:at[i + 1]] = b[one]
+        if mesh == "face" and p.get("lead"):  # the inner wall of a nostril looks at the middle of the nose: no lamp finds it
+            i = [k for k, g in enumerate(gs) if g is parts["skin"]][0]
+            sp, sn, tip = parts["skin"]["pos"], parts["skin"]["n"], J["eyes"][2] - .043
+            x0 = sp[(np.abs(sp[:, 2] - tip) < .006), 0].max()
+            hide = (np.abs(sp[:, 2] - tip) < .016) & (np.abs(sp[:, 1]) < .022) & (np.abs(sp[:, 1]) > .004) & (sp[:, 0] > x0 - .034) & (sn[:, 1] * np.sign(sp[:, 1]) < -.25) & (sn[:, 0] < .75)
+            ao[at[i] + np.flatnonzero(hide)] *= .25
         if mesh == "face" and "teeth" in parts:  # with the lips shut no ray gets out of a mouth, so its shade comes from how deep each point lies instead
             front = parts["teeth"]["pos"][:, 0].max()
             for i, g in enumerate(gs):
@@ -219,7 +234,7 @@ def person(who, out):
             t = thickness(s["pos"], s["n"], (s["pos"], s["tri"].astype(int)))
             for e in "LR":  # eyelids are thin too, but the wet ball behind them stops the light
                 t *= np.clip((np.linalg.norm(s["pos"] - np.asarray(J["eye" + e]), axis=1) - .024) / .008, 0, 1)
-            t *= np.clip((np.abs(s["pos"][:, 1]) - .010) / .004, 0, 1) * np.where((np.abs(s["pos"][:, 1]) < .045) & (s["pos"][:, 2] < J["eyes"][2] - .052), 0, 1)
+            t *= np.clip((np.abs(s["pos"][:, 1]) - .010) / .004, 0, 1) * np.where((np.abs(s["pos"][:, 1]) < .045) & (s["pos"][:, 2] < J["eyes"][2] - .026), 0, 1)  # only ears glow: a lit nostril reads as a coal
             thin[at[i]:at[i + 1]] = t
         if p.get("slim") and mesh in ("body", "cape"):
             pos, nor = frame(pos, p["slim"], nor)

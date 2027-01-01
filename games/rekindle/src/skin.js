@@ -95,7 +95,7 @@ export function makeFlesh(s) {
   }
   { // hands and clothes
     const m = out.body = new Person({ side: T.DoubleSide }), { kind, ao: raw } = common(m), cloth = is(kind, 1), ao = mix(raw, raw.mul(.62).add(.38), cloth), /* cloth lets light through a collar */ skin = is(kind, 0), pic = texture(s.wearC, st).rgb, f = s.suit ? hexes(st.mul(560)) : fabric(st.mul(vec2(46, 46 * s.wearC.image.height / s.wearC.image.width)));
-    m.colorNode = vec4(pic.mul(pow(ao, .45)).mul(mix(1, f.tone, cloth)), 1); const t = texture(s.wearN, st).xy.mul(2).sub(1).mul(1.25), w = t.add(f.bump.mul(cloth).mul(.55)).toVar();
+    m.colorNode = vec4(pic.mul(pow(ao, .45)).mul(mix(1, f.tone, cloth)).mul(s.groomed ? mix(vec3(1), vec3(.96, .85, .74), skin) : 1) /* the same skin as the face above it */, 1); const t = texture(s.wearN, st).xy.mul(2).sub(1).mul(1.25), w = t.add(f.bump.mul(cloth).mul(.55)).toVar();
     m.aoNode = m.aoNode.mul(ao.div(raw.max(.02))); m.emissiveNode = bounce(m.colorNode.rgb, ao).add(filled(m.colorNode.rgb, ao, normalView));
     m.normalNode = normalMap(vec3(w.mul(.5).add(.5), max(float(1).sub(dot(w, w)), .05).sqrt().mul(.5).add(.5)), vec2(1)); m.roughnessNode = s.suit ? texture(s.wearN, st).b.max(.50) : texture(s.wearN, st).b;
     m.userData.model = () => new Flesh({ skin, cloth, mirror: smoothstep(.1, .7, raw), open: smoothstep(.0, .40, ao) });

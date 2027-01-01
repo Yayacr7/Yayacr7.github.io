@@ -76,7 +76,7 @@ function build(who) {
       if (name === 'face') g.morphAttributes.normal = morphNormals(pos, index, moves, q).map((o) => new T.BufferAttribute(o, 3));
     }
   }
-  if (!sheets.dark) scalp(geo, sheets.skinC, mats.under); // his roots are painted in Blender
+  if (!sheets.dark) scalp(geo, sheets.skinC, mats.under); // their roots are painted in Blender
   return bodies[who] = { rig, bones, geo, mats, keys };
 }
 
@@ -112,7 +112,7 @@ export class Person {
     for (const [name, g] of Object.entries(b.geo)) {
       const light = name.endsWith('far'), best = name.endsWith('hero'), m = new T.SkinnedMesh(g, b.mats[name.replace(/(far|hero)$/, '')]); m.name = name; m.frustumCulled = false; m.receiveShadow = name !== 'wet'; m.bind(skel, new T.Matrix4()); this.group.add(m); if (name === 'wet') m.renderOrder = 2; if (name === 'lash') m.renderOrder = 3;
       if ((light || crowd && name !== 'hair') && name !== 'wet') { m.castShadow = true; m.layers.enable(SHADOW_LAYER); }
-      if (best) { m.visible = false; this.best.push(m); } else if (light) this.far.push(m); else if ((!crowd || name === 'wet') && !(name === 'lash' && g.index.count > 30000)) this.near.push(m); if (name === 'hair' && sheetsOf(who).groomed || name === 'hairhero') { const w = new T.SkinnedMesh(g, b.mats.soft); w.name = name + 'soft'; w.frustumCulled = false; w.receiveShadow = true; w.renderOrder = 1; w.visible = false; w.bind(skel, new T.Matrix4()); this.group.add(w); (this.wisps ??= []).push([m, w]); }
+      if (best) { m.visible = false; this.best.push(m); if (name === 'hairhero') m.layers.enable(SHADOW_LAYER); } else if (light) this.far.push(m); else if ((!crowd || name === 'wet') && !(name === 'lash' && g.index.count > 30000)) this.near.push(m); if (name === 'hair' && sheetsOf(who).groomed || name === 'hairhero') { const w = new T.SkinnedMesh(g, b.mats.soft); w.name = name + 'soft'; w.frustumCulled = false; w.receiveShadow = true; w.renderOrder = 1; w.visible = false; w.bind(skel, new T.Matrix4()); this.group.add(w); (this.wisps ??= []).push([m, w]); }
       if (g.morphAttributes.position) this.faces.push([m, b.keys[name]]);
     }
     this.isNear = null; if (this.faces.length) this.K = Object.fromEntries(b.keys.face.map((k, i) => [k, i])); this.face = this.faces[0]?.[0];
@@ -192,7 +192,7 @@ export class Person {
   detail() {
     const close = this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.crowd ? 5 : this.filmed ? 11 : 6.5); if (close !== this.isNear) { this.isNear = close; for (const m of this.near) m.visible = close; this.isBest = null; for (const m of this.far) close ? m.layers.disable(0) : m.layers.enable(0); }
     // The close-up set: every strand and every seam, only while the camera is near enough to see them.
-    if (this.best.length) { const best = close && this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.isBest ? 3.4 : 3); if (best !== this.isBest) { this.isBest = best; for (const m of this.best) m.visible = best; for (const m of this.near) if (this.best.some((b) => b.name === m.name + 'hero')) m.visible = close && !best; } }
+    if (this.best.length) { const best = close && this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.isBest ? 3.4 : 3); if (best !== this.isBest) { this.isBest = best; for (const m of this.best) { m.visible = best; if (m.name === 'hairhero') { m.castShadow = best; for (const f of this.far) if (f.name === 'hairfar') f.castShadow = !best; } } /* up close a lock's shadow comes from the lock you see, not from the wide card that stands in for it */ for (const m of this.near) if (this.best.some((b) => b.name === m.name + 'hero')) m.visible = close && !best; } }
     if (this.wisps) { const near = close && this.group.position.distanceTo(VIEW.p) / VIEW.k < 3.4; for (const [m, w] of this.wisps) w.visible = near && m.visible; }
     return close;
   }
