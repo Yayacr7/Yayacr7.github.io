@@ -26,27 +26,53 @@ function nextPad() {
 }
 export function pad(i) { while (PADS.length <= i) PADS.push(last = nextPad()); return PADS[i]; }
 const box = i => boxes[i] ||= (p => ({ c: [p.x, p.y, p.top - 30], h: [p.len / 2, p.wide / 2, 30], ax: [[cos(p.yaw), sin(p.yaw), 0], [-sin(p.yaw), cos(p.yaw), 0], [0, 0, 1]] }))(pad(i));
-const R = 55, WALK = 700, BRAKE = 980, TOP = 900, BACK = 480, G = 1960, HOP = 400, FULL = 1060;
+const R = 55, BRAKE = 980, BACK = 480;
+// Four cheeses. g: pull, hop to full: how hard he jumps, low: speed of a hop from standing, top and walk: speed, bite: the second hop, max: bites he can carry, tip: how easily it falls over, aim: size of the sweet spot.
+// Whatever the numbers, a full hop from standing has to clear the longest gap (395), and stays that way.
+export const WHEELS = {
+  cheddar: { g: 1960, hop: 400, full: 1060, low: 420, top: 900, walk: 700, bite: 640, max: 3, tip: 1, aim: 1 },
+  swiss: { g: 1560, hop: 380, full: 960, low: 395, top: 860, walk: 640, bite: 600, max: 3, tip: 1.4, aim: 1.15 },
+  parmesan: { g: 2150, hop: 420, full: 1110, low: 455, top: 1000, walk: 880, bite: 640, max: 2, tip: .35, aim: 1 },
+  mozzarella: { g: 1960, hop: 440, full: 1060, low: 420, top: 880, walk: 700, bite: 900, max: 3, tip: 1.15, aim: .78 } };
+export let K = WHEELS.cheddar; export const BAG = { n: 0 }; // bites he is carrying
+export const setWheel = n => { K = WHEELS[n] || WHEELS.cheddar; BAG.n = min(BAG.n, K.max); };
+/** The sweet spot in the middle of a pad: half its length, half its width. */
+export const sweet = p => [max(.13 * p.len, 44) * K.aim, max(.24 * p.wide, 58) * K.aim];
 export let S;
 export function respawn(i = 0) { // back on the last big pad, with room for a run-up
   while (pad(i).small) i--;
   const q = pad(i), b = q.len / 2 - 80;
   S = { on: i, floor: i, soon: 0, p: [q.x - cos(q.yaw) * b, q.y - sin(q.yaw) * b, q.top + 80], speed: 0, heading: q.yaw, vz: 0, ground: false, n: [0, 0, 1], air: 0, facing: 0, goal: 0, jumping: false, was: false, hug: 0, charge: 0, hold: 0, pedal: 0,
-    roll: 0, lean: 0, squash: 0, sv: 0, steer: 0, airAmt: 0, w: [1, 0, 0, 0, 0, 0], ph: [0, 0, 0, 0, 0, 0], jumped: false, landed: 0, bonk: 0 };
+    roll: 0, lean: 0, squash: 0, sv: 0, steer: 0, airAmt: 0, w: [1, 0, 0, 0, 0, 0], ph: [0, 0, 0, 0, 0, 0], jumped: false, landed: 0, bonk: 0, press: 0, airTap: false, bit: false, fresh: 0, perfect: false };
 }
 function velocity() {
   const fx = cos(S.heading), fy = sin(S.heading); if (!S.ground) return [fx * S.speed, fy * S.speed, S.vz];
   const fz = -(S.n[0] * fx + S.n[1] * fy) / max(S.n[2], .2), k = S.speed / (1 + .5 * fz * fz); return [fx * k, fy * k, fz * k];
 }
+/** Will he touch down on something within t seconds anyway? Then a tap is for the next hop, not for eating. */
+function landing(t) {
+  for (let i = S.on; i <= min(END, S.on + 1); i++) { const p = pad(i), h = S.p[2] - p.top - R, q = S.vz * S.vz + 2 * K.g * h; if (h < 0 || q < 0) continue; const f = (S.vz + sqrt(q)) / K.g; if (f > t) continue; const x = S.p[0] + cos(S.heading) * S.speed * f - p.x, y = S.p[1] + sin(S.heading) * S.speed * f - p.y; if (abs(x * cos(p.yaw) + y * sin(p.yaw)) < p.len / 2 + 15 && abs(y * cos(p.yaw) - x * sin(p.yaw)) < p.wide / 2 + 10) return true; } return false;
+}
+/** How well he turns in the air. The stick makes this stronger. */
+export const AIR = { turn: .45 };
+/** Where he comes down: now, if he is in the air, or if he let go of the hop this instant. on: 2 the next pad, 1 this one, 0 nothing. */
+export function lands() {
+  const air = !S.ground && S.air > .1 || S.jumping, vz = air ? S.vz : mix(K.hop, K.full, S.charge), v = air ? S.speed : clamp(S.speed + mix(70, 230, S.charge), K.low, max(K.top, S.speed)); let miss = null;
+  for (let i = min(END, S.on + 1); i >= S.on; i--) { const p = pad(i), q = vz * vz + 2 * K.g * (S.p[2] - p.top - R); if (q < 0) continue; const f = (vz + sqrt(q)) / K.g, x = S.p[0] + cos(S.heading) * v * f, y = S.p[1] + sin(S.heading) * v * f, a = x - p.x, b = y - p.y;
+    const hit = { x, y, z: p.top, on: i > S.on ? 2 : 1 }; if (abs(a * cos(p.yaw) + b * sin(p.yaw)) < p.len / 2 + 8 && abs(b * cos(p.yaw) - a * sin(p.yaw)) < p.wide / 2 + 4) return hit; miss ||= { ...hit, on: 0 }; }
+  return miss;
+}
 function think(pedal, steer, jump, d) {
-  S.jumped = false; S.landed = S.bonk = 0; S.air = S.ground ? 0 : S.air + d; const push = S.air <= .1 && !S.jumping;
-  if (jump && !S.was) S.charge = 0;
+  const { g: G, top: TOP, walk: WALK, hop: HOP, full: FULL } = K; S.bit = S.jumped = false; S.landed = S.bonk = 0; S.air = S.ground ? 0 : S.air + d; const push = S.air <= .1 && !S.jumping;
+  if (jump && !S.was) { S.charge = 0; S.press = 0; S.airTap = !push; } if (jump) S.press += d;
   const hugging = jump || S.jumping || S.hold > 0; S.hold = max(0, S.hold - d); S.hug = toward(S.hug, hugging ? 1 : 0, d / .17);
   if (jump && push && S.hug > .6) S.charge = sat(S.charge + d / .75);
-  const go = !jump && S.was; S.soon = go && !push ? .16 : jump ? 0 : toward(S.soon, 0, d); // a tap just before landing still counts
+  const go = !jump && S.was; if (go && !push && S.airTap && S.press < .24 && BAG.n > 0 && !landing(.2)) { // a quick tap in the air: eat a bite, hop again
+    BAG.n--; S.bit = true; S.vz = max(S.vz, 0) * .35 + K.bite; S.speed = clamp(S.speed + 60, K.low, max(TOP, S.speed)); S.jumping = true; S.air = 9; S.sv = -4.5; S.charge = S.soon = 0; S.was = false; } else
+  S.soon = go && !push ? .16 : jump ? 0 : toward(S.soon, 0, d); // a tap just before landing still counts
   if (go || (S.soon > 0 && S.ground)) {
     if (push) {
-      S.soon = 0; if (S.facing < PI / 2 && pedal > -.15) S.speed = S.speed > TOP ? S.speed : clamp(S.speed + mix(70, 230, S.charge), 420, TOP); // every hop throws him forward
+      S.soon = 0; if (S.facing < PI / 2 && pedal > -.15) S.speed = S.speed > TOP ? S.speed : clamp(S.speed + mix(70, 230, S.charge), K.low, TOP); // every hop throws him forward
       S.vz = max(S.vz, 0) * .5 + mix(HOP, FULL, S.charge); S.jumping = S.jumped = true; S.ground = false; S.air = 9; S.sv = -3.2 - 3 * S.charge;
     }
     S.charge = 0;
@@ -62,7 +88,7 @@ function think(pedal, steer, jump, d) {
     if (abs(pedal) < .1 && S.n[2] > .995) S.speed = toward(S.speed, 0, 14 * d);
   }
   S.speed = clamp(S.speed, -BACK * 1.6, TOP * 1.5); S.steer = ease(S.steer, steer, 9, d);
-  S.heading += S.steer * mix(125, 78, sat(abs(S.speed) / TOP)) * PI / 180 * (S.ground ? mix(1, .7, S.hug) : .45) * d;
+  S.heading += S.steer * mix(125, 78, sat(abs(S.speed) / TOP)) * PI / 180 * (S.ground ? mix(1, .7, S.hug) : AIR.turn) * d;
   if (!S.ground) S.vz -= G * d;
 }
 function wall(nx, ny) {
@@ -77,6 +103,7 @@ function touch(b, p) {
   const l = hypot(...o); return l > R || l < 1e-4 ? null : { n: o.map(v => v / l), d: R - l };
 }
 function settle(on, n, d) {
+  const TOP = K.top;
   if (on && (S.vz <= 1 || S.ground)) {
     if (!S.ground) { S.landed = -S.vz; S.sv += sat(-S.vz / 1000) * 5; if (S.jumping) S.hold = .1; S.jumping = false; }
     S.ground = true; S.n = n; S.vz = velocity()[2];
@@ -104,7 +131,7 @@ export function step(pedal, steer, jump, d) {
   if (!on && was && !S.jumped) for (let drop = 1; drop <= 10 && !on; drop++) for (let i = max(0, S.on - 1); i < S.on + 4 && i <= END; i++) { // stay on the floor over small dips
     const t = touch(box(i), [S.p[0], S.p[1], S.p[2] - drop]); if (t && t.n[2] >= .6) { S.p[2] -= drop - 1; gn = t.n; on = true; break; }
   }
-  settle(on && !S.jumped, gn, d); S.fresh = 0; if (S.ground && S.floor > S.on) { S.fresh = S.floor - S.on; S.on = S.floor; }
+  settle(on && !S.jumped, gn, d); S.fresh = 0; S.perfect = false; if (S.ground && S.floor > S.on) { S.fresh = S.floor - S.on; S.on = S.floor; const p = pad(S.on), x = S.p[0] - p.x, y = S.p[1] - p.y, [a, b] = sweet(p); S.perfect = S.landed > 0 && abs(x * cos(p.yaw) + y * sin(p.yaw)) < a && abs(y * cos(p.yaw) - x * sin(p.yaw)) < b; }
   if (S.p[2] < pad(S.on).top - PLACE.fall) { respawn(S.on); return true; }
   return false;
 }
