@@ -216,7 +216,7 @@ def lines(p, z):
             crease([[chin[0] - .030 - .008 * j, 0, chin[2] + dz], [chin[0] - .037 - .008 * j, .025, chin[2] + dz + .004], [chin[0] - .062 - .008 * j, .048, chin[2] + dz + .014]], .2 + .7 * old, 1.6, (0, .5))
     # Upright lines on an old lip
     h -= ss(.010, .001, z["lip"]) * ss(-.001, .001, z["lip"]) * np.maximum(0, np.sin(z["lip_u"] * 46 + wob * 9)) ** 3 * old ** 2 * .00022
-    return h * (1 + .9 * ss(55, 78, age))
+    return h * (1 + .9 * ss(55, 78, age)) * (1 + (p.get("wear", 1) - 1) * .8 if p.get("lead") else 1)
 
 
 def relief(p, co):
@@ -379,16 +379,17 @@ def paint(p, co, name="face", n=1536, hair=None):
             zone = beard_zone(A, {**z, "close": p.get("fine_beard")})
             C = mixin(C, C.mean((0, 1)) * ([.34, .35, .38] if p.get("lead") else [.60, .64, .70]), zone * (.46 if p.get("lead") else .34) * min(1.0, p["beard"]))
             if p.get("fine_beard"):  # an even three-day stubble: a grey-brown cast under very many short, soft hairs
-                C = mixin(C, base * [.42, .43, .45], zone * (.30 + .22 * ss(.030, .010, np.abs(A[..., 1]))) * (.6 + .8 * fbm(P, .006, 1)))  # heavier on lip and chin
-                grow(zone * (.6 + .4 * ss(.3, .6, fbm(P, .007))), 52000, lambda P, s: side(s, (-.05, .25, -1)), .0021, .46, .45)
+                C = mixin(C, base * [.30, .31, .335], zone * (.50 + .20 * ss(.030, .010, np.abs(A[..., 1]))) * (.62 + .76 * fbm(P, .006, 1)) * p.get("cast_k", 1))  # heavier on lip and chin
+                grow(zone * (.6 + .4 * ss(.3, .6, fbm(P, .007))), 52000, lambda P, s: side(s, (-.05, .25, -1)), .0021, .62, .45)
             else:
                 grow(zone * (.35 + .65 * ss(.3, .6, fbm(P, .007))), int(30000 * p["beard"]), lambda P, s: side(s, (-.05, .25, -1)), .0016 + .0016 * p["beard"], .85, .5)
         # Under the brow cards: a shadow of skin seen through hair, and fine short hairs that follow the same line
         th, line = p.get("brow", 1), brow_line(p, 90)
         bd, bt = to_line(A, line)
         w = np.interp(bt, [0, .12, .45, .75, 1], [.0030, .0044, .0043, .0031, .0010]) * (.62 + .38 * th)
-        zone = ss(w * 1.1, w * .35, bd + (fine - .5) * .0016) * ss(-.02, .10, bt) * np.where(P[..., 0] > .0, 1, 0)
-        C = mixin(C, tone * .55 + C * .45, zone * .30 * th)
+        zone = ss(w * 1.1, w * .35, bd + (fine - .5) * .0016) * (ss(.0, .30, bt) * ss(1.0, .80, bt) if p.get("lead") else ss(-.02, .10, bt)) * np.where(P[..., 0] > .0, 1, 0)
+        tone_b = LIN(np.array(p.get("brow_tone", p["hair"])) / 255)
+        C = mixin(C, tone_b * .55 + C * .45, zone * .30 * th)
 
         def brow(P, s):
             _, k = to_line(np.abs(P) * [1, 1, 0] + P * [0, 0, 1], line)

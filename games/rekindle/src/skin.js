@@ -14,10 +14,14 @@ export const GLINT = uniform(.5);
 export const BOUNCE = uniform(0);
 const bounce = (c, ao) => c.mul(BOUNCE).mul(ao.mul(.7).add(.3)).mul(saturate(normalView.dot(positionViewDirection)).mul(.55).add(.45)).mul(vec3(1, .98, .72)); // warm, so plum stays plum
 
+/** What a film crew adds to people in a scene. sky: how much of the night's own light reaches them, and its tint. fill: a soft light with no source, from `from`. eyes: light the cornea gathers onto the iris, so its colour shows in any light. */
+export const FILM = { sky: uniform(new T.Vector3(1, 1, 1)), from: uniform(new T.Vector3(0, 0, 1)), fill: uniform(new T.Vector3()), eyes: uniform(new T.Vector3()) };
+const filled = (c, ao, N) => c.mul(FILM.fill).mul(ao.mul(.75).add(.25)).mul(pow(saturate(dot(N, cameraViewMatrix.transformDirection(FILM.from)).add(.35).div(1.35)), 1.3));
+
 class Flesh extends T.PhysicalLightingModel {
   constructor(w) { super(); this.w = w; }
   /** The sky is not mirrored inside a nostril, a mouth or a sleeve, nor through a lid in the eye behind it. */
-  ambientOcclusion(builder) { super.ambientOcclusion(builder); if (this.w.mirror) builder.context.reflectedLight.indirectSpecular.mulAssign(this.w.mirror); }
+  ambientOcclusion(builder) { super.ambientOcclusion(builder); const R = builder.context.reflectedLight; R.indirectDiffuse.mulAssign(FILM.sky); R.indirectSpecular.mulAssign(FILM.sky); if (this.w.mirror) builder.context.reflectedLight.indirectSpecular.mulAssign(this.w.mirror); }
   direct(given, builder) {
     const { skin, cloth, thin, open, mid } = this.w, input = { ...given, lightColor: given.lightColor.mul(open) };
     if (mid) { // the head itself stands in the way of a lamp behind it, even one that casts no shadow
@@ -29,7 +33,7 @@ class Flesh extends T.PhysicalLightingModel {
       // Red travels furthest under skin: it softens the bumps most and bleeds past the edge of the shadow. Blue stays where it lands.
       const wrap = vec3(.17, .095, .07), n = mix(vec3(nl), vec3(smoothNl), vec3(.65, .4, .25)), soft = pow(saturate(n.add(wrap).div(wrap.add(1))), wrap.mul(.9).add(1));
       reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(soft.sub(saturate(nl))).mul(skin.mul(1 / Math.PI)));
-      if (thin) reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(vec3(.80, .42, .32)).mul(saturate(smoothNl.negate().mul(.8).add(.10))).mul(thin.mul(skin).mul(.05)));
+      if (thin) reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(vec3(.80, .42, .32)).mul(saturate(smoothNl.negate().mul(.8).add(.10))).mul(thin.mul(skin).mul(.030)));
       // the second, oilier layer of shine
       const h = normalize(lightDirection.add(positionViewDirection)), nh = saturate(normalView.dot(h)), f = pow(saturate(dot(positionViewDirection, h)).oneMinus(), 5).mul(.972).add(.028);
       reflectedLight.directSpecular.addAssign(lightColor.mul(saturate(nl)).mul(pow(nh, 90)).mul(f).mul(roughness.oneMinus()).mul(skin).mul(.9));
@@ -45,13 +49,13 @@ class Flesh extends T.PhysicalLightingModel {
 /** Light on a strand runs along it: a pale shine near the root side, a coloured one further down, and a glow from behind. */
 class Strands extends T.PhysicalLightingModel {
   constructor(w) { super(); this.w = w; }
-  ambientOcclusion(builder) { super.ambientOcclusion(builder); builder.context.reflectedLight.indirectSpecular.mulAssign(float(.18)); } // the lobes below are the shine of hair; a grey sheen from the whole sky is not
+  ambientOcclusion(builder) { super.ambientOcclusion(builder); builder.context.reflectedLight.indirectSpecular.mulAssign(FILM.sky.mul(.18)); builder.context.reflectedLight.indirectDiffuse.mulAssign(FILM.sky); } // the lobes below are the shine of hair; a grey sheen from the whole sky is not
   direct({ lightDirection: L, lightColor, reflectedLight }) {
     const V = positionViewDirection, N = normalViewGeometry, H = normalize(L.add(V)), { along, jitter, shine } = this.w, nl = dot(N, L);
     const lobe = (shift, p) => { const t = normalize(along.add(N.mul(shift.add(jitter)))), th = dot(t, H), s = max(float(1).sub(th.mul(th)), 0).sqrt(); return smoothstep(-1, 0, th).mul(pow(s, p)); };
     const lit = saturate(nl.add(.30).div(1.30)), tone = diffuseColor.rgb;
     reflectedLight.directDiffuse.addAssign(lightColor.mul(tone).mul(lit).mul(.30));
-    reflectedLight.directSpecular.addAssign(lightColor.mul(lobe(float(-.10), 70).mul(.012).add(lobe(float(.12), 20).mul(tone.add(.006)).mul(.30))).mul(lit).mul(shine));
+    reflectedLight.directSpecular.addAssign(lightColor.mul(lobe(float(-.10), 70).mul(.006).add(lobe(float(.12), 20).mul(tone.add(.006)).mul(.30))).mul(lit).mul(shine));
     const back = pow(saturate(dot(V, L.negate())), 6);
     reflectedLight.directDiffuse.addAssign(lightColor.mul(tone.add(.004)).mul(back).mul(.22));
   }
@@ -80,36 +84,36 @@ class Wet extends T.PhysicalLightingModel { ambientOcclusion(builder) { super.am
 export function makeFlesh(s) {
   const st = uv(), out = {};
   { // face, ears, neck, eyeballs, mouth
-    const under = out.under = uniform(new T.Color(.02, .015, .012)), m = out.face = new Person({ side: T.FrontSide }), { kind, ao: baked, thin, hairy } = common(m), eye = is(kind, 3), ao = mix(baked, baked.mul(.55).add(.45), eye) /* the lids shade the eye, they do not black it out */, mouth = is(kind, 4), skin = is(kind, 0), bare = texture(s.skinC, st).rgb, roots = s.groomed ? float(1).sub(smoothstep(.022, .055, bare.r)).mul(skin) : hairy.mul(skin) /* scalp under hair: never shiny */, pic = s.groomed ? mix(mix(bare, bare.mul(vec3(.96, .85, .74)), skin), vec3(.010, .008, .008), roots).mul(mix(vec3(1), vec3(1.22, 1.02, .93), mouth)) : mix(bare, under.mul(bare.g.mul(.8).add(.75)), smoothstep(.05, .8, hairy.add(bare.r.sub(bare.g).mul(.2))).mul(skin).mul(.92));
+    const under = out.under = uniform(new T.Color(.02, .015, .012)), m = out.face = new Person({ side: T.FrontSide }), { kind, ao: baked, thin, hairy } = common(m), eye = is(kind, 3), ao = mix(baked, baked.mul(.55).add(.45), eye) /* the lids shade the eye, they do not black it out */, mouth = is(kind, 4), skin = is(kind, 0), bare = texture(s.skinC, st).rgb, roots = s.dark ? float(1).sub(smoothstep(.022, .055, bare.r)).mul(skin) : hairy.mul(skin) /* scalp under hair: never shiny */, pic = s.groomed ? mix(mix(bare, bare.mul(vec3(.96, .85, .74)), skin), s.dark ? vec3(.010, .008, .008) : bare.mul(.42), roots).mul(mix(vec3(1), vec3(.92, .84, .78), mouth)) : mix(bare, under.mul(bare.g.mul(.8).add(.75)), smoothstep(.05, .8, hairy.add(bare.r.sub(bare.g).mul(.2))).mul(skin).mul(.92));
     // creases: a second look at the shade baked in Blender, redder in skin than in air
     const wide = out.wide = uniform(0), mid = out.mid = uniform(new T.Vector4()), inside = ao.mul(wide.mul(.72).add(.28)); // in a mouth: how deep the point lies (baked) and how far the lips are apart (set by the face)
     m.colorNode = vec4(pic.mul(pow(max(ao, mouth.max(.07)), vec3(.36, .44, .47))).mul(mix(1, .82, eye)), 1);
     m.aoNode = m.aoNode.mul(mix(1, wide.mul(.72).add(.28), mouth)).mul(mix(1, ao.div(baked.max(.02)), eye));
-    m.emissiveNode = bounce(m.colorNode.rgb, ao).mul(mouth.oneMinus()).add(m.colorNode.rgb.mul(mouth).mul(inside).mul(.008)); // a little light passes from tooth to tooth
+    m.emissiveNode = bounce(m.colorNode.rgb, ao).add(filled(m.colorNode.rgb, ao.mul(mix(1, inside, mouth)), normalView)).add(pic.mul(FILM.eyes).mul(eye).mul(ao).mul(smoothstep(.25, .5, pic.g).mul(-.8).add(1))).mul(mix(1, .35, mouth)).add(m.colorNode.rgb.mul(mouth).mul(inside).mul(.008)); // a little light passes from tooth to tooth
     m.normalNode = select(kind.lessThan(.5), bumps(s.skinN, st, .9), normalViewGeometry); m.roughnessNode = mix(mix(texture(s.skinN, st).b.add(skin.mul(.07)), 1, roots), .5, mouth).clamp(.2, 1);
-    m.userData.model = () => new Flesh({ mid, skin, thin, mirror: mix(mix(smoothstep(.15, .75, ao), .04, eye), inside.mul(.3), mouth), glint: mix(eye.mul(.25), inside.mul(.8), mouth), open: mix(smoothstep(.06, .46, ao), inside, mouth).mul(s.groomed ? mix(1, .12, roots) : 1) });
+    m.userData.model = () => new Flesh({ mid, skin, thin: thin.mul(smoothstep(.30, .80, baked)) /* an ear glows, the inside of a nostril does not */, mirror: mix(mix(smoothstep(.15, .75, ao), .04, eye), inside.mul(.3), mouth), glint: mix(eye.mul(.03), inside.mul(.8), mouth) /* lamps glint on the cornea, never on the iris behind it: that was a grey haze over the colour */, open: mix(smoothstep(.06, .46, ao), inside, mouth).mul(s.groomed ? mix(1, s.dark ? .12 : .7, roots) : 1) });
   }
   { // hands and clothes
     const m = out.body = new Person({ side: T.DoubleSide }), { kind, ao: raw } = common(m), cloth = is(kind, 1), ao = mix(raw, raw.mul(.62).add(.38), cloth), /* cloth lets light through a collar */ skin = is(kind, 0), pic = texture(s.wearC, st).rgb, f = s.suit ? hexes(st.mul(560)) : fabric(st.mul(vec2(46, 46 * s.wearC.image.height / s.wearC.image.width)));
     m.colorNode = vec4(pic.mul(pow(ao, .45)).mul(mix(1, f.tone, cloth)), 1); const t = texture(s.wearN, st).xy.mul(2).sub(1).mul(1.25), w = t.add(f.bump.mul(cloth).mul(.55)).toVar();
-    m.aoNode = m.aoNode.mul(ao.div(raw.max(.02))); m.emissiveNode = bounce(m.colorNode.rgb, ao);
+    m.aoNode = m.aoNode.mul(ao.div(raw.max(.02))); m.emissiveNode = bounce(m.colorNode.rgb, ao).add(filled(m.colorNode.rgb, ao, normalView));
     m.normalNode = normalMap(vec3(w.mul(.5).add(.5), max(float(1).sub(dot(w, w)), .05).sqrt().mul(.5).add(.5)), vec2(1)); m.roughnessNode = s.suit ? texture(s.wearN, st).b.max(.50) : texture(s.wearN, st).b;
     m.userData.model = () => new Flesh({ skin, cloth, mirror: smoothstep(.1, .7, raw), open: smoothstep(.0, .40, ao) });
   }
   { // a cloak: plum outside, grey lining inside, heavy weave
     const m = out.cape = new Person({ side: T.FrontSide /* two layers of cloth: each is only ever seen from its own side */, shadowSide: T.DoubleSide }), { ao } = common(m), f = fabric(st.mul(150)), pic = texture(s.wearC, st).rgb, t = texture(s.wearN, st).xy.mul(2).sub(1).mul(1.1).add(f.bump.mul(.7)).toVar();
     m.colorNode = vec4(pic.mul(f.tone).mul(ao.mul(.3).add(.7)), 1);
-    m.emissiveNode = bounce(m.colorNode.rgb, ao);
+    m.emissiveNode = bounce(m.colorNode.rgb, ao).add(filled(m.colorNode.rgb, ao, normalView));
     m.normalNode = normalMap(vec3(t.mul(.5).add(.5), max(float(1).sub(dot(t, t)), .05).sqrt().mul(.5).add(.5)), vec2(1)); m.roughnessNode = float(.76);
     m.userData.model = () => new Flesh({ skin: null, cloth: float(1), open: float(1) });
   }
   for (const name of ['hair', 'soft', 'lash']) { // cards cut out by their alpha, each strand with its own direction. soft: the thin edges of the same strands, blended over close up, so hair ends in wisps and not in steps
     const fine = name === 'lash', wisp = name === 'soft', m = out[name] = new Person({ side: T.DoubleSide, transparent: fine || wisp, depthWrite: !fine && !wisp }), { ao, kind } = common(m), pic = texture(s.skinC, st), dp1 = positionView.dFdx(), dp2 = positionView.dFdy(), d1 = st.dFdx(), d2 = st.dFdy();
     const along = normalize(dp2.mul(d1.x).sub(dp1.mul(d2.x)).mul(d1.x.mul(d2.y).sub(d2.x.mul(d1.y)).sign()).add(1e-6)).toVar();
-    m.colorNode = vec4((s.groomed ? pic.rgb.min(vec3(.05)).mul(is(kind, 5).select(.42, .62)) : pic.rgb).mul(mix(s.groomed && !fine ? .22 : .45, 1, ao)), fine ? (s.groomed ? smoothstep(.04, .62, pic.a).mul(.94) : smoothstep(.04, .62, pic.a)) : wisp ? smoothstep(.03, .50, pic.a).mul(.85) : 1); m.normalNode = normalViewGeometry; m.roughnessNode = float(.62); if (!fine) m.aoNode = m.aoNode.mul(ao.mul(ao).mul(.62).add(.10)); // little of the sky gets in between the strands
+    m.colorNode = vec4((s.dark ? pic.rgb.min(vec3(.05)).mul(is(kind, 5).select(.42, .62)) : pic.rgb).mul(mix(s.dark && !fine ? .22 : .45, 1, ao)), fine ? (s.groomed ? smoothstep(.04, .62, pic.a).mul(.94) : smoothstep(.04, .62, pic.a)) : wisp ? smoothstep(.03, .50, pic.a).mul(.85) : 1); m.normalNode = normalViewGeometry; m.roughnessNode = float(.62); if (!fine) m.aoNode = m.aoNode.mul(ao.mul(ao).mul(.62).add(.10)); // little of the sky gets in between the strands
     // Far away the strands of a card melt together, so the cut moves with distance and hair never thins out.
     const far = saturate(positionView.z.negate().sub(1.5).div(9)); m.maskNode = fine || wisp ? pic.a.greaterThan(.04) : pic.a.greaterThan(mix(.46, .20, far).add(interleavedGradientNoise(screenCoordinate).sub(.5).mul(mix(.08, .30, far))));
-    const lash = is(kind, 5), near = smoothstep(1.2, 4.5, positionView.z.negate()).oneMinus(); /* close up, black hair needs each strand to catch the light by itself */ m.userData.model = () => new Strands({ along, jitter: s.groomed ? st.x.mul(5200).sin().add(st.x.mul(3130).add(st.y.mul(14)).sin()).mul(.055).mul(near) : pic.g.sub(.2).mul(.35), shine: fine ? float(0) : s.groomed ? lash.oneMinus().mul(ao.mul(ao).mul(1.5)).mul(mix(1, pic.g.div(.011).clamp(.15, 2.2), near)) : lash.oneMinus() });
+    const lash = is(kind, 5), near = smoothstep(1.2, 4.5, positionView.z.negate()).oneMinus(); /* close up, black hair needs each strand to catch the light by itself */ m.userData.model = () => new Strands({ along, jitter: s.dark ? st.x.mul(5200).sin().add(st.x.mul(3130).add(st.y.mul(14)).sin()).mul(.055).mul(near) : pic.g.sub(.2).mul(.35), shine: fine ? float(0) : s.dark ? lash.oneMinus().mul(ao.mul(ao).mul(1.5)).mul(mix(1, pic.g.div(.011).clamp(.15, 2.2), near)) : lash.oneMinus() });
   }
   { // cornea and tears: nothing but reflection
     const m = out.wet = new Person({ side: T.FrontSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending }); common(m, { isDrawn: false }); m.aoNode = float(.10);

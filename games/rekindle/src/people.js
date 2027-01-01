@@ -18,16 +18,16 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const sheetsOf = (who) => files[who].sheets;
 export const CAST = ['MICAH', 'MICAHC', 'NADIA', 'CRANE', 'HAMID', 'POSY', 'THEO', 'CIVILIAN1', 'CIVILIAN2', 'CIVILIAN3', 'CIVILIAN4'];
 /** People whose roots, brows and lids are painted and carded for close-ups (lead=True in cast.py). */
-const LEADS = new Set(['MICAH', 'MICAHC', 'NADIA']), files = {}, bodies = {};
+const LEADS = new Set(['MICAH', 'MICAHC', 'NADIA', 'CRANE', 'HAMID', 'POSY', 'THEO']), DARK = new Set(['MICAH', 'MICAHC', 'NADIA']), files = {}, bodies = {};
 /** Where the camera is and how much it magnifies, so far-off people can use lighter models. */
 export const VIEW = { p: V(), k: 1 };
 
 /** Fetches one person: the model and the four pictures. */
-export async function loadPerson(who, get, small) {
-  const end = small && !who.startsWith('CIV') ? '_s' : '', pic = (n) => loadSheet(`assets/${who === 'MICAHC' && n.startsWith('skin') ? 'MICAH' : who}_${n}${end}.webp`, n.endsWith('C'));
+export async function loadPerson(who, get, small, face = !small) { // face: the sharp skin and the close-up hair, even when the clothes are the light ones (tablets)
+  const end = (n) => (n.startsWith('skin') ? !face : small) && !who.startsWith('CIV') ? '_s' : '', pic = (n) => loadSheet(`assets/${who === 'MICAHC' && n.startsWith('skin') ? 'MICAH' : who}_${n}${end(n)}.webp`, n.endsWith('C'));
   const [file, skinC, skinN, wearC, wearN] = await Promise.all([get(`assets/${who}.bin`).then((b) => ModelFile.open(b)), ...['skin_C', 'skin_N', 'wear_C', 'wear_N'].map(pic)]);
-  files[who] = { file, sheets: { skinC, skinN, wearC, wearN, suit: who === 'MICAH', groomed: LEADS.has(who) }, hero: null };
-  if (who === 'MICAH' && !small) files[who].hero = await ModelFile.open(await get(`assets/${who}_hero.bin`)); // his close-up set, for scenes
+  files[who] = { file, sheets: { skinC, skinN, wearC, wearN, suit: who === 'MICAH', groomed: LEADS.has(who), dark: DARK.has(who) }, hero: null };
+  if (LEADS.has(who) && face) files[who].hero = await ModelFile.open(await get(`assets/${who === 'MICAHC' ? 'MICAH' : who}_hero.bin`)); // the close-up set, for scenes
 }
 
 const MIDDLE = new T.Vector3();
@@ -43,8 +43,8 @@ function morphNormals(pos, index, moves, normal) {
 
 /** Skin under hair is not bare: roots and shade fill the gaps between the strands. Marks every point of the head by how much hair grows round it. */
 function scalp(geo, sheet, under) {
-  const H = geo.hair; if (!H) return; const R = .013, key = (x, y, z) => (Math.floor(x / R) + 512) * 1048576 + (Math.floor(y / R) + 512) * 1024 + Math.floor(z / R) + 512, cells = new Map(), p = H.attributes.position.array;
-  for (let i = 0; i < p.length; i += 3) { const k = key(p[i], p[i + 1], p[i + 2]), c = cells.get(k); if (c) c.push(i); else cells.set(k, [i]); }
+  const H = geo.hair; if (!H) return; const R = .013, key = (x, y, z) => (Math.floor(x / R) + 512) * 1048576 + (Math.floor(y / R) + 512) * 1024 + Math.floor(z / R) + 512, cells = new Map(), p = H.attributes.position.array, V_ = H.attributes.uv.array;
+  for (let i = 0; i < p.length; i += 3) { const v = V_[i / 3 * 2 + 1]; if (Math.min(Math.abs(v - .25), Math.abs(v - .75)) > .11) continue; /* roots only: a fringe that hangs over a brow is not growing there */ const k = key(p[i], p[i + 1], p[i + 2]), c = cells.get(k); if (c) c.push(i); else cells.set(k, [i]); }
   for (const name of ['face', 'facefar']) { const g = geo[name]; if (!g) continue; const a = g.attributes.position.array, info = g.attributes.info.array;
     for (let i = 0; i < a.length / 3; i++) { if (info[i * 4] !== 0) continue; const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2]; let n = 0; for (let dx = -1; dx < 2; dx++) for (let dy = -1; dy < 2; dy++) for (let dz = -1; dz < 2; dz++) for (const j of cells.get(key(x + dx * R, y + dy * R, z + dz * R)) ?? []) { const d = (p[j] - x) ** 2 + (p[j + 1] - y) ** 2 + (p[j + 2] - z) ** 2; if (d < R * R) n += 1 - d / (R * R); } info[i * 4 + 3] = 255 * clamp01((n - 2) / 9); } }
   // the colour of the hair itself, read off its own sheet
@@ -59,10 +59,11 @@ function tongue(names, moves, n, info) {
 }
 function build(who) {
   if (bodies[who]) return bodies[who];
-  const { file, sheets, hero } = files[who], { rig, bones, keys } = file.info, mats = makeFlesh(sheets), geo = {}, parts = [file, hero];
-  for (const [file, name, m] of parts.flatMap((f) => f ? Object.entries(f.meshes).map(([n, m]) => [f, n, m]) : [])) {
-    const g = geo[name] = new T.BufferGeometry(), n = m.n, p = file.read(m.pos, n, Uint16Array), q = file.read(m.nor, n, Int8Array), pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), info = new Uint8Array(n * 4), index = file.index(m);
+  const { file, sheets, hero } = files[who], { rig, bones, keys } = file.info, mats = makeFlesh(sheets), geo = {}, parts = [file, hero], suit = who === 'MICAHC' && hero ? files.MICAH.file.info.rig.joints : null; // in his everyday clothes he borrows only the hair of the close-up set, moved from one head to the other
+  for (const [file, name, m] of parts.flatMap((f) => f ? Object.entries(f.meshes).map(([n, m]) => [f, n, m]) : [])) { const f0 = file; if (suit && f0 === hero && name !== 'hairhero') continue;
+    const g = geo[name] = new T.BufferGeometry(), n = m.n, p = file.read(m.pos, n, Uint16Array), q = file.read(m.nor, n, Int8Array), pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), info = new Uint8Array(n * 4), index = file.index(m), J = rig.joints, grow = suit && f0 === hero ? Math.hypot(...J.eyeL.map((v, k) => v - J.eyeR[k])) / Math.hypot(...suit.eyeL.map((v, k) => v - suit.eyeR[k])) : 0;
     for (let i = 0; i < n; i++) { for (let j = 0; j < 3; j++) { pos[i * 3 + j] = p[i * 4 + j] / 65535 * m.span + m.lo[j]; nor[i * 4 + j] = q[i * 4 + j]; } info[i * 4] = p[i * 4 + 3] & 255; info[i * 4 + 1] = p[i * 4 + 3] >> 8; info[i * 4 + 2] = q[i * 4 + 3] * 2; }
+    if (grow) for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) pos[i * 3 + j] = (pos[i * 3 + j] - suit.eyes[j]) * grow + J.eyes[j];
     // The light model throws the shadow, so it stays just inside the full one.
     if (name === 'bodyfar' || name === 'facefar') { const d = name === 'bodyfar' ? .011 : .004; for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) pos[i * 3 + j] -= nor[i * 4 + j] / 127 * d; }
     g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 4, true)); g.setAttribute('info', new T.BufferAttribute(info, 4, true)); g.setAttribute('uv', new T.BufferAttribute(file.read(m.uv, n, Float32Array), 2));
@@ -75,7 +76,7 @@ function build(who) {
       if (name === 'face') g.morphAttributes.normal = morphNormals(pos, index, moves, q).map((o) => new T.BufferAttribute(o, 3));
     }
   }
-  if (!sheets.groomed) scalp(geo, sheets.skinC, mats.under); // his roots are painted in Blender
+  if (!sheets.dark) scalp(geo, sheets.skinC, mats.under); // his roots are painted in Blender
   return bodies[who] = { rig, bones, geo, mats, keys };
 }
 
@@ -191,7 +192,7 @@ export class Person {
   detail() {
     const close = this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.crowd ? 5 : this.filmed ? 11 : 6.5); if (close !== this.isNear) { this.isNear = close; for (const m of this.near) m.visible = close; this.isBest = null; for (const m of this.far) close ? m.layers.disable(0) : m.layers.enable(0); }
     // The close-up set: every strand and every seam, only while the camera is near enough to see them.
-    if (this.best.length) { const best = close && this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.isBest ? 3.4 : 3); if (best !== this.isBest) { this.isBest = best; for (const m of this.best) m.visible = best; for (const m of this.near) if (m.name === 'hair' || m.name === 'body') m.visible = close && !best; } }
+    if (this.best.length) { const best = close && this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.isBest ? 3.4 : 3); if (best !== this.isBest) { this.isBest = best; for (const m of this.best) m.visible = best; for (const m of this.near) if (this.best.some((b) => b.name === m.name + 'hero')) m.visible = close && !best; } }
     if (this.wisps) { const near = close && this.group.position.distanceTo(VIEW.p) / VIEW.k < 3.4; for (const [m, w] of this.wisps) w.visible = near && m.visible; }
     return close;
   }

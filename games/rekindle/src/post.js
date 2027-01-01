@@ -20,7 +20,7 @@ const sunDir = uniform(SUN);
 export const RAYS = { rgb: uniform(new T.Color(1, .6, .3)), power: uniform(.4) };
 
 export const LOOK = {
-  style: uniform(.1), freeze: uniform(0), accent: uniform(new T.Color(.12, .55, 1)), focus: uniform(5), blur: uniform(0), fringe: uniform(0), fade: uniform(0), grain: uniform(.03), exposure: uniform(1), calm: uniform(0), hurt: uniform(0), speed: uniform(0), figure: uniform(new T.Vector4()),
+  style: uniform(.1), freeze: uniform(0), accent: uniform(new T.Color(.12, .55, 1)), focus: uniform(5), blur: uniform(0), fringe: uniform(0), fade: uniform(0), grain: uniform(.03), exposure: uniform(1), calm: uniform(0), hurt: uniform(0), speed: uniform(0), figure: uniform(new T.Vector4()), clean: uniform(0),
 };
 const V = (n) => Array.from({ length: n }, () => new T.Vector4());
 /** Lamps for the haze: position + reach, colour + room. */
@@ -105,9 +105,9 @@ export class Post {
       c.addAssign(b.getTextureNode().sample(st).rgb);
       c.assign(acesFilmicToneMapping(c, LOOK.exposure));
       // cool shadows, warm lights, a little contrast
-      const l0 = dot(c, vec3(.299, .587, .114)); c.assign(mix(c, c.mul(vec3(.93, .985, 1.10)), smoothstep(.35, 0, l0))); c.assign(mix(c, c.mul(vec3(1.05, 1.0, .93)), smoothstep(.35, 1, l0)));
+      const l0 = dot(c, vec3(.299, .587, .114)); c.assign(mix(c, c.mul(vec3(.93, .985, 1.10)), smoothstep(.35, 0, l0).mul(step(z.negate(), LOOK.clean).mul(-.8).add(1)))); c.assign(mix(c, c.mul(vec3(1.05, 1.0, .93)), smoothstep(.35, 1, l0)));
       c.assign(pow(max(c, 0), vec3(1 / 2.2)));
-      const luma = dot(c, vec3(.299, .587, .114)), S = LOOK.style, px = vec2(1).div(screenSize), scale = screenSize.y.div(1080), D = z.negate(), near = saturate(D.sub(15).div(70)).oneMinus();
+      const luma = dot(c, vec3(.299, .587, .114)), S = LOOK.style, px = vec2(1).div(screenSize), scale = screenSize.y.div(1080), D = z.negate(), near = saturate(D.sub(15).div(70)).oneMinus().mul(smoothstep(LOOK.clean, LOOK.clean.add(.5), D)); // no ink on a face in close-up
       const g = screenCoordinate.div(scale), r = vec2(g.x.mul(.927).sub(g.y.mul(.375)), g.x.mul(.375).add(g.y.mul(.927))).div(7), q2 = fract(r).sub(.5), rad = length(q2);
       const zAt = (x, y) => main.getViewZNode().negate() && viewDepth(depth, st.add(px.mul(vec2(x, y))), camera), print = S.mul(near).mul(saturate(S.sub(.12).mul(3)));
       // Halftone in the shadows only.

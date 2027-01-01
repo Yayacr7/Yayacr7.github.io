@@ -114,7 +114,7 @@ def relaxed(co, d, rounds=RELAX, reach=.026):
 
 def person_head(who, lod=1.0):
     p = CAST[who]
-    co, size = B.head(p["seed"], p["face"], p["sex"], p["age"], p["race"], p["weight"], p["mh"], coef=p.get("coef"))
+    co, size = B.head(p["seed"], p["face"], p["sex"], p["age"], p["race"], p["weight"], p["mh"], coef=p.get("coef"), sym=p.get("sym", .85))
     r = Sk.relief(p, co)
     co[:9409, 0] += r[:9409]
     if p.get("corner"):  # the corners of the mouth at rest
@@ -194,7 +194,7 @@ def person_head(who, lod=1.0):
     parts["hair"] = Part(pos=h["pos"], nor=h["nor"], uv=slot(h["uv"], "hair"), faces=h["quads"].tolist(), kind="hair")
     r = Hr.lashes(sk, p, rng)
     parts["lash"] = Part(pos=r["pos"], nor=r["nor"], uv=slot(r["uv"], "lash"), faces=r["quads"].tolist(), kind="lash", src=r["tie"])
-    for name, r in (("brows", Hr.brows(sk, p, rng)), *([("beard", Hr.beard(sk, p, rng, lambda P: Sk.beard_zone(P * [1, 1, 1], dict(lip=np.linalg.norm(P - Sk.L[62], axis=-1) - .02)) , p["beard_len"], p.get("beard_n", 2600), lod))] if p.get("beard_len") else [])):
+    for name, r in (("brows", Hr.brows(sk, p, rng)), *([("beard", Hr.beard(sk, p, rng, lambda P: Sk.beard_zone(P * [1, 1, 1], dict(lip=np.linalg.norm(P - Sk.L[62], axis=-1) - .02)) ** (3 if p.get("fine_beard") else 1) , p["beard_len"], p.get("beard_n", 2600), lod))] if p.get("beard_len") else [])):
         parts[name] = Part(pos=r["pos"], nor=r["nor"], uv=slot(r["uv"], "fine"), faces=r["quads"].tolist(), kind="hair", src=r["tie"])
     moves = {key: shape(key) * k * (1 - rest.get(key, 0)) for key in ARKIT}
     for c, R, lids, lining in balls:  # a shape moves in a straight line and the eye is round: a closed lid must end up on the ball too
@@ -263,7 +263,7 @@ def sheet(p, co, scale=1.0):
             y, j = Y.astype(int), j % w
             c[y, j] = np.where(k > a[y, j] * .8, np.where(k > 0, tint, c[y, j]), c[y, j])
             a[y, j] = np.maximum(a[y, j], k)
-    put("fine", Sk.SRGB(np.clip(tone * (1.7 if p.get("lead") else 1) * c[..., None], 0, 1)), rough=.52, alpha=a)
+    put("fine", Sk.SRGB(np.clip((Sk.LIN(np.array(p["brow_tone"]) / 255) if "brow_tone" in p else tone * (1.7 if p.get("lead") else 1)) * c[..., None], 0, 1)), rough=.52, alpha=a)
     # Lashes: thin, tapering, curved apart in small groups
     w, h = 1024, 256
     a = np.zeros((h, w))

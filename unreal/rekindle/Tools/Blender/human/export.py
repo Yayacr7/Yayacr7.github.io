@@ -102,7 +102,7 @@ def frame(P, d, N=None):
 
 def person(who, out):
     crowd = who.startswith("CIV")
-    got = U.person_head(who, .30 if crowd else .388 if who.startswith("MICAH") else .72)
+    got = U.person_head(who, .30 if crowd else .388 if who.startswith("MICAH") else U.CAST[who].get("lod", .72))
     p, hp, moves, co, centres, size = got
     parts, J, info = Bd.dress(p, who, got)
     parts = {k: v for k, v in {**hp, **parts}.items() if v["kind"] in KIND and len(v["pos"])}
@@ -143,8 +143,8 @@ def person(who, out):
         thin = U.person_head(who, .165 if who.startswith("MICAH") else .26)[1]
         far = {"hair": thin["hair"]}
         Bd_place(far["hair"], info, J, len(Bd.BONES) + len(p.get("_bones", [])))
-        if who == "MICAH":  # the close-up set for scenes: every strand he was groomed with
-            far["hero"] = U.person_head(who, 1.0)[1]["hair"]
+        if who != "MICAHC":  # the close-up set for scenes: more than twice the strands, each finer. His everyday self borrows it from the suit
+            far["hero"] = U.person_head(who, 1.0 if who == "MICAH" else p.get("close", 1.6))[1]["hair"]
             Bd_place(far["hero"], info, J, len(Bd.BONES) + len(p.get("_bones", [])))
             far["hero"]["tri"], far["hero"]["n"] = triangles(far["hero"]["faces"]), unit(np.asarray(far["hero"]["nor"], float))
         far["hair"]["tri"], far["hair"]["n"] = triangles(far["hair"]["faces"]), unit(np.asarray(far["hair"]["nor"], float))
@@ -178,6 +178,22 @@ def person(who, out):
                 for e in "LR":
                     q = np.linalg.norm(pos - np.asarray(J["eye" + e]), axis=1)
                     ao = np.where(kinds == 0, np.maximum(ao, .72 * np.clip((.030 - q) / .006, 0, 1)), ao)
+        if mesh == "face" and p.get("lead"):  # the neck under a collar: points are far apart there, so its shade is smoothed along the skin and never falls to black in spots
+            s = parts["skin"]
+            i = [k for k, g in enumerate(gs) if g is s][0]
+            E_ = np.concatenate((s["tri"][:, [0, 1]], s["tri"][:, [1, 2]], s["tri"][:, [2, 0]])).astype(int)
+            a = ao[at[i]:at[i + 1]].copy()
+            _, one = np.unique(np.round(s["pos"] * 5e4).astype(int), axis=0, return_inverse=True)
+            one = one.ravel()
+            E_, m = one[E_], one.max() + 1
+            n_ = np.bincount(one, minlength=m)
+            b = np.bincount(one, a, m) / n_
+            low = (lambda t: t * t * (3 - 2 * t))(np.clip((J["eyes"][2] - .105 - np.bincount(one, s["pos"][:, 2], m) / n_) / .03, 0, 1))
+            for _ in range(14):
+                d = np.bincount(E_[:, 0], minlength=m) + np.bincount(E_[:, 1], minlength=m)
+                b = b * (1 - .6 * low) + .6 * low * (np.bincount(E_[:, 0], b[E_[:, 1]], m) + np.bincount(E_[:, 1], b[E_[:, 0]], m)) / np.maximum(d, 1)
+            b = b * (1 - low) + (.50 + .50 * b) * low
+            ao[at[i]:at[i + 1]] = b[one]
         if mesh == "body":  # a neck in an open collar is dimmer, not black, and its points are too far apart to draw a clean edge
             soft = np.concatenate([np.full(len(g["pos"]), g["kind"] == "skin2") for g in gs])
             ao = np.where(soft, .72 + .28 * ao, ao)
@@ -240,13 +256,14 @@ def person(who, out):
     rig = dict(height=p["h"], joints={k: [round(float(q), 4) for q in turn(np.asarray(v, float)[None])[0]] for k, v in J.items()})
     from PIL import Image
     s = .5 if crowd else 1.0
-    for tag, (C, N) in (() if "--no-sheets" in sys.argv else (("skin", U.sheet(p, co, s)), ("wear", Bd.sheet(p, min(s, 1.0))))):
+    for tag, draw in (() if "--no-sheets" in sys.argv else (("skin", lambda: U.sheet(p, co, s)), *(() if "--skin" in sys.argv else (("wear", lambda: Bd.sheet(p, min(s, 1.0))),)))):  # --skin: the skin sheet only, the clothes keep the one they have
+        C, N = draw()
         for t, a in (("C", C), ("N", N)):
             Image.fromarray(np.round(np.clip(a, 0, 1) * 255).astype(np.uint8)).save(os.path.join(out, f"{who}_{tag}_{t}.png"))
     with open(os.path.join(out, who + ".json"), "w") as f:
         json.dump({"meshes": book, "rig": rig, "bones": Bd.BONES + p.get("_bones", [])}, f)
 
 
-for who_ in [w for w in sys.argv[2:] if w != "--no-sheets"]:
+for who_ in [w for w in sys.argv[2:] if not w.startswith("--")]:
     os.makedirs(sys.argv[1], exist_ok=True)
     person(who_, sys.argv[1])

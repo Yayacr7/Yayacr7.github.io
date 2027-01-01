@@ -4,6 +4,8 @@ import { LOOK } from './post.js';
 import { VIEW } from './people.js';
 import * as poses from './poses.js';
 import { smooth } from './memory.js';
+import { FILM } from './skin.js';
+import { U } from './surface.js';
 import { Film } from './film.js';
 import { IDLES } from './motion.js';
 const at = (p, o = new T.Vector3()) => o.set(p[0] / 100, p[2] / 100, p[1] / 100), RAD = Math.PI / 180, SENSOR = 13.365;
@@ -20,7 +22,7 @@ export class Cutscene {
   }
   /** Out of his everyday clothes and into the suit, on a cut. */
   dress() { const g = this.game, a = this.cast.MICAH; g.wear(false); const b = g.person('MICAH'); if (a === b) return; a.visible = false; b.visible = true; b.hold = null; b.position.copy(a.position); b.yaw = a.yaw; b.vel.set(0, 0, 0); b.act0 = b.base = a.act0; b.walk = 0; b.mood = 'calm'; b.line = null; b.look = null; b.rate = 7; this.cast.MICAH = b; }
-  end() { this.game.audio.hush(); const w = this.game.stage.world; w.torch = null; this.game.stage.soften = null; w.rimRgb.value.setScalar(0); for (const p of Object.values(this.cast)) { p.line = null; p.look = null; p.mood = 'calm'; p.rate = 12; } LOOK.blur.value = 0; LOOK.freeze.value = 0; LOOK.fade.value = 0; this.done = true; }
+  end() { this.game.audio.hush(); const w = this.game.stage.world; w.torch = null; this.game.stage.soften = null; w.rimRgb.value.setScalar(0); for (const p of Object.values(this.cast)) { p.line = null; p.look = null; p.mood = 'calm'; p.rate = 12; } LOOK.blur.value = 0; LOOK.freeze.value = 0; LOOK.fade.value = 0; LOOK.clean.value = 0; FILM.sky.value.setScalar(1); FILM.fill.value.setScalar(0); FILM.eyes.value.setScalar(0); U.close.value = 0; unscrim(this); this.done = true; }
   /** Where someone stands at time t, and how fast they walk. */
   place(who, t) {
     const m = this.sc.cast.find((c) => c.who === who); let p = m.pos, yaw = m.yaw, v = 0;
@@ -68,7 +70,7 @@ export class Cutscene {
   film(st, who, cut) {
     const seen = Object.values(this.cast).filter((o) => o.position.distanceTo(st.camera.position) < 16), far0 = who ? who.position.distanceTo(st.camera.position) : 9;
     if (seen.length && far0 > 2.6) { const c = new T.Vector3(); for (const o of seen) c.add(o.position); c.divideScalar(seen.length); const up1 = st.world.ray(v0.copy(c).setY(c.y + 1.2), up, 3.2); c.y += up1 ? 1.2 + Math.max(.3, up1.distance - .35) : 3.8; const m = st.memory.at([c.x, c.y, c.z]); st.soften = { p: c, rgb: new T.Vector3(.60, .74, 1).lerp(new T.Vector3(1, .78, .54), Math.max(m, st.dusk)).multiplyScalar((6.5 - 4 * m) / Math.max(.5, LOOK.exposure.value)) }; } else st.soften = null;
-    const w = st.world, cam = st.camera; const p = who ?? Object.values(this.cast).filter((o) => o.position.distanceTo(cam.position) < 9).sort((a, b) => a.position.distanceTo(cam.position) - b.position.distanceTo(cam.position))[0]; if (!p) { w.torch = null; w.rimRgb.value.setScalar(0); return; }
+    const w = st.world, cam = st.camera; const p = who ?? Object.values(this.cast).filter((o) => o.position.distanceTo(cam.position) < 9).sort((a, b) => a.position.distanceTo(cam.position) - b.position.distanceTo(cam.position))[0]; if (!p) { w.torch = null; w.rimRgb.value.setScalar(0); FILM.sky.value.setScalar(1); FILM.fill.value.setScalar(0); FILM.eyes.value.setScalar(0); U.close.value = 0; unscrim(this); LOOK.clean.value = 0; return; }
     const e = p.eyes(new T.Vector3()), to = new T.Vector3().subVectors(cam.position, e).setY(0).normalize(), face = new T.Vector3(1, 0, 0).applyAxisAngle(up, p.yaw), side = cut || !this.side ? (this.side = Math.sign(to.x * face.z - to.z * face.x) || 1) : this.side, m = st.memory.at([e.x, e.y - .3, e.z]), ex = 1 / Math.max(.5, LOOK.exposure.value), far = Math.min(3, 1.4 + e.distanceTo(cam.position) * .3);
     const put = (angle, high, d) => { const v = to.clone().applyAxisAngle(up, angle * side); v.y = high; v.normalize(); const h = w.ray(e, v, d + .3); return e.clone().addScaledVector(v, h ? Math.max(.5, h.distance - .25) : d); };
     // Room for the lamp: try the best angle first, then others, and keep the one with the most air. Its strength follows its distance.
@@ -76,7 +78,11 @@ export class Cutscene {
     const best = (list, d) => { let o = null, m = 0; for (const [a, h] of list) { const p = put(a, h, d), q = p.distanceTo(e) * Math.min(1, ...others.map((o) => o.distanceTo(p) / 1.5)); if (q > d * .85) return p; if (q > m) { m = q; o = p; } } return o; };
     if (cut || !this.keyAt) { this.keyAt = best([[-1.0, .55], [-.72, .5], [-1.0, .3], [-1.35, .6], [.8, .55], [-.45, .75], [1.1, .4], [-.3, .3]], far).sub(e); this.rimAt = best([[2.35, .7], [2.7, .9], [2.0, .5], [-2.5, .8], [-2.1, .5], [1.7, 1.2]], 1.7).sub(e); }
     const k = this.keyAt.clone().add(e), r = this.rimAt.clone().add(e), fall = Math.min(1, (this.keyAt.length() / far) ** 1.7), back = Math.min(1, (this.rimAt.length() / 1.7) ** 1.9), t = w.torch?.film ? w.torch : w.torch = { film: true, on: true, p: k, dir: new T.Vector3(), rgb: new T.Vector3(), angle: .7 }, s = cut ? 1 : .06; t.p.lerp(k, s); t.dir.subVectors(e, t.p).setY(e.y - .12 - t.p.y).normalize();
-    const L = this.film3.l ?? { key: 1, rim: 1, warm: 0, flick: 0 }, T1 = this.t, flick = g0() ? 1 : 1 - L.flick * (.5 + .5 * Math.sin(T1 * 41) * Math.sin(T1 * 17.3)) * (Math.sin(T1 * 5.1) > -.2 ? 1 : .25), warm = new T.Vector3(1, .74, .47), cool = new T.Vector3(.80, .88, 1); t.rgb.copy(cool).lerp(warm, Math.max(m, st.dusk > .5 ? 1 : st.dusk, L.warm)).multiplyScalar(L.key * flick * (5.0 + 1.6 * Math.max(m, st.dusk)) * ex * fall * Math.max(.6, far / 2)); w.rim.position.copy(r); w.rimRgb.value.copy(warm).lerp(cool, Math.max(m, .1)).multiplyScalar(5.0 * back * ex * L.rim * flick);
+    const L = { fillBy: 1, ...(this.film3.l ?? { key: 1, rim: 1, warm: 0, flick: 0 }) }, T1 = this.t, flick = g0() ? 1 : 1 - L.flick * (.5 + .5 * Math.sin(T1 * 41) * Math.sin(T1 * 17.3)) * (Math.sin(T1 * 5.1) > -.2 ? 1 : .25), warm = new T.Vector3(1, .88, .74), cool = new T.Vector3(.80, .88, 1); t.rgb.copy(cool).lerp(warm, Math.max(m, st.dusk > .5 ? 1 : st.dusk, L.warm)).multiplyScalar(L.key * (METER[p.who] ?? 1) * flick * (5.0 + 1.6 * Math.max(m, st.dusk)) * ex * fall * Math.max(.6, far / 2)); w.rim.position.copy(r); w.rimRgb.value.copy(warm).lerp(cool, Math.max(m, .1)).multiplyScalar(5.0 * back * ex * L.rim * flick);
+    // In close-up the light of the night itself steps back, and loses its blue: it comes from everywhere at once and flattens a face. What is left is key, a quieter fill from the other side in the opposite tint, and the rim.
+    const near = 1 - smooth((e.distanceTo(cam.position) / VIEW.k - 1.2) / 3.2), dark = 1 - Math.max(m, st.dusk), F = FILM.fill.value; FILM.sky.value.set(1, 1, 1).lerp(v0.set(.52, .44, .36).lerp(v1.set(.52, .50, .48), 1 - dark), near); if (st.soften) st.soften.rgb.multiplyScalar(1 - .7 * near);
+    FILM.from.value.copy(to).applyAxisAngle(up, .75 * side).setY(.12).normalize(); F.copy(t.rgb).multiplyScalar((.030 + .010 * dark) * near * L.fillBy); { const y = F.x * .3 + F.y * .59 + F.z * .11; F.lerp(v0.set(y * .86, y * .97, y * 1.22), .55); }
+    const g = t.rgb.x * .3 + t.rgb.y * .59 + t.rgb.z * .11; FILM.eyes.value.set(g, g * .96, g * .88).multiplyScalar(.10); st.scrim = (1 - near * (1 - .62 * (METER[p.who] ?? 1) ** .8)); /* and a scrim over the moon or the sun */ U.close.value = near * .75; LOOK.clean.value = near > .25 ? e.distanceTo(cam.position) + .9 : 0;
   }
   /** Stills for the split panels, one camera for each person. */
   async shootPanels(art) {
@@ -94,6 +100,9 @@ export class Cutscene {
     });
   }
 }
+/** How much key light each face takes, as a cameraman would meter it: pale skin less, deep skin more. */
+const METER = { CRANE: .58, THEO: .85, POSY: 1.55, HAMID: 1.15, NADIA: 1.05 };
+const unscrim = (s) => { if (s.game) s.game.stage.scrim = 1; };
 const g0 = () => window.rekindle?.calm; // no flicker for people who asked for calm
 const aim = new T.Vector3(), v0 = new T.Vector3(), v1 = new T.Vector3(), up = new T.Vector3(0, 1, 0);
 /** World point to the 1920 x 1080 page. The page covers the screen, so a wider or taller screen is allowed for. */

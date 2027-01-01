@@ -14,7 +14,7 @@ function lips(f, wide = .0025) {
   const pick = (v, down) => { const top = Math.max(...mid.map(v)); return mid.filter((i) => v(i) > top / 2).sort((a, b) => (f.at(a, 1) - f.at(b, 1)) * (down ? -1 : 1)).slice(0, 4); }; return [pick((i) => both('mouthUpperUp', i)), pick((i) => -both('mouthLowerDown', i), true)];
 }
 const mean = (l, v) => l.reduce((t, i) => t + v(i), 0) / l.length;
-for (const who of ['MICAH', 'MICAHC', 'NADIA']) {
+for (const who of ['MICAH', 'MICAHC', 'NADIA', 'CRANE', 'POSY', 'HAMID', 'THEO']) {
   const f = face(who), J = f.head.rig.joints; f.front = 0; const eye = J.eyes[1]; for (let i = 0; i < f.n; i++) if (f.at(i, 1) < eye - .05 && f.at(i, 1) > eye - .085) f.front = Math.max(f.front, f.at(i, 0));
   const [up, low] = lips(f), gap = (w) => (mean(up, (i) => f.at(i, 1) + Object.entries(w).reduce((t, [k, v]) => t + v * f.d(k, i, 1), 0)) - mean(low, (i) => f.at(i, 1) + Object.entries(w).reduce((t, [k, v]) => t + v * f.d(k, i, 1), 0))) * 1000;
   const rest = gap({}), open = gap({ jawOpen: 1 });

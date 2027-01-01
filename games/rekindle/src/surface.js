@@ -9,6 +9,7 @@ import { SURGE } from './memory.js';
 
 const V4 = (n) => Array.from({ length: n }, () => new T.Vector4());
 export const U = {
+  close: uniform(0), // 1 in a close-up: a face keeps its own colours, whatever the night does to the street
   mem: uniformArray(V4(8)), roomLo: uniformArray(V4(8)), roomHi: uniformArray(V4(8)), roomWave: uniformArray(V4(8)),
   all: uniform(1), share: uniform(0), pulse: uniform(new T.Vector4()), pulseOn: uniform(0), time: uniform(0), dusk: uniform(0), indoor: uniform(0),
   accent: uniform(new T.Color(.12, .55, 1)), wet: uniform(1),
@@ -90,7 +91,7 @@ export class Surface extends T.MeshStandardNodeMaterial {
     const { mem, person, isDrawn } = this.userData, C = out.rgb, luma = C.dot(vec3(.2126, .7152, .0722));
     // Blackout: muted, moonlit. A fifth of the colour stays, and the shadows lean blue.
     const dark = mix(vec3(luma), C, mix(.20, .8, U.dusk)).mul(mix(vec3(.70, .80, .98), vec3(1, .95, .92), U.dusk));
-    const m = saturate(mem.x.add(person.mul(.6)));
+    const m = saturate(mem.x.add(person.mul(mix(.6, 1, U.close))));
     return super.setupOutput(builder, vec4(mix(dark, C, m).add(isDrawn ? U.accent.mul(pulseAt(positionWorld)).mul(3) : 0), out.a));
   }
 }

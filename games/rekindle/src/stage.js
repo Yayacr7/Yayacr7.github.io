@@ -20,12 +20,12 @@ export const QUALITY = {
 const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); };
 
 export class Stage {
-  static async open(canvas, { quality = 'medium', forceWebGL = false, onLoad = () => {} } = {}) {
+  static async open(canvas, { quality = 'medium', forceWebGL = false, tablet = false, onLoad = () => {} } = {}) {
     const s = new Stage(), q = s.quality = { ...QUALITY[quality] }; let done = 0; const tick = (x) => { onLoad(++done / 8); return x; };
     s.renderer = new T.WebGPURenderer({ canvas, antialias: false, forceWebGL, powerPreference: 'high-performance' }); await s.renderer.init(); tick();
     s.webgpu = !!s.renderer.backend.isWebGPUBackend;
     s.renderer.shadowMap.enabled = true; s.renderer.shadowMap.type = T.PCFShadowMap; s.renderer.toneMapping = T.NoToneMapping;
-    const [near, far, solid] = await Promise.all([...['city', 'city_far', 'solid'].map((n) => get(`assets/${n}.bin`).then((b) => ModelFile.open(b)).then(tick)), Promise.all(CAST.map((w, i) => loadPerson(w, get, quality === 'low' || (quality === 'medium' && i > 2)))).then(tick), loadMoves(get)]);
+    const [near, far, solid] = await Promise.all([...['city', 'city_far', 'solid'].map((n) => get(`assets/${n}.bin`).then((b) => ModelFile.open(b)).then(tick)), Promise.all(CAST.map((w, i) => loadPerson(w, get, quality === 'low', quality !== 'low' || tablet && i < 3))).then(tick), loadMoves(get)]);
     const w = near.info.world, small = q.tex < 1024 ? '_s' : ''; s.info = w; s.near = near;
     makeTable(w.materials, w.layers); await loadLayers([`assets/surfaces_C${small}.webp`, `assets/surfaces_N${small}.webp`], w.layers.length + 1, q.tex, s.renderer); tick();
     s.scene = new T.Scene(); s.camera = new T.PerspectiveCamera(60, 16 / 9, .05, 9500);
@@ -57,7 +57,7 @@ export class Stage {
   frame(dt, focus) {
     this.time += dt; shareMemory(this.memory, this.time); this.clouds.draw(this.renderer, dt, this.dir); this.setEnv(); const c = this.camera, w = this.world, close = Math.min(.5, Math.max(.05, (c.position.y - 40) / 160)); if (Math.abs(c.near - close) > .02) { c.near = close; c.updateProjectionMatrix(); } c.updateMatrixWorld(); VIEW.p.copy(c.position); VIEW.k = .577 / Math.tan(c.fov * Math.PI / 360);
     w.update(c); this.island.update(c, this.time); w.updateLights(c.position, focus, this.memory, dt, this.time);
-    this.key.intensity = this.bright * (this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0 && this.dusk < .08 ? .3 : 1);
+    this.key.intensity = this.bright * (this.scrim ?? 1) * (this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0 && this.dusk < .08 ? .3 : 1);
     this.fill.intensity = this.soft * (this.memory.rooms.in([focus.x, focus.y, focus.z]) >= 0 ? 1.35 : 1);
     // The surge lights the street from where he stands. In a wide shot the same lamp is the soft light a film crew hangs overhead.
     const F = w.flashRgb.value; this.pop = Math.max(0, (this.pop ?? 0) - dt / .75); if (this.pop > 0 && this.popAt) { w.flash.position.copy(this.popAt); w.flash.position.y += 1.7; F.set(.30, .62, 1).multiplyScalar(60 * this.pop ** 2 * (this.gentle ? .25 : 1) / Math.max(.5, LOOK.exposure.value)); } else if (this.soften) { w.flash.position.copy(this.soften.p); F.copy(this.soften.rgb); } else F.setScalar(0);

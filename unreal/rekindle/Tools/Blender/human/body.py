@@ -217,7 +217,7 @@ def apron(cloth, q):
     n = ny * nz
     for s in (1, -1):  # neck strap and waist ties
         neck = B.joint("neck01____head", q)
-        a, b = np.array([X[0, 0] - .002, s * half[0] * .93, chest - .006]), np.array([neck[0] - .070, s * .030, neck[2] + .055])
+        a, b = np.array([X[0, 0] - .002, s * half[0] * .93, chest - .006]), np.array([neck[0] - .066, s * .012, neck[2] - .012])
         c = np.array([neck[0] + .045, s * .105, neck[2] - .005])
         t_ = np.linspace(0, 1, 14)[:, None]
         L_ = (1 - t_) ** 2 * a + 2 * t_ * (1 - t_) * c + t_ ** 2 * b
@@ -568,9 +568,9 @@ def sheet(p, scale=1.0):
     f = os.path.join(SRC, f"T_{p['suit']}_normal.jpg")
     n = img(p["suit"] + "_normal", s) if os.path.exists(f) else np.full((s[1], s[0], 3), .5)
     if not os.path.exists(f):  # folds from the photo's own shading
-        g = gaussian_filter(a.mean(-1), 1.2) / max(a.mean(), 1e-3)
+        g = gaussian_filter(np.log(a.mean(-1) + .02), s[0] / 1024 * 2.5)  # in stops, so a white collar on a dark suit folds like cloth, not like foil
         gx, gy = np.gradient(g, axis=1), np.gradient(g, axis=0)
-        n[..., 0], n[..., 1] = np.clip(.5 - gx * 1.6, 0, 1), np.clip(.5 + gy * 1.6, 0, 1)
+        n[..., 0], n[..., 1] = .5 - .11 * np.tanh(gx * 7), .5 + .11 * np.tanh(gy * 7)
     for b in prints:
         n[box(b)] = [.5, .5, 1]
     put("suit", Sk.SRGB(np.clip(a, 0, 1)), n, .82)
