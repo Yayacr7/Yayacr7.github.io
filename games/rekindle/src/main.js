@@ -8,6 +8,7 @@ import story from '../story/story.json';
 import radio from '../story/tale.json';
 import { Stage, LOOK } from './stage.js';
 import { dress } from './dress.js';
+import { below, drawnBy, isBlack, lighter, memory as device, tierFor, troubleScreen } from './guard.js';
 import { SHADOW_LAYER } from './world.js';
 import { Nav } from './nav.js';
 import { unzip } from './load.js';
@@ -52,13 +53,42 @@ class Game {
   nameOf(w) { return story.characters.find((c) => c.id === w)?.name ?? w; }
   colorOf(w) { return story.characters.find((c) => c.id === w)?.color ?? '#fff'; }
   async open() { dress();
-    let want = q.get('q') ?? this.set.quality; this.auto = want === 'auto'; if (this.auto) want = touchy ? 'low' : 'medium';
-    const nav = fetch('assets/nav.bin').then((r) => r.arrayBuffer()); this.stage = await Stage.open($('view'), { quality: want, tablet: touchy && Math.min(screen.width, screen.height) >= 700, forceWebGL: !q.has('webgpu'), onLoad: (k) => { document.querySelector('#load .t i').style.width = k * 92 + '%'; } }); this.nav = Nav.load((await unzip(new Uint8Array(await nav))).buffer);
+    const back = this.back = device.back(); let want = back.quality ?? q.get('q') ?? this.set.quality; this.auto = want === 'auto'; if (this.auto) want = lighter(tierFor(drawnBy(), touchy), device.most); this.tier = want;
+    const nav = fetch('assets/nav.bin').then((r) => r.arrayBuffer()); this.stage = await Stage.open($('view'), { onLost: () => this.trouble('lost'), quality: want, tablet: touchy && Math.min(screen.width, screen.height) >= 700, forceWebGL: !q.has('webgpu'), onLoad: (k) => { document.querySelector('#load .t i').style.width = k * 92 + '%'; } }); this.nav = Nav.load((await unzip(new Uint8Array(await nav))).buffer);
     this.input = new Input($('view')); this.input.touch($('pad')); this.input.sens = this.set.sens; if (touchy) this.input.mode = 'touch';
-    this.art = new Art($('art')); this.fx = new Fx(this.stage.scene, this.stage.quality); this.power = new Power(this.stage.scene, this.stage.quality); this.blinds(); this.player = new Player(this); this.hunter = new Hunter(this); this.crowd = new Crowd(this, want === 'low' ? 8 : 16); this.ui = new UI(this); this.ink = Object.fromEntries(Object.entries(MIND).map(([k, d]) => [k, this.save[k] ?? d])); this.audio.pack('play');
-    await document.fonts?.load('40px Anton').catch(() => {}); const size = () => this.stage.resize(innerWidth, innerHeight, devicePixelRatio); size(); addEventListener('resize', size); document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'play') this.pause(); });
+    this.art = new Art($('art')); this.fx = new Fx(this.stage.scene, this.stage.quality); this.power = new Power(this.stage.scene, this.stage.quality); this.blinds(); this.player = new Player(this); this.hunter = new Hunter(this); this.crowd = new Crowd(this, want === 'safe' ? 5 : want === 'low' ? 8 : 16); this.ui = new UI(this); this.ink = Object.fromEntries(Object.entries(MIND).map(([k, d]) => [k, this.save[k] ?? d])); this.audio.pack('play');
+    await document.fonts?.load('40px Anton').catch(() => {}); const size = () => this.stage.resize(innerWidth, innerHeight, devicePixelRatio); size(); addEventListener('resize', size); document.addEventListener('visibilitychange', () => { this.last = performance.now(); this.fps.length = 0; if (document.hidden && this.mode === 'play') this.pause(); });
     $('skip').onpointerdown = () => { this.ui.holding = true; }; addEventListener('pointerup', () => { this.ui.holding = false; });
-    this.titleShot(); for (let i = 0; i < 2; i++) this.stage.frame(.016, this.focus()); this.last = performance.now(); if (!q.has('test')) this.stage.renderer.setAnimationLoop((t) => this.frame(t)); $('load').hidden = true; this.menu();
+    this.titleShot(); for (let i = 0; i < 2; i++) this.stage.frame(.016, this.focus()); if (this.broken) return; if (!q.has('test') && this.auto && await this.tooHeavy()) return;
+    this.last = performance.now(); if (!q.has('test')) this.stage.renderer.setAnimationLoop((t) => this.frame(t)); $('load').hidden = true; this.menu(); if (back.at) this.pickUp(back);
+  }
+  // ---- when the graphics give up (guard.js)
+  /** Before the menu opens: how long does one picture really take? A computer that needs half a second for it gets lighter graphics now, not a crash later. */
+  async tooHeavy() {
+    if (this.tier === 'safe' || !this.stage.gl) return false; const raf = () => new Promise((r) => requestAnimationFrame(r)); let t = 1e9; for (let i = 0; i < 2 && !this.broken; i++) { await raf(); const a = performance.now(); this.stage.frame(.016, this.focus()); isBlack(this.stage.gl); /* waits for the picture */ t = Math.min(t, performance.now() - a); } if (this.broken) return true; if (t < 350) return false;
+    $('loadText').textContent = 'This computer needs lighter graphics. Starting again…'; device.limit(t > 900 ? 'safe' : below(this.tier)); device.leave({ ...this.back, quality: q.has('q') ? device.most : undefined }); location.reload(); return true;
+  }
+  /** Where he is, so that a restart can put him back. */
+  spot() { if (this.mode === 'title' || this.mode === 'load' || !this.player) return {}; const p = this.player; return this.freeRun ? { at: 'free', p: p.p.toArray(), yaw: p.yaw } : this.step ? { at: 'story', i: this.i } : {}; }
+  pickUp(b) {
+    try { if (b.at === 'free') { this.free(); if (b.p?.every(Number.isFinite)) this.player.reset(new T.Vector3(...b.p), b.yaw ?? 0); } else if (story.steps[b.i]) { Object.assign(this.ink, Object.fromEntries(Object.keys(MIND).map((k) => [k, this.save[k] ?? MIND[k]]))); this.begin(b.i); } else return; } catch (e) { console.error(e); this.menu(); return; }
+    if (!q.has('test')) this.stage.frame(.016, this.focus()); this.pause(); $('sheet').querySelector('h2').textContent = 'Right where you were';
+  }
+  restart(tier) { device.leave({ ...this.kept, quality: tier }); location.reload(); }
+  /** The picture is gone. Everything stops, so nothing goes on unseen, and the player is told what happened and what can be done. */
+  trouble(how) {
+    if (this.broken) return; this.broken = how; this.kept = { ...(this.back?.at && this.mode === 'load' ? this.back : this.spot()) }; try { this.stage?.renderer.setAnimationLoop(null); } catch { /* it may be half gone */ }
+    this.mode = 'broken'; if (this.input) { this.input.active = false; this.input.end(); this.input.unlock(); } this.audio.hush?.(); this.audio.c?.suspend?.(); for (const id of ['hud', 'title', 'pause', 'load', 'pick', 'skip']) $(id).hidden = true; $('say').replaceChildren(); $('pad').style.display = 'none'; $('bars').classList.remove('on');
+    const tier = this.tier ?? 'medium'; if (how !== 'start') device.limit('safe'); troubleScreen(how, tier, { safe: () => { if (this.set.quality !== 'auto') { this.set.quality = 'safe'; store.set(SET, this.set); } device.limit('safe'); this.restart('safe'); }, same: () => { device.forget(); this.restart(tier); } });
+  }
+  /** Every few seconds: is there a picture at all? Two looks in a row, because a cut may be black for a moment. */
+  watch(now) {
+    if (this.stage.gl && (this.looked ?? 0) < now) { const quiet = this.mode === 'play' && !this.scene || this.mode === 'title'; if (!quiet || this.cover > 0 || LOOK.fade.value > .5) return; const dark = isBlack(this.stage.gl); this.dark = dark ? (this.dark ?? 0) + 1 : 0; this.looked = now + (dark ? 400 : (this.looks = (this.looks ?? 0) + 1) < 5 ? 2500 : 20000); if (this.dark > 1) this.trouble('black'); }
+  }
+  /** It runs, but badly: say so once, and offer the lighter picture. */
+  offer(s) {
+    if (device.asked || this.mode !== 'play') return; device.ask(); const to = s > .3 ? 'safe' : below(this.tier), NAME = { safe: 'Safe', low: 'Low', medium: 'Medium' }[to]; this.pause();
+    this.sheet('This is running slowly', (d, add) => { const p = document.createElement('p'); p.textContent = `This computer draws about ${Math.max(1, Math.round(1 / s))} pictures a second with these graphics. ${NAME} graphics need much less, and you carry on from here.`; d.append(p); add(`Switch to ${NAME} graphics`, () => { device.limit(to); if (this.set.quality !== 'auto') { this.set.quality = to; store.set(SET, this.set); } this.kept = this.spot(); this.restart(to); }, true); add('Keep these graphics', () => this.resume()); });
   }
   /** Slatted blinds in Micah's three front windows, so the low sun falls through them in bars. */
   blinds() {
@@ -72,7 +102,9 @@ class Game {
 
   // ---- menus
   titleShot() { this.stage.memory.reset(); this.stage.memory.all = 1; this.stage.setDusk(1); this.shotAt = new T.Vector3(-20, 0, 4); this.wear(false); const m = this.person('MICAH'); m.visible = true; m.position.set(-33.2, this.stage.world.floor(new T.Vector3(-33.2, 18.2, -15.9)) ?? 17, -15.9); this.titleY = m.position.y; }
-  menu() { this.stage.soften = null; this.stage.world.torch = null; this.stage.world.rimRgb.value.setScalar(0);
+  /** Nothing of the last scene or talk may still be said, heard or shown. */
+  quiet() { const u = this.ui; this.queue = []; this.words = []; this.burst = null; this.cover = 0; this.talking = false; this.talkTo = null; this.newSurge = false; this.slow = this.stop = 0; this.rescue?.end(); this.rescue = null; this.art.panels = []; this.audio.hush(); u.now = null; u.choice = null; u.subtitle('', ''); $('pick').hidden = true; $('hint').hidden = true; u.hintEnds = 0; LOOK.blur.value = LOOK.freeze.value = 0; }
+  menu() { this.quiet(); this.hunter.on(false); this.step = null; this.freeRun = false; this.stage.soften = null; this.stage.world.torch = null; this.stage.world.rimRgb.value.setScalar(0);
     this.mode = 'title'; this.scene = null; this.input.active = false; this.input.unlock(); this.crowd.show(true); for (const p of Object.values(this.people)) p.visible = p.who === 'MICAH'; this.titleShot(); show($('title'), true); show($('pause'), false); const nav = $('menu'); nav.replaceChildren(); const add = (t, fn, small, main) => { const b = document.createElement('button'); b.className = 'go' + (main ? ' main' : ''); b.textContent = t; if (small) { const s = document.createElement('small'); s.textContent = small; b.append(s); } b.onclick = () => { this.audio.start(); this.audio.play('ui'); fn(); }; nav.append(b); return b; };
     const s = this.save, cur = story.steps[s.step]; if (s.step > 0 && !s.done) add('Continue', () => this.begin(s.step), this.chapter(s.step), true); add(s.step > 0 || s.done ? 'New story' : 'Start the story', () => { this.ink = { ...MIND }; Object.assign(this.save, this.ink); this.begin(0); }, null, !(s.step > 0 && !s.done)); if (s.best > 0) add('Chapters', () => this.chapters()); add('Free run', () => this.free(), 'The whole block, no story. Crane comes if you are loud.'); add('Settings', () => this.settings(() => { show($('title'), true); show($('pause'), false); })); nav.firstChild.focus({ preventScroll: true });
   }
@@ -82,7 +114,7 @@ class Game {
   settings(back) {
     this.sheet('Settings', (d, add) => {
       const row = (t, el, on) => { const l = document.createElement('label'); l.append(t, el); d.append(l); el.oninput = () => { on(el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value); store.set(SET, this.set); }; }, range = (v, a, b) => Object.assign(document.createElement('input'), { type: 'range', min: a, max: b, step: .05, value: v }), tick = (v) => Object.assign(document.createElement('input'), { type: 'checkbox', checked: v });
-      const s = document.createElement('select'); for (const [v, t] of [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]) s.append(new Option(t, v)); s.value = this.set.quality; row('Graphics (reloads)', s, (v) => { this.set.quality = v; store.set(SET, this.set); location.reload(); }); row('Sound', range(this.set.volume, 0, 1), (v) => { this.set.volume = v; this.audio.setVolume(v); }); row('Look speed', range(this.set.sens, .3, 2.5), (v) => { this.set.sens = this.input.sens = v; }); row('Drawn style', range(this.set.style, 0, 1), (v) => { this.set.style = v; }); row('Calm camera', tick(this.set.calm), (v) => { this.set.calm = v; }); row('Reduce flashes', tick(this.set.flashes), (v) => { this.set.flashes = v; }); add('Back', back, true);
+      const s = document.createElement('select'); for (const [v, t] of [['auto', 'Auto'], ['safe', 'Safe (slow computers)'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]) s.append(new Option(t, v)); s.value = this.set.quality; s.options[0].text = this.auto ? `Auto (${{ safe: 'Safe', low: 'Low', medium: 'Medium' }[this.tier]} here)` : 'Auto'; row('Graphics (reloads)', s, (v) => { device.forget(); this.set.quality = v; store.set(SET, this.set); location.reload(); }); row('Sound', range(this.set.volume, 0, 1), (v) => { this.set.volume = v; this.audio.setVolume(v); }); row('Look speed', range(this.set.sens, .3, 2.5), (v) => { this.set.sens = this.input.sens = v; }); row('Drawn style', range(this.set.style, 0, 1), (v) => { this.set.style = v; }); row('Calm camera', tick(this.set.calm), (v) => { this.set.calm = v; }); row('Reduce flashes', tick(this.set.flashes), (v) => { this.set.flashes = v; }); add('Back', back, true);
     });
   }
   pause() { if (this.mode !== 'play') return; this.mode = 'pause'; this.input.active = false; this.input.unlock(); this.audio.c?.suspend?.(); this.sheet('Paused', (d, add) => { add('Resume', () => this.resume(), true); if (!this.scene && this.step) add('Restart from here', () => { this.resume(); this.begin(this.i); }); add('Controls', () => this.controls()); add('Settings', () => this.settings(() => { this.mode = 'play'; this.pause(); })); add('Main menu', () => { this.audio.c?.resume?.(); this.scene?.end(); this.menu(); }); }); }
@@ -91,7 +123,7 @@ class Game {
 
   // ---- story
   fresh() {
-    this.audio.start(); this.audio.c?.resume?.(); show($('title'), false); show($('pause'), false); this.mode = 'play'; this.input.active = true; this.input.end(); this.freeRun = false; this.words = []; this.scene = null; this.queue = []; this.talkTo = null; this.newSurge = false; this.slow = this.stop = 0; this.talking = false; this.rescue?.end(); this.rescue = null; this.audio.hush(); this.crowd.reset(); this.stage.world.solid.reset(); this.stage.memory.reset(); this.hunter.on(false); this.hunter.paused = false; this.art.panels = []; this.ui.now = null; this.ui.choice = null; $('pick').hidden = true; for (const p of Object.values(this.people)) p.visible = false; LOOK.blur.value = LOOK.freeze.value = 0; this.stage.cut = true;
+    this.audio.start(); this.audio.c?.resume?.(); show($('title'), false); show($('pause'), false); this.mode = 'play'; this.input.active = true; this.input.end(); this.freeRun = false; this.scene = null; this.quiet(); this.crowd.reset(); this.stage.world.solid.reset(); this.stage.memory.reset(); this.hunter.on(false); this.hunter.paused = false; for (const p of Object.values(this.people)) p.visible = false; this.stage.cut = true;
   }
   begin(i) {
     if (typeof i === 'string') i = story.steps.findIndex((s) => s.id === i);
@@ -151,8 +183,15 @@ class Game {
 
   // ---- the loop
   frame(now) {
-    let real = Math.max(0, Math.min(.05, (now - this.last) / 1000)); this.last = now; this.ran = (this.ran ?? 0) + real; this.speedCheck(real); this.input.poll(real); if (this.input.has('pause')) { if (this.mode === 'play') this.pause(); else if (this.mode === 'pause') this.resume(); this.input.end(); }
-    if (this.mode === 'pause') { this.input.end(); return; } if (this.shooting) return; this.tick(real); this.input.end();
+    if (this.broken) return; const st = this.stage, wait = this.slowNow || st.quality.lite ? st.pace.waiting(now) : 0; if (wait > 12) { this.trouble('stuck'); return; } if (wait) return; // the last picture is not finished: leave the computer free for keys and clicks
+    const whole = Math.max(0, (now - this.last) / 1000); this.last = now; const real = Math.min(.25, whole); this.ran = (this.ran ?? 0) + real; this.pulse = (this.pulse ?? .016) * .8 + whole * .2; this.slowNow = this.pulse > .04; this.speedCheck(whole); if (this.broken) return;
+    // A slow computer draws fewer pictures, but the clock keeps its pace: the time in between is played in small steps and not drawn.
+    const n = this.mode === 'pause' || this.shooting ? 1 : Math.max(1, Math.ceil(real / .05 - 1e-6)), mode = this.mode;
+    for (let i = 0; i < n; i++) {
+      this.input.poll(real / n); if (this.input.has('pause')) { if (this.mode === 'play') this.pause(); else if (this.mode === 'pause') this.resume(); this.input.end(); }
+      if (this.mode === 'pause' || this.shooting) { this.input.end(); return; } this.skim = this.blind = i < n - 1 && this.mode === mode; this.tick(real / n); this.skim = this.blind = false; this.input.end();
+    }
+    this.watch(now); if (this.slowNow || st.quality.lite) st.pace.mark(now);
   }
   tick(real) {
     let dt = real; if (this.stop > 0) { this.stop -= real; dt = real * .04; } else if (this.slow > 0) { this.slow -= real; dt = real * FIGHT.slowScale; }
@@ -161,7 +200,7 @@ class Game {
     this.crowd.update(dt, cam); st.world.updateTraffic(dt, m, this.scene ? [] : [this.player.p, ...(this.hunter.active ? [this.hunter.p] : []), ...this.crowd.running]);
     const inside = m.rooms.in([cam.position.x, cam.position.y, cam.position.z]) >= 0, sunny = st.dusk > .08 ? .9 : .25, lift = BOUNCE.value += ((this.scene ? 0 : inside ? .035 : st.dusk > .08 ? .11 : .035) - BOUNCE.value) * Math.min(1, dt * 3 + (this.scene ? 1 : 0)), here = m.at([cam.position.x, cam.position.y, cam.position.z]); this.fx.update(dt, cam.position, inside ? [.9 * sunny, .62 * sunny, .36 * sunny] : [.3 * (sunny + here), .24 * (sunny + here), .2 * (sunny + here)], inside); { const P = this.player, on = !this.scene && P.body.visible, b = on ? P.body : this.scene?.cast.MICAH ?? P.body, near = on && (P.fly || this.power.air > .02) ? st.world.floor(tv.copy(b.position), .4, 17) : this.scene?.air ? this.scene.air.floor : null, air = this.scene?.air; this.power.update(dt, b, on ? P.v : air?.v ?? ZERO, on ? !!P.fly : !!air, near, st.dusk > .08 ? [.95, .72, .52] : [.07 + .34 * here, .085 + .23 * here, .125 + .10 * here], cam.position); }
     const v = this.scene || this.mode !== 'play' ? 0 : this.player.speed, art = this.scene?.sc, s = this.look.advance(real, { memory: here, speed: v, near: this.hunter.near(8), indoors: inside, scene: art ? { S0: .12, S7: .3 }[art.id] ?? .16 : this.mode === 'title' ? .16 : undefined, freeze: LOOK.freeze.value > .5 }); LOOK.style.value = s * this.set.style; LOOK.speed.value = this.calm ? 0 : Math.max(0, Math.min(1, (v - 11) / 15)); LOOK.hurt.value = Math.max(0, LOOK.hurt.value - real * 1.6);
-    this.audio.update(real, { memory: Math.max(m.all, m.share), speed: v, chase: this.hunter.active && this.hunter.brain.state === 'chase' && !this.scene, indoors: inside, scene: !!this.scene }); if (!this.blind) { st.frame(dt, this.focus()); this.draw(real); } else { st.time += dt; st.world.updateLights(cam.position, this.focus(), m, dt, st.time); for (const w of this.words) w.t += dt; if (this.burst) this.burst.t += dt; this.cover = Math.max(0, this.cover - real * 1.9); st.cut = true; } this.ui.update(real);
+    this.audio.update(real, { memory: Math.max(m.all, m.share), speed: v, chase: this.hunter.active && this.hunter.brain.state === 'chase' && !this.scene, indoors: inside, scene: !!this.scene }); if (!this.blind) { st.frame(dt, this.focus()); this.draw(real); } else { st.time += dt; st.world.updateLights(cam.position, this.focus(), m, dt, st.time); for (const w of this.words) w.t += dt; if (this.burst) this.burst.t += dt; this.cover = Math.max(0, this.cover - real * 1.9); if (!this.skim) st.cut = true; } this.ui.update(real);
   }
   title(dt) { const cam = this.stage.camera, t = this.time * .05, m = this.person('MICAH'), y = this.titleY; m.want = m.motion.idle().step(dt); m.rate = 30; m.yaw = -.25; m.group.updateMatrixWorld(true); m.update(dt); cam.position.set(-34.9 + Math.sin(t) * .35, y + 1.35 + Math.sin(t * .7) * .1, -13.2 + Math.cos(t) * .2); cam.up.set(0, 1, 0); cam.lookAt(-24, y + 1.1 , -14.6 ); if (cam.fov !== 40) { cam.fov = 40; cam.updateProjectionMatrix(); } LOOK.focus.value = 2.6; LOOK.blur.value = .9; this.shotAt.copy(m.position); }
   play(dt, real) {
@@ -179,8 +218,12 @@ class Game {
     if (this.burst) { const b = this.burst; b.t += dt; if (b.t > .55) this.burst = null; else a.burst(b.t, .55, [1, .42, .08, 1], 960, 590, b.seed, .62, this.calm); } for (const w of [...this.words]) { w.t += dt; if (w.t >= w.len) this.words.splice(this.words.indexOf(w), 1); else a.word(w.t, w.len, w.text === 'RUN' ? acc : [.95, .05, .18, 1], w.text, w.mode, w.seed, this.calm); }
     if (this.cover > 0) { a.wipe(Math.min(1, this.cover * 1.15), true, acc, 3); this.cover = Math.max(0, this.cover - dt * 1.9); }
   }
-  /** Auto graphics: if the frame rate stays low, draw fewer pixels first. Never raised again, so it does not pump. */
-  speedCheck(dt) { if (q.has('test') || !this.auto || this.mode === 'pause') return; const f = this.fps; f.push(dt); if (f.length < 90) return; const s = [...f].sort((a, b) => a - b)[45]; f.length = 0; const st = this.stage; if (s > 1 / 42 && (st.scale ?? 1) > .55) { st.scale = Math.max(.55, (st.scale ?? 1) * .84); st.resize(innerWidth, innerHeight, devicePixelRatio); } }
+  /** Auto graphics: if the frame rate stays low, draw fewer pixels first. Safe graphics may also draw more of them on a computer that has time to spare. When fewer pixels are not enough, offer a lighter picture. */
+  speedCheck(dt) {
+    if (q.has('test') || this.mode === 'pause' || this.mode === 'load') return; const f = this.fps; f.push(dt); const sum = f.reduce((a, b) => a + b, 0); if (f.length < 90 && !(sum > 5 && f.length > 3)) return; const s = [...f].sort((a, b) => a - b)[f.length >> 1]; f.length = 0;
+    const st = this.stage, k = st.scale ?? 1, to = (v) => { st.scale = v; st.resize(innerWidth, innerHeight, devicePixelRatio); }; if (st.quality.lite) { if (s > 1 / 13 && k > .7) { this.fell = true; to(Math.max(.7, k * .85)); } else if (s < 1 / 50 && !this.fell && k < 2) to(Math.min(2, k * 1.25)); return; }
+    if (this.auto && s > 1 / 42 && k > .55) to(Math.max(.55, k * .84)); if (s > .11) { if (this.auto && this.mode === 'title') { device.limit(s > .3 ? 'safe' : below(this.tier)); this.kept = {}; device.leave({}); location.reload(); } else this.offer(s); }
+  }
 }
 import * as poses from './poses.js'; import { Film } from './film.js'; Game.prototype.poses = poses; Game.prototype.film = Film.of; Game.prototype.grade = LOOK; Game.prototype.more = more;
-const game = new Game(); window.rekindle = game; game.open().catch((e) => { console.error(e); $('loadText').textContent = 'The city could not be drawn here. Rekindle needs WebGL 2: try an up-to-date Chrome, Edge, Firefox or Safari.'; });
+const game = new Game(); window.rekindle = game; game.open().catch((e) => { console.error(e); game.trouble('start'); });

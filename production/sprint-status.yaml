@@ -4,7 +4,7 @@ goal: "People talk with faces made from their voices, and a first real player ha
 start: "2026-12-29"
 end: "2027-01-12"
 generated: "2026-12-29"
-updated: "2027-01-01"
+updated: "2027-01-02"
 
 stories:
   - id: "1-1"
@@ -60,4 +60,13 @@ stories:
     owner: "Claude"
     estimate_days: 0
     blocker: "Yahya approves both faces"
+    completed: ""
+  - id: "1-7"
+    name: "Survive weak and crashing graphics"
+    file: "production/epics/reliability/story-001-survive-a-graphics-crash.md"
+    priority: must-have
+    status: review
+    owner: "Claude"
+    estimate_days: 0
+    blocker: "Yaya tries it on the same cloud desktop"
     completed: ""

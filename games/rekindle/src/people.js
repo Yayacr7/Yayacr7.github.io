@@ -8,6 +8,7 @@ import { BROWS, blinkAt, glanceAt, mouthAt } from './speech.js';
 import { clamp01, smooth } from './memory.js';
 import { Motion } from './motion.js';
 import { Cape } from './cape.js';
+import { LITE } from './lite.js';
 import { LipsyncEn } from '@met4citizen/talkinghead/modules/lipsync-en.mjs';
 const reader = new LipsyncEn(), read = {};
 /** When a line has no recording, its spelling still says what the mouth does: TalkingHead's English reader (MIT) turns words into mouth shapes. */
@@ -25,7 +26,7 @@ export const VIEW = { p: V(), k: 1 };
 /** Fetches one person: the model and the four pictures. */
 export async function loadPerson(who, get, small, face = !small) { // face: the sharp skin and the close-up hair, even when the clothes are the light ones (tablets)
   const end = (n) => (n.startsWith('skin') ? !face : small) && !who.startsWith('CIV') ? '_s' : '', pic = (n) => loadSheet(`assets/${who === 'MICAHC' && n.startsWith('skin') ? 'MICAH' : who}_${n}${end(n)}.webp`, n.endsWith('C'));
-  const [file, skinC, skinN, wearC, wearN] = await Promise.all([get(`assets/${who}.bin`).then((b) => ModelFile.open(b)), ...['skin_C', 'skin_N', 'wear_C', 'wear_N'].map(pic)]);
+  const lite = LITE.on, [file, skinC, skinN, wearC, wearN] = await Promise.all([get(`assets/${who}${lite && who.startsWith('CIV') ? '_lite' : ''}.bin`).then((b) => ModelFile.open(b)), ...['skin_C', 'skin_N', 'wear_C', 'wear_N'].map((n) => lite && n.endsWith('N') ? null : pic(n))]);
   files[who] = { file, sheets: { skinC, skinN, wearC, wearN, suit: who === 'MICAH', groomed: LEADS.has(who), dark: DARK.has(who) }, hero: null };
   if (LEADS.has(who) && face) files[who].hero = await ModelFile.open(await get(`assets/${who === 'MICAHC' ? 'MICAH' : who}_hero.bin`)); // the close-up set, for scenes
 }
@@ -43,7 +44,7 @@ function morphNormals(pos, index, moves, normal) {
 
 /** Skin under hair is not bare: roots and shade fill the gaps between the strands. Marks every point of the head by how much hair grows round it. */
 function scalp(geo, sheet, under) {
-  const H = geo.hair; if (!H) return; const R = .013, key = (x, y, z) => (Math.floor(x / R) + 512) * 1048576 + (Math.floor(y / R) + 512) * 1024 + Math.floor(z / R) + 512, cells = new Map(), p = H.attributes.position.array, V_ = H.attributes.uv.array;
+  const H = geo.hair ?? geo.hairfar; if (!H) return; const R = .013, key = (x, y, z) => (Math.floor(x / R) + 512) * 1048576 + (Math.floor(y / R) + 512) * 1024 + Math.floor(z / R) + 512, cells = new Map(), p = H.attributes.position.array, V_ = H.attributes.uv.array;
   for (let i = 0; i < p.length; i += 3) { const v = V_[i / 3 * 2 + 1]; if (Math.min(Math.abs(v - .25), Math.abs(v - .75)) > .11) continue; /* roots only: a fringe that hangs over a brow is not growing there */ const k = key(p[i], p[i + 1], p[i + 2]), c = cells.get(k); if (c) c.push(i); else cells.set(k, [i]); }
   for (const name of ['face', 'facefar']) { const g = geo[name]; if (!g) continue; const a = g.attributes.position.array, info = g.attributes.info.array;
     for (let i = 0; i < a.length / 3; i++) { if (info[i * 4] !== 0) continue; const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2]; let n = 0; for (let dx = -1; dx < 2; dx++) for (let dy = -1; dy < 2; dy++) for (let dz = -1; dz < 2; dz++) for (const j of cells.get(key(x + dx * R, y + dy * R, z + dz * R)) ?? []) { const d = (p[j] - x) ** 2 + (p[j + 1] - y) ** 2 + (p[j + 2] - z) ** 2; if (d < R * R) n += 1 - d / (R * R); } info[i * 4 + 3] = 255 * clamp01((n - 2) / 9); } }
@@ -57,21 +58,24 @@ function tongue(names, moves, n, info) {
   for (let i = 0; i < n; i++) { const d = [0, 1, 2].map((k) => o[i * 3 + k] - .35 * j[i * 3 + k]), r = Math.hypot(...d), l = r - .0015; if (info[i * 4] !== 4 || l < 0) continue; /* the lips, gums and teeth stay where they are */ up[i * 3 + 1] = l * .30; for (let k = 0; k < 3; k++) back[i * 3 + k] = d[k] / r * l * -.22; }
   moves.push(up, back); if (!names.includes('tongueUp')) names.push('tongueUp', 'tongueBack');
 }
+/** Safe graphics: one light model of each part, and the full face only, because it is the one that can talk. */
+const used = (name, file) => name === 'face' || name.endsWith('far') || !file.meshes[name + 'far'] && !/^(wet|lash)/.test(name);
 function build(who) {
   if (bodies[who]) return bodies[who];
   const { file, sheets, hero } = files[who], { rig, bones, keys } = file.info, mats = makeFlesh(sheets), geo = {}, parts = [file, hero], suit = who === 'MICAHC' && hero ? files.MICAH.file.info.rig.joints : null; // in his everyday clothes he borrows only the hair of the close-up set, moved from one head to the other
-  for (const [file, name, m] of parts.flatMap((f) => f ? Object.entries(f.meshes).map(([n, m]) => [f, n, m]) : [])) { const f0 = file; if (suit && f0 === hero && name !== 'hairhero') continue;
+  for (const [file, name, m] of parts.flatMap((f) => f ? Object.entries(f.meshes).map(([n, m]) => [f, n, m]) : [])) { const f0 = file; if (suit && f0 === hero && name !== 'hairhero' || LITE.on && !used(name, file)) continue;
     const g = geo[name] = new T.BufferGeometry(), n = m.n, p = file.read(m.pos, n, Uint16Array), q = file.read(m.nor, n, Int8Array), pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), info = new Uint8Array(n * 4), index = file.index(m), J = rig.joints, grow = suit && f0 === hero ? Math.hypot(...J.eyeL.map((v, k) => v - J.eyeR[k])) / Math.hypot(...suit.eyeL.map((v, k) => v - suit.eyeR[k])) : 0;
     for (let i = 0; i < n; i++) { for (let j = 0; j < 3; j++) { pos[i * 3 + j] = p[i * 4 + j] / 65535 * m.span + m.lo[j]; nor[i * 4 + j] = q[i * 4 + j]; } info[i * 4] = p[i * 4 + 3] & 255; info[i * 4 + 1] = p[i * 4 + 3] >> 8; info[i * 4 + 2] = q[i * 4 + 3] * 2; }
     if (grow) for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) pos[i * 3 + j] = (pos[i * 3 + j] - suit.eyes[j]) * grow + J.eyes[j];
     // The light model throws the shadow, so it stays just inside the full one.
-    if (name === 'bodyfar' || name === 'facefar') { const d = name === 'bodyfar' ? .011 : .004; for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) pos[i * 3 + j] -= nor[i * 4 + j] / 127 * d; }
+    if (!LITE.on && (name === 'bodyfar' || name === 'facefar')) { const d = name === 'bodyfar' ? .011 : .004; for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) pos[i * 3 + j] -= nor[i * 4 + j] / 127 * d; }
     g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 4, true)); g.setAttribute('info', new T.BufferAttribute(info, 4, true)); g.setAttribute('uv', new T.BufferAttribute(file.read(m.uv, n, Float32Array), 2));
     g.setAttribute('skinIndex', new T.BufferAttribute(Uint16Array.from(file.read(m.joints, n, Uint8Array)), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(file.read(m.weights, n, Uint8Array), 4, true));
     g.setIndex(new T.BufferAttribute(n < 65536 ? new Uint16Array(index) : index, 1)); g.boundingSphere = new T.Sphere(V(0, 1, 0), 2.4);
     if (m.morph) {
       const moves = m.morph.map((s) => { const r = file.read(s, n, Int16Array), o = new Float32Array(n * 3), k = m.morphScale / 2047; for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = r[i * 4 + j] * k; return o; });
       if (name === 'face') tongue(keys.face, moves, n, info); // before the shapes go into the mesh
+      if (LITE.on) { g.userData.talk = { moves, rest: pos.slice() }; g.attributes.position.setUsage(T.DynamicDrawUsage); continue; } // the face is moved here, a few shapes at a time, instead of all 52 for every point on the graphics card
       g.morphAttributes.position = moves.map((o) => new T.BufferAttribute(o, 3)); g.morphTargetsRelative = true;
       if (name === 'face') g.morphAttributes.normal = morphNormals(pos, index, moves, q).map((o) => new T.BufferAttribute(o, 3));
     }
@@ -95,6 +99,12 @@ function elbow(a, b, la, lb, hint, out) {
   return out.copy(a).addScaledVector(t1, x).addScaledVector(t2, h);
 }
 
+/** Moves the points of a face by the shapes that are in use. */
+function talk(g, { moves, rest }, keys, w) {
+  const a = g.attributes.position, p = a.array; p.set(rest);
+  for (let i = 0; i < keys.length; i++) { const k = clamp01(w[keys[i]] ?? 0); if (k < .01) continue; const d = moves[i]; for (let j = 0; j < p.length; j++) p[j] += d[j] * k; }
+  a.needsUpdate = true;
+}
 export class Person {
   constructor(who, scene, seed = 1) {
     const b = this.model = build(who), r = b.rig, j = r.joints; this.who = who; this.h = r.height; this.seed = seed; this.group = new T.Group(); this.group.name = who; scene.add(this.group);
@@ -112,8 +122,8 @@ export class Person {
     for (const [name, g] of Object.entries(b.geo)) {
       const light = name.endsWith('far'), best = name.endsWith('hero'), m = new T.SkinnedMesh(g, b.mats[name.replace(/(far|hero)$/, '')]); m.name = name; m.frustumCulled = false; m.receiveShadow = name !== 'wet'; m.bind(skel, new T.Matrix4()); this.group.add(m); if (name === 'wet') m.renderOrder = 2; if (name === 'lash') m.renderOrder = 3;
       if ((light || crowd && name !== 'hair') && name !== 'wet') { m.castShadow = true; m.layers.enable(SHADOW_LAYER); }
-      if (best) { m.visible = false; this.best.push(m); if (name === 'hairhero') m.layers.enable(SHADOW_LAYER); } else if (light) this.far.push(m); else if ((!crowd || name === 'wet') && !(name === 'lash' && g.index.count > 30000)) this.near.push(m); if (name === 'hair' && sheetsOf(who).groomed || name === 'hairhero') { const w = new T.SkinnedMesh(g, b.mats.soft); w.name = name + 'soft'; w.frustumCulled = false; w.receiveShadow = true; w.renderOrder = 1; w.visible = false; w.bind(skel, new T.Matrix4()); this.group.add(w); (this.wisps ??= []).push([m, w]); }
-      if (g.morphAttributes.position) this.faces.push([m, b.keys[name]]);
+      if (best) { m.visible = false; this.best.push(m); if (name === 'hairhero') m.layers.enable(SHADOW_LAYER); } else if (light) { if (!LITE.on || name === 'facefar') this.far.push(m); } else if ((!crowd || name === 'wet') && !(name === 'lash' && g.index.count > 30000)) this.near.push(m); if (name === 'hair' && !LITE.on && sheetsOf(who).groomed || name === 'hairhero') { const w = new T.SkinnedMesh(g, b.mats.soft); w.name = name + 'soft'; w.frustumCulled = false; w.receiveShadow = true; w.renderOrder = 1; w.visible = false; w.bind(skel, new T.Matrix4()); this.group.add(w); (this.wisps ??= []).push([m, w]); }
+      if (g.morphAttributes.position || g.userData.talk) this.faces.push([m, b.keys[name]]);
     }
     this.isNear = null; if (this.faces.length) this.K = Object.fromEntries(b.keys.face.map((k, i) => [k, i])); this.face = this.faces[0]?.[0];
     // Bind directions, so a bone knows how it was turned when the clothes were sewn on.
@@ -190,7 +200,7 @@ export class Person {
 
   /** The full model close to the lens, the light one further off. */
   detail() {
-    const close = this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.crowd ? 5 : this.filmed ? 11 : 6.5); if (close !== this.isNear) { this.isNear = close; for (const m of this.near) m.visible = close; this.isBest = null; for (const m of this.far) close ? m.layers.disable(0) : m.layers.enable(0); }
+    const close = this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.crowd ? 5 : LITE.on ? this.filmed ? 3.2 : 0 : this.filmed ? 11 : 6.5); if (close !== this.isNear) { this.isNear = close; for (const m of this.near) m.visible = close; this.isBest = null; for (const m of this.far) close ? m.layers.disable(0) : m.layers.enable(0); }
     // The close-up set: every strand and every seam, only while the camera is near enough to see them.
     if (this.best.length) { const best = close && this.group.position.distanceTo(VIEW.p) / VIEW.k < (this.isBest ? 3.4 : 3); if (best !== this.isBest) { this.isBest = best; for (const m of this.best) { m.visible = best; if (m.name === 'hairhero') { m.castShadow = best; for (const f of this.far) if (f.name === 'hairfar') f.castShadow = !best; } } /* up close a lock's shadow comes from the lock you see, not from the wide card that stands in for it */ for (const m of this.near) if (this.best.some((b) => b.name === m.name + 'hero')) m.visible = close && !best; } }
     if (this.wisps) { const near = close && this.group.position.distanceTo(VIEW.p) / VIEW.k < 3.4; for (const [m, w] of this.wisps) w.visible = near && m.visible; }
@@ -212,7 +222,7 @@ export class Person {
     const T0 = L?.voice?.out ?? (L ? spelled(L.text, L.share) : null), hush = this.quiet = (this.quiet ?? 0) + ((T0 ? 1 : 0) - (this.quiet ?? 0)) * (snap ? 1 : 1 - Math.exp(-dt * 14)); if (T0) { this.lastFace = T0; this.lastRaw = !!L.voice?.raw; } const raw = this.lastRaw;
     if (hush > .01 && this.lastFace) for (const n in this.lastFace) { const v = raw ? this.lastFace[n] : soft(n, this.lastFace[n], this.lastFace.jawOpen ?? 0); if (/^(jaw|mouth|tongue)/.test(n)) w[n] = (w[n] ?? 0) * (1 - hush) + (v * (raw ? 1 : L?.voice ? 1.12 : loud || 1) + (/Smile|Frown|Dimple/.test(n) ? (w[n] ?? 0) * .6 : 0)) * hush; else if (/^(brow|cheek|nose)/.test(n)) w[n] = (w[n] ?? 0) + v * .8 * hush; else if (n.startsWith('eyeWide') || n.startsWith('eyeSquint')) w[n] = Math.max(w[n] ?? 0, v * .8 * hush); }
     this.lips();
-    for (const [m, keys] of this.faces) { const f = m.morphTargetInfluences; for (let i = 0; i < keys.length; i++) f[i] = clamp01(w[keys[i]] ?? 0); }
+    for (const [m, keys] of this.faces) { const K = m.geometry.userData.talk; if (K) { if (m.visible) talk(m.geometry, K, keys, w); continue; } const f = m.morphTargetInfluences; for (let i = 0; i < keys.length; i++) f[i] = clamp01(w[keys[i]] ?? 0); }
   }
   /** How far the lips are apart decides how much light gets into the mouth. */
   lips(w = this.shape) { const u = this.model.mats.wide; if (u) u.value = clamp01(((w.jawOpen ?? 0) - (w.mouthClose ?? 0)) * 3.2 + ((w.mouthUpperUpLeft ?? 0) + (w.mouthUpperUpRight ?? 0) + (w.mouthLowerDownLeft ?? 0) + (w.mouthLowerDownRight ?? 0)) * .35 + ((w.mouthSmileLeft ?? 0) + (w.mouthSmileRight ?? 0)) * .1); }

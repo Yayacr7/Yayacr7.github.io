@@ -6,6 +6,7 @@ import { solidWorld } from './load.js';
 import { LOOSE, Physics } from './physics.js';
 import { U, makeSurface } from './surface.js';
 import { smooth } from './memory.js';
+import { LITE } from './lite.js';
 
 export const SHADOW_LAYER = 2;
 const RAD = Math.PI / 180;
@@ -35,22 +36,23 @@ class Kind {
     const box = this.box = near.boundingBox.clone().applyMatrix4(size); this.room = /Flat|Office|Lobby/.test(name); this.mid = box.getCenter(new T.Vector3()); this.r = box.getSize(new T.Vector3()).length() / 2;
     const put = (g, m, layer) => { const o = new T.InstancedMesh(g, m, this.n); o.frustumCulled = false; o.layers.set(layer); o.receiveShadow = layer === 0; o.castShadow = layer !== 0; o.count = 0; o.name = name; scene.add(o); return o; };
     this.a = put(near, mat, 0); if (far) this.b = put(far, mat, 0);
-    if (!glass) this.s = put(far ?? near, mats.solid, SHADOW_LAYER);
+    if (!glass && !LITE.on) this.s = put(far ?? near, mats.solid, SHADOW_LAYER);
     if (glass) this.a.renderOrder = 5;
     this.dirty = true;
   }
   matrix(i, size, out) { const { p, yaw, q } = this.at[i]; if (q) return out.makeRotationFromQuaternion(q).setPosition(p).multiply(size); return out.makeRotationY(yaw).setPosition(p).multiply(size); }
   update(eye, frustum, scale, sphere = tmpS, m = tmpM) {
-    let a = 0, b = 0, s = 0; const reach = this.reach * scale;
+    let a = 0, b = 0, s = 0, first = 1e9; const reach = this.reach * scale;
     for (let i = 0; i < this.n; i++) {
       const { p, yaw } = this.at[i], c = Math.cos(yaw), q = Math.sin(yaw);
       sphere.center.set(p.x + this.mid.x * c + this.mid.z * q, p.y + this.mid.y, p.z - this.mid.x * q + this.mid.z * c); sphere.radius = this.r + .3;
       // How far the eye is from the real box, not from a ball round it: a long building is only "near" at its own wall.
       const ex = eye.x - p.x, ez = eye.z - p.z, B = this.box, lx = ex * c - ez * q, ly = eye.y - p.y, lz = ex * q + ez * c, gap = (x, l, h) => Math.max(l - x, 0, x - h), d = Math.hypot(gap(lx, B.min.x, B.max.x), gap(ly, B.min.y, B.max.y), gap(lz, B.min.z, B.max.z));
       if (this.s && d < (this.room ? 10 : scale < 1 ? 45 : 70)) this.s.setMatrixAt(s++, this.matrix(i, this.far, m));
-      if (!frustum.intersectsSphere(sphere)) continue;
-      if (this.b && d > reach) this.b.setMatrixAt(b++, this.matrix(i, this.far, m)); else if (this.b || this.name === 'SM_Street' || d < (this.room ? 30 : Math.max(60, reach))) this.a.setMatrixAt(a++, this.matrix(i, this.size, m));
+      if (!frustum.intersectsSphere(sphere)) continue; first = Math.min(first, d);
+      if (this.b && d > reach) { if (!this.room || d < 30) this.b.setMatrixAt(b++, this.matrix(i, this.far, m)); } else if (this.b || this.name === 'SM_Street' || d < (this.room ? LITE.on ? 8 : 30 : Math.max(60, reach))) this.a.setMatrixAt(a++, this.matrix(i, this.size, m));
     }
+    if (LITE.on && !this.a.material.transparent) { this.a.renderOrder = first; if (this.b) this.b.renderOrder = first + .1; } // nearest first: what it hides is then never coloured in
     for (const [o, n] of [[this.a, a], [this.b, b], [this.s, s]]) if (o) { o.count = n; o.visible = n > 0; if (n) o.instanceMatrix.needsUpdate = true; }
   }
 }
@@ -66,7 +68,7 @@ export class World {
     for (const [name, list] of Object.entries(spots)) {
       if (name.startsWith('SM_Skyline')) continue; // the island stands there now (island.js)
       const building = /Fill|WalkupA|StoneB|GlassC/.test(name), tower = /Tower/.test(name), flat = /Flat/.test(name);
-      this.kinds[name] = new Kind(name, geometryOf(near, name), far.meshes[name] ? geometryOf(far, name) : null, mats, list, { reach: tower ? 60 : building ? (quality.shadows > 1 ? quality.tex < 2048 ? 14 : 22 : 9) : /Car|Cab|Bus|Cart/.test(name) ? 20 : flat ? 12 : 16, scene });
+      this.kinds[name] = new Kind(name, geometryOf(near, name), far.meshes[name] ? geometryOf(far, name) : null, mats, list, { reach: LITE.on ? tower ? 30 : building ? 12 : 8 : tower ? 60 : building ? (quality.shadows > 1 ? quality.tex < 2048 ? 14 : 22 : 9) : /Car|Cab|Bus|Cart/.test(name) ? 20 : flat ? 12 : 16, scene });
     }
     // Something to walk on and bump into.
     const [p, i] = this.mesh = solidWorld(solid, this.info.layout.filter(([m]) => !LOOSE[m])), g = this.ground = new T.BufferGeometry();

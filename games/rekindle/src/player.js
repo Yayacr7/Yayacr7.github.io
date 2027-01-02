@@ -21,14 +21,16 @@ export class Player {
   /** Flow: every clean move adds to it, and it makes the next one faster. Standing still lets it go. */
   gain(k) { this.flow = Math.min(1, this.flow + k); }
   noise(far) { this.game.hunter?.hear(this.p, far); }
+  /** Does the ground ahead rise in steps he can simply run up? */
+  stairs(way, far) { let y = this.p.y; for (let d = .2; d < far + .2; d += .2) { const f = this.floor(t3.set(this.p.x + way.x * Math.min(d, far), y + 1.85, this.p.z + way.z * Math.min(d, far)).clone(), .1, 2.9); if (f === null || f > y + STEP + .04) return false; y = Math.max(y, f); } return true; }
   /** Running at a car, a cart or a low wall: over it, without losing a step. */
   tryHop(hv, way) {
-    if (hv < 6 || this.hop || this.charge >= 0) return; const far = .55 + hv * .13, x = this.p.x + way.x * far, z = this.p.z + way.z * far, top = this.floor(t3.set(x, this.p.y + 1.85, z).clone(), .1, 1.6); if (top === null || top < this.p.y + STEP + .04 || top > this.p.y + 1.75) return;
+    if (hv < 6 || this.hop || this.charge >= 0) return; const far = .55 + hv * .13, x = this.p.x + way.x * far, z = this.p.z + way.z * far, top = this.floor(t3.set(x, this.p.y + 1.85, z).clone(), .1, 1.6); if (top === null || top < this.p.y + STEP + .04 || top > this.p.y + 1.75 || this.stairs(way, far)) return;
     if (this.game.stage.world.ray(t0.set(this.p.x, top + 1, this.p.z), way, far + .8)) return; this.hop = { t: 0, a: this.p.clone(), way: way.clone(), v: hv, top: top + .06, len: Math.max(2.2, far * 2 + .4) }; this.gain(.16); this.noise(9); this.game.audio?.play('jump');
   }
   onHop(dt) {
     const h = this.hop; h.t += dt * h.v / h.len; const k = Math.min(1, h.t), up = Math.sin(Math.min(1, k * 1.25) * Math.PI * .5), to = t1.copy(h.a).addScaledVector(h.way, k * h.len), f = this.floor(t2.copy(to).setY(h.top + .3).clone(), .1, 4) ?? h.a.y, arc = h.a.y + (h.top - h.a.y + .12) * (k < .5 ? smooth(k * 2) : up);
-    if (this.game.stage.world.ray(t0.copy(this.p).setY(this.p.y + 1), h.way, .5)) { this.hop = null; return; } this.p.set(to.x, k > .5 ? Math.max(arc, f) : arc, to.z); this.v.copy(h.way).multiplyScalar(h.v); this.ground = false; this.airTime = .2; if (k >= 1) { this.hop = null; this.v.y = -1; }
+    if (this.game.stage.world.ray(t0.copy(this.p).setY(this.p.y + 1), h.way, .5)) { this.hop = null; const on = this.floor(this.p.clone(), h.top - this.p.y + .1, .1); if (on !== null && on > this.p.y) this.p.y = on; /* stopped half way: on top of it, never inside */ return; } this.p.set(to.x, k > .5 ? Math.max(arc, f) : arc, to.z); this.v.copy(h.way).multiplyScalar(h.v); this.ground = false; this.airTime = .2; if (k >= 1) { this.hop = null; this.v.y = -1; }
   }
   /** Flight: a second press in the air. It burns the same energy a surge needs, and the Hunter can see it. */
   startFly(kick = 0) {

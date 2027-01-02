@@ -8,6 +8,7 @@ import {
 import { ModelFile } from './load.js';
 import { U, hash } from './surface.js';
 import { duskAt } from './clouds.js';
+import { LITE } from './lite.js';
 
 const SUN = vec3(-.8612, .2353, .4506).normalize(), MOON = vec3(-.45, .62, .64).normalize(), SEA = -3, W = 256, CELL = 420;
 export const HORIZON = { sun: uniform(new T.Vector3(1, .63, .39)), power: uniform(0) };
@@ -37,6 +38,15 @@ function wall(info) {
   const size = vec3(A.z, B.x, A.w), part = varying(attribute('mat', 'uint').toFloat()), a = varying(A).mul(2).add(.5).floor().div(2), b = varying(B).add(.5).floor(); // whole numbers again: a hair's difference across a wall would make its windows flicker
   // Water tanks and cooling plant come in metres, everything else is one unit wide.
   m.positionNode = positionLocal.mul(size).add(vec3(A.x, -.5, A.y));
+  if (LITE.on) { // Safe graphics: stone, rows of windows, one look at the long shadows
+    const s1 = varying(S1.element(B.y.add(.5).toInt())), s2 = varying(S2.element(B.y.add(.5).toInt())), own = varying(fract(sin(A.x.mul(.0131).add(A.y.mul(.0217)).add(B.z.div(255))).mul(4375.5)));
+    m.colorNode = Fn(() => {
+      const P = positionWorld, N = normalWorldGeometry, seed = b.z.div(255), along = mix(P.x.sub(a.x).add(a.z.mul(.5)), P.z.sub(a.y).add(a.w.mul(.5)), step(N.z.abs(), N.x.abs())), u = along.div(s2.x), y = P.y.div(s2.y), wx = fwidth(u), wy = fwidth(y), fine = smoothstep(.9, .3, max(wx, wy)), up = step(.5, N.y.abs());
+      const pane = mix(s2.z.mul(s2.w), bar(u, s2.z.mul(.5), wx).mul(bar(y, s2.w.mul(.5), wy)), fine).mul(up.oneMinus()).mul(step(part, .5)).toVar(), stone = mix(s1.rgb, vec3(.24, .23, .215), up).mul(seed.mul(.5).add(.72)).mul(light(P, N, sunlit(P.add(N.mul(2.5))))), r0 = hash(vec3(floor(u), floor(y), seed.mul(91.7)));
+      const awake = max(saturate(U.share.mul(1.08).sub(own).mul(14)), U.all), lit = mix(float(.24), step(r0, .28), fine).mul(awake).mul(mix(1.15, .38, U.dusk)), glass = mix(vec3(.008, .012, .020), mix(vec3(.13, .10, .09), vec3(.34, .25, .21), smoothstep(0, 180, P.y)).mul(s1.w.mul(.6).add(.5)), U.dusk).add(vec3(1, .64, .33).mul(lit).mul(r0.mul(2).add(.5)));
+      return vec4(asleep(mix(stone, glass, pane)), 1);
+    })(); return m;
+  }
   m.colorNode = Fn(() => {
     const P = positionWorld, N = normalWorldGeometry, seed = b.z.div(255).toVar(), k = int(b.y.add(.5)), s1 = S1.element(k).toVar(), s2 = S2.element(k).toVar();
     const side = step(N.z.abs(), N.x.abs()), wide = mix(a.z, a.w, side), along = mix(P.x.sub(a.x), P.z.sub(a.y), side), slope = N.y.abs(), up = step(.5, slope);
@@ -102,6 +112,13 @@ function leaves(info) {
 
 /** The harbour. Reflections walk through the height map, so the towers stand in the water upside down where they should. */
 function sea(steps) {
+  if (LITE.on) { // Safe graphics: ripples, the sky, and the path of the sun
+    const o = new T.MeshBasicNodeMaterial(); o.colorNode = Fn(() => {
+      const P = positionWorld, eye = P.sub(cameraPosition), L = eye.length(), V = eye.div(L), t = U.time, calm = smoothstep(4200, 150, L).mul(.10).add(.012), a = P.x.mul(.11).add(P.z.mul(.07)).add(t.mul(.5)), b = P.z.mul(.16).sub(P.x.mul(.05)).add(t.mul(.7)), N = normalize(vec3(a.sin().add(b.mul(2.3).sin().mul(.5)).mul(calm), 1, b.cos().add(a.mul(1.9).cos().mul(.5)).mul(calm))), R = reflect(V, N).toVar(); R.y.assign(R.y.abs().add(.004));
+      const F = pow(saturate(dot(V, N).negate()).oneMinus(), 5).mul(.9).add(.05), above = mix(vec3(.012, .019, .040), sky(R), U.dusk), path = pow(saturate(dot(R, SUN)), 120).mul(6).mul(U.dusk), deep = mix(vec3(.0025, .005, .009), vec3(.026, .046, .052), U.dusk);
+      return vec4(asleep(mix(deep, above, F).add(HORIZON.sun.mul(path).mul(F.add(.1)))), 1);
+    })(); return o;
+  }
   const m = new T.MeshBasicNodeMaterial(), noise = (p) => { const i = floor(p), f = fract(p), u = f.mul(f).mul(f.mul(-2).add(3)), h = (x, y) => fract(sin(dot(i.add(vec2(x, y)), vec2(127.1, 311.7))).mul(43758.5453)); return mix(mix(h(0, 0), h(1, 0), u.x), mix(h(0, 1), h(1, 1), u.x), u.y); };
   m.colorNode = Fn(() => {
     const P = positionWorld, eye = P.sub(cameraPosition), L = eye.length().toVar(), V = eye.div(L).toVar(), t = U.time, calm = smoothstep(5200, 200, L).mul(.88).add(.12), foam = float(0).toVar(), tilt = vec2(0).toVar();
@@ -126,7 +143,7 @@ function sea(steps) {
 export class Island {
   static async open(get, scene, q) {
     const f = await ModelFile.open(await get('assets/island.bin')), s = new Island(), I = s.info = f.info, blob = ([a, n], Type) => new Type(f.bytes.slice(a, a + n).buffer), M = I.map;
-    s.near = { low: 420, medium: 750, high: 1300 }[q.name] ?? 750; s.scene = scene;
+    s.near = { safe: 110, low: 420, medium: 750, high: 1300 }[q.name] ?? 750; s.scene = scene;
     const img = await createImageBitmap(new Blob([await get('assets/island.webp')]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), n = s.n = img.width, cv = new OffscreenCanvas(n, n), g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); const px = g.getImageData(0, 0, n, n).data, two = new Uint8Array(n * n * 2), one = new Uint8Array(n * n); s.tall = new Uint8Array(n * n);
     for (let i = 0; i < n * n; i++) { two[i * 2] = px[i * 4]; two[i * 2 + 1] = s.tall[i] = px[i * 4 + 1]; one[i] = px[i * 4 + 2]; }
     lay = new T.DataTexture(two, n, n, T.RGFormat); lay.magFilter = lay.minFilter = T.LinearFilter; lay.unpackAlignment = 1; lay.needsUpdate = true; use = new T.DataTexture(one, n, n, T.RedFormat); use.unpackAlignment = 1; use.needsUpdate = true; chart = vec4(M.x, M.z, M.size, n);
@@ -164,11 +181,12 @@ export class Island {
       for (const i of c.list) {
         const h = is[i * 6 + 2] * 2, x = at[i * 2] / 2 - e.x, z = at[i * 2 + 1] / 2 - e.z, d = Math.hypot(x, z);
         if (low && far > 260 && Math.abs(at[i * 2 + 1]) > 260 && (h - e.y) / d < .055) continue; // from the street, the near roofs hide it
+        if (LITE.on && h / d < (low ? .03 : .018) && d > 500) continue; // too small to miss
         const k = d < near + h * h * .09 ? is[i * 6 + 3] : K, o = kinds[k].n < kinds[k].most ? kinds[k] : kinds[K]; o.a.array[o.n++] = i;
       }
     }
     for (const k of kinds) { k.g.instanceCount = k.n; k.o.visible = k.n > 0; k.a.clearUpdateRanges(); k.a.addUpdateRange(0, k.n); k.a.needsUpdate = true; }
-    const [A, B] = this.woods; A.n = B.n = 0; for (const t of this.trees) { const d = Math.hypot(t[0] - e.x, t[1] - e.z); if (d > 6500 || (low && d > 500)) continue; ts.center.set(t[0], 5, t[1]); ts.radius = 9; if (!tf.intersectsSphere(ts)) continue; const o = d < near * .6 ? A : B; o.a.array.set(t, o.n++ * 4); }
+    const [A, B] = this.woods; A.n = B.n = 0; for (const t of this.trees) { const d = Math.hypot(t[0] - e.x, t[1] - e.z); if (d > (LITE.on ? 1100 : 6500) || (low && d > (LITE.on ? 200 : 500))) continue; ts.center.set(t[0], 5, t[1]); ts.radius = 9; if (!tf.intersectsSphere(ts)) continue; const o = d < near * .6 ? A : B; o.a.array.set(t, o.n++ * 4); }
     for (const o of [A, B]) { o.g.instanceCount = o.n; o.o.visible = o.n > 0; o.a.clearUpdateRanges(); o.a.addUpdateRange(0, o.n * 4); o.a.needsUpdate = true; }
   }
 }

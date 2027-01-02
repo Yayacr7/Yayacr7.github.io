@@ -42,4 +42,4 @@ In a scene: sound clock → timeline (`film`) → people → drawing, so the pic
 ## Missing Decisions (ADRs to write when next touched)
 1. Why three.js and Rapier stay, and WebGPU is off by default.
 2. How the Hunter's plan and the rules shared with the Unreal version stay in step.
-3. What Low, Medium and High may drop, once a real frame rate is known.
+3. What Low, Medium and High may drop, once a real frame rate is known. (Safe, and what happens when the graphics die: ADR-0002.)

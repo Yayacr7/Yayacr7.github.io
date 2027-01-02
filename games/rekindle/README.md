@@ -12,8 +12,9 @@ A 3D story game: twelve cutscenes, 25 story steps, one detailed block of a New Y
 - **Voices:** 240 computer stand-ins. To use an actor, save the line as 24 kHz mono float in a folder and run `node tools/voice.mjs FOLDER`, then the two Audio2Face steps in `tools/a2f/README.md`; the face is worked out again from the new sound.
 - **Direct a scene by hand:** `node build.mjs studio`, open `studio.html` (Theatre.js editor, AGPL, never published), then export over `story/film.json`. `node tools/direct.mjs` makes that file again from the shot list.
 - **Look at a face:** `node tools/heads.mjs OUT.png '[{"who":"MICAH","turn":0.6,"light":"day"}]'` (studio, day or night light, any expression); `node tools/faces.mjs` makes the review sheets in `refs/review/faces`.
+- **Graphics and weak computers:** Auto picks from the name of the graphics card and then times a real picture. Safe is for computers with no graphics card (`src/lite.js`); its light models come from `node tools/lite.mjs`, to be run again after a new city or new people. If the graphics crash or go black, `src/guard.js` stops the game, explains, and restarts at the same place. Why: `docs/architecture/adr-0002-safe-graphics-and-recovery.md`. Tests: `node tests/reliability-test.mjs auto` (also `unknown`, `crash`, `story`, `menu`), and `Q=safe node tests/story-test.mjs 0 24` plays the whole story in Safe.
 - **Remake the sky:** `node tools/sky.mjs FOLDER`.
-- **Web address options:** `?q=low|medium|high` picks the graphics, `?webgpu` tries the newer WebGPU path, which is not tested yet (the normal one is WebGL 2). Only that path has the pmndrs denoiser: it needs compute shaders.
+- **Web address options:** `?q=safe|low|medium|high` picks the graphics, `?webgpu` tries the newer WebGPU path, which is not tested yet (the normal one is WebGL 2). Only that path has the pmndrs denoiser: it needs compute shaders.
 
 The movement extras and the Hunter's hearing and learning exist only in this browser version, not in the Unreal project.
 

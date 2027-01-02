@@ -14,7 +14,7 @@ export class UI {
   pick(i) { const c = this.choice; if (!c) return; this.choice = null; $('pick').hidden = true; this.game.audio.play('ui'); c.done(i); }
   update(dt) {
     const g = this.game, sc = g.scene, play = g.mode === 'play' && !sc; show($('hud'), play); $('bars').classList.toggle('on', !!sc); show($('skip'), !!sc && g.mode === 'play'); $('pad').classList.toggle('on', play && g.input.mode === 'touch'); $('pad').style.display = g.input.mode === 'touch' && play ? '' : 'none';
-    const N = this.now; if (sc?.line) this.subtitle(g.nameOf(sc.line.who), sc.line.text, g.colorOf(sc.line.who)); else if (N && g.time < N.until && !sc) this.subtitle(g.nameOf(N.who), N.text, N.color ?? g.colorOf(N.who)); else this.subtitle('', '');
+    const N = this.now; if (g.mode !== 'play') this.subtitle('', ''); else if (sc?.line) this.subtitle(g.nameOf(sc.line.who), sc.line.text, g.colorOf(sc.line.who)); else if (N && g.time < N.until && !sc) this.subtitle(g.nameOf(N.who), N.text, N.color ?? g.colorOf(N.who)); else this.subtitle('', '');
     if (this.choice) { const c = this.choice, k = (c.ends - g.time) / c.secs; c.u.style.transform = `scaleX(${Math.max(0, k)})`; if (g.input.has('one')) this.pick(0); else if (g.input.has('two') && c.n > 1) this.pick(1); else if (k <= 0) this.pick(-1); }
     if (sc) { this.held = g.input.down.has('skip') || this.holding ? this.held + dt : 0; $('skip').lastChild.style.width = Math.min(100, this.held / .7 * 100) + '%'; if (this.held > .7) { this.held = 0; g.skip(); } }
     if (!play) return; const pl = g.player, m = g.stage.memory, cam = g.stage.camera, st = g.step, L = g.input.look;

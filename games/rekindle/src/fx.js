@@ -4,7 +4,7 @@ import { attribute, float, instancedBufferAttribute, smoothstep, uniform, uv, ve
 const V = () => new T.Vector3();
 export class Fx {
   constructor(scene, quality) {
-    this.n = quality.name === 'low' ? 60 : 190; this.sparks = 90;
+    this.n = quality.lite ? 30 : quality.name === 'low' ? 60 : 190; this.sparks = 90;
     const make = (n, soft) => { const g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(1, 1); g.index = q.index; g.attributes.position = q.attributes.position; g.attributes.uv = q.attributes.uv; const at = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4), rgb = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4); at.setUsage(T.DynamicDrawUsage); rgb.setUsage(T.DynamicDrawUsage); g.instanceCount = n;
       const m = new T.SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }), A = instancedBufferAttribute(at), C = instancedBufferAttribute(rgb); m.positionNode = A.xyz; m.scaleNode = A.w; m.colorNode = vec4(C.xyz, C.w.mul(smoothstep(float(.5), float(soft), uv().sub(.5).length()))); const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 5; scene.add(o); return { o, at, rgb }; };
     this.dust = make(this.n, .05); this.hot = make(this.sparks, .18); this.motes = Array.from({ length: this.n }, (_, i) => ({ p: new T.Vector3((i * .618 % 1 - .5) * 12, (i * .417 % 1) * 4 - 1.4, (i * .271 % 1 - .5) * 12), s: i * 1.7 })); this.bits = Array.from({ length: this.sparks }, () => ({ p: V(), v: V(), t: 9, L: 1, s: .02, c: [1, 1, 1] })); this.next = 0;

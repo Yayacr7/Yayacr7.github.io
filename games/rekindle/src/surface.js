@@ -2,10 +2,11 @@
 // so a whole building is one draw. World Memory is part of the surface: dark, grey and dead until a surge reaches it.
 import * as T from 'three/webgpu';
 import {
-  Fn, If, attribute, cameraPosition, color, diffuseColor, dot, float, floor, fract, int, ivec2, max, min, mix, normalMap, normalView, normalWorldGeometry, positionViewDirection, positionWorld,
+  Fn, If, attribute, cameraPosition, color, diffuseColor, dot, float, floor, fract, int, ivec2, max, min, mix, normalMap, normalView, normalize, normalWorldGeometry, positionViewDirection, positionWorld,
   pow, saturate, select, sin, smoothstep, step, texture, textureLoad, uniform, uniformArray, uv, varying, vec2, vec3, vec4, roughness, metalness,
 } from 'three/tsl';
 import { SURGE } from './memory.js';
+import { LITE, litAt, memoryLite, shareMemoryLite, wake } from './lite.js';
 
 const V4 = (n) => Array.from({ length: n }, () => new T.Vector4());
 export const U = {
@@ -20,7 +21,7 @@ export function shareMemory(m, time) {
   m.field.spheres.forEach((s, i) => U.mem.array[i].set(...s.p, s.r));
   for (let i = m.field.spheres.length; i < 8; i++) U.mem.array[i].set(0, -999, 0, 0);
   m.rooms.rooms.forEach((r, i) => { U.roomLo.array[i].set(...r.lo, 1); U.roomHi.array[i].set(...r.hi, r.leak); U.roomWave.array[i].set(...r.from, r.awake ? r.r : 0); });
-  U.all.value = m.all; U.share.value = Math.max(m.share, m.all); U.time.value = time;
+  if (LITE.on) shareMemoryLite(m); U.all.value = m.all; U.share.value = Math.max(m.share, m.all); U.time.value = time;
   const p = m.pulse; if (p) { U.pulse.value.set(...p.p, p.r); U.pulseOn.value = (1 - p.r / (SURGE.radius * 1.9)) ** 1.2; } else U.pulseOn.value = 0;
 }
 
@@ -79,9 +80,9 @@ export async function loadLayers(urls, count, size, renderer) {
     img.close();
     const t = new T.DataArrayTexture(all, size, size, count);
     t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.flipY = false;
-    t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t;
+    t.anisotropy = LITE.on ? 1 : 8; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t;
   };
-  [layersC, layersN] = await Promise.all([make(urls[0], true), make(urls[1], false)]); maxLayer = count - 1;
+  [layersC, layersN] = await Promise.all([make(urls[0], true), LITE.on ? null : make(urls[1], false)]); maxLayer = count - 1;
 }
 
 export class Surface extends T.MeshStandardNodeMaterial {
@@ -97,7 +98,20 @@ export class Surface extends T.MeshStandardNodeMaterial {
 }
 
 const cell = (id, row) => textureLoad(table, ivec2(id, int(row)));
+/** The same table and the same pictures, lit once for each point: see lite.js. */
+function plainSurface({ glass, side }) {
+  const id = int(attribute('mat', 'uint')), m = new T.MeshBasicNodeMaterial({ side }), a = varying(cell(id, 0)), b = varying(cell(id, 1)), c = varying(cell(id, 2));
+  m.colorNode = Fn(() => {
+    const P = positionWorld, N = normalize(P.dFdx().cross(P.dFdy())), at = memoryLite(P).toVar(), up = smoothstep(-.2, 1.1, P.y).mul(.3).add(.7), deep = mix(mix(.34, 1, smoothstep(0, 60, P.y)), U.indoor.mul(1.5), step(.5, at.y));
+    if (glass) return vec4(wake(mix(vec3(.02, .03, .045), vec3(.30, .22, .18), U.dusk).mul(deep.add(.2)), at.x, 0, P), .45);
+    const layer = int(c.x.add(.5).clamp(0, maxLayer)), st0 = uv().mul(c.y), st = vec2(st0.x, select(layer.equal(int(maxLayer)), st0.y.oneMinus(), st0.y)), pic = texture(layersC, st).depth(layer).rgb, base = mix(a.rgb, a.rgb.mul(2).min(1).mul(pic), c.w).mul(up);
+    return vec4(wake(base.mul(litAt(P, N, float(0), at.y, deep)).add(b.rgb.mul(smoothstep(.35, .95, at.x))), at.x, 0, P), 1);
+  })();
+  if (glass) { m.transparent = true; m.depthWrite = false; m.side = T.DoubleSide; }
+  return m;
+}
 export function makeSurface({ glass = false, side = T.FrontSide } = {}) {
+  if (LITE.on) return plainSurface({ glass, side });
   const id = varying(int(attribute('mat', 'uint')).toFloat().add(.01)).toInt().toVar();
   const m = new Surface({ side }), a = cell(id, 0).toVar(), b = cell(id, 1).toVar(), c = cell(id, 2).toVar(), d = cell(id, 3).toVar();
   const P = positionWorld, at = memoryAt(P).toVar(), mem = at.x;

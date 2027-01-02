@@ -42,6 +42,8 @@ export class Physics {
       for (const o of [.12, -.12, .25, -.25]) { const side = go(none, nx * o, 0, nz * o); if (Math.abs(side.x * nx + side.z * nz) < Math.abs(o) * .8) continue; const on = go(side, fx * .16, 0, fz * .16); if (on.x * fx + on.z * fz < .11) continue; const k = Math.min(1, want / Math.abs(o)) * .8; T0.ground = ground; T0.wall = null; T0.ceil = T0.car = false; p.x += side.x * k; p.y += Math.max(0, side.y * k); p.z += side.z * k; return T0; } go(none, d.x, 0, d.z); m = L.computedMovement(); }
     T0.ground = L.computedGrounded(); T0.wall = null; T0.ceil = false; T0.car = false;
     for (let i = 0; i < L.numComputedCollisions(); i++) { const c = L.computedCollision(i), n = c.normal1; if (n.y < -.6) T0.ceil = true; else if (Math.abs(n.y) < .3) (T0.wall ??= new T.Vector3()).set(n.x, 0, n.z).normalize(); }
+    // Inside something solid, where no way leads anywhere: up and out.
+    if (want > .004 && Math.hypot(m.x, m.z) < 1e-4 && !this.room(p, tall)) for (let h = .1; h < 2; h += .1) if (this.room(v.copy(p).setY(p.y + h), tall)) { p.y += h; return T0; }
     p.x += m.x; p.y += m.y; p.z += m.z; return T0;
   }
   /** Did the last move meet anything he cannot stand on? */

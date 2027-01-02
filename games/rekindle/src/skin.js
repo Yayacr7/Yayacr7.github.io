@@ -2,9 +2,10 @@
 // Every person brings two sheets from Blender (skin and clothes): colour + alpha, and bumps + roughness.
 import * as T from 'three/webgpu';
 import {
-  attribute, cameraViewMatrix, diffuseColor, dot, float, interleavedGradientNoise, max, mix, normalMap, normalView, normalViewGeometry, normalize, positionView, positionViewDirection, positionWorld, pow, roughness, saturate, screenCoordinate, select, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4,
+  Fn, attribute, cameraViewMatrix, diffuseColor, dot, float, interleavedGradientNoise, max, mix, normalMap, normalView, normalWorld, normalViewGeometry, normalize, positionView, positionViewDirection, positionWorld, pow, roughness, saturate, screenCoordinate, select, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { Surface, U, fabric, memoryAt } from './surface.js';
+import { LITE, litAt, memoryLite, wake } from './lite.js';
 
 /** 0 skin, 1 cloth, 2 hair, 3 eye, 4 mouth, 5 lash, 6 wet (see human/export.py) */
 const is = (kind, n) => step(kind.sub(n).abs(), .5);
@@ -80,8 +81,26 @@ function common(m, extra) {
 
 /** A wet eye mirrors lamps, but small and tight: a wide glare hides the pupil and the look goes dead. */
 class Wet extends T.PhysicalLightingModel { ambientOcclusion(builder) { super.ambientOcclusion(builder); builder.context.reflectedLight.indirectSpecular.mulAssign(float(.05)); } direct(given, builder) { super.direct({ ...given, lightColor: given.lightColor.mul(.10) }, builder); } }
+/** People for Safe graphics: their own pictures, the film lights, and light that creeps a little round every edge. No bumps, no wet eyes, no loose strands. */
+function plainFlesh(s) {
+  const under = uniform(new T.Color(.02, .015, .012)), out = { under }, make = (look, side = T.FrontSide, cut) => {
+    const m = new T.MeshBasicNodeMaterial({ side }), info = varying(attribute('info', 'vec4'));
+    m.colorNode = Fn(() => {
+      const P = positionWorld, N = normalize(normalWorld), at = memoryLite(P).toVar(), kind = info.x.mul(255), ao = info.y, c = look(kind, ao, info).toVar(), outdoors = step(at.y, .5), deep = mix(U.indoor.mul(1.5), mix(.5, 1, smoothstep(0, 60, P.y)), outdoors);
+      const lit = litAt(P, N, float(.22), at.y, FILM.sky.mul(deep).mul(ao.mul(.7).add(.3))).mul(ao.mul(.55).add(.45)), fill = FILM.fill.mul(pow(saturate(dot(N, FILM.from).add(.35).div(1.35)), 1.3)).add(vec3(1, .98, .72).mul(BOUNCE));
+      return vec4(wake(c.mul(lit.add(fill.mul(ao.mul(.7).add(.3)))).add(c.mul(FILM.eyes).mul(is(kind, 3)).mul(ao)), at.x, mix(.6, 1, U.close), P), 1);
+    })();
+    if (cut) m.maskNode = cut; return m;
+  };
+  const skinPic = texture(s.skinC, uv()), wearPic = texture(s.wearC, uv());
+  out.face = make((kind, ao, info) => { const roots = (s.dark ? float(1).sub(smoothstep(.022, .055, skinPic.r)) : info.w).mul(is(kind, 0)); return mix(skinPic.rgb, s.dark ? vec3(.010, .008, .008) : under, roots).mul(mix(1, ao.mul(.8).add(.1), is(kind, 4))); });
+  out.body = make(() => wearPic.rgb, T.DoubleSide); out.cape = make(() => wearPic.rgb); /* two layers of cloth: each is only ever seen from its own side */
+  out.hair = make((kind, ao) => (s.dark ? skinPic.rgb.min(vec3(.05)).mul(.62) : skinPic.rgb).mul(ao.mul(.6).add(.4)), T.DoubleSide, skinPic.a.greaterThan(.34));
+  return out;
+}
 /** sheets: { skinC, skinN, wearC, wearN } */
 export function makeFlesh(s) {
+  if (LITE.on) return plainFlesh(s);
   const st = uv(), out = {};
   { // face, ears, neck, eyeballs, mouth
     const under = out.under = uniform(new T.Color(.02, .015, .012)), m = out.face = new Person({ side: T.FrontSide }), { kind, ao: baked, thin, hairy } = common(m), eye = is(kind, 3), ao = mix(baked, baked.mul(.55).add(.45), eye) /* the lids shade the eye, they do not black it out */, mouth = is(kind, 4), skin = is(kind, 0), bare = texture(s.skinC, st).rgb, roots = s.dark ? float(1).sub(smoothstep(.022, .055, bare.r)).mul(skin) : hairy.mul(skin) /* scalp under hair: never shiny */, pic = s.groomed ? mix(mix(bare, bare.mul(vec3(.96, .85, .74)), skin), s.dark ? vec3(.010, .008, .008) : bare.mul(.42), roots).mul(mix(vec3(1), vec3(.92, .84, .78), mouth)) : mix(bare, under.mul(bare.g.mul(.8).add(.75)), smoothstep(.05, .8, hairy.add(bare.r.sub(bare.g).mul(.2))).mul(skin).mul(.92));
@@ -127,5 +146,5 @@ export function makeFlesh(s) {
 
 export async function loadSheet(url, srgb) {
   const img = await createImageBitmap(await (await fetch(url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'flipY' }), t = new T.Texture(img);
-  t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t;
+  t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = LITE.on ? 1 : 8; if (srgb) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; return t;
 }

@@ -18,7 +18,7 @@ function cracks() {
 
 export class Power {
   constructor(scene, quality) {
-    const low = quality.name === 'low'; this.scene = scene; this.light = uniform(V(.5, .5, .5));
+    const low = quality.name === 'low' || quality.lite; this.scene = scene; this.light = uniform(V(.5, .5, .5));
     // Vapour: a thin cone of cloud, thickest where it breaks away from the shoulders and torn toward the back.
     const k = this.speed = uniform(0), t = this.t = uniform(0), g = new T.CylinderGeometry(.30, 1.05, 2.9, 40, 14, true).rotateZ(Math.PI / 2).translate(-1.05, 0, 0), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide });
     m.colorNode = Fn(() => { const along = positionLocal.x.add(2.5).div(2.9), a = uv().x.mul(6.2832), n = sin(a.mul(3).add(along.mul(5)).add(t.mul(13))).mul(sin(a.mul(4).sub(along.mul(8)).sub(t.mul(21)))).mul(.5).add(.5), fine = sin(a.mul(17).add(along.mul(4)).add(t.mul(3))).mul(.5).add(.5), rim = pow(saturate(normalView.dot(positionViewDirection).abs()).oneMinus(), 1.6); return vec4(this.light.mul(vec3(.95, .97, 1)), rim.mul(n.mul(.7).add(fine.mul(.3))).mul(smoothstep(0, .55, along)).mul(smoothstep(1, .90, along)).mul(k).mul(.30)); })();
