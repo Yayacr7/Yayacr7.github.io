@@ -20,6 +20,7 @@ Yaya played on a cloud desktop: black screen on Auto, "WebGL Device Lost", the g
 ## Test Evidence
 - `games/rekindle/tests/reliability-test.mjs` (new: auto, unknown, crash, story, menu). On the old build: no recovery screen after a crash, and the subtitle "Every floor's dark. Keep a hand on the wall." stays on the title.
 - The whole story played in Safe: `Q=safe node tests/story-test.mjs 0 24`
+- All 30 test runs pass on the final build, 2027-01-02
 - `production/qa/evidence/recovery-screen.png`, `production/qa/evidence/safe-beside-low.jpg`
 
 ## Measured (no graphics card, 4 processor cores, 1280x720)
